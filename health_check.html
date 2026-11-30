@@ -426,7 +426,7 @@
   <main class="hc-container">
     <div class="hc-mode-tabs" role="tablist" aria-label="건강검진 변환 방식">
       <button id="hcModeLegacy" role="tab" type="button" aria-selected="true">판정결과 변환</button>
-      <button id="hcModeV2" role="tab" type="button" aria-selected="false">배치전 건강검진</button>
+      <button id="hcModeV2" role="tab" type="button" aria-selected="false" disabled aria-disabled="true">배치전 건강검진 (개발중)</button>
     </div>
     <p id="hcV2Notice" hidden>V2.1 이중 검증 · 병원 원본 우선, 미기재 시 자체 분석 반영(공식 판정과 구분). 미실시 공란, 추출 실패는 현황에 표시. 일반검진만 사내 엑셀 출력. 대상자명을 눌러 근거 확인.</p>
     <section id="hcV21Summary" hidden aria-live="polite" style="margin:12px 0;padding:14px;background:white;border:1px solid #cbd5e1;border-radius:9px;">
@@ -557,6 +557,8 @@
       for(const id of ["hcStatsGrid","hcResultCard","hcProgressWrap","hcErrorBox"]){const e=document.getElementById(id);if(e)e.style.display="none";}
     }
     function hcSwitchMode(next){
+      // V2 temporarily unavailable; keep the implementation for future development.
+      if(next==="v2")return;
       if(!hcRequireAccess()||hcBatchBusy||hcExportBusy||next===hcMode)return;
       if(next==="v2"&&!window.HCHealthV2){alert("신규 분석 도구를 불러오지 못했습니다.");return;}
       const progress=document.getElementById("hcProgressWrap"),error=document.getElementById("hcErrorBox");
