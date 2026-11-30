@@ -43,13 +43,66 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
   #menu .subtitle{margin:15px 2px 9px}
   #menu .module{min-height:0}
 }
+
+/* Full-width corporate portal shell; local to health_menu.html. */
+body{background:#f4f7fb}
+.portal-header{min-height:65px;padding:12px 26px;background:#0b478e;position:relative;z-index:2;box-shadow:0 2px 10px #15365c12}
+.portal-brand{display:flex;align-items:center;gap:18px;min-width:0}
+.portal-brand strong{font-size:clamp(18px,2vw,29px);letter-spacing:-1.1px;font-weight:900;white-space:nowrap}
+.portal-brand strong span{font-weight:400;letter-spacing:-.6px}
+.brand-divider{width:1px;height:24px;background:#8fb5e0;flex:none}
+.portal-name{font-size:15px;font-weight:700;white-space:nowrap}
+.portal-header a{display:flex;align-items:center;gap:7px;border:1px solid #8fb5e08c;border-radius:7px;background:#ffffff0c;white-space:nowrap}
+.portal-header a svg{width:17px;height:17px;flex:none}
+main{max-width:none;margin:0;padding:0}
+.panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+#gate{max-width:640px;margin:clamp(28px,10vh,100px) auto;padding:30px 20px;background:white;border:1px solid var(--line);border-radius:12px}
+#menu{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 65px)}
+.health-sidebar{background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0}
+.sidebar-caption{font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px}
+.health-sidebar nav{display:grid;gap:6px}
+.health-sidebar nav a,.side-current{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none}
+.health-sidebar nav svg{width:21px;height:21px;flex:none}
+.health-sidebar nav a:hover{background:#edf4fc;color:#0b478e}
+.health-sidebar .side-current{background:#0b478e;color:#fff}
+.health-sidebar a:focus-visible,.health-breadcrumb a:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.sidebar-footer{margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px}
+.sidebar-footer small{font-size:9px;letter-spacing:.8px;color:#8497ad}
+.health-workspace{min-width:0;padding:20px clamp(18px,2.4vw,38px) 32px;max-width:1680px;width:100%;margin:0 auto}
+.health-breadcrumb{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:#173e69;margin:0 0 15px}
+.health-breadcrumb a{color:#526d8a;text-decoration:none}
+.health-hero{min-height:clamp(252px,25vw,356px);padding:32px clamp(24px,4vw,62px) 55px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;border-radius:13px;background:linear-gradient(115deg,#fff 4%,#edf5fd 52%,#c7e0fc 100%);box-shadow:0 2px 6px #15365c0a}
+.health-hero h1{font-size:clamp(32px,4vw,56px);color:#0b3267;letter-spacing:-2px}
+.health-hero .hero-art{max-height:282px}
+.health-hero .hero-waves{height:112px}
+.work-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 12px}
+.work-heading h2{font-size:19px;color:#173558;margin:0;font-weight:800}
+#menu .work-heading .subtitle{margin:0;font-size:13px;font-weight:500}
+#menu .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#menu .module{padding:22px 24px;min-height:238px;border-color:#dce6f1;box-shadow:0 2px 6px #1c335c08}
+#menu .module .symbol{width:36px;height:36px;padding:6px;background:#eaf3fd;border-radius:8px;box-sizing:content-box;margin-bottom:12px}
+#menu .module .enter{border-radius:8px}
+#accessNote{text-align:left;margin:15px 3px 0}
+@media(min-width:901px){.health-sidebar{position:sticky;top:0;align-self:start;min-height:calc(100vh - 65px)}}
+@media(max-width:900px){#menu{grid-template-columns:190px minmax(0,1fr)}.health-workspace{padding:16px}.health-hero{padding:22px 20px 42px;min-height:220px}.health-hero .hero-art{max-height:190px}.health-hero .hero-waves{height:78px}#menu .module{padding:17px;min-height:0}.module h2{font-size:18px}.portal-brand{gap:10px}}
+@media(max-width:650px){.portal-header{min-height:56px;padding:10px 12px;gap:8px}.portal-brand{gap:8px}.portal-brand strong{font-size:20px}.portal-name,.brand-divider{display:none}.portal-header a{font-size:12px;padding:6px 9px}#menu{display:block;min-height:calc(100vh - 56px)}.health-sidebar{padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}.health-sidebar nav{grid-template-columns:1fr 1fr;gap:8px}.health-sidebar nav a,.side-current{min-height:38px;padding:6px 10px;font-size:13px;gap:8px}.health-sidebar nav svg{width:17px;height:17px}.sidebar-caption,.sidebar-footer{display:none}.health-workspace{padding:13px 12px 24px}.health-breadcrumb{margin-bottom:10px}.health-hero{min-height:170px;padding:17px 12px 30px;gap:4px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}.health-hero h1{font-size:28px;letter-spacing:-1px}.health-hero .hero-copy{padding-left:8px;border-left-width:3px}.health-hero .hero-text{font-size:12px}.health-hero .hero-kicker{font-size:9px;letter-spacing:.5px}.health-hero .hero-art{max-height:142px}.health-hero .hero-waves{height:53px}.work-heading{margin:16px 0 10px}#menu .cards{grid-template-columns:1fr;gap:11px}#menu .module{padding:18px}#gate{margin:24px 12px}}
 </style>
 </head>
 <body>
-<header><strong>한양이엔지㈜ EHS &nbsp;|&nbsp; 보건</strong><a href="index.html">🏠 EHS 메인으로</a></header>
+<header class="portal-header"><div class="portal-brand"><strong>HANYANG <span>EHS</span></strong><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
 <main><section class="panel" aria-labelledby="menuTitle">
 <div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
 <div id="menu" hidden>
+<aside class="health-sidebar" aria-label="보건 업무 메뉴">
+  <div class="sidebar-caption">WORKSPACE</div>
+  <nav aria-label="보건 모듈">
+    <a class="side-home" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>메인화면</a>
+    <div class="side-current" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12Z"/><path d="M5 12h4l2-4 2 8 2-4h4"/></svg>보건</div>
+  </nav>
+  <div class="sidebar-footer"><span>HANYANG EHS</span><small>HEALTH MANAGEMENT</small></div>
+</aside>
+<div class="health-workspace">
+<nav class="health-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><span aria-current="page">보건</span></nav>
 <section class="health-hero" aria-labelledby="menuTitle">
 <div class="hero-copy">
 <span class="hero-kicker">HANYANG EHS &nbsp; | &nbsp; HEALTH</span>
@@ -74,7 +127,7 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 </svg>
 <svg class="hero-waves" viewBox="0 0 1200 110" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 35C225 5 360 125 620 64S981 32 1200 1V110H0Z" fill="#b0d6fa"/><path d="M0 77C240 22 370 130 644 105S1012 39 1200 34V110H0Z" fill="#0d4e98"/></svg>
 </section>
-<p class="subtitle">이용하실 보건 업무 기능을 선택해 주세요.</p>
+<div class="work-heading"><h2>보건 업무</h2><p class="subtitle">이용하실 업무 기능을 선택해 주세요.</p></div>
 <div class="cards">
 <button class="module" id="converter" type="button" style="--accent:#1d4ed8" disabled>
 <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M9 15h12"/></svg>
@@ -90,6 +143,7 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 </button>
 </div>
 <p id="accessNote">등록된 보건 권한에 따라 이용 가능한 기능이 표시됩니다.</p>
+</div>
 </div>
 </section></main>
 <script src="./health_menu-secure.js?v=20261126-security1"></script>
