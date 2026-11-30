@@ -54,6 +54,8 @@ window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
    }else if(stage==="2"){for(const side of ["좌","우"]){const v=[500,1000,2000].map(f=>get(f,side)),a=get(4000,side),b=get(4000,side,true);if(v.every(x=>x==null)&&a==null&&b==null)continue;const avg=v.every(x=>x!=null)?v.reduce((x,y)=>x+y,0)/3:null;push(`2차 청력 ${side}`,avg==null?null:`평균 ${avg.toFixed(1)} / 기도 ${a??"?"} / 골도 ${b??"?"}`,"보류",avg!=null&&a!=null&&b!=null&&avg>=30&&a>=40&&b>=35&&a-b>=0&&a-b<=15?"D1·D2 정밀검토 조건 충족; 직업성 확인":"C1·C2·D1·D2 구분은 의료진 검토");}}
    const fvc=numeric(t,/(?:^|\n)\s*(?:%FVC|FVC\(%\))\s+([\d.]+)/),ratio=numeric(t,/(?:^|\n)\s*FEV1\/FVC\s*\(%\)\s+([\d.]+)/);
    if(fvc!=null||ratio!=null)push(`${stage}차 폐기능`,fvc==null||ratio==null?null:`${fvc} / ${ratio}`,fvc==null||ratio==null||fvc<=0||ratio<=0?"보류":fvc<80||ratio<70?"C2 검토":"A","FVC 80%, FEV1/FVC 70%; 흉부 판독 별도");
+   const xr=t.match(/(?:^|\n)\s*(?:흉부판독|흉부X-선\(특검\))\s+([^\n]+)/);
+   if(xr){const result=xr[1].trim();if(!/^정상(?:\s|$)/.test(result))push(stage+"차 흉부 방사선","판독 문구 확인","보류","현재 이상·과거 수술 흔적 구분 필요");}
    if(/톨루엔|페놀/.test(t)){const positive=/(?:Glucose요당|Protein요단백|LEUKO백혈구|Occult Blood요잠혈반응|요당\(Glucose\)|요단백\(Protein\)|요잠혈)\s+양성/.test(t);const bun=numeric(t,/BUN혈중요소질소\s+([\d.]+)/);push(`${stage}차 유기화합물`,positive?"소변 양성":bun!=null?`BUN ${bun}`:null,positive&&stage==="1"?"R 검토":stage==="2"&&(positive||bun>20)?"C2 검토":"보류","비뇨기계 후보; 기타 표적장기 확인");}
   }
   notes.push("특수·배치전의 공식 유해인자별 판정 및 사내 출력 코드 확인 전에는 엑셀 출력 보류.");
