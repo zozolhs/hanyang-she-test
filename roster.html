@@ -98,7 +98,7 @@
             align-items: center;
         }
         .hour-radio-group { flex-wrap:wrap; }
-        #rosterHealthHeader[hidden],#rosterHealthFilterGroup[hidden],#dataTable .roster-health-cell[hidden],#sheSmartHealthQuick[hidden]{display:none!important}
+        #rosterHealthHeader[hidden],#dataTable .roster-health-cell[hidden],#sheSmartHealthQuick[hidden]{display:none!important}
         .roster-health-cell[data-state="hold"],.roster-health-badge[data-state="hold"]{color:#991b1b;background:#fee2e2;font-weight:700}
         .roster-health-cell[data-state="cleared"],.roster-health-badge[data-state="cleared"]{color:#1d4ed8;background:#dbeafe;font-weight:700}
         .roster-health-badge{display:inline-block;padding:3px 6px;border-radius:5px;font-size:12px;white-space:nowrap}
@@ -419,6 +419,19 @@
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
     </style>
 <link rel="stylesheet" href="./mobile-roster.css?v=20261121a" media="screen">
+
+<style id="rosterCompactToolbar20261201">
+.top-header-bar .page-title{display:flex;align-items:center;gap:9px;color:#16286e}
+.top-header-bar .roster-brand-symbol{width:29px;height:25px;display:block;flex:0 0 auto}
+.container .quick-tool-box,.container .status-filter-box{justify-content:flex-start;align-items:center;gap:8px 10px}
+.container .quick-tool-box .title,.container .status-filter-box .filter-box-title{white-space:nowrap;margin-right:0}
+.container .roster-hour-label{font-size:13px;font-weight:700;color:#004080;white-space:nowrap}
+.container .roster-hour-select{width:auto;min-width:78px;max-width:120px;height:34px;padding:5px 9px;font-size:13px;font-weight:700;color:#16286e;background:#fff;flex:0 0 auto;cursor:pointer}
+.container .roster-filter-hours{display:inline-flex;align-items:center;flex:0 0 auto;flex-wrap:nowrap;gap:6px;margin-left:0;padding:0;border:0}
+.container .status-filter-box .roster-hour-select{border-color:#86efac;color:#14532d}
+.container .roster-quick-hint{font-size:11px;color:#004080;margin:0}
+@media(max-width:720px){.container .quick-tool-box,.container .status-filter-box{align-items:center}.container .roster-filter-hours{flex-basis:auto;border:0;padding:0}.container .roster-quick-hint{flex-basis:100%}.top-header-bar .roster-brand-symbol{width:25px;height:22px}}
+</style>
 </head>
 <body>
 
@@ -433,7 +446,11 @@
 <div class="container">
     <div class="top-header-bar">
         <div>
-            <div class="page-title">📋 한양이엔지 EHS | 근로자 연명부</div>
+            <div class="page-title"><svg class="roster-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
+              <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
+              <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
+            </svg><span>한양이엔지 EHS | 근로자 연명부</span></div>
             <div class="roster-info-line">
                 <span>P5-FAB1 Ph1(FAB)</span>
                 <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
@@ -543,10 +560,6 @@
                 <option value="active">만료 교육이 없는 인원</option>
             </select>
         </div>
-        <div class="control-group" id="rosterHealthFilterGroup" hidden>
-            <label for="filterHealthStatus">보건관리 상태 (담당자 전용)</label>
-            <select id="filterHealthStatus" onchange="filterTable()"><option value="">전체 인원</option><option value="active">보건관리 대상</option><option value="cleared">입사 가능 확인</option></select>
-        </div>
     </div>
 
     <!-- 엑셀 업로드 중복·충돌 처리 보고서 (데이터는 기존 명부를 무조건 덮어쓰지 않음) -->
@@ -559,56 +572,38 @@
         <pre id="rosterImportAuditDetails" aria-live="polite"></pre>
     </details>
 
-    <!-- ⚡ 퀵 일괄 입력 툴바 -->
+    <!-- 퀵 일괄 입력 툴바 -->
     <div class="quick-tool-box">
-        <span class="title">⚡ 퀵 일괄 입력 툴바:</span>
-        <span style="font-size:12px;font-weight:700;color:#004080;">입력시간</span>
-        <div class="hour-radio-group" role="radiogroup" aria-label="일괄 입력 교육시간">
-            <label><input type="radio" name="quickHour" value="1h"> 1h</label>
-            <label><input type="radio" name="quickHour" value="2h"> 2h</label>
-            <label><input type="radio" name="quickHour" value="3h"> 3h</label>
-            <label><input type="radio" name="quickHour" value="4h"> 4h</label>
-            <label><input type="radio" name="quickHour" value="5h"> 5h</label>
-            <label><input type="radio" name="quickHour" value="6h"> 6h</label>
-            <label><input type="radio" name="quickHour" value="7h"> 7h</label>
-            <label><input type="radio" name="quickHour" value="8h" checked> 8h</label>
-        </div>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-common')">⚡ 공통교육</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-13ho')">⚡ 13호(운반)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-38ho')">⚡ 38호(화재)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-4ho')">⚡ 4호(인화)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-35ho')">⚡ 35호(허가)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-closed')">⚡ 34호(밀폐)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-crane')">⚡ 크레인</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-2ho')">⚡ 2호(용접)</button>
-        <span style="font-size: 11px; color: #004080; margin-left: auto;">* 체크된 인원에게 선택 시간으로 날짜가 일괄 적용됩니다.</span>
+        <span class="title">퀵 일괄 입력 툴바:</span>
+        <label class="roster-hour-label" for="quickHourSelect">입력시간</label>
+        <select id="quickHourSelect" class="roster-hour-select" aria-label="일괄 입력 교육시간">
+            <option value="1h">1h</option>
+            <option value="2h">2h</option>
+            <option value="3h">3h</option>
+            <option value="4h">4h</option>
+            <option value="5h">5h</option>
+            <option value="6h">6h</option>
+            <option value="7h">7h</option>
+            <option value="8h" selected>8h</option>
+        </select>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-common')">공통교육</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-13ho')">13호(운반)</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-38ho')">38호(화재)</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-4ho')">4호(인화)</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-35ho')">35호(허가)</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-closed')">34호(밀폐)</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-crane')">크레인</button>
+        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-2ho')">2호(용접)</button>
+        <span class="roster-quick-hint">* 체크된 인원에게 선택 시간으로 날짜가 일괄 적용됩니다.</span>
     </div>
 
-    <!-- 🔍 이수자 복수 필터 -->
+    <!-- 이수자 복수 필터 -->
     <div class="status-filter-box">
-        <span class="filter-box-title">🔍 이수자 복수 필터:</span>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-common" onchange="filterTable()"> 공통교육</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-13ho" onchange="filterTable()"> 13호(운반)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-38ho" onchange="filterTable()"> 38호(화재)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-4ho" onchange="filterTable()"> 4호(인화)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-35ho" onchange="filterTable()"> 35호(허가)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-closed" onchange="filterTable()"> 34호(밀폐)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-crane" onchange="filterTable()"> 크레인</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-2ho" onchange="filterTable()"> 2호(용접)</label>
-        <div class="roster-filter-hours" role="radiogroup" aria-labelledby="rosterFilterHoursLabel" title="교육 미선택 시 해당 시간의 교육이 하나라도 있는 인원, 교육 선택 시 선택한 모든 교육의 시간이 일치하는 인원을 조회합니다."
-             onchange="if(event.target.name==='rosterFilterHour'){document.getElementById('filterEducationHours').value=event.target.value;filterTable();}">
-            <span class="roster-filter-hours-title" id="rosterFilterHoursLabel">조회 교육시간</span>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="" checked> 전체</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="1"> 1h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="2"> 2h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="3"> 3h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="4"> 4h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="5"> 5h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="6"> 6h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="7"> 7h</label>
-            <label class="roster-filter-hour-option"><input type="radio" name="rosterFilterHour" value="8"> 8h</label>
-            <select id="filterEducationHours" hidden aria-hidden="true" tabindex="-1">
-                <option value="">전체 교육시간</option>
+        <span class="filter-box-title">이수자 복수 필터:</span>
+        <div class="roster-filter-hours" title="교육 미선택 시 해당 시간의 교육이 하나라도 있는 인원, 교육 선택 시 선택한 모든 교육의 시간이 일치하는 인원을 조회합니다.">
+            <label class="roster-filter-hours-title" for="filterEducationHours">조회 교육시간</label>
+            <select id="filterEducationHours" class="roster-hour-select" onchange="filterTable()">
+                <option value="">전체</option>
                 <option value="1">1h</option>
                 <option value="2">2h</option>
                 <option value="3">3h</option>
@@ -619,6 +614,14 @@
                 <option value="8">8h</option>
             </select>
         </div>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-common" onchange="filterTable()"> 공통교육</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-13ho" onchange="filterTable()"> 13호(운반)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-38ho" onchange="filterTable()"> 38호(화재)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-4ho" onchange="filterTable()"> 4호(인화)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-35ho" onchange="filterTable()"> 35호(허가)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-closed" onchange="filterTable()"> 34호(밀폐)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-crane" onchange="filterTable()"> 크레인</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-2ho" onchange="filterTable()"> 2호(용접)</label>
     </div>
 
     <div class="action-bar">
@@ -791,9 +794,7 @@ function patchRosterHealthCell(row,record){
 function renderRosterHealthControls(){
   const allowed=rosterHealthAllowed(),ready=rosterHealthAvailable();
   $('rosterHealthHeader').hidden=!allowed;
-  $('rosterHealthFilterGroup').hidden=!ready;
   $('sheSmartHealthQuick').hidden=!ready;
-  if(!ready)$('filterHealthStatus').value='';
   if(!allowed||!ready)document.querySelectorAll('.roster-health-badge,[data-roster-health-only]').forEach(n=>n.remove());
   if(rosterState.ready&&rosterState.authorized){
     rosterView.filterEpoch++;filterTable(false);
@@ -1561,7 +1562,7 @@ function applyDateToSelected(className) {
   if (!key) return;
   const targets = [...rosterView.selected].map(uid => rosterView.byId.get(uid)).filter(Boolean);
   if (!targets.length) return alert('교육을 일괄 입력할 작업자를 먼저 선택해 주세요.');
-  const hour = document.querySelector('input[name="quickHour"]:checked')?.value || '8h';
+  const hour = $('quickHourSelect').value || '8h';
   const value = `${getTodayDate()} ${hour}`;
   let applied = 0, excluded = 0;
   for (const record of targets) {
@@ -1649,16 +1650,11 @@ function filterTable(resetPage = true) {
   const process = $('filterProcess').value;
   const resign = $('filterResign').value;
   const due = $('filterDueDate').value;
-  const healthFilter=rosterHealthAvailable()?$('filterHealthStatus').value:'';
   const filterHourValue = $('filterEducationHours').value;
   const selectedHour = Number(filterHourValue) || 0;
-  // Keep the visible lookup radios synchronized with existing reset paths.
-  for (const option of document.querySelectorAll('input[name="rosterFilterHour"]')) {
-    option.checked = option.value === filterHourValue;
-  }
   const eduFilters = Array.from(document.querySelectorAll('.edu-filter:checked'))
     .map(el => CLASS_TO_EDU[el.value]).filter(Boolean);
-  const signature = [company, job, process, resign, due, healthFilter, selectedHour, ...eduFilters].join('\u0002');
+  const signature = [company, job, process, resign, due, selectedHour, ...eduFilters].join('\u0002');
   const progressive = Boolean(query && rosterView.lastSearchQuery &&
     query.startsWith(rosterView.lastSearchQuery) &&
     signature === rosterView.lastFilterSignature &&
@@ -1671,8 +1667,6 @@ function filterTable(resetPage = true) {
     if (company && rec.company !== company) continue;
     if (job && rec.job !== job) continue;
     if (process && rec.process !== process) continue;
-    if(healthFilter==='active'&&!rosterHealthFlag(rec))continue;
-    if(healthFilter==='cleared'&&rosterHealthFlag(rec)!=='cleared')continue;
     if (query && !recordSearchText(rec).includes(query)) continue;
     if (checkEducation) {
       // Multiple selected education types keep their existing AND semantics.
