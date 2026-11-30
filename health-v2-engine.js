@@ -11,8 +11,12 @@ window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
  const band=(v,c,d,b)=>v==null?"보류":gradeNames[d(v)?3:c(v)?2:b&&b(v)?1:0];
  const sourceRegion=first.match(/건\s*강\s*구\s*분([\s\S]{0,650}?)(?=소\s*견\s*및\s*조\s*치|검\s*진\s*기\s*관|$)/);
  // A source label is only trusted in a recognized general form. Uncertain or partial labels must not be treated as absence.
- const explicit=kind==="일반"&&sourceRegion&&/\b(?:A|B|C|D1|D2|C1|C2)\s+[가-힣]/.test(sourceRegion[1]);
- const sourceStatus=explicit?"기재":kind==="일반"&&sourceRegion&&!sourceRegion[1].trim()?"미기재":"확인필요";
+ // Some general forms print the grade immediately before the health division label.
+ const sourceWindow=first.match(/(?:심\s*전\s*도|기\s*타\s*검\s*사)([\s\S]*?)(?=소\s*견\s*및\s*조\s*치|검\s*진\s*기\s*관|$)/);
+ const generalGradeText=sourceWindow?.[1]||sourceRegion?.[1]||"";
+ const explicit=kind==="일반"&&!!sourceRegion&&/\b(?:A|B|C|D1|D2|C1|C2)\s+[가-힣]/.test(generalGradeText);
+ const sourceGrades=kind==="일반"?(explicit?[...generalGradeText.matchAll(/\b(?:D1|D2|C1|C2|C|B|A)\s+[가-힣]+(?:[ \t]+[가-힣]+)*/g)].map(m=>m[0]):[]):all.split("\n").filter(l=>/^\s*(?:A|C1|C2|D1|D2|R|CN|DN)\s+[^\n]+\s(?:A|C1|C2|D1|D2|R|CN|DN)\s*$|^[^\n]+:\s*[^\n]+\s(?:A|C1|C2|D1|D2|R|CN|DN)\s*$/.test(l)).map(l=>l.trim().match(/\b(?:A|C1|C2|D1|D2|R|CN|DN)$/)?.[0]).filter(Boolean);
+ const sourceStatus=explicit||sourceGrades.length?"기재":kind==="일반"&&sourceRegion&&!sourceRegion[1].trim()?"미기재":"확인필요";
  if(hospital==="확인필요"||kind==="확인필요")return {hospital,kind,sourceStatus:"확인필요",rows,notes:["병원 또는 검진유형 확인 필요"],summary:"판정 보류",exportable:false};
  if(kind==="일반"){
   const bp=first.match(/혈\s*압\s+\d+\/\d+\s*(?:미만|이하)\s+(\d+)\s*\/\s*(\d+)\s*mmHg/i);
@@ -56,5 +60,5 @@ window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
  }
  const order={"A":0,"B":1,"C":2,"C2 검토":2,"R":3,"R 검토":3,"D2 검토":4,"보류":5};
  const summary=rows.length?rows.reduce((a,r)=>(order[r.grade]??5)>(order[a]??5)?r.grade:a,"A"):"보류";
- return {hospital,kind,sourceStatus,rows,notes,summary,exportable:false};
+ return {hospital,kind,sourceStatus,sourceGrades:[...new Set(sourceGrades)],rows,notes,summary,exportable:false};
 }});
