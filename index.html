@@ -222,6 +222,42 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   #sheSecureAdmin .she-admin-mobile-table .she-admin-actions {justify-content:flex-end}
 }
 </style>
+<style id="shePortalDesign20261130">
+/* Only the authenticated portal; compact density without browser zoom or transform. */
+body.she-portal-active{background:#fff}
+body.she-portal-active>header{background:#fff;border-bottom:1px solid #16286e}
+body.she-portal-active #sheHeaderShell{max-width:none;width:100%;padding-left:clamp(14px,2vw,30px);padding-right:clamp(14px,2vw,30px)}
+body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margin:12px auto 44px;color:#16286e}
+#shePortal .she-home-breadcrumb{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:750;margin:0 0 13px 4px;color:#16286e}
+#shePortal .she-home-breadcrumb svg{width:17px;height:17px}
+#shePortal .she-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;gap:8px;overflow:hidden;min-height:clamp(235px,24vw,355px);padding:26px clamp(22px,4vw,64px) 34px!important;background:radial-gradient(ellipse at 12% 48%,#fff 0%,#f0f6fd 35%,#c4e1fb 100%);border:1px solid #dce9f8;border-radius:16px;box-shadow:0 2px 8px #16286e08;color:#16286e}
+#shePortal .she-portal-copy{position:relative;z-index:1;min-width:0}
+#shePortal .she-hero h1{font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;border:0;padding:0;word-break:keep-all}
+#shePortal .she-hero h1 small{color:#435871;font-size:clamp(15px,1.7vw,25px);font-weight:650;letter-spacing:-.02em;line-height:1.6;margin-top:12px}
+#shePortal .she-portal-art{position:relative;z-index:1;width:100%;height:auto;display:block;overflow:visible}
+#shePortal .she-portal-waves{position:absolute;z-index:0;bottom:0;left:0;width:100%;height:28%;pointer-events:none}
+#shePortal .she-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px;margin-top:clamp(18px,2.4vw,34px)}
+#shePortal .she-module{position:relative;display:flex;justify-content:center;align-items:stretch;min-height:112px!important;padding:16px 37px 16px 15px;gap:0;border:1px solid #dce7f6;border-radius:12px;background:#fff;box-shadow:0 3px 9px #15286e10;cursor:pointer;min-width:0;transition:box-shadow .15s,border-color .15s}
+#shePortal .she-module:hover{transform:none;border-color:#9ebfe9;box-shadow:0 5px 14px #16286e18}
+#shePortal .she-module>.she-module-content{display:flex;align-items:center;gap:12px;min-width:0}
+#shePortal .she-module-icon{width:clamp(43px,4.5vw,66px);height:clamp(43px,4.5vw,66px);flex:none;display:grid;place-items:center;border-radius:10px;background:#e7f2fd;color:#1252aa}
+#shePortal .she-module-icon svg{width:62%;height:62%}
+#shePortal .she-module[data-she-module="health"] .she-module-icon{color:#008cae}
+#shePortal .she-module-copy{min-width:0;border-left:1px solid #b6c6db;padding-left:12px}
+#shePortal .she-module-label{font-size:clamp(15px,1.38vw,22px);line-height:1.3;letter-spacing:-.045em;margin:0;font-weight:850;color:#101f58;word-break:keep-all;overflow-wrap:anywhere}
+#shePortal .she-module-sub{font-size:clamp(11px,.95vw,15px);font-weight:500;letter-spacing:-.025em;line-height:1.5;color:#435871;margin-top:6px;word-break:keep-all}
+#shePortal .she-module button{position:absolute;inset:0;width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;background:transparent!important;border-radius:12px;color:transparent;font-size:0;cursor:pointer}
+#shePortal .she-module button::after{content:"";position:absolute;right:17px;top:50%;width:10px;height:10px;border-top:2px solid #16286e;border-right:2px solid #16286e;transform:translateY(-50%) rotate(45deg)}
+#shePortal .she-module button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+#shePortal .she-module.is-disabled{opacity:.54;filter:grayscale(.3)}
+#shePortal .she-module[data-she-module="admin"]{grid-column:1/-1;min-height:108px!important;margin-top:10px;padding:18px 42px 18px 20px;background:linear-gradient(105deg,#fff,#f4f8fd)}
+#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:72px;height:72px}
+#shePortal .she-module-eyebrow{display:block;color:#1555a5;font-size:11px;letter-spacing:.5px;font-weight:850;margin-bottom:3px}
+@media(min-width:1000px){body.she-portal-active #sheHeaderShell{height:56px}}
+@media(max-width:1050px){#shePortal .she-modules{grid-template-columns:repeat(2,minmax(0,1fr))!important}#shePortal .she-hero{min-height:210px}}
+@media(max-width:620px){body.she-portal-active #shePortal{width:calc(100% - 24px)!important;margin:12px auto 35px}#shePortal .she-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px!important;gap:12px}#shePortal .she-hero h1{font-size:28px}#shePortal .she-hero h1 small{font-size:14px;margin-top:6px}#shePortal .she-portal-art{max-height:140px;width:100%}#shePortal .she-modules{grid-template-columns:1fr!important;gap:10px;margin-top:16px}#shePortal .she-module{min-height:78px!important;padding:12px 34px 12px 12px}#shePortal .she-module-icon{width:45px;height:45px}#shePortal .she-module-label{font-size:17px}#shePortal .she-module-sub{font-size:12px}#shePortal .she-module[data-she-module="admin"]{margin-top:4px;min-height:92px!important;padding:12px 34px 12px 12px}#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:45px;height:45px}}
+@media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col she-locked">
 
@@ -420,21 +456,21 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   ========================================================== -->
 
 <section id="shePortal" aria-label="한양이엔지 EHS 플랫폼">
+  <nav class="she-home-breadcrumb" aria-label="현재 위치"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="m12 2 11 9h-3v10h-6v-7h-4v7H4V11H1Z"/></svg><span>홈</span><span aria-hidden="true">›</span><span aria-current="page">메인화면</span></nav>
   <div class="she-hero">
-    <div class="she-kicker">HANYANG ENG · EHS PLATFORM</div>
-    <h1>한양이엔지 EHS 플랫폼 <small>안전 · 보건 · 인원 · 교육 통합관리</small></h1>
-    <form id="shePortalSearchForm" class="she-portal-search" role="search">
-      <input id="shePortalSearch" type="search" required placeholder="🔎 빠른 작업명 검색 · 예: 지게차, 고소, 밀폐공간" aria-label="빠른 작업명 검색" />
-      <button type="submit">위험성평가 검색 →</button>
-    </form>
+    <div class="she-portal-copy"><h1>EHS 통합 플랫폼 <small>안전 · 보건 · 인원 · 교육 통합관리</small></h1></div>
+    <svg class="she-portal-art" viewBox="0 0 765 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<defs><linearGradient id="shePortalTileGrad0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#245d99"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="shePortalTileClip0"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="shePortalTileGrad1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6599c7"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="shePortalTileClip1"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="shePortalTileGrad2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#468bcf"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="shePortalTileClip2"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="shePortalTileGrad3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#73b4ed"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="shePortalTileClip3"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath></defs>
+<g transform="translate(0 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#shePortalTileGrad0)"/><g clip-path="url(#shePortalTileClip0)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M3 160h170M53 159V67l4-3 4 3v92m-12-81 7-12 8 12M10 82l46-15 70 15H10Zm0 0h116m-12 0v33m-3 0h6m-63-31 8 12-8 12 8 12-8 12 8 12m48 15v-33h28v33m-12-33v33M16 159v-18h23v18"/> </g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-2a9 9 0 0 1 18 0v2m-18 0H2a2 2 0 0 0 0 4h20a2 2 0 0 0 0-4h-1M10 5V3h4v2m-4 0v7m4-7v7"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">안전</text></g><g transform="translate(181 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#shePortalTileGrad1)"/><g clip-path="url(#shePortalTileClip1)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M1 161h174M10 161v-39l66-27v66m0-43 60 20v23M20 130l13-5v14l-13 5Zm23-9 13-5v14l-13 5Zm-23 27 13-5v13l-13 5Zm23-9 13-5v14l-13 5Z"/><path d="M100 127h9v12h12v9h-12v12h-9v-12H88v-9h12Z" fill="#174c85" stroke="none"/></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/><path d="M4 11h4l2-4 3 8 2-4h5"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">보건</text></g><g transform="translate(362 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#shePortalTileGrad2)"/><g clip-path="url(#shePortalTileClip2)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g fill="#174c85" stroke="none"><circle cx="46" cy="115" r="10"/><path d="M28 159v-20q18-24 36 0v20Z"/><circle cx="85" cy="128" r="8"/><path d="M72 159v-13q13-20 26 0v13Z"/><circle cx="115" cy="123" r="9"/><path d="M101 159v-14q14-21 28 0v14Z"/><circle cx="145" cy="133" r="7"/><path d="M134 159v-13q11-16 22 0v13Z"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">인원</text></g><g transform="translate(543 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#shePortalTileGrad3)"/><g clip-path="url(#shePortalTileClip3)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g transform="translate(23 117)"><path d="M10 2h116v11H10a6 6 0 0 1 0-11Zm-5 17h116v12H5a6 6 0 0 1 0-12Zm15-35h113v11H20a6 6 0 0 1 0-11Z"/><path d="M15 7h104M10 24h104m-88-35h100"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m1 8 11-5 11 5-11 5Z M5 10v7q7 5 14 0v-7m4-2v10m0 0v2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">교육</text></g>
+</svg>
+    <svg class="she-portal-waves" viewBox="0 0 1400 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="shePortalWaveGrad" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#dceeff"/><stop offset=".52" stop-color="#acd7fb"/><stop offset="1" stop-color="#268de4"/></linearGradient></defs><path d="M0 52C220 77 360 124 650 100S1140 99 1400 12V120H0Z" fill="#c5e2fc" opacity=".77"/><path d="M0 71C220 120 455 120 740 110S1220 109 1400 30V120H0Z" fill="url(#shePortalWaveGrad)"/></svg>
   </div>
-  <h2 class="she-section-heading">통합 업무 모듈</h2>
-  <div class="she-modules">
-    <article class="she-module" data-she-module="safety"><div><div class="she-module-icon">🛡️</div><h3 class="she-module-label">SAFETY</h3><div class="she-module-sub">위험성평가</div></div><button type="button">바로 접속하기 →</button></article>
-    <article class="she-module" data-she-module="health"><div><div class="she-module-icon">🏥</div><h3 class="she-module-label">HEALTH</h3><div class="she-module-sub">보건</div></div><button type="button">시스템 열기 🔒 →</button></article>
-    <article class="she-module" data-she-module="roster"><div><div class="she-module-icon">📋</div><h3 class="she-module-label">ROSTER</h3><div class="she-module-sub">근로자 연명부 리스트</div></div><button type="button">명부 관리 열기 →</button></article>
-    <article class="she-module" data-she-module="education"><div><div class="she-module-icon">🎓</div><h3 class="she-module-label">EDUCATION</h3><div class="she-module-sub">교육관리 및 일정</div></div><button type="button">교육 리스트 열기 →</button></article>
-    <article class="she-module" data-she-module="admin"><div><div class="she-module-icon">⚙️</div><h3 class="she-module-label">ADMIN CONSOLE</h3><div class="she-module-sub">서버 및 접속 권한 통합 관리</div></div><button type="button">관리자 설정 열기 →</button></article>
+  <div class="she-modules" aria-label="통합 업무 모듈">
+    <article class="she-module" data-she-module="safety"><div class="she-module-content"><div class="she-module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2 22 6v6c0 5-5 9-10 11C7 21 2 17 2 12V6Z"/><path d="M12 7v6m0 4h.01"/></svg></div><div class="she-module-copy"><h3 class="she-module-label">위험성평가</h3><div class="she-module-sub">작업 위험요인 및 감소대책 관리</div></div></div><button type="button" aria-label="위험성평가 바로 접속하기">바로 접속하기 →</button></article>
+    <article class="she-module" data-she-module="health"><div class="she-module-content"><div class="she-module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/><path d="M4 11h4l2-4 3 8 2-4h5"/></svg></div><div class="she-module-copy"><h3 class="she-module-label">보건</h3><div class="she-module-sub">건강검진 및 보건관리</div></div></div><button type="button" aria-label="보건 시스템 열기">시스템 열기 →</button></article>
+    <article class="she-module" data-she-module="roster"><div class="she-module-content"><div class="she-module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></svg></div><div class="she-module-copy"><h3 class="she-module-label">근로자 연명부</h3><div class="she-module-sub">근로자 정보 및 이력 관리</div></div></div><button type="button" aria-label="근로자 연명부 명부 관리 열기">명부 관리 열기 →</button></article>
+    <article class="she-module" data-she-module="education"><div class="she-module-content"><div class="she-module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m1 8 11-5 11 5-11 5Z M5 10v7q7 5 14 0v-7m4-2v10m0 0v2"/></svg></div><div class="she-module-copy"><h3 class="she-module-label">교육관리 및 일정</h3><div class="she-module-sub">교육 일정 및 수강자 관리</div></div></div><button type="button" aria-label="교육관리 및 일정 교육 리스트 열기">교육 리스트 열기 →</button></article>
+    <article class="she-module" data-she-module="admin"><div class="she-module-content"><div class="she-module-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 2-.8 3-2 .9-2.7-1.5-2 3.5 2.3 2v2.3L1.5 14l2 3.5 2.7-1.3 2 .9.8 3h4l.8-3 2-.9 2.7 1.3 2-3.5-2.3-1.8V10l2.3-2.1-2-3.5-2.7 1.5-2-.9L13 2Z" transform="translate(1 1)"/><circle cx="12" cy="12" r="4"/></svg></div><div class="she-module-copy"><span class="she-module-eyebrow">ADMIN CONSOLE</span><h3 class="she-module-label">서버 및 접속 권한 통합 관리</h3><div class="she-module-sub">계정 승인, 권한 설정, 시스템 운영 및 점검 관리</div></div></div><button type="button" aria-label="서버 및 접속 권한 통합 관리 관리자 설정 열기">관리자 설정 열기 →</button></article>
   </div>
 </section>
   <main class="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 py-8">
@@ -9105,13 +9141,6 @@ function openModule(module){
   location.href=urls[module];
  }
 }
-function portalSearch(e){
- e.preventDefault();if(!canSafetyView())return alert('SAFETY 열람 권한이 없습니다.');
- const query=$('shePortalSearch').value.trim();if(!query)return;
- applyPortalView('search');
- if($('searchInput'))$('searchInput').value=query;
- if(typeof quickSearch==='function')quickSearch(query);
-}
   function numberFrom(s) {
     const raw = String(s || '').replace(/[^\d.\-]/g, '');
     if (!raw) return Number.MAX_SAFE_INTEGER;
@@ -9795,7 +9824,6 @@ function bindLegacy(){
  }
 }
 function attachEvents(){
- $('shePortalSearchForm')?.addEventListener('submit',portalSearch);
  document.querySelectorAll('[data-she-module]').forEach(el=>el.addEventListener('click',()=>openModule(el.dataset.sheModule)));
  $('sheLogoutBtn')?.addEventListener('click',logout);
  $('sheV24PasswordChange')?.addEventListener('click',openPasswordChange);
