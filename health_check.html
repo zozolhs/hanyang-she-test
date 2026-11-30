@@ -628,7 +628,8 @@
         else if(!sourceCodes.length&&/^\s*(?:종합\s*판정(?:결과)?|최종\s*판정(?:결과)?|건강\s*관리\s*구분)[ \t]*[:：]?[ \t]*(?:미기재|미판정|[-–—])?[ \t]*$/m.test(target)&&!(v.sourceGrades||[]).length){sourceStatus="미기재";}
         else sourceStatus="확인필요";
       }
-      const candidate=hcV21Highest(known);
+      const latestKnown=v.kind==="일반"?known:v.stage?v.rows.filter(x=>x.state==="분석 완료"&&x.name.startsWith(String(v.stage)+"차")).map(x=>String(x.grade).replace(/\s*검토$/,"")):[];
+      const candidate=hcV21Highest(latestKnown);
       // A partial numeric result remains visible, but is not a verified complete result.
       const complete=Boolean(candidate)&&issues.length===0&&v.kind==="일반"&&v.hospital!=="확인필요";
       const comparable=Boolean(sourceCode&&complete);
@@ -645,6 +646,7 @@
       for(const key of hcV21Fields)record[key]="";
       record.검진결과=hcV21Labels[v.finalCode]||"판정확인필요";
       record.__gradeUncertain=!v.finalCode||(!v.sourceCode&&!v.complete);
+      if(record.__gradeUncertain&&v.finalCode&&!v.sourceCode)record.검진결과="자체 "+v.finalCode+" 후보(확인 필요)";
       if(v.sourceCode){
         const disease=v.sourceEntries.filter(x=>x.code==="D1"||x.code==="D2").map(x=>x.desc).join(" ");
         if(["D1","D2"].includes(v.sourceCode)||disease){
@@ -662,6 +664,13 @@
       // is required before using a complete, source-blank general result in the existing sheet.
       record.__v2Confirm=isGeneral&&meta&&v.sourceStatus==="미기재"&&v.complete&&Boolean(v.finalCode);
       if(record.__v2Confirm)record.__v2Export=true;
+      // Calculated D2 is a review candidate, not a clinical disease determination.
+      // It must not be sent as a confirmed disease code using this general upload template.
+      if(record.__v2Confirm&&["D1","D2","R"].includes(v.finalCode)){
+        record.__v2Confirm=false;record.__v2Export=false;record.__gradeUncertain=true;
+        record.검진결과="자체 "+v.finalCode+" 후보(의료진 확인 필요)";
+        v.issues.push({name:"최종 판정",reason:"의료진 판정 확인 필요"});
+      }
       const tag=v.sourceCode?"병원 원본 판정":v.finalCode?"자체 수치 분석(병원 판정 미기재; 공식 판정 아님)":"판정 확인 필요";
       record.비고사항=[tag+" · "+v.kind, v.sourceEntries.map(x=>x.code+" "+x.desc).join(", "),v.candidate?"자체 분석 "+v.candidate:"",v.issues.length?"확인 항목: "+v.issues.map(x=>x.name).join(", "):"",!isGeneral?"분석 전용(사내 양식 미확인)":"",parseEcgStatus(pagesText.join("\n"),first)].filter(Boolean).join(" | ");
       if(!meta)v.issues.push({name:"기본정보",reason:"성명·생년월일·검진일자·병원 확인 필요"});
@@ -693,7 +702,7 @@
       document.getElementById("hcV21Counts").textContent="자체·병원 일치 "+s.match+"건  |  병원 우선 "+s.hospital+"건  |  자체 분석 "+s.self+"건  |  확인 필요 "+s.review+"건  |  추출 실패 "+s.fail+"건\n자체 일치율 "+pct(s.match,s.compare)+" ("+s.match+"/"+s.compare+" 비교 가능 자료)  |  판정 처리율 "+pct(s.done,s.total)+"  |  일반 엑셀 출력 가능 "+s.exportable+"건";
       const rows=parsedRecords.flatMap(r=>(r.__v2?.issues||[]).map(x=>r.근로자명+" · "+r.병원명+" · "+x.name+" — "+x.reason));
       const sub=[...Object.entries(s.byHospital),...Object.entries(s.byGrade)].map(([k,t])=>k+": "+pct(t.match,t.total)+" ("+t.match+"/"+t.total+")");
-      detail.textContent=[...sub,...rows].join("\n")||"확인 항목 없음";
+      detail.textContent=[...sub,...rows.slice(0,300),...(rows.length>300?["외 "+(rows.length-300)+"개 항목 — 대상자명 클릭 시 개별 확인"]:[])].join("\n")||"확인 항목 없음";
       panel.hidden=false;
     }
 
@@ -1400,6 +1409,7 @@
       }
 
       const outBuffer = await wb.xlsx.writeBuffer();
+      if(hcMode==="v2"&&(!hcRequireWrite()||exportRows.some(r=>!parsedRecords.includes(r))))return;
       const blob = new Blob([outBuffer], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       });
