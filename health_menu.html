@@ -45,7 +45,7 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 }
 
 /* Full-width corporate portal shell; local to health_menu.html. */
-body{background:#f4f7fb}
+body{background:#fff}
 .portal-header{min-height:65px;padding:12px 26px;background:#0b478e;position:relative;z-index:2;box-shadow:0 2px 10px #15365c12}
 .portal-brand{display:flex;align-items:center;gap:18px;min-width:0}
 .portal-brand strong{font-size:clamp(18px,2vw,29px);letter-spacing:-1.1px;font-weight:900;white-space:nowrap}
@@ -109,6 +109,34 @@ main{max-width:none;margin:0;padding:0}
 .overview-item p{margin:0;color:#617791;font-size:11px}
 @media(max-width:1050px){#menu .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){#menu .cards{grid-template-columns:1fr}#menu .module{min-height:0;padding:17px}.portal-logo{width:25px;height:23px}.brand-lockup{gap:7px}.health-overview{padding:14px 12px;margin-top:15px}.overview-grid{gap:7px}.overview-item{padding:10px 7px}.overview-label{flex-direction:column;align-items:flex-start;gap:4px;font-size:12px}.overview-label svg{width:20px;height:20px}.overview-value{font-size:26px}.overview-value small{font-size:12px}.overview-item p{font-size:10px}.overview-heading h2{font-size:17px}}
+
+/* White workspace and native disclosure; no changes to authentication or JS. */
+:root{--bg:#fff}
+body,.health-workspace,#menu{background:#fff}
+.health-sidebar{background:#fff}
+.workspace-disclosure{display:flex;flex-direction:column;flex:1;min-width:0}
+.workspace-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none}
+.workspace-toggle::-webkit-details-marker{display:none}
+.workspace-toggle::marker{content:""}
+.workspace-toggle .sidebar-caption{display:block;margin:0;white-space:nowrap}
+.workspace-toggle:hover{background:#edf4fc}
+.workspace-toggle:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.workspace-chevron{width:21px;height:21px;flex:none}
+.workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(180deg)}
+.workspace-disclosure:not([open]) .workspace-toggle{margin-bottom:0}
+.workspace-disclosure:not([open])>.sidebar-footer,.workspace-disclosure:not([open])>nav{display:none}
+@media(min-width:651px){
+  #menu:has(.workspace-disclosure:not([open])){grid-template-columns:58px minmax(0,1fr)}
+  #menu:has(.workspace-disclosure:not([open])) .health-sidebar{padding:17px 7px}
+  .workspace-disclosure:not([open]) .workspace-toggle{justify-content:center;padding:7px 0}
+  .workspace-disclosure:not([open]) .sidebar-caption{display:none}
+}
+@media(max-width:650px){
+  .workspace-toggle{padding:5px 10px;min-height:32px;margin-bottom:4px}
+  .workspace-chevron{width:17px;height:17px;transform:rotate(90deg)}
+  .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(-90deg)}
+  .workspace-toggle .sidebar-caption{display:block;font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -121,12 +149,14 @@ main{max-width:none;margin:0;padding:0}
 <div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
 <div id="menu" hidden>
 <aside class="health-sidebar" aria-label="보건 업무 메뉴">
-  <div class="sidebar-caption">WORKSPACE</div>
+  <details class="workspace-disclosure" open>
+  <summary class="workspace-toggle" aria-label="WORKSPACE 접기 또는 펼치기" title="WORKSPACE 접기 / 펼치기"><span class="sidebar-caption">WORKSPACE</span><svg class="workspace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></summary>
   <nav aria-label="보건 모듈">
     <a class="side-home" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>메인화면</a>
     <div class="side-current" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-9-5.6-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.4-9 12-9 12Z"/><path d="M5 12h4l2-4 2 8 2-4h4"/></svg>보건</div>
   </nav>
   <div class="sidebar-footer"><span>HANYANG EHS</span><small>HEALTH MANAGEMENT</small></div>
+  </details>
 </aside>
 <div class="health-workspace">
 <nav class="health-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><span aria-current="page">보건</span></nav>
