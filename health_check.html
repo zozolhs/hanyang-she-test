@@ -595,7 +595,7 @@
       if(hcMode!=="v2"||!hcRequireAccess()||!record?.__v2)return;
       const d=document.getElementById("hcV2Detail"),v=record.__v2;
       d.textContent=[record.근로자명+" · "+v.hospital+" · "+v.kind,"원본 판정 상태: "+v.sourceStatus+" / 사내 출력: "+(record.__v2Export?"병원 판정 유지":"보류"),
-        ...v.rows.map(x=>x.name+": "+x.value+" | "+x.grade+" | "+x.rule),...v.notes].join("\n");
+        ...(v.sourceGrades?.length?["원본 판정 추출: "+v.sourceGrades.join(", ")]:[]),...v.rows.map(x=>x.name+": "+x.value+" | "+x.grade+" | "+x.rule),...v.notes].join("\n");
       d.hidden=false;d.scrollIntoView({block:"nearest"});
     }
 
