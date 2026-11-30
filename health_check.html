@@ -19,7 +19,7 @@
   <script src="./she-v24-index.js?v=20261126-balanced2"></script>
   <!-- ExcelJS loads only when a completed health-check workbook is exported. -->
 
-  <script src="./health-v2-engine.js?v=20261130-review1"></script>
+  <script src="./health-v2-engine.js?v=20261201-v21"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -396,7 +396,10 @@
     #hcV2Notice{margin:0 0 12px;padding:12px 16px;background:#fff7ed;color:#92400e;border:1px solid #fed7aa;border-radius:9px;font-size:13px}
     #hcV2Notice[hidden]{display:none}
     #hcV2Detail{margin:12px 0;padding:16px;background:white;border:1px solid #cbd5e1;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
-    #hcV2Detail[hidden]{display:none}
+    #hcV2Detail[hidden],#hcV2Stats[hidden]{display:none}
+    #hcV2Stats{padding:12px 16px;margin:0 0 12px;border:1px solid #dce7f6;border-radius:9px;background:#fff;color:#16286e;font-size:13px;line-height:1.7;white-space:pre-line}
+    .hc-v2-status{display:block;font-size:11px;color:#526982;margin-top:4px;line-height:1.4}
+    .hc-v2-confirm{display:block;margin-top:10px;padding:8px 14px;border:1px solid #16286e;border-radius:7px;background:#16286e;color:#fff;font-weight:700;cursor:pointer}
     .hc-v2-open{background:none;border:none;color:#1d4ed8;text-decoration:underline;cursor:pointer;font:inherit;font-weight:bold}
   </style>
 </head>
@@ -428,7 +431,8 @@
       <button id="hcModeLegacy" role="tab" type="button" aria-selected="true">판정결과 변환</button>
       <button id="hcModeV2" role="tab" type="button" aria-selected="false">검진수치 자동 판정</button>
     </div>
-    <p id="hcV2Notice" hidden>V2.0 검증용 · 병원 원본 판정 우선. 수치 분석 결과는 관리 후보입니다. 미확정 결과와 특수·배치전 자료는 사내 엑셀 출력 보류. 대상자명을 눌러 근거 확인.</p>
+    <p id="hcV2Notice" hidden>V2.1 · 시스템 분석과 병원 판정 대조 후 병원 우선 적용. 원본 미기재 시 자체 분석값 표시(담당자 확인 후 출력). 특수·배치전은 사내 양식의 검진구분·차수 확인 전 출력 보류. 대상자명을 눌러 비교 근거 확인.</p>
+    <section id="hcV2Stats" hidden aria-live="polite"></section>
     <section id="hcV2Detail" hidden aria-live="polite"></section>
     <div class="hc-info-banner">
       <div>
@@ -548,6 +552,7 @@
       parsedRecords=[];hcModes.legacy=hcModes.v2=null;hcStatsMemo=hcFilterMemo=null;hcPage=0;
       const detail=document.getElementById("hcV2Detail");
       if(detail){detail.textContent="";detail.hidden=true;}
+      const v2Stats=document.getElementById("hcV2Stats");if(v2Stats){v2Stats.textContent="";v2Stats.hidden=true;}
       for(const id of ["hcTableBody","hcErrorBox"]){const e=document.getElementById(id);if(e)e.textContent="";}
       for(const id of ["hcStatsGrid","hcResultCard","hcProgressWrap","hcErrorBox"]){const e=document.getElementById(id);if(e)e.style.display="none";}
     }
@@ -574,29 +579,86 @@
     }
     document.getElementById("hcModeLegacy").addEventListener("click",()=>hcSwitchMode("legacy"));
     document.getElementById("hcModeV2").addEventListener("click",()=>hcSwitchMode("v2"));
+    const hcV21GradeMap=Object.freeze({A:"정상A",B:"정상B",C1:"정상C1",C2:"정상C2",D1:"질환D1",D2:"질환D2",R:"2차검진대상"});
     function hcMakeV2Record(pagesText,fileName){
       const v=window.HCHealthV2.analyze(pagesText);
       const record=parseHealthDataFromPages(pagesText,fileName);
-      const first=pagesText[0]||"";
-      if(!record.근로자명&&v.kind!=="일반")record.근로자명=first.match(/이\s*름\s*([가-힣]{2,5})(?=\s|$)/)?.[1]||"";
-      record.__v2=v;record.__v2Export=false;
-      // Only the explicitly labeled general form may use the original exporter.
-      // All candidates, ambiguous grade regions and non-general forms are blocked.
-      if(v.kind==="일반"&&v.sourceStatus==="기재"&&!record.__gradeUncertain&&v.hospital!=="확인필요"&&record.근로자명&&record.생년월일&&record.건강검진일자){
-        record.__v2Export=true;
+      const first=String(pagesText[0]||"").normalize("NFKC");
+      if(v.kind==="특수"||v.kind==="배치전"){
+        const named=first.match(/(?:성\s*명|이\s*름)\s*[:：]?\s*([가-힣]{2,5})(?=\s|$)/);
+        if(named)record.근로자명=named[1];
+        if(!record.건강검진일자){const date=first.match(/건\s*강\s*진\s*단\s*일\s*자[^\n]*?([12])차\s*:\s*(\d{4}-\d{2}-\d{2})/);if(date)record.건강검진일자=date[2];}
+      }
+      record.__v2=v;record.__v2Export=false;record.__v2Confirmed=false;
+      record.병원명=v.hospital==="확인필요"?record.병원명:v.hospital;
+      record.검진결과=hcV21GradeMap[v.final]||"판정확인필요";
+      record.__gradeUncertain=!hcV21GradeMap[v.final];
+      const fields=["질병소견자여부","고혈압","당뇨","고지혈증","이상지질","간장질환","심전도","흉부질환","신장질환","기타","소견서여부"];
+      if(v.source&&v.sourceStatus==="기재"){
+        // Original hospital grades are the only basis for confirmed disease flags.
+        const d=(v.sourceItems||[]).filter(g=>g.grade==="D1"||g.grade==="D2");
+        const desc=d.map(g=>g.desc).join(" ");
+        for(const key of fields)record[key]="";
+        record.질병소견자여부=d.length?"Y":"";
+        if(d.length){
+          record.고혈압=/고혈압|혈압/.test(desc)?"Y":"";
+          record.당뇨=/당뇨|혈당/.test(desc)?"Y":"";
+          record.고지혈증=/고지혈/.test(desc)?"Y":"";
+          record.이상지질=/이상지질|콜레스테롤|중성지방/.test(desc)?"Y":"";
+          record.간장질환=/간장|간기능|간질환/.test(desc)?"Y":"";
+          record.심전도=/심전도|부정맥/.test(desc)?"Y":"";
+          record.흉부질환=/폐결핵|흉부|결핵/.test(desc)?"Y":"";
+          record.신장질환=/신장|단백뇨/.test(desc)?"Y":"";
+          const full=pagesText.join("\n");
+          record.소견서여부=full.includes("소견서")&&full.includes("발급")?"Y":"N";
+        }
+        const sourceDesc=(v.sourceItems||[]).map(g=>g.grade+" "+g.desc).join(", ");
+        record.비고사항=parseEcgStatus(pagesText.join("\n"),first)+(sourceDesc?", "+sourceDesc:"");
+        record.__v2Export=v.kind==="일반"&&v.hospital!=="확인필요"&&!!record.근로자명&&!!record.생년월일&&!!record.건강검진일자&&!record.__gradeUncertain;
       }else{
-        record.__gradeUncertain=true;record.검진결과="판정확인필요";
-        for(const key of ["질병소견자여부","고혈압","당뇨","고지혈증","이상지질","간장질환","심전도","흉부질환","신장질환","기타","소견서여부"])record[key]="";
-        record.비고사항="["+v.kind+" · V2.0 관리 후보: "+v.summary+"] "+v.notes.join(" ");
+        for(const key of fields)record[key]="";
+        record.비고사항=v.decision==="자체 분석"?"[자체 분석 · 병원 판정 미기재 · 담당자 확인 전] "+v.final:"[판정 확인 필요] "+(v.reason||"");
       }
       return record;
     }
+    function hcCanConfirmV21(r){
+      return r?.__v2?.decision==="자체 분석"&&r.__v2.kind==="일반"&&r.__v2.complete&&!!hcV21GradeMap[r.__v2.final]&&!!r.근로자명&&!!r.생년월일&&!!r.건강검진일자;
+    }
     function hcShowV2Detail(record){
-      if(hcMode!=="v2"||!hcRequireAccess()||!record?.__v2)return;
+      if(hcMode!=="v2"||!hcRequireAccess()||!record?.__v2||!parsedRecords.includes(record))return;
       const d=document.getElementById("hcV2Detail"),v=record.__v2;
-      d.textContent=[record.근로자명+" · "+v.hospital+" · "+v.kind,"원본 판정 상태: "+v.sourceStatus+" / 사내 출력: "+(record.__v2Export?"병원 판정 유지":"보류"),
-        ...(v.sourceGrades?.length?["원본 판정 추출: "+v.sourceGrades.join(", ")]:[]),...v.rows.map(x=>x.name+": "+x.value+" | "+x.grade+" | "+x.rule),...v.notes].join("\n");
+      d.textContent=[record.근로자명+" · "+v.hospital+" · "+v.kind,"시스템 분석: "+(v.system||"보류")+" / 병원 판정: "+(v.source||v.sourceStatus)+" / 최종 변환: "+(v.final||"보류"),
+        "처리 방식: "+v.decision+" / 사내 출력: "+(record.__v2Export?"가능":v.reason||"보류"),
+        ...(v.sourceGrades?.length?["원본 판정: "+v.sourceGrades.join(", ")]:[]),...v.comparisons.map(x=>x.item+" 비교: "+x.system+" / "+x.hospital+" · "+(x.match?"일치":"불일치")),...v.rows.map(x=>x.name+": "+x.value+" | "+x.grade+" | "+x.rule),...v.notes].join("\n");
+      if(hcCanConfirmV21(record)&&!record.__v2Confirmed&&hcAccess.writable){
+        const b=document.createElement("button");b.type="button";b.className="hc-v2-confirm";b.textContent="원본 미기재 및 자체 분석값 확인 · 엑셀 반영";
+        b.addEventListener("click",()=>{
+          if(hcMode!=="v2"||hcBatchBusy||hcExportBusy||!hcRequireWrite()||!parsedRecords.includes(record)||!hcCanConfirmV21(record))return;
+          if(!confirm("원본 PDF에 병원 판정이 실제로 미기재되어 있고 추출 수치가 정확한지 확인했습니까? 내부 분석값으로만 반영하며 병원의 공식 판정 또는 업무적합성 판정이 아닙니다."))return;
+          record.__v2Confirmed=true;record.__v2Export=true;
+          record.비고사항="[자체 분석 · 병원 판정 미기재 · 담당자 확인] "+v.final;
+          hcSearchMemo.delete(record);hcStatsMemo=hcFilterMemo=null;updateStatsAndTable();hcShowV2Detail(record);
+        });d.appendChild(b);
+      }
       d.hidden=false;d.scrollIntoView({block:"nearest"});
+    }
+    function hcUpdateV21Stats(){
+      const el=document.getElementById("hcV2Stats");
+      if(hcMode!=="v2"||!parsedRecords.length){el.hidden=true;el.textContent="";return;}
+      const counts={"일치":0,"병원 우선":0,"자체 분석":0,"확인 필요":0};
+      let match=0,total=0,exportable=0;
+      const hospitals=new Map();
+      for(const r of parsedRecords){
+        const v=r.__v2;if(!v)continue;
+        counts[v.decision]=(counts[v.decision]||0)+1;
+        if(r.__v2Export)exportable++;
+        const a=hospitals.get(v.hospital)||{n:0,m:0};
+        for(const x of v.comparisons||[]){total++;a.n++;if(x.match){match++;a.m++;}}
+        hospitals.set(v.hospital,a);
+      }
+      const pct=(m,n)=>n?(100*m/n).toFixed(1)+"% ("+m+"/"+n+")":"비교 자료 없음";
+      el.textContent="V2.1 변환 검증 현황 (파일 기준)\n일치 "+counts["일치"]+"건 · 병원 우선 "+counts["병원 우선"]+"건 · 자체 분석 "+counts["자체 분석"]+"건 · 확인 필요 "+counts["확인 필요"]+"건\n자체 판정 일치율(동일 항목 대조): "+pct(match,total)+" · 엑셀 출력 가능 "+exportable+"/"+parsedRecords.length+"건\n"+[...hospitals].map(([k,a])=>k+": "+pct(a.m,a.n)).join(" | ")+"\n※ 병원 우선 적용은 자체 정확도에 포함하지 않습니다. 비교 불가 항목 제외.";
+      el.hidden=false;
     }
 
     /*
@@ -1043,6 +1105,7 @@
     }
 
     function updateStatsAndTable() {
+      hcUpdateV21Stats();
       const statsGrid = document.getElementById("hcStatsGrid");
       const resultCard = document.getElementById("hcResultCard");
       if (!parsedRecords.length) {
@@ -1114,7 +1177,7 @@
               <td>${hcMode==="v2"?`<button class="hc-v2-open" type="button" data-v2-row="${idx}">${hcEscapeHtml(r.근로자명 || "-")}</button>`:`<b>${hcEscapeHtml(r.근로자명 || "-")}</b>`}</td>
               <td>${hcEscapeHtml(r.생년월일 || "-")}</td>
               <td>${hcEscapeHtml(r.건강검진일자 || "-")}</td>
-              <td><span class="badge ${badgeClass}">${hcEscapeHtml(r.검진결과)}</span></td>
+              <td><span class="badge ${badgeClass}">${hcEscapeHtml(r.검진결과)}</span>${hcMode==="v2"&&r.__v2?`<span class="hc-v2-status">${hcEscapeHtml(r.__v2.decision)}${r.__v2.decision==="자체 분석"&&!r.__v2Confirmed?" · 확인 전":""}${!r.__v2Export?" · 출력 보류":""}</span>`:""}</td>
               <td>${hcEscapeHtml(r.위험도)}</td>
               <td>${yBadge(r.질병소견자여부)}</td>
               <td>${yBadge(r.고혈압)}</td>
@@ -1143,7 +1206,7 @@
         alert("PDF 변환 완료 후 엑셀을 다운로드해 주세요.");
         return;
       }
-      if(hcMode==="v2"&&parsedRecords.some(r=>!r.__v2Export)){alert("미확정 또는 비일반검진 자료가 포함되어 있습니다. 사내 양식에 공식 판정으로 출력하지 않습니다.");return;}
+      if(hcMode==="v2"&&parsedRecords.some(r=>!r.__v2Export)){alert("출력 보류 자료가 포함되어 있습니다. 신규 탭에서 대상자명을 눌러 자체 분석 확인 또는 검진구분·차수 확인이 필요한 항목을 검토해 주세요.");return;}
       if (parsedRecords.length === 0) {
         alert("변환된 데이터가 없습니다. 먼저 PDF 파일을 업로드해 주세요.");
         return;
