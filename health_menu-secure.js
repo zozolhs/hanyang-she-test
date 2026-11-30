@@ -15,8 +15,8 @@ function apply(result){
  }
  allowed=true;writable=window.SHESEC.canWrite(result.profile,"health");
  $("converter").disabled=false;$("followup").disabled=!writable;
- $("followupLabel").textContent=writable?"사후관리 열기":"보건 수정 권한 필요";
- $("accessNote").textContent=writable?"보건 관리 권한으로 두 기능을 이용할 수 있습니다.":"변환기 열람 전용입니다. 사후관리 상세정보는 보건 수정 담당자만 이용할 수 있습니다.";
+ $("followupLabel").textContent=writable?"보건관리 대상 열기":"보건 수정 권한 필요";
+ $("accessNote").textContent=writable?"보건 관리 권한으로 두 기능을 이용할 수 있습니다.":"변환기 열람 전용입니다. 보건관리 대상 상세정보는 보건 수정 담당자만 이용할 수 있습니다.";
  $("gate").hidden=true;$("menu").hidden=false;
  return true;
 }

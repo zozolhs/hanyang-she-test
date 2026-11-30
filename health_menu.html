@@ -86,10 +86,37 @@ main{max-width:none;margin:0;padding:0}
 @media(min-width:901px){.health-sidebar{position:sticky;top:0;align-self:start;min-height:calc(100vh - 65px)}}
 @media(max-width:900px){#menu{grid-template-columns:190px minmax(0,1fr)}.health-workspace{padding:16px}.health-hero{padding:22px 20px 42px;min-height:220px}.health-hero .hero-art{max-height:190px}.health-hero .hero-waves{height:78px}#menu .module{padding:17px;min-height:0}.module h2{font-size:18px}.portal-brand{gap:10px}}
 @media(max-width:650px){.portal-header{min-height:56px;padding:10px 12px;gap:8px}.portal-brand{gap:8px}.portal-brand strong{font-size:20px}.portal-name,.brand-divider{display:none}.portal-header a{font-size:12px;padding:6px 9px}#menu{display:block;min-height:calc(100vh - 56px)}.health-sidebar{padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}.health-sidebar nav{grid-template-columns:1fr 1fr;gap:8px}.health-sidebar nav a,.side-current{min-height:38px;padding:6px 10px;font-size:13px;gap:8px}.health-sidebar nav svg{width:17px;height:17px}.sidebar-caption,.sidebar-footer{display:none}.health-workspace{padding:13px 12px 24px}.health-breadcrumb{margin-bottom:10px}.health-hero{min-height:170px;padding:17px 12px 30px;gap:4px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}.health-hero h1{font-size:28px;letter-spacing:-1px}.health-hero .hero-copy{padding-left:8px;border-left-width:3px}.health-hero .hero-text{font-size:12px}.health-hero .hero-kicker{font-size:9px;letter-spacing:.5px}.health-hero .hero-art{max-height:142px}.health-hero .hero-waves{height:53px}.work-heading{margin:16px 0 10px}#menu .cards{grid-template-columns:1fr;gap:11px}#menu .module{padding:18px}#gate{margin:24px 12px}}
+
+/* Health-only dashboard additions, no API or database dependencies. */
+.brand-lockup{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.portal-logo{width:33px;height:28px;flex:none}
+#menu .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+#menu .module{padding:19px 20px;min-height:222px}
+#menu .module h2{font-size:clamp(17px,1.5vw,20px);word-break:keep-all}
+#menu .module.planned-module:disabled{opacity:1;background:#fff;cursor:not-allowed}
+#menu .planned-module .enter{background:#e8eff7;color:#607792}
+.health-overview{margin-top:22px;padding:20px 22px;background:#fff;border:1px solid #dce6f1;border-radius:13px;box-shadow:0 2px 6px #1c335c08}
+.overview-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.overview-heading h2{display:flex;align-items:center;gap:9px;font-size:19px;color:#173558;margin:0}
+.overview-heading h2 svg{width:22px;height:22px;color:#14569f}
+.overview-heading>span{font-size:12px;color:#657b95}
+.overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.overview-item{background:#eaf3fd;border:1px solid #e0ebf8;border-radius:10px;padding:17px 18px;min-width:0}
+.overview-label{display:flex;align-items:center;gap:9px;color:#173558;font-size:15px;font-weight:750;word-break:keep-all}
+.overview-label svg{width:25px;height:25px;color:#155395;flex:none}
+.overview-value{font-size:36px;font-weight:800;line-height:1.2;color:#0b3267;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.overview-value small{font-size:15px;font-weight:600}
+.overview-item p{margin:0;color:#617791;font-size:11px}
+@media(max-width:1050px){#menu .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#menu .cards{grid-template-columns:1fr}#menu .module{min-height:0;padding:17px}.portal-logo{width:25px;height:23px}.brand-lockup{gap:7px}.health-overview{padding:14px 12px;margin-top:15px}.overview-grid{gap:7px}.overview-item{padding:10px 7px}.overview-label{flex-direction:column;align-items:flex-start;gap:4px;font-size:12px}.overview-label svg{width:20px;height:20px}.overview-value{font-size:26px}.overview-value small{font-size:12px}.overview-item p{font-size:10px}.overview-heading h2{font-size:17px}}
 </style>
 </head>
 <body>
-<header class="portal-header"><div class="portal-brand"><strong>HANYANG <span>EHS</span></strong><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
+<header class="portal-header"><div class="portal-brand"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#ffffff"/>
+              <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#ffffff"/>
+              <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#ffffff"/>
+            </svg><strong>HANYANG <span>EHS</span></strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
 <main><section class="panel" aria-labelledby="menuTitle">
 <div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
 <div id="menu" hidden>
@@ -137,14 +164,27 @@ main{max-width:none;margin:0;padding:0}
 </button>
 <button class="module" id="followup" type="button" style="--accent:#155395" disabled>
 <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M12 9v6M9 12h6M9 18h6"/></svg>
-<h2>건강검진 사후관리</h2><p class="description">건강상 사유에 따른 입사 지연 관리</p>
+<h2>보건관리 대상</h2><p class="description">건강상 사유에 따른 입사 지연 관리</p>
 <ul><li>입사 보류자 및 재검진 대상 관리</li><li>재측정·조치 예정일 관리</li><li>개인별 조치 이력 및 종결 관리</li></ul>
-<span class="enter"><span id="followupLabel">사후관리 열기</span><span aria-hidden="true">→</span></span>
+<span class="enter"><span id="followupLabel">보건관리 대상 열기</span><span aria-hidden="true">→</span></span>
+</button>
+<button class="module planned-module" id="healthFindingsPreview" type="button" style="--accent:#155395" disabled aria-describedby="healthFindingsNote">
+<svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M3 20v-2a7 7 0 0 1 12-5M18 11v8m-4-4h8"/></svg>
+<h2>유소견자 관리</h2><p class="description">건강검진 유소견자 이력 관리</p>
+<ul><li>유소견자 등록 및 관리</li><li>검진 소견·조치 이력 확인</li><li id="healthFindingsNote">신규 기능 준비 중</li></ul>
+<span class="enter"><span>준비 중</span><span aria-hidden="true">—</span></span>
 </button>
 </div>
+<section class="health-overview" aria-labelledby="overviewTitle">
+<div class="overview-heading"><h2 id="overviewTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V9m7 11V4"/></svg>보건관리 현황</h2><span>집계 연동 준비 중</span></div>
+<div class="overview-grid">
+<div class="overview-item"><div class="overview-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m1-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg>검진대상자</div><div class="overview-value" aria-label="검진대상자 미집계">— <small>명</small></div><p>집계 준비 중</p></div>
+<div class="overview-item"><div class="overview-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.1"/></svg>유소견자</div><div class="overview-value" aria-label="유소견자 미집계">— <small>명</small></div><p>집계 준비 중</p></div>
+<div class="overview-item"><div class="overview-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8A9 9 0 0 0 4 7L2 10m0-6v6h6m-4 6a9 9 0 0 0 16 1l2-3m0 6v-6h-6"/></svg>재검진대상</div><div class="overview-value" aria-label="재검진대상 미집계">— <small>명</small></div><p>집계 준비 중</p></div>
+</div></section>
 <p id="accessNote">등록된 보건 권한에 따라 이용 가능한 기능이 표시됩니다.</p>
 </div>
 </div>
 </section></main>
-<script src="./health_menu-secure.js?v=20261126-security1"></script>
+<script src="./health_menu-secure.js?v=20261130-label1"></script>
 </body></html>
