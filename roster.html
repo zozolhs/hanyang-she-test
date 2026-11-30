@@ -432,6 +432,33 @@
 .container .roster-quick-hint{font-size:11px;color:#004080;margin:0}
 @media(max-width:720px){.container .quick-tool-box,.container .status-filter-box{align-items:center}.container .roster-filter-hours{flex-basis:auto;border:0;padding:0}.container .roster-quick-hint{flex-basis:100%}.top-header-bar .roster-brand-symbol{width:25px;height:22px}}
 </style>
+
+<style id="rosterPortalHeader20261201">
+/* Only the original roster header is restyled; no new navigation or controls. */
+.container .roster-portal-header {
+  position:relative; isolation:isolate; overflow:hidden;
+  min-height:92px; padding:17px 20px 22px; gap:12px 20px;
+  background:linear-gradient(112deg,#fff 0%,#f4f9ff 43%,#e1f0fd 76%,#c7e3fb 100%);
+  border:1px solid #d5e4f4; border-radius:12px;
+  box-shadow:0 3px 12px rgba(22,40,110,.045);
+}
+.roster-portal-header .roster-header-wave {position:absolute;inset:auto 0 0;width:100%;height:38%;z-index:-1;pointer-events:none;display:block;}
+.container .roster-portal-header > div:not(.roster-header-actions) {flex:1 1 360px;min-width:0;}
+.container .roster-portal-header .page-title {font-size:clamp(18px,1.6vw,24px);line-height:1.35;color:#16286e;letter-spacing:-.025em;}
+.container .roster-portal-header .roster-info-line {margin-top:7px;color:#475c76;}
+.container .roster-portal-header .roster-header-actions {gap:8px;align-items:center;justify-content:flex-end;max-width:100%;}
+.container .roster-portal-header .roster-nav {background:#fff;color:#16286e;border-color:#c1d3e9;}
+@media(max-width:1100px) {
+ .container .roster-portal-header > div:not(.roster-header-actions) {flex-basis:100%;}
+ .container .roster-portal-header .roster-header-actions {justify-content:flex-start;}
+}
+@media(max-width:720px) {
+ .container .roster-portal-header {padding:14px 12px 20px;min-height:0;gap:10px;align-items:stretch;}
+ .container .roster-portal-header > div:not(.roster-header-actions) {flex:0 1 auto;}
+ .container .roster-portal-header .roster-header-actions {width:100%;justify-content:stretch;}
+ .roster-portal-header .roster-header-wave {height:27%;}
+}
+</style>
 </head>
 <body>
 
@@ -444,7 +471,12 @@
 </div>
 
 <div class="container">
-    <div class="top-header-bar">
+    <div class="top-header-bar roster-portal-header">
+        <svg class="roster-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M0 12 C260 60 430 72 720 54 S1180 48 1440 0 V72 H0 Z" fill="#cce6fc"/>
+          <path d="M0 37 C270 68 560 77 870 60 S1290 41 1440 15 V72 H0 Z" fill="#86bff1" fill-opacity=".65"/>
+          <path d="M0 64 C340 78 640 78 930 65 S1310 43 1440 28 V72 H0 Z" fill="#2788df" fill-opacity=".76"/>
+        </svg>
         <div>
             <div class="page-title"><svg class="roster-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
