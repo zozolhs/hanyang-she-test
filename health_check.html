@@ -426,7 +426,7 @@
   <main class="hc-container">
     <div class="hc-mode-tabs" role="tablist" aria-label="건강검진 변환 방식">
       <button id="hcModeLegacy" role="tab" type="button" aria-selected="true">판정결과 변환</button>
-      <button id="hcModeV2" role="tab" type="button" aria-selected="false">검진수치 자동 판정</button>
+      <button id="hcModeV2" role="tab" type="button" aria-selected="false">배치전 건강검진</button>
     </div>
     <p id="hcV2Notice" hidden>V2.1 이중 검증 · 병원 원본 우선, 미기재 시 자체 분석 반영(공식 판정과 구분). 미실시 공란, 추출 실패는 현황에 표시. 일반검진만 사내 엑셀 출력. 대상자명을 눌러 근거 확인.</p>
     <section id="hcV21Summary" hidden aria-live="polite" style="margin:12px 0;padding:14px;background:white;border:1px solid #cbd5e1;border-radius:9px;">
@@ -672,7 +672,7 @@
         v.issues.push({name:"최종 판정",reason:"의료진 판정 확인 필요"});
       }
       const tag=v.sourceCode?"병원 원본 판정":v.finalCode?"자체 수치 분석(병원 판정 미기재; 공식 판정 아님)":"판정 확인 필요";
-      record.비고사항=[tag+" · "+v.kind, v.sourceEntries.map(x=>x.code+" "+x.desc).join(", "),v.candidate?"자체 분석 "+v.candidate:"",v.issues.length?"확인 항목: "+v.issues.map(x=>x.name).join(", "):"",!isGeneral?"분석 전용(사내 양식 미확인)":"",parseEcgStatus(pagesText.join("\n"),first)].filter(Boolean).join(" | ");
+      record.비고사항=[tag+" · "+v.kind, v.sourceEntries.map(x=>x.code+" "+x.desc).join(", "),v.candidate?"자체 분석 "+v.candidate:"",v.issues.length?"확인 항목: "+v.issues.map(x=>x.name).join(", "):"",!isGeneral?"분석 전용(사내 양식 미확인)":"",parseEcgStatus(pagesText.join("\n"),first,record.생년월일,record.건강검진일자)].filter(Boolean).join(" | ");
       if(!meta)v.issues.push({name:"기본정보",reason:"성명·생년월일·검진일자·병원 확인 필요"});
       return record;
     }
@@ -910,29 +910,36 @@
       return matches;
     }
 
-    function parseEcgStatus(fullText, page1Text) {
+    // Internal ECG target rule: age 45 by birth year, based on exam year.
+    // If exam date is missing, use the current calendar year in Korea.
+    function hcIsEcgTarget(birthDate, examDate, currentYear) {
+      const b=String(birthDate||"").match(/^(\d{4})-\d{2}-\d{2}$/);
+      if(!b)return false;
+      const exam=String(examDate||"").match(/^(\d{4})-\d{2}-\d{2}$/);
+      const year=exam?Number(exam[1]):(Number.isInteger(currentYear)?currentYear:Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Seoul",year:"numeric"}).format(new Date())));
+      const born=Number(b[1]);
+      return born>=1900&&year>=1900&&born<=year-45;
+    }
+    function parseEcgStatus(fullText, page1Text, birthDate, examDate) {
       let ecgVal = "";
+      const noResult=v=>!v||/^(?:[/\-–—]+|미\s*실\s*시|미\s*검\s*사|미\s*측\s*정|해당\s*없음|검사\s*대상(?:자)?|대상(?:자)?|심전도\s*검사\s*대상(?:자)?|검사\s*결과|검사\s*항목)$/i.test(v.trim());
       const mP2 = fullText.match(/심\s*전\s*도\s*검\s*사[ \t]*([^\n]*)/);
       if (mP2) {
         let cand = mP2[1].trim();
         cand = cand.replace(/^(?:선택|임상|검사|안저검사|\/|\s)+/, "").trim();
-        ecgVal = cand;
+        if(!noResult(cand))ecgVal = cand;
       }
-
       if (!ecgVal) {
         const mP1 = page1Text.match(/(?<!\S)심\s*전\s*도(?!\s*검\s*사)[ \t]*([^\n]*)/);
         if (mP1) {
           const cand = mP1[1].trim();
-          if (!["검사결과", "검 사 결 과", "검사항목", "검 사 항 목"].includes(cand)) {
-            ecgVal = cand;
-          }
+          if (!noResult(cand)) ecgVal = cand;
         }
       }
-
       if (ecgVal === "정상" || ecgVal === "정 상") {
         return "심전도 검사 정상";
-      } else if (ecgVal === "" || ecgVal === "/") {
-        return "심전도 검사 대상";
+      } else if (noResult(ecgVal)) {
+        return hcIsEcgTarget(birthDate,examDate) ? "심전도 검사 대상" : "";
       } else {
         return ecgVal;
       }
@@ -1040,9 +1047,9 @@
       data.신장질환 = (dDiseaseStr.includes("신장") || dDiseaseStr.includes("단백뇨")) ? "Y" : "";
       data.기타 = "";
 
-      const ecgStatus = parseEcgStatus(fullText, page1Text);
+      const ecgStatus = parseEcgStatus(fullText, page1Text, data.생년월일, data.건강검진일자);
       const healthDivStr = grades.map(([g, desc]) => `${g} ${desc}`).join(", ");
-      data.비고사항 = healthDivStr ? `${ecgStatus}, ${healthDivStr}` : ecgStatus;
+      data.비고사항 = [ecgStatus, healthDivStr].filter(Boolean).join(", ");
 
       return data;
     }
