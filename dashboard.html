@@ -250,6 +250,27 @@
     }
 
   </style>
+
+<style id="eduDashboardHeaderDesign20261130">
+/* Presentation only: match the main portal; retain original action nodes and handlers. */
+#app .dashboard-header{position:relative;isolation:isolate;overflow:hidden;min-height:96px;gap:12px 22px;padding:17px 24px 24px;border:1px solid #dce7f6;border-radius:15px;background:linear-gradient(110deg,#fff 16%,#f7fbff 58%,#e5f1fd 100%);box-shadow:0 3px 12px #16286e0c}
+#app .dashboard-header::before,#app .dashboard-header::after{content:"";position:absolute;z-index:-1;left:-2%;right:-2%;bottom:0;pointer-events:none}
+#app .dashboard-header::before{height:31%;background:linear-gradient(90deg,#dceeff,#afd6fa 55%,#4a9be8);clip-path:polygon(0 28%,14% 55%,32% 81%,53% 57%,72% 62%,86% 43%,100% 0,100% 100%,0 100%)}
+#app .dashboard-header::after{height:18%;background:linear-gradient(90deg,#dceeff,#72b6ef 60%,#1556a4);clip-path:polygon(0 69%,17% 76%,36% 90%,57% 70%,77% 51%,90% 25%,100% 0,100% 100%,0 100%)}
+#app .edu-heading-lockup{display:flex;align-items:center;gap:17px;min-width:0;flex:1 1 540px}
+#app .edu-brand{display:flex;align-items:center;gap:6px;color:#16286e;white-space:nowrap;flex:none;font-family:Pretendard,'Arial Black',Arial,sans-serif;font-size:20px;font-weight:850;letter-spacing:-.03em}
+#app .edu-brand-symbol{width:30px;height:26px;flex:none;display:block}
+#app .edu-heading-text{min-width:0;border-left:1px solid #b9c9df;padding-left:17px}
+#app .dashboard-title{font-size:clamp(16px,1.55vw,22px);font-weight:850;line-height:1.3;letter-spacing:-.035em;color:#16286e;word-break:keep-all}
+#app .dashboard-sub{font-size:11px;line-height:1.5;color:#526982;font-weight:600;margin-top:5px;word-break:keep-all}
+#app .dashboard-header-actions{flex:none;gap:7px}
+#app .dashboard-header-actions .auth-badge{border-radius:8px;color:#16286e;background:#eef5fe;border-color:#c9daf0}
+#app .dashboard-header-actions .btn{border-radius:8px;white-space:nowrap}
+#app .dashboard-header-actions .btn-outline{background:#fff;border-color:#c1d1e8;color:#16286e}
+#app .dashboard-header-actions .btn-primary{background:#16286e;color:#fff}
+@media(max-width:1200px){#app .edu-heading-lockup{flex-basis:100%}#app .dashboard-header-actions{margin-left:auto}}
+@media(max-width:700px){#app .dashboard-header{padding:14px 14px 21px;gap:12px;min-height:0}#app .edu-heading-lockup{flex-wrap:wrap;gap:8px}#app .edu-brand{font-size:18px}#app .edu-brand-symbol{width:26px;height:23px}#app .edu-heading-text{width:100%;padding-left:0;border-left:0}#app .dashboard-title{font-size:17px}#app .dashboard-sub{font-size:10px}#app .dashboard-header-actions{width:100%;margin-left:0;gap:6px}#app .dashboard-header-actions .btn,#app .dashboard-header-actions .auth-badge{font-size:11px}}
+</style>
 </head>
 <body>
   <div id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -263,9 +284,16 @@
 
   <div id="app" class="container">
     <header class="dashboard-header">
-      <div>
-        <div class="dashboard-title">🎓 한양이엔지 EHS | 교육관리 대시보드</div>
-        <div class="dashboard-sub">Safety · Health · Education 통합관리시스템 | P5-FAB1 Ph1(FAB)</div>
+      <div class="edu-heading-lockup">
+        <div class="edu-brand" aria-label="HANYANG ENG"><svg class="edu-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
+              <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
+              <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
+            </svg><span>HANYANG ENG</span></div>
+        <div class="edu-heading-text">
+          <div class="dashboard-title">EHS 통합 플랫폼 | 교육관리 대시보드</div>
+          <div class="dashboard-sub">Safety · Health · Education 통합관리시스템 | P5-FAB1 Ph1(FAB)</div>
+        </div>
       </div>
       <div class="dashboard-header-actions">
         <span class="auth-badge" id="eduUserBadge">🔐 권한 확인 중</span>
