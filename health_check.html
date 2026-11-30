@@ -938,8 +938,8 @@
           if (!noResult(cand)) ecgVal = cand;
         }
       }
-      if (ecgVal === "정상" || ecgVal === "정 상") {
-        return "심전도 검사 정상";
+      if (/^정\s*상$/.test(ecgVal)) {
+        return ""; // Normal ECG does not need a remark; performed exam is not a pending target.
       } else if (noResult(ecgVal)) {
         return hcIsEcgTarget(birthDate,examDate) ? "심전도 검사 대상" : "";
       } else {
