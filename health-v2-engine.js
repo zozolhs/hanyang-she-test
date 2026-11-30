@@ -1,6 +1,6 @@
 "use strict";
 // V2.0 candidate only; no source medical grade or clinical diagnosis is synthesized.
-window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
+function analyzeHealthV2(pages){
  const first=String(pages?.[0]||"").normalize("NFKC"), all=(pages||[]).map(x=>String(x||"").normalize("NFKC")).join("\n");
  const s=all.includes("성모병원"),g=all.includes("굿모닝병원"),hospital=s===g?"확인필요":s?"평택성모병원":"굿모닝병원";
  const kind=/특수\s*건\s*강\s*진\s*단\s*개\s*인\s*표/.test(first)?"특수":/배치(?:전)?\s*건\s*강\s*진\s*단\s*개\s*인\s*표/.test(first)?"배치전":/일반\s*건\s*강\s*진\s*단\s*개\s*인\s*표/.test(first)?"일반":"확인필요";
@@ -30,7 +30,7 @@ window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
   push("HDL",hdl,band(hdl,v=>v<40,()=>false),"40 미만 관리, 단독 D2 금지");
   push("LDL",ldl,band(ldl,v=>v>=(s?150:160),v=>v>=190),"병원별 LDL");
   const ast=gen("혈청\\s*GOT"),alt=gen("혈청\\s*GPT"),ggt=numeric(first,/감마\s*GTP\s+(?:\d+\s*이하|M\s*:\s*\d+\s*-\s*\d+)\s+([\d.]+)/);
-  const sex=all.match(/성\s*별\s*\/\s*연\s*령\s*(남|여)/)?.[1]??null;
+  const sex=all.match(/성\s*별\s*\/\s*연\s*령\s*(남|여)/)?.[1]??all.match(/성\s*별\s*[:：]?\s*(남|여)(?:성)?(?=\s|$)/)?.[1]??null;
   push("AST",ast,band(ast,v=>v>(s?50:55),v=>v>=100,v=>g&&v>45),"병원별 AST");
   push("ALT",alt,band(alt,v=>v>(s?45:55),v=>v>=100,v=>v>(s?35:45)),"병원별 ALT");
   push("r-GTP",ggt,s&&!sex?"보류":band(ggt,v=>v>=(s?(sex==="여"?46:78):75),v=>v>=(s&&sex==="여"?100:200),v=>s&&sex==="남"&&v>63),"성별·병원별 경계");
@@ -63,4 +63,94 @@ window.HCHealthV2=Object.freeze({analyze:function analyzeHealthV2(pages){
  const order={"A":0,"B":1,"C":2,"C2 검토":2,"R":3,"R 검토":3,"D2 검토":4,"보류":5};
  const summary=rows.length?rows.reduce((a,r)=>(order[r.grade]??5)>(order[a]??5)?r.grade:a,"A"):"보류";
  return {hospital,kind,sourceStatus,sourceGrades:[...new Set(sourceGrades)],rows,notes,summary,exportable:false};
-}});
+}
+
+function reconcileV21(pages){
+ const v=analyzeHealthV2(pages), clean=t=>String(t||"").normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g," ");
+ const first=clean(pages?.[0]), normalized=(pages||[]).map(clean);
+ const grades=[], comparisons=[];
+ const rank={A:1,B:2,C:3,C1:3,C2:3,R:4,D1:5,D2:5};
+ const canon=g=>g==="C"?"C2":g==="C2 검토"?"C2":g==="D2 검토"?"D2":g==="R 검토"?"R":g;
+ const worst=gs=>gs.reduce((a,b)=>(rank[b]||0)>(rank[a]||0)?b:a,"");
+ const groups=[
+ ["혈압",/혈압/,["혈압"]],
+ ["혈당",/당뇨|혈당/,["공복혈당"]],
+ ["지질",/고지혈|이상지질|콜레스테롤|중성지방/,["총콜레스테롤","중성지방","HDL","LDL"]],
+ ["간",/간장|간기능|간질환/,["AST","ALT","r-GTP"]],
+ ["신장",/신장|단백뇨|신기능/,["크레아티닌","eGFR","요단백"]],
+ ["혈색소",/혈색소|빈혈/,["혈색소"]]
+ ];
+ let status="확인필요",system="",source="",final="",decision="확인 필요",complete=false,reason="",stage="";
+ if(v.kind==="일반"){
+  // Restrict original grade to the health-division vicinity, never a legend or subsequent clinical note.
+  const lines=first.split("\n"), n=lines.findIndex(l=>/건\s*강\s*구\s*분/.test(l));
+  if(n>=0){
+   const prior=lines.slice(Math.max(0,n-3),n).filter(x=>x.trim()).at(-1)||"";
+   const own=lines[n].replace(/건\s*강\s*구\s*분/,"").trim();
+   const gradeLine=/^(?:A|B|C|C1|C2|D1|D2|R)(?:[ \t]+[가-힣]|[ \t]*$)/;
+   const selected=[gradeLine.test(prior.trim())?prior.trim():"",own];
+   // Wrapped grade lines follow the heading; do not consume prose after the grade list.
+   for(let j=n+1;j<Math.min(n+5,lines.length);j++){const s=lines[j].trim();if(!s)continue;if(gradeLine.test(s)){selected.push(s);continue;}break;}
+   const text=selected.filter(Boolean).join(", ");
+   const re=/(?:^|[,，]\s*|\s)(D2|D1|C2|C1|C|B|A|R)(?:[ \t]+([^,，\n]+?))?(?=\s*[,，]|$)/g;
+   for(const m of text.matchAll(re)){const desc=(m[2]||"").trim();if(!desc||/^[가-힣]/.test(desc))grades.push({grade:m[1],desc,stage:"1"});}
+   if(grades.length)status="기재";
+   else if(!text.trim()||/^(?:미기재|미판정|없음|[-—])$/.test(text.trim()))status="미기재";
+  }
+  const usable=v.rows.filter(r=>rank[canon(r.grade)]);
+  complete=v.rows.length===13&&usable.length===13;
+  system=worst(usable.map(r=>canon(r.grade)));
+  if(system==="B")system="B";
+  for(const g of grades){
+    const group=groups.find(z=>z[1].test(g.desc));
+    if(group){
+      const rs=v.rows.filter(r=>group[2].includes(r.name));
+      if(rs.length===group[2].length&&rs.every(r=>rank[canon(r.grade)])){
+       // The internal Good Morning B bands are hospital A for the previous comparison protocol.
+       const guess=worst(rs.map(r=>v.hospital==="굿모닝병원"&&r.grade==="B"&&["총콜레스테롤","AST","ALT"].includes(r.name)?"A":canon(r.grade)));
+       comparisons.push({item:group[0],system:guess,hospital:canon(g.grade),match:guess===canon(g.grade)});
+      }
+    }else if(g.grade==="A"&&/^(?:정상|정상A)?$/.test(g.desc)&&complete){comparisons.push({item:"수치 평가 범위",system,hospital:"A",match:system==="A"});}
+  }
+  stage="1";
+ }else if(v.kind==="특수"||v.kind==="배치전"){
+  let section=null;
+  for(const p of normalized){
+    const m=p.match(/(?:특수|배치(?:전)?)\s*건\s*강\s*진\s*단\s*개\s*인\s*표\s*\(([12])차\)/);
+    if(m)section={stage:m[1],inTable:false};
+    if(!section)continue;
+    for(const line of p.split("\n")){
+      if(/유\s*해\s*인\s*자\s*별\s*건\s*강\s*구\s*분/.test(line))section.inTable=true;
+      if(!section.inTable)continue;
+      const a=line.match(/([가-힣A-Za-z0-9][가-힣A-Za-z0-9·(),.\- ]*?):[^\n]*?\s+(D1|D2|C1|C2|CN|DN|A|R)\s*$/);
+      if(!a)continue;
+      const desc=a[1].replace(/^(?:D1|D2|C1|C2|A|R)\s+/,"").trim();
+      if(desc)grades.push({grade:a[2],desc,stage:section.stage});
+    }
+  }
+  if(grades.length)status="기재";
+  const last=new Map();for(const g of grades){const key=g.desc;const prior=last.get(key);if(!prior||Number(g.stage)>=Number(prior.stage))last.set(key,g);}
+  const latest=[...last.values()];
+  // Keep both stages separately. Compare only like-for-like first-stage hearing rows.
+  for(const g of grades){
+    const side=g.desc.match(/소음\s*\(([좌우])\)/)?.[1];
+    if(g.stage==="1"&&side){const r=v.rows.find(r=>r.name==="1차 청력 "+side);if(r&&rank[canon(r.grade)])comparisons.push({item:"1차 청력 "+side,system:canon(r.grade),hospital:g.grade,match:canon(r.grade)===g.grade});}
+  }
+  source=latest.some(g=>!rank[g.grade])?"":worst(latest.map(g=>g.grade));
+  stage=[...new Set(grades.map(g=>g.stage))].join("/");
+  system=worst(v.rows.map(r=>canon(r.grade)).filter(g=>rank[g]));
+  // An unlabelled occupational form may have additional exposure items. Do not infer whole-person A/D1.
+  reason="특수·배치전 유해인자 및 검진차수별 출력 코드 미확인";
+ }else reason="검진 유형 확인 필요";
+ if(v.kind==="일반")source=worst(grades.map(g=>canon(g.grade)));
+ if(source){
+  final=source;
+  const allComparable=comparisons.length>0&&comparisons.length===grades.length;
+  decision=allComparable&&comparisons.every(x=>x.match)?"일치":"병원 우선";
+ }else if(status==="미기재"&&v.kind==="일반"&&system&&complete){
+  final=system;decision="자체 분석";reason="의료기관 판정이 아닌 내부 분석값 · 원본 미기재 및 수치 확인 필요";
+ }else if(status==="미기재"&&system){reason="일부 수치 누락 또는 미정립 기준";}else if(!reason)reason="병원 판정 미추출 또는 판독 불확실";
+ if(v.hospital==="확인필요"&&decision==="자체 분석"){final="";decision="확인 필요";reason="병원별 기준 선택 불가";}
+ return {...v,sourceStatus:status,sourceGrades:grades.map(g=>`${g.stage}차 ${g.grade} ${g.desc}`),sourceItems:grades,comparisons,system,source,final,decision,complete,reason,stage,version:"2.1"};
+}
+window.HCHealthV2=Object.freeze({analyze:reconcileV21});
