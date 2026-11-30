@@ -10,9 +10,9 @@
 <style>
 :root{color-scheme:light;--navy:#111827;--blue:#1d4ed8;--green:#15803d;--text:#172b4d;--muted:#64748b;--line:#d7e2ee;--bg:#eef3f8}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);font:15px/1.6 'Malgun Gothic',system-ui,sans-serif;color:var(--text)}[hidden]{display:none!important}
-header{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;flex-wrap:wrap}header strong{font-size:16px}header a{color:#fff;text-decoration:none;border:1px solid #475569;border-radius:7px;padding:7px 12px;font-size:13px}header a:hover{background:#263244}
-main{max-width:1020px;margin:clamp(22px,7vh,76px) auto;padding:0 20px}
-.panel{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 6px 22px #142b4d08;padding:clamp(20px,4vw,40px)}
+header{background:#0b4388;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;flex-wrap:wrap}header strong{font-size:16px}header a{color:#fff;text-decoration:none;border:1px solid #475569;border-radius:7px;padding:7px 12px;font-size:13px}header a:hover{background:#263244}
+main{max-width:1200px;margin:clamp(18px,4vh,42px) auto;padding:0 20px}
+.panel{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 6px 22px #142b4d08;padding:clamp(16px,2.6vw,28px)}
 h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;letter-spacing:-.6px}.subtitle{text-align:center;color:var(--muted);margin:5px 0 26px}.cards{border-top:1px solid var(--line);padding-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .module{appearance:none;font:inherit;display:flex;flex-direction:column;text-align:left;background:#fff;color:var(--text);padding:24px;border:1px solid #d4deea;border-radius:12px;min-height:280px;cursor:pointer;min-width:0;transition:border-color .16s,box-shadow .16s,transform .16s}
 .module:hover:not(:disabled){border-color:var(--accent);box-shadow:0 7px 18px #1c335c12;transform:translateY(-2px)}
@@ -21,6 +21,28 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 #gate{text-align:center;padding:20px 0;color:var(--muted)}#gate h1{margin-bottom:12px}#retry{font:inherit;border:1px solid #b8c8df;border-radius:7px;background:#fff;color:var(--blue);padding:8px 14px;cursor:pointer}#accessNote{margin:20px 0 0;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:600px){main{padding:0 12px;margin:20px auto}.panel{padding:18px}.cards{grid-template-columns:1fr;gap:12px;padding-top:18px}.module{min-height:0;padding:20px}.module ul{margin:12px 0}.subtitle{font-size:13px;margin-bottom:18px}header{padding:10px 12px}}
 @media(prefers-reduced-motion:reduce){.module{transition:none}.module:hover{transform:none}}
+
+/* Health landing page only. Artwork is local SVG; no external image requests. */
+.health-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;min-height:264px;padding:30px 36px 42px;border:1px solid #d3e3f5;border-radius:13px;background:linear-gradient(110deg,#f8fbff 12%,#e4f0fd 70%,#c5e0fc 100%);gap:16px}
+.health-hero .hero-copy{position:relative;z-index:1;padding-left:16px;border-left:5px solid #1459a4}
+.health-hero .hero-kicker{display:block;color:#155395;font-size:12px;letter-spacing:1.6px;font-weight:800;margin-bottom:9px}
+.health-hero h1{font-size:clamp(30px,4.2vw,49px);line-height:1.15;text-align:left;color:#0a3065;letter-spacing:-1.7px;margin:0 0 13px}
+.health-hero .hero-text{color:#244b7c;font-size:clamp(15px,1.8vw,19px);font-weight:600;margin:0;line-height:1.7;word-break:keep-all}
+.health-hero .hero-art{width:100%;max-height:234px;display:block;position:relative;z-index:1;justify-self:center}
+.health-hero .hero-waves{position:absolute;z-index:0;inset:auto 0 0;width:100%;height:100px;pointer-events:none}
+#menu .subtitle{text-align:left;font-size:13px;margin:20px 2px 10px;color:#526a86;font-weight:600}
+#menu .cards{border-top:0;padding-top:0}
+#menu .module{min-height:252px}
+@media(max-width:600px){
+  .health-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);min-height:170px;padding:18px 13px 32px;gap:4px}
+  .health-hero .hero-copy{border-left-width:3px;padding-left:8px}
+  .health-hero .hero-kicker{font-size:9px;letter-spacing:.6px;margin-bottom:5px}
+  .health-hero h1{font-size:26px;letter-spacing:-.8px;margin-bottom:8px}
+  .health-hero .hero-text{font-size:12px;line-height:1.55}
+  .health-hero .hero-waves{height:53px}
+  #menu .subtitle{margin:15px 2px 9px}
+  #menu .module{min-height:0}
+}
 </style>
 </head>
 <body>
@@ -28,8 +50,31 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 <main><section class="panel" aria-labelledby="menuTitle">
 <div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
 <div id="menu" hidden>
-<h1 id="menuTitle">보건 (HEALTH)</h1>
-<p class="subtitle">이용하실 업무 기능을 선택해 주세요.</p>
+<section class="health-hero" aria-labelledby="menuTitle">
+<div class="hero-copy">
+<span class="hero-kicker">HANYANG EHS &nbsp; | &nbsp; HEALTH</span>
+<h1 id="menuTitle">보건관리</h1>
+<p class="hero-text">근로자의 건강과 안전한 근무환경을<br>함께 지켜나갑니다.</p>
+</div>
+<svg class="hero-art" viewBox="0 0 380 250" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<ellipse cx="200" cy="230" rx="151" ry="11" fill="#bad8f5"/>
+<path d="M133 17h55a13 13 0 0 1 13 13v42h42a13 13 0 0 1 13 13v55a13 13 0 0 1-13 13h-42v42a13 13 0 0 1-13 13h-55a13 13 0 0 1-13-13v-42H78a13 13 0 0 1-13-13V85a13 13 0 0 1 13-13h42V30a13 13 0 0 1 13-13Z" fill="#a8cdf1"/>
+<path d="M160 204C143 192 76 146 76 103c0-47 55-63 84-25 30-38 85-22 85 25 0 43-67 89-85 101Z" fill="#0d4f9a" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+<path d="M98 133h32l12-16 11 29 15-48 13 48 12-18 7 5h24" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="rotate(6 266 158)">
+<rect x="222" y="86" width="106" height="144" rx="13" fill="#fff" stroke="#fff" stroke-width="9"/>
+<rect x="222" y="86" width="106" height="144" rx="13" fill="#fff" stroke="#0d4f9a" stroke-width="6"/>
+<path d="M257 81a17 17 0 0 1 34 0h9q8 0 8 8v9h-64v-9q0-8 8-8Z" fill="#0d4f9a"/>
+<g fill="none" stroke="#0d4f9a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="m239 122 6 6 11-13m12 10h39M239 153l6 6 11-13m12 10h39M239 184l6 6 11-13m12 10h39"/>
+</g></g>
+<g><rect x="99" y="167" width="59" height="36" rx="10" fill="none" stroke="#0d4f9a" stroke-width="8"/>
+<rect x="69" y="185" width="120" height="47" rx="12" fill="#0d4f9a" stroke="#fff" stroke-width="5"/>
+<path d="M123 194h13v11h11v12h-11v10h-13v-10h-11v-12h11Z" fill="#fff"/></g>
+</svg>
+<svg class="hero-waves" viewBox="0 0 1200 110" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 35C225 5 360 125 620 64S981 32 1200 1V110H0Z" fill="#b0d6fa"/><path d="M0 77C240 22 370 130 644 105S1012 39 1200 34V110H0Z" fill="#0d4e98"/></svg>
+</section>
+<p class="subtitle">이용하실 보건 업무 기능을 선택해 주세요.</p>
 <div class="cards">
 <button class="module" id="converter" type="button" style="--accent:#1d4ed8" disabled>
 <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M9 15h12"/></svg>
@@ -37,7 +82,7 @@ h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;lette
 <ul><li>건강검진 PDF 자료 변환</li><li>사내 표준 엑셀 양식 자동화</li><li>기존 파일 처리 기능 유지</li></ul>
 <span class="enter"><span>변환기 열기</span><span aria-hidden="true">→</span></span>
 </button>
-<button class="module" id="followup" type="button" style="--accent:#15803d" disabled>
+<button class="module" id="followup" type="button" style="--accent:#155395" disabled>
 <svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M12 9v6M9 12h6M9 18h6"/></svg>
 <h2>건강검진 사후관리</h2><p class="description">건강상 사유에 따른 입사 지연 관리</p>
 <ul><li>입사 보류자 및 재검진 대상 관리</li><li>재측정·조치 예정일 관리</li><li>개인별 조치 이력 및 종결 관리</li></ul>
