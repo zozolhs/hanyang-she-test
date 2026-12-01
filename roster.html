@@ -533,14 +533,20 @@ body {background:#fff;padding:0!important;}
 }
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261201-1"></script>
+<script src="./ehs-workspace.js?v=20261201-quiet1"></script>
+<style id="ehsQuietEntry20261201">
+/* Presentation only: keep access checks and protected content locks intact. */
+@keyframes ehsQuietEntryReveal { from { visibility:hidden; } to { visibility:visible; } }
+#rosterAccessOverlay[data-ehs-entry-pending] { visibility:hidden; animation:ehsQuietEntryReveal 1ms linear 700ms forwards; }
+
+</style>
 </head>
 <body>
 
-<div id="rosterAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="rosterAccessTitle">
+<div data-ehs-entry-pending id="rosterAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="rosterAccessTitle">
     <div class="roster-lock-card">
-        <h2 id="rosterAccessTitle">🔐 연명부 권한 확인 중</h2>
-        <p id="rosterAccessText">서버 회원 마스터의 승인 상태 및 접속 권한을 확인합니다.</p>
+        <h2 id="rosterAccessTitle">근로자 연명부</h2>
+        <p id="rosterAccessText">업무 화면을 불러오는 중입니다.</p>
         <a href="index.html" class="btn btn-primary" style="display:inline-block;text-decoration:none;">🏠 EHS 메인으로</a>
     </div>
 </div>
@@ -963,6 +969,7 @@ function displayAccess(title, detail, isMaintenance = false) {
   rosterState.authorized = false;
   clearRosterHealth();
   document.documentElement.classList.add('roster-locked');
+  $('rosterAccessOverlay').removeAttribute('data-ehs-entry-pending');
   $('rosterAccessTitle').textContent = title;
   $('rosterAccessText').textContent = detail;
   $('rosterAccessOverlay').hidden = false;
