@@ -180,6 +180,13 @@
     .field input, .field select, .field textarea { width: 100%; min-height: 40px;
       background: white; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px;
       font-size: 13px; }
+    #eventForm .edu-time-control {display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,34%);gap:5px;align-items:center;}
+    #eventForm .edu-time-control input {font-variant-numeric:tabular-nums;letter-spacing:.04em;font-weight:700;}
+    #eventForm .edu-time-control select {min-width:0;padding:7px 5px;font-size:12px;background:#f8fafc;color:#16286e;}
+    #eventForm .edu-time-assist {flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px;margin-top:-7px;}
+    #eventForm .edu-time-assist input {width:auto;min-height:30px;padding:5px 10px;font-size:11px;font-weight:750;color:#16286e;border-color:#cbd5e1;background:#f1f6fb;cursor:pointer;}
+    #eventForm .edu-time-assist input:disabled {opacity:.5;cursor:not-allowed;}
+    #eventForm .edu-time-control input:disabled,#eventForm .edu-time-control select:disabled {cursor:not-allowed;}
     .field textarea { resize: vertical; min-height: 70px; }
     .field-hint { font-size: 11px; color: #64748b; line-height: 1.6; }
     .modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap;
@@ -588,11 +595,21 @@ body {background:#fff;}
           </div>
           <div class="field">
             <label for="eventStart">시작 시각 *</label>
-            <input id="eventStart" type="time" required value="09:00">
+            <div class="edu-time-control">
+              <input id="eventStart" type="text" inputmode="numeric" autocomplete="off" maxlength="5" required pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="24시간제 HH:MM (예: 09:00 또는 13:30)" value="09:00" aria-describedby="eduTimeHint">
+              <select data-edu-time-for="eventStart" aria-label="시작 시각 빠른 선택"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="12:30">12:30</option><option value="13:00">13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select>
+            </div>
           </div>
           <div class="field">
             <label for="eventEnd">종료 시각 *</label>
-            <input id="eventEnd" type="time" required value="13:00">
+            <div class="edu-time-control">
+              <input id="eventEnd" type="text" inputmode="numeric" autocomplete="off" maxlength="5" required pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="24시간제 HH:MM (예: 09:00 또는 13:30)" value="13:00" aria-describedby="eduTimeHint">
+              <select data-edu-time-for="eventEnd" aria-label="종료 시각 빠른 선택"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="12:30">12:30</option><option value="13:00">13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select>
+            </div>
+          </div>
+          <div class="field full edu-time-assist">
+            <span class="field-hint" id="eduTimeHint">24시간제 · 0900 → 09:00 / 1330 → 13:30 · 30분 단위 빠른 선택</span>
+            <input type="button" id="eduCalculateEnd" value="종료 시각 자동 계산" aria-label="시작 시각과 교육 시간을 더해 종료 시각 계산">
           </div>
           <div class="field">
             <label for="eventLocation">교육 장소</label>
@@ -1549,7 +1566,45 @@ body {background:#fff;}
         console.warn('교육 실시간 채널 생성 실패 (주기 조회로 대체):',error);
       }
     }
+    // UI only: keep existing HH:MM values, validation, and independent credited training hours.
+    function normalizeEducationTimeInput(value) {
+      const raw=String(value).trim();
+      if(/^\d{4}$/.test(raw))return raw.slice(0,2)+':'+raw.slice(2);
+      if(/^\d:\d{2}$/.test(raw))return '0'+raw;
+      return raw;
+    }
+    function educationEndFromDuration(start,hours) {
+      const minutes=timeMinutes(start),duration=Number(hours);
+      if(minutes===null||!Number.isFinite(duration)||duration<.5||duration>24)return null;
+      const total=minutes+Math.round(duration*60);
+      if(total>=1440||total<=minutes)return null;
+      return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+    }
+    function bindEducationTimeInputs() {
+      for(const id of ['eventStart','eventEnd']){
+        const input=$(id),picker=document.querySelector('[data-edu-time-for="'+id+'"]');
+        input.addEventListener('input',()=>{
+          if(/^\d{4}$/.test(input.value))input.value=normalizeEducationTimeInput(input.value);
+        });
+        input.addEventListener('blur',()=>{input.value=normalizeEducationTimeInput(input.value);});
+        picker.addEventListener('change',()=>{
+          if(!input.disabled&&picker.value)input.value=picker.value;
+          picker.value='';
+          input.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+      }
+      $('eduCalculateEnd').addEventListener('click',()=>{
+        const start=$('eventStart'),end=$('eventEnd'),hours=$('eventHours');
+        if(start.disabled||end.disabled||hours.disabled)return;
+        start.value=normalizeEducationTimeInput(start.value);
+        const result=educationEndFromDuration(start.value,hours.value);
+        if(result===null)return alert('시작 시각과 교육시간을 확인해 주세요. 종료 시각은 같은 날 23:59 이내여야 합니다.');
+        end.value=result;
+        end.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+    }
     function bindEvents() {
+      bindEducationTimeInputs();
       $('portalBtn').addEventListener('click',() => location.href='index.html');
       $('refreshAllBtn').addEventListener('click',() => refreshAll({force:true}));
       $('refreshRosterBtn').addEventListener('click',async () => {
