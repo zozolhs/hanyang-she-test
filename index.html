@@ -259,11 +259,18 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 @media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261201-1"></script>
+<script src="./ehs-workspace.js?v=20261201-quiet1"></script>
+<style id="ehsQuietEntry20261201">
+/* Presentation only: keep access checks and protected content locks intact. */
+@keyframes ehsQuietEntryReveal { from { visibility:hidden; } to { visibility:visible; } }
+html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { visibility:hidden; animation:ehsQuietEntryReveal 1ms linear 700ms forwards; }
+
+</style>
 </head>
 <body class="min-h-screen flex flex-col she-locked">
+<script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
 
-<div id="sheAuthOverlay" class="she-modal-backdrop" role="dialog" aria-modal="true" aria-label="한양이엔지 EHS 로그인">
+<div data-ehs-entry-pending id="sheAuthOverlay" class="she-modal-backdrop" role="dialog" aria-modal="true" aria-label="한양이엔지 EHS 로그인">
   <div class="she-gate-box"><span class="she-gate-logo">HANYANG ENG · EHS</span>
     <h2>🔐 EHS 플랫폼 로그인</h2><p>Safety · Health · Education<br>서버에서 가입 승인된 계정만 열람할 수 있습니다.</p>
     <form id="sheGateForm" class="she-gate-form">
@@ -8930,7 +8937,7 @@ function showGate(message){
  window.SHEWorkspace?.clear();
  state.authorized=false;state.current=null;
  document.body.classList.add('she-locked');document.body.classList.remove('she-portal-active');
- $('sheAuthOverlay')?.classList.remove('hidden');$('sheMaintenanceOverlay')?.classList.add('hidden');
+ $('sheAuthOverlay')?.removeAttribute('data-ehs-entry-pending');$('sheAuthOverlay')?.classList.remove('hidden');$('sheMaintenanceOverlay')?.classList.add('hidden');
  if($('sheAuthMessage'))$('sheAuthMessage').textContent=message||'아이디와 비밀번호로 로그인하세요.';
  reconcileHeader();
 }
