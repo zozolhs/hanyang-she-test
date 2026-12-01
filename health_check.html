@@ -16,7 +16,7 @@
 
   <!-- PDF.js · ExcelJS · Supabase (브라우저 공개키 사용) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./she-v24-index.js?v=20261201-realtime1"></script>
+  <script src="./she-v24-index.js?v=20261201-sync2"></script>
   <!-- ExcelJS loads only when a completed health-check workbook is exported. -->
 
   <script src="./health-v2-engine.js?v=20261130-review1"></script>
@@ -1503,7 +1503,8 @@
       try{await downloadCompletedExcel();}finally{hcExportBusy=false;}
     });
 
-    document.addEventListener("she:session-reset",()=>hcShowBlock("🔒 HEALTH 세션 변경","다시 로그인해 주세요."));
+    document.addEventListener("she:permission-hint",()=>void hcVerifyAccess(true));
+document.addEventListener("she:session-reset",()=>hcShowBlock("🔒 HEALTH 세션 변경","다시 로그인해 주세요."));
     window.addEventListener("pagehide", () => {
       hcClearModeData();
     });
