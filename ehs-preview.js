@@ -1,0 +1,45 @@
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const icons={performance:'<path d="M4 19h16M6 16V9m6 7V5m6 11v-4"/><path d="m4 7 6-4 5 4 5-5"/>',statistics:'<path d="M3 3v18h18M7 16v-5m5 5V7m5 9v-9"/>',library:'<path d="M3 7V5h7l2 2h9v13H3z"/><path d="M3 10h18"/>',accident:'<path d="M12 3 2 20h20L12 3zM12 9v4m0 3v.1"/>',penalty:'<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',standards:'<path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4"/>',notices:'<path d="M3 10v5h4l12 5V5L7 10H3zm4 5 2 6h3"/>',law:'<path d="M12 3v17M5 20h14M4 7h16M5 7l-3 7h6L5 7zm14 0-3 7h6l-3-7z"/>'};
+const modules={
+ performance:{title:"실적",description:"현장 사고 및 패널티 관리",children:["accident","penalty"]},
+ statistics:{title:"통계",description:"EHS 업무 현황 및 지표 통계"},
+ library:{title:"자료실",description:"현장 기준과 공지사항 및 산업안전보건법 자료 관리",children:["standards","notices","law"]},
+ accident:{title:"사고관리",description:"사고 현황 및 관리 이력",parent:"performance"},
+ penalty:{title:"패널티관리",description:"패널티 현황 및 관리 이력",parent:"performance"},
+ standards:{title:"현장기준",description:"현장 안전·보건 기준 자료",parent:"library"},
+ notices:{title:"공지사항",description:"현장 및 EHS 공지 자료",parent:"library"},
+ law:{title:"산업안전보건법",description:"산업안전보건 관련 법령 자료",parent:"library"}
+};
+const key=new URLSearchParams(location.search).get("module");
+const entry=Object.prototype.hasOwnProperty.call(modules,key)?modules[key]:null;
+const route=k=>"ehs-preview.html?module="+encodeURIComponent(k);
+const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
+let generation=0,pending=null,authorized=false;
+function lock(message){generation++;authorized=false;$("app").hidden=true;$("cards").replaceChildren();$("accessMessage").textContent=message;$("access").hidden=false;}
+function render(){
+ $("location").textContent=entry.title;$("title").textContent=entry.title;$("description").textContent=entry.description;$("symbol").innerHTML=svg(key);document.title="한양EHS | "+entry.title;
+ if(entry.parent){$("parent").textContent=modules[entry.parent].title;$("parent").href=route(entry.parent);$("parent").hidden=false;$("separator").hidden=false;}
+ $("cards").replaceChildren();$("heading").textContent=entry.children?"업무 기능":"개발 상태";$("placeholder").hidden=!!entry.children;
+ for(const k of entry.children||[]){const m=modules[k],a=document.createElement("a");a.className="card";a.href=route(k);a.innerHTML=svg(k);const h=document.createElement("h3");h.textContent=m.title;const p=document.createElement("p");p.textContent=m.description;const label=document.createElement("span");label.className="open";label.textContent="개발 화면 열기 →";a.append(h,p,label);$("cards").append(a);}
+ $("access").hidden=true;$("app").hidden=false;
+}
+async function verify(){
+ if(pending)return pending;
+ const n=generation;
+ const task=(async()=>{try{
+  if(!entry){lock("존재하지 않는 업무 모듈입니다.");return false;}
+  const result=await window.SHESEC.guard("admin",true);
+  if(n!==generation)return false;
+  if(!result?.ok||result.profile?.role!=="super_admin"||result.profile?.status!=="approved"){lock(result?.reason==="maintenance"?"현재 서버 점검 중입니다.":"준비중인 모듈입니다. 최고관리자만 접속할 수 있습니다.");return false;}
+  if(!authorized){authorized=true;render();}return true;
+ }catch(_){if(n===generation)lock("인증에 실패했습니다. EHS 메인에서 다시 접속해 주세요.");return false;}})();
+ pending=task;try{return await task;}finally{if(pending===task)pending=null;}
+}
+document.addEventListener("she:session-reset",()=>{pending=null;lock("로그인 세션이 종료되었습니다. 다시 로그인해 주세요.");});
+document.addEventListener("she:permission-hint",()=>void verify());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});
+window.addEventListener("pageshow",e=>{if(e.persisted){generation++;pending=null;authorized=false;$("app").hidden=true;void verify();}});
+setInterval(()=>{if(authorized&&!document.hidden)void verify();},45000);
+void verify();
+})();
