@@ -169,7 +169,14 @@ body,.health-workspace,#menu{background:#fff}
 @media(max-width:650px){.portal-brand{gap:8px}.portal-brand strong{font-size:19px}.portal-logo{width:25px;height:23px}.health-workspace{padding:12px 12px 28px}.health-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px;gap:12px}.health-hero h1{font-size:28px}.health-hero .hero-copy{padding:0;border:0}.health-hero .hero-text{font-size:14px;margin-top:6px}.health-hero .hero-art{max-height:140px}.health-hero .hero-waves{height:28%}}
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261201-1"></script>
+<script src="./ehs-workspace.js?v=20261201-quiet1"></script>
+<style id="ehsQuietEntry20261201">
+/* Presentation only: keep access checks and protected content locks intact. */
+@keyframes ehsQuietEntryReveal { from { visibility:hidden; } to { visibility:visible; } }
+#gate:has(#retry[hidden]), #gate:has(#retry:disabled) { visibility:hidden; animation:ehsQuietEntryReveal 1ms linear 700ms forwards; }
+#gate:has(#retry[hidden]) #gateText, #gate:has(#retry:disabled) #gateText { font-size:0; }
+#gate:has(#retry[hidden]) #gateText::after, #gate:has(#retry:disabled) #gateText::after { content:'업무 화면을 불러오는 중입니다.'; font-size:14px; }
+</style>
 </head>
 <body>
 <header class="portal-header"><div class="portal-brand"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
