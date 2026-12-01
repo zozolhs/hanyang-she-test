@@ -383,7 +383,7 @@ async function request(kind,action,data={}){
   try{value=await response.json();}
   catch{throw failure("서버 응답 형식이 올바르지 않습니다.",503);}
   // Responses from the previous session must never change or populate a new session.
-  if(currentToken&&(currentToken!==token||epoch!==sessionEpoch))throw failure("이전 로그인 세션의 응답입니다.",401);
+  if((currentToken||action==="login"||action==="register")&&(currentToken!==token||epoch!==sessionEpoch))throw failure("이전 로그인 세션의 응답입니다.",401);
   if(kind!=="auth"&&readOnly&&authEpoch!==authorizationEpoch)throw failure("업무 권한이 변경되어 다시 조회해야 합니다.",403);
   if(!response.ok){
     if(response.status===401&&action!=="login"&&currentToken===token&&epoch===sessionEpoch){
@@ -492,6 +492,7 @@ async function guard(mod="safety_view",force=true){
 }
 async function login(login_id,password){
   reset();
+  const loginEpoch=sessionEpoch;
   let result=await request("auth","login",{login_id,password,presence_v1:true});
   // The server discloses a conflict only after checking the password.
   // Confirm against that exact session; if a third device won the race, ask again.
@@ -500,6 +501,7 @@ async function login(login_id,password){
     if(!window.confirm("다른 기기에서 동일한 계정을 사용 중입니다.\n\n기존 접속을 종료하고 현재 기기에서 로그인하시겠습니까?\n\n기존 기기의 미저장 작업은 저장되지 않을 수 있습니다."))throw failure("로그인을 취소했습니다. 기존 기기의 접속은 유지됩니다.",409);
     result=await request("auth","login",{login_id,password,presence_v1:true,replace_session_id:result.session_id});
   }
+  if(loginEpoch!==sessionEpoch||token)throw failure("로그인 상태가 변경되었습니다. 다시 시도하세요.",409);
   if(result.duplicate_session===true)throw failure("다른 로그인과 충돌했습니다. 다시 로그인해 주세요.",409);
   if(!result.token||result.account?.status!=="approved")
     throw failure("로그인 세션을 발급받지 못했습니다.",403);
@@ -541,7 +543,7 @@ async function users(){
   await refresh(true);
   if(profile?.role!=="super_admin")throw failure("최고관리자 권한이 필요합니다.",403);
   const data=await request("auth","users");
-  return (data.users||[]).map(normalize);
+  return (data.users||[]).map(a=>({...normalize(a),locked_until:a.locked_until||null,server_now:data.server_now||null}));
 }
 async function setUser(account_id,role,status,permissions){
   await refresh(true);
