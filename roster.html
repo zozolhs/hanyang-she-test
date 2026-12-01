@@ -442,7 +442,7 @@
   display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;
   gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;color:#475569;
 }
-.container > .roster-top-status .roster-auth-badge {padding:3px 9px;line-height:1.35;}
+.container > .roster-header-actions .roster-auth-badge {padding:3px 9px;line-height:1.35;white-space:nowrap;margin-right:2px;}
 .container > .roster-top-status #rosterSaveStatus {font-size:13px;line-height:1.4;overflow-wrap:anywhere;}
 .container .roster-portal-header {
   position:relative;isolation:isolate;overflow:hidden;
@@ -464,9 +464,11 @@
 .container > .roster-header-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
 .container > .roster-header-actions .roster-nav {background:#fff;color:#16286e;border:1px solid #c1d3e9;}
 .container > .roster-header-actions .btn-primary {background:#16286e;}
-.container > .roster-top-status .roster-import-message {margin-left:auto;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
-.container > .roster-header-actions .roster-upload-mode {margin-left:5px;white-space:nowrap;}
-.container > .roster-header-actions .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
+.container > .roster-upload-actions {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 8px;padding:0;width:100%;min-width:0;}
+.container > .roster-upload-actions .roster-import-message {margin-right:auto;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
+.container > .roster-upload-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
+.container > .roster-upload-actions .roster-upload-mode {margin-left:5px;white-space:nowrap;}
+.container > .roster-upload-actions .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
 @media(max-width:1100px) {
   .container .roster-portal-header {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
   .container .roster-portal-header .roster-portal-art {max-height:135px;}
@@ -475,7 +477,7 @@
 @media(max-width:767px) {
   .container > .roster-top-status {gap:5px 8px;margin:6px 0 10px;min-height:0;}
   .container > .roster-top-status #rosterSaveStatus {font-size:12px;}
-  .container > .roster-top-status .roster-import-message {margin-left:0;flex-basis:100%;}
+  .container > .roster-upload-actions .roster-import-message {margin-right:0;flex-basis:100%;}
   .container .roster-portal-header {grid-template-columns:minmax(0,1fr);align-items:stretch;}
   .container .roster-portal-header .page-title {font-size:19px!important;}
   .container .roster-portal-header .roster-brand-symbol {width:25px;height:22px;}
@@ -483,8 +485,9 @@
   .container .roster-portal-header .roster-portal-art {width:calc(100% - 24px);max-height:100px;margin:0 12px 10px;justify-self:center;}
   .container > .roster-header-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
   .container > .roster-header-actions .btn {min-height:40px;padding:9px 6px;white-space:normal;overflow-wrap:anywhere;}
-  .container > .roster-header-actions .roster-upload-mode {grid-column:1/-1;margin-left:0;white-space:normal;flex-wrap:wrap;}
-  .container > .roster-header-actions .roster-upload-mode select {flex:1 1 140px;}
+  .container > .roster-upload-actions .roster-upload-mode {margin-left:0;white-space:normal;flex:1 1 180px;flex-wrap:wrap;}
+  .container > .roster-upload-actions .btn {min-height:40px;padding:9px 8px;}
+  .container > .roster-upload-actions .roster-upload-mode select {flex:1 1 140px;}
   .roster-portal-header .roster-header-wave {height:40%;}
 }
 </style>
@@ -501,16 +504,10 @@
 
 <div class="container">
     <div class="roster-header-actions">
+        <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
         <button type="button" class="btn roster-nav" onclick="location.href='index.html'">🏠 EHS 메인으로</button>
         <button type="button" class="btn roster-nav" onclick="reloadRoster()">↻ 서버 새로고침</button>
         <button type="button" class="btn btn-primary" onclick="saveRoster(true)">💾 서버 저장</button>
-        <label class="roster-upload-mode" style="font-size:12px;display:flex;align-items:center;gap:5px">업로드 방식
-          <select id="rosterImportMode" aria-label="연명부 엑셀 업로드 방식" style="max-width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:6px">
-            <option value="protect">기존 데이터 보호</option><option value="latest">최신 교육 이력 갱신</option>
-          </select>
-        </label>
-        <button type="button" class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📤 엑셀 업로드</button>
-        <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
     </div>
     <div class="top-header-bar roster-portal-header">
         <svg class="roster-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -533,9 +530,7 @@
     </div>
 
     <div class="roster-top-status" aria-label="접속 권한 및 서버 상태">
-        <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
         <span id="rosterSaveStatus" aria-live="polite">서버 연결 준비 중…</span>
-        <span id="rosterImportStatus" class="roster-import-message" aria-live="polite">엑셀 열 제목 자동 인식 지원</span>
     </div>
 
     <!-- V24: additive smart view; original 27-column editor remains below. -->
@@ -543,6 +538,16 @@
       <button type="button" id="sheSmartMode" aria-pressed="false">간편 조회</button>
       <button type="button" id="sheFullMode" aria-pressed="true">전체 연명부 표</button>
       <span class="she-ux-muted" style="align-self:center">조회 전용 계정도 동일한 최신 서버 자료를 표시합니다.</span>
+    </div>
+    <div class="roster-upload-actions" aria-label="연명부 엑셀 업로드">
+        <span id="rosterImportStatus" class="roster-import-message" aria-live="polite">엑셀 열 제목 자동 인식 지원</span>
+        <label class="roster-upload-mode" style="font-size:12px;display:flex;align-items:center;gap:5px">업로드 방식
+          <select id="rosterImportMode" aria-label="연명부 엑셀 업로드 방식" style="max-width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:6px">
+            <option value="protect">기존 데이터 보호</option><option value="latest">최신 교육 이력 갱신</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📤 엑셀 업로드</button>
+        <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
     </div>
     <section id="sheSmartRoster" class="she-ux-panel" aria-label="근로자 스마트 조회">
       <div class="she-ux-top">
