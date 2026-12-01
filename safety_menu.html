@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZtL1m66tXBZyo2/3sqTmXFVjVV7M3U3V5MY/2sNCKwM='; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LDT8ouiGH/odlLasRYR3xssjurqAiYYXnY6i65CO/2Y='; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>한양이엔지 EHS 플랫폼 | 안전</title>
-<script src="./she-v24-index.js?v=20261201-realtime1"></script>
+<script src="./she-v24-index.js?v=20261201-sync2"></script>
 <style>
 :root{color-scheme:light;--navy:#111827;--blue:#1d4ed8;--green:#15803d;--text:#172b4d;--muted:#64748b;--line:#d7e2ee;--bg:#eef3f8}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);font:15px/1.6 'Malgun Gothic',system-ui,sans-serif;color:var(--text)}[hidden]{display:none!important}
@@ -233,6 +233,7 @@ async function verify(){
 }
 $("retry").addEventListener("click",verify);
 $("riskOpen").addEventListener("click",async()=>{if(!allowed||$("riskOpen").disabled)return;if(await verify()){try{sessionStorage.setItem("she_nav_from_portal","index.html");}catch(_){}location.href="index.html?view=risk";}});
+document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verify();});
 window.addEventListener("pageshow",e=>{if(e.persisted){lock(message.loading);verify();}});
