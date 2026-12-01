@@ -21,6 +21,9 @@ let sessionEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
 const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDEN_MS=15000, IDLE_PREFIX="she_v24_idle_test:";
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
+const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
+const REALTIME_CHECK_MS=60000;
+let rtSocket=null,rtRetry=null,rtHeartbeat=null,rtDeadline=null,rtAwaiting=null,rtProof=false,rtStarting=false,rtFailures=0,rtSequence=0,rtSuspended=false,rtHintPending=false;
 const IDLE_SESSION_KEY=IDLE_PREFIX+"session", IDLE_ACTIVITY_KEY=IDLE_PREFIX+"activity";
 let sessionId=null,lastActivity=0,lastPersist=0,lastBeat=0,beatTimer=null,deadlineTimer=null,beatPending=false,ending=false,forcedEnd=false,busyWrites=0;
 const readLocal=k=>{try{return localStorage.getItem(k);}catch{return null;}};
@@ -29,6 +32,10 @@ const readTab=k=>{try{return sessionStorage.getItem(k);}catch{return null;}};
 const writeTab=(k,v)=>{try{sessionStorage.setItem(k,String(v));}catch{}};
 function activityKey(){return sessionId?IDLE_PREFIX+"activity:"+sessionId:null;}
 function beatKey(){return sessionId?IDLE_PREFIX+"beat:"+sessionId:null;}
+function sessionCheckKey(){return sessionId?IDLE_PREFIX+"check:"+sessionId:null;}
+function recordSessionCheck(){lastSessionCheck=Date.now();const k=sessionCheckKey();if(k)writeLocal(k,lastSessionCheck);}
+function latestSessionCheck(){const n=Number(readLocal(sessionCheckKey()));return Math.max(lastSessionCheck,n>0&&n<=Date.now()?n:0);}
+function sessionCheckPeriod(){return rtProof?REALTIME_CHECK_MS:(document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS);}
 function latestActivity(){
   const key=activityKey(), now=Date.now();
   const shared=key?Number(readLocal(key)):0;
@@ -41,6 +48,7 @@ function persistActivity(){
   lastPersist=lastActivity;
 }
 function stopPresence(){
+  stopRealtime();rtSuspended=false;rtFailures=0;rtHintPending=false;
   clearTimeout(deadlineTimer);clearTimeout(beatTimer);clearTimeout(sessionCheckTimer);
   sessionCheckTimer=null;sessionCheckPending=false;lastSessionCheck=0;serverEnded=false;
   deadlineTimer=beatTimer=null;beatPending=false;lastBeat=0;lastActivity=0;lastPersist=0;sessionId=null;ending=false;forcedEnd=false;
@@ -118,32 +126,114 @@ async function sendPresence(force=false){
     if(epoch===sessionEpoch){beatPending=false;scheduleBeat();}
   }
 }
-// Check the existing opaque session without refreshing business data or writing presence.
+// Real-time logout signals are only hints; the existing server check remains authoritative.
+// A 60-second fallback is enabled ONLY after the live private channel receives our fresh server probe.
 function scheduleSessionCheck(immediate=false){
   clearTimeout(sessionCheckTimer);sessionCheckTimer=null;
   if(!token||!sessionId||ending||forcedEnd||sessionCheckPending)return;
-  const period=document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS;
-  const delay=immediate?0:Math.max(0,period-(Date.now()-lastSessionCheck))+Math.floor(Math.random()*300);
+  const period=sessionCheckPeriod(),last=latestSessionCheck();
+  const delay=immediate?0:Math.max(0,period-(Date.now()-last))+Math.floor(Math.random()*300);
   sessionCheckTimer=setTimeout(runSessionCheck,delay);
 }
 async function runSessionCheck(){
   sessionCheckTimer=null;
   if(!token||!sessionId||ending||forcedEnd||sessionCheckPending)return;
-  const period=document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS;
-  if(Date.now()-lastSessionCheck<period){scheduleSessionCheck();return;}
-  const epoch=sessionEpoch;sessionCheckPending=true;
-  try{await request("auth","session_check");}
-  catch(e){
-    if(epoch===sessionEpoch&&token&&e.status===403){
-      serverEnded=true;forcedEnd=true;expireIdle();
-    }
-  }finally{
+  if(Date.now()-latestSessionCheck()<sessionCheckPeriod()){scheduleSessionCheck();return;}
+  const epoch=sessionEpoch,sid=sessionId;sessionCheckPending=true;
+  const check=async()=>{
+    if(epoch!==sessionEpoch||sid!==sessionId||!token||ending||forcedEnd||Date.now()-latestSessionCheck()<sessionCheckPeriod())return;
+    try{await request("auth","session_check");}
+    catch(e){if(epoch===sessionEpoch&&token&&e.status===403){serverEnded=true;forcedEnd=true;expireIdle();}}
+  };
+  try{
+    // Web Locks prevent simultaneous duplicate checks across cloned same-session tabs.
+    if(globalThis.navigator?.locks?.request){
+      await navigator.locks.request("she-v24-session-check:"+sid,{ifAvailable:true},async lock=>{if(lock)await check();});
+    }else await check();
+  }catch{/* browser lock unavailable: next timer will retry */}
+  finally{
     if(epoch===sessionEpoch){
       sessionCheckPending=false;
-      // Network failures must not cause a tight retry loop.
+      // A failed check must not refresh the shared successful-check timestamp.
       lastSessionCheck=Date.now();scheduleSessionCheck();
     }
   }
+}
+function rtHex(bytes){return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");}
+async function realtimeTopic(bearer){
+  const enc=new TextEncoder();
+  const hash=rtHex(await crypto.subtle.digest("SHA-256",enc.encode(bearer)));
+  return "realtime:ehs-session-v1:"+rtHex(await crypto.subtle.digest("SHA-256",enc.encode("she-v24-rt-v1:"+hash)));
+}
+function stopRealtime(){
+  rtSequence++;rtProof=false;rtStarting=false;rtAwaiting=null;
+  clearTimeout(rtRetry);clearTimeout(rtDeadline);clearInterval(rtHeartbeat);
+  rtRetry=rtDeadline=rtHeartbeat=null;
+  const old=rtSocket;rtSocket=null;
+  if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close();}catch{}}
+}
+function retryRealtime(){
+  if(rtSuspended||!token||!sessionId||forcedEnd||ending)return;
+  rtFailures=Math.min(rtFailures+1,6);
+  clearTimeout(rtRetry);
+  rtRetry=setTimeout(()=>{rtRetry=null;void startRealtime();},Math.min(120000,10000*2**(rtFailures-1))+Math.floor(Math.random()*1500));
+}
+async function checkRealtimeHint(epoch){
+  if(epoch!==sessionEpoch||!token||forcedEnd||ending||rtHintPending)return;
+  rtHintPending=true;
+  try{await request("auth","session_check");}
+  catch(e){if(epoch===sessionEpoch&&token&&e.status===403){serverEnded=true;forcedEnd=true;expireIdle();}}
+  finally{if(epoch===sessionEpoch)rtHintPending=false;}
+}
+async function startRealtime(){
+  if(rtSuspended||rtSocket||rtStarting||rtRetry||!token||!sessionId||forcedEnd||ending||typeof WebSocket!=="function"||!globalThis.crypto?.subtle)return;
+  rtStarting=true;const serial=++rtSequence,epoch=sessionEpoch,bearer=token;
+  const current=()=>serial===rtSequence&&epoch===sessionEpoch&&bearer===token&&!forcedEnd&&!ending&&!rtSuspended;
+  let ws,topic,seq=1,joined=false,probeSeen=false,probeAccepted=false,nonce="",joinRef="1";
+  const fail=()=>{if(!current())return;stopRealtime();scheduleSessionCheck();retryRealtime();};
+  function prove(){
+    if(!current()||!joined||!probeAccepted||!probeSeen||rtProof)return;
+    clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();
+  }
+  function send(event,payload,ref,channel=topic){
+    if(!current()||!ws||ws.readyState!==1)throw Error("Socket disconnected");
+    ws.send(JSON.stringify({topic:channel,event,payload,ref,join_ref:channel==="phoenix"?null:joinRef}));
+  }
+  try{
+    topic=await realtimeTopic(bearer);
+    if(!current())return;
+    ws=new WebSocket(REALTIME_URL+"?apikey="+encodeURIComponent(REALTIME_KEY)+"&vsn=1.0.0");
+    rtSocket=ws;rtStarting=false;
+    rtDeadline=setTimeout(fail,12000);
+    ws.onopen=()=>{try{send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:true}},joinRef);}catch{fail();}};
+    ws.onmessage=async event=>{
+      if(!current()||typeof event.data!=="string")return;
+      let msg;try{msg=JSON.parse(event.data);}catch{return;}
+      if(msg.topic==="phoenix"&&msg.event==="phx_reply"&&msg.ref===rtAwaiting){rtAwaiting=null;return;}
+      if(msg.topic!==topic)return;
+      if(msg.event==="phx_error"||msg.event==="phx_close"){fail();return;}
+      if(msg.event==="phx_reply"&&msg.ref===joinRef&&!joined){
+        if(msg.payload?.status!=="ok"){fail();return;}
+        joined=true;nonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
+        clearTimeout(rtDeadline);rtDeadline=setTimeout(fail,12000);
+        rtHeartbeat=setInterval(()=>{
+          if(!current())return;
+          if(rtAwaiting!==null){fail();return;}
+          try{rtAwaiting=String(++seq);send("heartbeat",{},rtAwaiting,"phoenix");}catch{fail();}
+        },20000);
+        try{const result=await request("auth","realtime_probe",{nonce});if(!current())return;probeAccepted=result?.ok===true;if(!probeAccepted){fail();return;}prove();}
+        catch{fail();}
+        return;
+      }
+      if(msg.event==="broadcast"&&joined){
+        const p=msg.payload;
+        if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;prove();}
+        else if(p?.event==="session_revoked"&&p.payload?.kind==="session_revoked")void checkRealtimeHint(epoch);
+      }
+    };
+    ws.onerror=fail;ws.onclose=fail;
+  }catch{if(current())fail();}
+  finally{if(serial===rtSequence)rtStarting=false;}
 }
 function startPresence(result,fresh=false){
   if(!token||typeof result.session_id!=="string")return; // compatible with pre-update API
@@ -159,7 +249,7 @@ function startPresence(result,fresh=false){
   if(!fresh&&readLocal(activityKey())==="0"){expireIdle();return;}
   persistActivity();
   checkDeadline();
-  if(token&&sessionId){scheduleBeat(fresh?BEAT_MS:0);lastSessionCheck=Date.now();scheduleSessionCheck();}
+  if(token&&sessionId){scheduleBeat(fresh?BEAT_MS:0);recordSessionCheck();scheduleSessionCheck();void startRealtime();}
   // Remove only obsolete, non-secret timestamp keys; never retain activity history.
   try{for(let i=localStorage.length-1;i>=0;i--){
     const k=localStorage.key(i);
@@ -186,8 +276,9 @@ window.addEventListener("storage",e=>{
   if(e.newValue==="0"&&token){forcedEnd=true;expireIdle();return;}
   latestActivity();checkDeadline();
 });
-document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();}scheduleSessionCheck(!document.hidden);}});
-window.addEventListener("pageshow",()=>{if(token&&sessionId){checkDeadline();void sendPresence();scheduleSessionCheck(true);}});
+document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();void startRealtime();}scheduleSessionCheck(!document.hidden);}});
+window.addEventListener("pagehide",()=>{rtSuspended=true;stopRealtime();});
+window.addEventListener("pageshow",()=>{rtSuspended=false;if(token&&sessionId){checkDeadline();void sendPresence();scheduleSessionCheck(true);void startRealtime();}});
 
 function clearLegacy(){
   for(const k of LEGACY_KEYS)sessionStorage.removeItem(k);
@@ -205,12 +296,12 @@ async function request(kind,action,data={}){
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
-  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check"].includes(action) ||
+  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
-  if(controller) timeoutId=setTimeout(()=>controller.abort(),action==="session_check"?5000:30000);
+  if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe"].includes(action)?5000:30000);
   try{
     response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":"she-v24-store"),{
       method:"POST",
@@ -245,7 +336,7 @@ async function request(kind,action,data={}){
     }
     throw failure(String(value.error||"서버 요청이 거부됐습니다.").slice(0,240),response.status);
   }
-  if(currentToken&&currentToken===token&&epoch===sessionEpoch)lastSessionCheck=Date.now();
+  if(currentToken&&currentToken===token&&epoch===sessionEpoch&&action!=="realtime_probe")recordSessionCheck();
   return value;
 }
 function normalize(a){
