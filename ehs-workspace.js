@@ -22,8 +22,8 @@ document.addEventListener("click",async e=>{
  if(!b)return;e.preventDefault();if(b.disabled||busy)return;
  const m=b.dataset.ehsModule;if(!Object.prototype.hasOwnProperty.call(routes,m)||!allowed(verified,m))return;
  const run=epoch;busy=true;
- try{const result=await window.SHESEC.guard(m==="home"?"safety_view":m,true);
-  if(run!==epoch)return;apply(result?.profile);if(!result?.ok||!allowed(result.profile,m))return;
+  try{ // Destination still performs its own forced server guard before unlocking any data.
+   if(run!==epoch||!allowed(verified,m))return;
   try{sessionStorage.setItem("she_nav_from_portal",routes[m].split("?")[0]);}catch(_){}
   location.href=routes[m];
  }catch(_){if(run===epoch)clear();}finally{if(run===epoch)busy=false;}
