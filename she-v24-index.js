@@ -23,7 +23,7 @@ const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDE
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
 const REALTIME_CHECK_MS=60000;
-let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null;
+let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null,rtEverProved=false;
 const syncKeys=new Set();
 const syncScope=(()=>{const path=location.pathname.split("/").pop();
   return path==="roster.html"?"roster":path==="dashboard.html"?"education":path==="health_followup.html"?"health_followup":path==="index.html"&&new URLSearchParams(location.search).get("view")==="risk"?"safety":null;
@@ -72,7 +72,7 @@ function persistActivity(){
   lastPersist=lastActivity;
 }
 function stopPresence(){
-  stopRealtime();rtSuspended=false;rtFailures=0;rtHintPending=false;
+  stopRealtime();rtSuspended=false;rtFailures=0;rtHintPending=false;rtEverProved=false;
   clearTimeout(deadlineTimer);clearTimeout(beatTimer);clearTimeout(sessionCheckTimer);
   sessionCheckTimer=null;sessionCheckPending=false;lastSessionCheck=0;serverEnded=false;
   deadlineTimer=beatTimer=null;beatPending=false;lastBeat=0;lastActivity=0;lastPersist=0;sessionId=null;ending=false;forcedEnd=false;
@@ -236,7 +236,7 @@ async function startRealtime(){
   const fail=()=>{if(!current())return;stopRealtime();scheduleSessionCheck();retryRealtime();};
   function prove(){
     if(!current()||!joined||!probeAccepted||!probeSeen||rtProof)return;
-    clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();joinScope();
+    clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();if(rtEverProved)queuePermissionHint();rtEverProved=true;joinScope();
   }
   function send(event,payload,ref,channel=topic){
     if(!current()||!ws||ws.readyState!==1)throw Error("Socket disconnected");
@@ -259,7 +259,7 @@ async function startRealtime(){
           if(msg.payload?.status!=="ok"){failScope();return;}
           scopeJoined=true;scopeNonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
           clearTimeout(rtSyncDeadline);rtSyncDeadline=setTimeout(failScope,12000);
-          try{const result=await request("auth","realtime_sync_watch",{scope:syncScope,nonce:scopeNonce});if(!current())return;scopeAccepted=result?.ok===true;if(!scopeAccepted){failScope();return;}proveScope();}catch{failScope();}
+          try{const ref=scopeJoinRef,nonceAtStart=scopeNonce;const result=await request("auth","realtime_sync_watch",{scope:syncScope,nonce:nonceAtStart});if(!current()||scopeJoinRef!==ref||scopeNonce!==nonceAtStart)return;scopeAccepted=result?.ok===true;if(!scopeAccepted){failScope();return;}proveScope();}catch{failScope();}
           return;
         }
         if(msg.event==="broadcast"&&scopeJoined){
@@ -357,7 +357,7 @@ async function request(kind,action,data={}){
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
-    kind==="store" && ["store_get","store_get_batch","store_list","store_counts"].includes(action) ||
+    kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
