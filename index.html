@@ -4988,7 +4988,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./she-v24-index.js?v=20261201-realtime1"></script>
+<script src="./she-v24-index.js?v=20261201-sync2"></script>
 <script>
 (function() {
   const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
@@ -9856,6 +9856,18 @@ function attachEvents(){
  $('sheSearchBackButton')?.addEventListener('click',()=>{if(requestedEntry==='risk')location.href='index.html';else applyPortalView('portal');});
 $('sheRiskRefreshBtn')?.addEventListener('click',refreshSafetyReadOnly);
  $('sheRefreshAccess')?.addEventListener('click',()=>checkAccess(true));
+ document.addEventListener('she:permission-hint',()=>{if(state.authorized)void checkAccess(true);});
+ document.addEventListener('she:sync-change',e=>{
+   if(!state.authorized||state.view!=='search'||!canSafetyView()||!e.detail?.keys?.includes('safety'))return;
+   const status=$('sheSafetySyncStatus');
+   // A risk editor can have unsaved modal fields before the normal save event.
+   // Never initiate an automatic full snapshot reload while editing is possible.
+   if(canEditSafety()){
+     if(status){status.textContent='서버 자료 변경 감지 · 작업 저장 후 자료 새로고침';status.style.color='#9a3412';}
+     return;
+   }
+   void refreshSafetyReadOnly();
+ });
  window.addEventListener('focus',()=>{if(state.authorized)checkAccess(true);});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.authorized)checkAccess(true);});
 }
