@@ -8841,7 +8841,7 @@ function restoreIndexView(route){
  indexNavRestoring=true;
  try{
   const r=route||{};
-  state.view=r.view==='search'?'search':'portal';
+  state.view=r.view==='search'&&canSafetyView()?'search':'portal';
   currentCategory=typeof r.category==='string'?r.category:'전체';
   workplaceSubtab='onepage';
   selectedDocumentId=r.category==='작업장 평가'?null:(r.doc||null);
@@ -8977,6 +8977,7 @@ async function checkAccess(force=true){
  if(state.view==='search'&&!canSafetyView())state.view='portal';
  applyPortalView(state.view);
  initializeIndexHistory();
+ if(state.view==='search'&&canSafetyView()&&typeof renderAll==='function')renderAll();
  if(pendingAdminEntry){pendingAdminEntry=false;if(canControlUsers())void openSecureAdmin();}
  return true;
 }
