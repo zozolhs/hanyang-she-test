@@ -252,24 +252,46 @@
   </style>
 
 <style id="eduDashboardHeaderDesign20261130">
-/* Presentation only: match the main portal; retain original action nodes and handlers. */
-#app .dashboard-header{position:relative;isolation:isolate;overflow:hidden;min-height:96px;gap:12px 22px;padding:17px 24px 24px;border:1px solid #dce7f6;border-radius:15px;background:linear-gradient(110deg,#fff 16%,#f7fbff 58%,#e5f1fd 100%);box-shadow:0 3px 12px #16286e0c}
-#app .dashboard-header::before,#app .dashboard-header::after{content:"";position:absolute;z-index:-1;left:-2%;right:-2%;bottom:0;pointer-events:none}
-#app .dashboard-header::before{height:31%;background:linear-gradient(90deg,#dceeff,#afd6fa 55%,#4a9be8);clip-path:polygon(0 28%,14% 55%,32% 81%,53% 57%,72% 62%,86% 43%,100% 0,100% 100%,0 100%)}
-#app .dashboard-header::after{height:18%;background:linear-gradient(90deg,#dceeff,#72b6ef 60%,#1556a4);clip-path:polygon(0 69%,17% 76%,36% 90%,57% 70%,77% 51%,90% 25%,100% 0,100% 100%,0 100%)}
-#app .edu-heading-lockup{display:flex;align-items:center;gap:17px;min-width:0;flex:1 1 540px}
-#app .edu-brand{display:flex;align-items:center;gap:6px;color:#16286e;white-space:nowrap;flex:none;font-family:Pretendard,'Arial Black',Arial,sans-serif;font-size:20px;font-weight:850;letter-spacing:-.03em}
-#app .edu-brand-symbol{width:30px;height:26px;flex:none;display:block}
-#app .edu-heading-text{min-width:0;border-left:1px solid #b9c9df;padding-left:17px}
-#app .dashboard-title{font-size:clamp(16px,1.55vw,22px);font-weight:850;line-height:1.3;letter-spacing:-.035em;color:#16286e;word-break:keep-all}
-#app .dashboard-sub{font-size:11px;line-height:1.5;color:#526982;font-weight:600;margin-top:5px;word-break:keep-all}
-#app .dashboard-header-actions{flex:none;gap:7px}
-#app .dashboard-header-actions .auth-badge{border-radius:8px;color:#16286e;background:#eef5fe;border-color:#c9daf0}
-#app .dashboard-header-actions .btn{border-radius:8px;white-space:nowrap}
-#app .dashboard-header-actions .btn-outline{background:#fff;border-color:#c1d1e8;color:#16286e}
-#app .dashboard-header-actions .btn-primary{background:#16286e;color:#fff}
-@media(max-width:1200px){#app .edu-heading-lockup{flex-basis:100%}#app .dashboard-header-actions{margin-left:auto}}
-@media(max-width:700px){#app .dashboard-header{padding:14px 14px 21px;gap:12px;min-height:0}#app .edu-heading-lockup{flex-wrap:wrap;gap:8px}#app .edu-brand{font-size:18px}#app .edu-brand-symbol{width:26px;height:23px}#app .edu-heading-text{width:100%;padding-left:0;border-left:0}#app .dashboard-title{font-size:17px}#app .dashboard-sub{font-size:10px}#app .dashboard-header-actions{width:100%;margin-left:0;gap:6px}#app .dashboard-header-actions .btn,#app .dashboard-header-actions .auth-badge{font-size:11px}}
+/* Match the approved roster header; preserve the original educational controls and status nodes. */
+@media screen and (min-width:1101px) and (hover:hover) and (pointer:fine) {
+  html {zoom:.9;}
+  #app.container {width:100%;}
+}
+#app .dashboard-header {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);
+  align-items:center;gap:0;padding:0;margin-bottom:0;min-height:0;
+  background:linear-gradient(112deg,#fff 0%,#f4f9ff 32%,#e1f0fd 66%,#c7e3fb 100%);
+  border:1px solid #d5e4f4;border-radius:10px;box-shadow:0 3px 12px rgba(22,40,110,.045);
+}
+#app .edu-header-wave {position:absolute;inset:auto 0 0;width:100%;height:40%;z-index:-1;pointer-events:none;display:block;}
+#app .edu-heading-lockup {min-width:0;padding:17px 22px;}
+#app .dashboard-title {display:flex;align-items:center;gap:9px;font-size:clamp(24px,1.8vw,34px);line-height:1.3;color:#16286e;letter-spacing:-.035em;font-weight:850;word-break:keep-all;}
+#app .edu-brand-symbol {width:34px;height:30px;display:block;flex:0 0 auto;}
+#app .dashboard-sub {margin:7px 0 0 43px;font-size:clamp(14px,1.05vw,18px);color:#435871;font-weight:600;line-height:1.45;word-break:keep-all;}
+#app .edu-portal-art {width:min(calc(100% - 36px),clamp(540px,34vw,700px));height:auto;max-height:194px;margin:10px 18px 10px 0;justify-self:end;display:block;pointer-events:none;}
+#app > .dashboard-header-actions {display:flex;gap:7px;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:100%;width:100%;margin:0 0 8px;padding:0;}
+#app > .dashboard-header-actions .auth-badge {padding:3px 9px;line-height:1.35;white-space:normal;margin-right:2px;border-radius:99px;color:#16286e;background:#e8efff;border-color:#d3e2ff;}
+#app > .dashboard-header-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;border-radius:6px;}
+#app > .dashboard-header-actions .btn-outline {background:#fff;color:#16286e;border-color:#c1d3e9;}
+#app > .dashboard-header-actions .btn-primary {background:#16286e;color:#fff;}
+#app > .statusbar {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;color:#475569;background:transparent;border:0;border-radius:0;padding:0;}
+#app > .statusbar span {line-height:1.4;overflow-wrap:anywhere;}
+@media(max-width:1100px) {
+  #app .dashboard-header {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
+  #app .edu-portal-art {max-height:135px;}
+  #app .edu-heading-lockup {padding:13px 15px;}
+}
+@media(max-width:767px) {
+  #app .dashboard-header {grid-template-columns:minmax(0,1fr);align-items:stretch;}
+  #app .dashboard-title {font-size:19px;}
+  #app .edu-brand-symbol {width:25px;height:22px;}
+  #app .dashboard-sub {margin-left:34px;font-size:12px;}
+  #app .edu-portal-art {width:calc(100% - 24px);max-height:100px;margin:0 12px 10px;justify-self:center;}
+  #app > .dashboard-header-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  #app > .dashboard-header-actions .btn {min-height:40px;padding:9px 6px;white-space:normal;overflow-wrap:anywhere;}
+  #app > .statusbar {gap:5px 8px;margin:6px 0 10px;min-height:0;font-size:12px;}
+}
 </style>
 </head>
 <body>
@@ -283,31 +305,37 @@
   </div>
 
   <div id="app" class="container">
+    <div class="dashboard-header-actions">
+      <span class="auth-badge" id="eduUserBadge">🔐 권한 확인 중</span>
+      <button type="button" id="portalBtn" class="btn btn-outline">🏠 EHS 메인으로</button>
+      <button type="button" id="refreshAllBtn" class="btn btn-outline">↻ 서버 새로고침</button>
+      <button type="button" id="saveScheduleBtn" class="btn btn-primary">💾 일정 저장</button>
+    </div>
     <header class="dashboard-header">
+      <svg class="edu-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M0 12 C260 60 430 72 720 54 S1180 48 1440 0 V72 H0 Z" fill="#cce6fc"/>
+          <path d="M0 37 C270 68 560 77 870 60 S1290 41 1440 15 V72 H0 Z" fill="#86bff1" fill-opacity=".65"/>
+          <path d="M0 64 C340 78 640 78 930 65 S1310 43 1440 28 V72 H0 Z" fill="#2788df" fill-opacity=".76"/>
+        </svg>
       <div class="edu-heading-lockup">
-        <div class="edu-brand" aria-label="HANYANG ENG"><svg class="edu-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <div class="dashboard-title"><svg class="edu-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
               <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg><span>HANYANG ENG</span></div>
-        <div class="edu-heading-text">
-          <div class="dashboard-title">EHS 통합 플랫폼 | 교육관리 대시보드</div>
-          <div class="dashboard-sub">Safety · Health · Education 통합관리시스템 | P5-FAB1 Ph1(FAB)</div>
-        </div>
+            </svg><span>한양이엔지 EHS | 교육관리 대시보드</span></div>
+        <div class="dashboard-sub">교육 일정, 수강자, 이수 현황 통합관리</div>
       </div>
-      <div class="dashboard-header-actions">
-        <span class="auth-badge" id="eduUserBadge">🔐 권한 확인 중</span>
-        <button type="button" id="refreshAllBtn" class="btn btn-outline">↻ 서버 새로고침</button>
-        <button type="button" id="saveScheduleBtn" class="btn btn-primary">💾 일정 저장</button>
-        <button type="button" id="portalBtn" class="btn btn-outline">🏠 EHS 메인으로</button>
-      </div>
+      <svg class="edu-portal-art" viewBox="0 12 780 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<defs><linearGradient id="eduPortalTileGrad0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#245d99"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="eduPortalTileClip0"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="eduPortalTileGrad1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6599c7"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="eduPortalTileClip1"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="eduPortalTileGrad2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#73b4ed"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="eduPortalTileClip2"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="eduPortalTileGrad3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16286e"/><stop offset="1" stop-color="#1768bd"/></linearGradient><clipPath id="eduPortalTileClip3"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath></defs>
+<g transform="translate(0 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#eduPortalTileGrad0)"/><g clip-path="url(#eduPortalTileClip0)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M3 160h170M53 159V67l4-3 4 3v92m-12-81 7-12 8 12M10 82l46-15 70 15H10Zm0 0h116m-12 0v33m-3 0h6m-63-31 8 12-8 12 8 12-8 12 8 12m48 15v-33h28v33m-12-33v33M16 159v-18h23v18"/> </g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-2a9 9 0 0 1 18 0v2m-18 0H2a2 2 0 0 0 0 4h20a2 2 0 0 0 0-4h-1M10 5V3h4v2m-4 0v7m4-7v7"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">위험성평가</text></g><g transform="translate(181 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#eduPortalTileGrad1)"/><g clip-path="url(#eduPortalTileClip1)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M1 161h174M10 161v-39l66-27v66m0-43 60 20v23M20 130l13-5v14l-13 5Zm23-9 13-5v14l-13 5Zm-23 27 13-5v13l-13 5Zm23-9 13-5v14l-13 5Z"/><path d="M100 127h9v12h12v9h-12v12h-9v-12H88v-9h12Z" fill="#174c85" stroke="none"/></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/><path d="M4 11h4l2-4 3 8 2-4h5"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">보건</text></g><g transform="translate(362 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#eduPortalTileGrad2)"/><g clip-path="url(#eduPortalTileClip2)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g fill="#174c85" stroke="none"><circle cx="46" cy="115" r="10"/><path d="M28 159v-20q18-24 36 0v20Z"/><circle cx="85" cy="128" r="8"/><path d="M72 159v-13q13-20 26 0v13Z"/><circle cx="115" cy="123" r="9"/><path d="M101 159v-14q14-21 28 0v14Z"/><circle cx="145" cy="133" r="7"/><path d="M134 159v-13q11-16 22 0v13Z"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">근로자 연명부</text></g><g transform="translate(543 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#eduPortalTileGrad3)"/><g clip-path="url(#eduPortalTileClip3)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g transform="translate(23 117)"><path d="M10 2h116v11H10a6 6 0 0 1 0-11Zm-5 17h116v12H5a6 6 0 0 1 0-12Zm15-35h113v11H20a6 6 0 0 1 0-11Z"/><path d="M15 7h104M10 24h104m-88-35h100"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m1 8 11-5 11 5-11 5Z M5 10v7q7 5 14 0v-7m4-2v10m0 0v2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">교육관리 및 일정</text></g>
+</svg>
     </header>
 
     <div class="statusbar" role="status" aria-live="polite">
       <span id="saveStatus">교육 일정 서버 연결 준비 중…</span>
       <span>│</span>
       <span id="rosterStatus">연명부 통계 불러오는 중…</span>
-      <span id="lastSyncLabel" style="margin-left:auto;">최종 동기화: -</span>
+      <span id="lastSyncLabel">최종 동기화: -</span>
     </div>
 
     <!-- UX work queue: original calendar, course editor and reports stay below. -->
