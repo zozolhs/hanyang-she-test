@@ -4988,7 +4988,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./she-v24-index.js?v=20261201-sync2"></script>
+<script src="./she-v24-index.js?v=20261201-approval1"></script>
 <script>
 (function() {
   const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
@@ -8998,6 +8998,7 @@ async function checkAccess(force=true){
 }
 async function onAuthSubmit(e){
  e.preventDefault();
+ if($('sheGateSubmit').disabled)return;
  authTransition++;endedNotice=false;
  const mode=$('sheGateMode').value,loginId=$('sheGateName').value.trim(),
        password=$('sheGateBirth').value,
@@ -9011,19 +9012,23 @@ async function onAuthSubmit(e){
   if(mode==='register'){
     if(!displayName)throw Error('회원가입 신청에는 성명이 필요합니다.');
     const result=await window.SHESEC.register(loginId,password,displayName,department);
-    $('sheAuthMessage').textContent=result.message||'가입 신청이 접수되었습니다. 최고관리자 승인을 기다려 주세요.';
+    $('sheGateMode').value='login';
+    $('sheGateMode').dispatchEvent(new Event('change'));
+    $('sheAuthMessage').textContent=(result.message||'가입 신청이 접수되었습니다.')+' 승인 완료 후 이 화면에서 로그인하세요. 별도 대기시간은 없습니다.';
     return;
   }
   const p=await window.SHESEC.login(loginId,password);
   if(p.status!=='approved')throw Error('가입 승인 대기 또는 차단 상태입니다.');
-  await checkAccess(true);
+  if(!await checkAccess(true)&&!state.maintenance&&$('sheAuthOverlay')&&!$('sheAuthOverlay').classList.contains('hidden')){
+    $('sheAuthMessage').textContent='로그인 정보는 확인됐으나 서버 권한 확인에 실패했습니다. 네트워크 상태를 확인하고 다시 로그인하세요.';
+  }
  }catch(err){$('sheAuthMessage').textContent=err.message||'로그인 오류';}
  finally{submit.disabled=false;$('sheGateBirth').value='';}
 }
 function initLoginForm(){
  const name=$('sheGateName'),pwd=$('sheGateBirth'),person=$('sheGatePin');
  if(!name||!pwd||!person)return;
- name.type='text';name.placeholder='고유 아이디';name.autocomplete='username';
+ name.type='text';name.placeholder='고유 아이디';name.autocomplete='username';name.autocapitalize='none';name.spellcheck=false;
  name.minLength=4;name.maxLength=32;name.pattern='[a-z0-9][a-z0-9._-]{3,31}';
  pwd.type='password';pwd.placeholder='비밀번호 (최소 6자리)';pwd.required=true;
  pwd.minLength=6;pwd.maxLength=128;pwd.removeAttribute('pattern');pwd.autocomplete='current-password';
@@ -9594,6 +9599,15 @@ async function refreshPresence(){
  })();
  try{await presencePending;}finally{presencePending=null;}
 }
+function renderLoginLock(node,account){
+ node.textContent='';node.hidden=true;
+ const until=Date.parse(account?.locked_until||''),serverNow=Date.parse(account?.server_now||'');
+ if(!Number.isFinite(until)||!Number.isFinite(serverNow)||until<=serverNow)return false;
+ const minutes=Math.max(1,Math.ceil((until-serverNow)/60000));
+ const clock=new Date(until).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+ node.textContent='로그인 잠금 · 약 '+minutes+'분 남음 (조회 시점) / '+clock+' 해제 예정';
+ node.hidden=false;return true;
+}
 async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
@@ -9614,7 +9628,9 @@ async function refreshUsers(){
    const status=document.createElement('select');
    const statusLabels={pending:'승인 대기',approved:'승인 완료',blocked:'접속 차단',rejected:'승인 거절'};
    for(const v of ['pending','approved','blocked','rejected'])status.add(new Option(statusLabels[v]||v,v));
-   status.value=u.status;status.disabled=mySelf;cell('').appendChild(status);
+   status.value=u.status;status.disabled=mySelf;const statusCell=cell('');statusCell.appendChild(status);
+   const lockInfo=el('div','','font-size:12px;color:#b45309;line-height:1.4;margin-top:4px;white-space:normal');
+   statusCell.appendChild(lockInfo);renderLoginLock(lockInfo,u);
    const presence=cell('—');presence.dataset.presenceAccount=u.id;presence.style.whiteSpace='nowrap';
    const checks={};
    for(const m of CFG.modules){
@@ -9646,18 +9662,33 @@ async function refreshUsers(){
    });
    const save=document.createElement('button');save.textContent='저장';save.disabled=mySelf;
    save.style.cssText='background:#1d6ce0;color:white;border-radius:7px;padding:7px 12px;font-weight:bold';
-   save.onclick=async()=>{save.disabled=true;
+   save.onclick=async()=>{
+    if(save.disabled||!canControlUsers())return;
+    const submittedRole=role.value,submittedStatus=status.value;
+    const perm=Object.fromEntries(CFG.modules.flatMap(m=>[
+      [m,checks[m].view.checked],
+      [m+'_write',submittedRole==='admin'&&checks[m].view.checked&&checks[m].write.checked]
+    ]));
+    const controls=[role,status,...Object.values(checks).flatMap(c=>[c.view,c.write]),...row.querySelectorAll('button')];
+    const disabledBefore=controls.map(c=>c.disabled);
+    controls.forEach(c=>c.disabled=true);save.disabled=true;
     try{
-     const perm=Object.fromEntries(CFG.modules.flatMap(m=>[
-       [m,checks[m].view.checked],
-       [m+'_write',role.value==='admin'&&checks[m].view.checked&&checks[m].write.checked]
-     ]));
-     await window.SHESEC.setUser(u.id,role.value,status.value,perm);
-     u.role=role.value;u.status=status.value;u.permissions=perm;
+     const result=await window.SHESEC.setUser(u.id,submittedRole,submittedStatus,perm);
+     if(!canControlUsers()||!row.isConnected)return;
+     const confirmed=result?.account;
+     if(result?.verified!==true||confirmed?.id!==u.id){
+       row.dataset.sheDirty='1';
+       $('sheSecureMsg').textContent='⚠️ '+(result?.message||'저장 후 최신 서버 상태 확인이 필요합니다. 회원 목록을 새로고침하세요.');
+       return;
+     }
+     u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;
+     u.locked_until=confirmed.locked_until||null;u.server_now=result.server_now;
+     const locked=renderLoginLock(lockInfo,u);
      row.dataset.sheDirty='0';
-     $('sheSecureMsg').textContent=`✅ ${u.name} 계정의 상태·권한이 저장됐습니다.`;
-     save.disabled=mySelf;
-    }catch(err){$('sheSecureMsg').textContent='⚠️ '+err.message;save.disabled=false;}
+     $('sheSecureMsg').textContent='✅ '+u.name+' 계정의 상태·권한이 서버에서 확인됐습니다.'+
+       (u.status==='approved'?(locked?' 단, 기존 보안 잠금이 해제된 후 로그인할 수 있습니다.':' 승인 완료 · 즉시 로그인 가능 (점검 모드 및 인증 제한 제외).'):'');
+    }catch(err){$('sheSecureMsg').textContent='⚠️ '+err.message;}
+    finally{controls.forEach((c,i)=>c.disabled=disabledBefore[i]);save.disabled=mySelf;}
    };
    const actions=cell('');
    const group=document.createElement('div');
