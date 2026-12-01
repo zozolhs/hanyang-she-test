@@ -1,0 +1,18 @@
+/* Shared permission-aware workspace navigation. */
+.ehs-workspace-nav{display:grid;gap:6px;min-width:0}
+.ehs-workspace-nav .ehs-workspace-link{appearance:none;font:inherit;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:48px;width:100%;min-width:0;padding:10px 11px;border:1px solid transparent;border-radius:8px;color:#233d5d;background:#fff;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.ehs-workspace-nav .ehs-workspace-link>svg{width:21px;height:21px;flex:none}
+.ehs-workspace-label{min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.ehs-workspace-nav .ehs-workspace-link:not(:disabled):hover{background:#edf4fc;color:#0b478e}
+.ehs-workspace-nav .ehs-workspace-link:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.ehs-workspace-nav .ehs-workspace-link:disabled:not(.side-current){opacity:1;color:#8b9aab;background:#f5f7fa;cursor:not-allowed}
+.ehs-workspace-nav .ehs-workspace-link.side-current{background:#16286e;color:#fff;opacity:1;cursor:default}
+.ehs-workspace-nav .ehs-workspace-link.side-current:not(:disabled){cursor:pointer}
+.ehs-workspace-nav .ehs-workspace-lock{width:14px!important;height:14px!important;margin-left:auto}
+.ehs-workspace-nav .ehs-workspace-link:not(:disabled) .ehs-workspace-lock,.ehs-workspace-nav .side-current[data-ehs-permitted="true"] .ehs-workspace-lock{display:none}
+.ehs-risk-workspace{margin:0 0 14px;padding:8px 12px;background:#fff;border:1px solid #dce7f6;border-radius:10px;color:#16286e}
+.ehs-risk-workspace summary{cursor:pointer;font-weight:800;font-size:12px;padding:4px 0}
+.ehs-risk-workspace .ehs-workspace-nav{display:flex;flex-wrap:wrap;margin-top:7px}
+.ehs-risk-workspace .ehs-workspace-link{width:auto;min-height:34px;padding:6px 9px;font-size:12px}
+.ehs-risk-workspace .ehs-workspace-link>svg{width:17px;height:17px}
+@media(max-width:650px){.ehs-workspace-nav .ehs-workspace-link{min-height:38px;padding:6px 8px;font-size:12px;gap:7px}.ehs-workspace-nav .ehs-workspace-link>svg{width:17px;height:17px}}
