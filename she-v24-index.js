@@ -996,12 +996,22 @@ async function rpc(name,args={}){
       if(!educationRosterPending){
         const epoch=sessionEpoch,session=token,cached=educationRosterCache;
         educationRosterPending=(async()=>{
-          const res=await request("store","store_education_roster",
-            cached?.view?{if_updated_at:cached.updated_at,if_view:cached.view}:{});
+          let res=await request("store","store_education_roster",
+            cached?.view?{if_updated_at:cached.updated_at,if_view:cached.view,delta_v1:true}:{});
           if(epoch!==sessionEpoch||session!==token)
             throw failure("로그인 세션이 변경되었습니다.",401);
           if(res.not_modified && cached && educationRosterCache===cached && cached.updated_at===res.updated_at && cached.view && cached.view===res.view)
             return {data:cached.workers,not_modified:true,updated_at:cached.updated_at,view:cached.view,error:null};
+          if(res.delta){
+            const base=cached&&educationRosterCache===cached&&cached.view===res.view?{id:"main_v1_roster_master",items:cached.workers,documents:[],users:[],updated_at:cached.updated_at}:null;
+            const updated=applyReadDelta(base,res.delta,"main_v1_roster_master");
+            if(updated){
+              educationRosterCache={workers:updated.items,updated_at:updated.updated_at,view:res.view};
+              return {data:updated.items,not_modified:false,updated_at:updated.updated_at,view:res.view,error:null};
+            }
+            res=await request("store","store_education_roster");
+            if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
+          }
           if(res.not_modified){
             const full=await request("store","store_education_roster");
             if(epoch!==sessionEpoch||session!==token)
