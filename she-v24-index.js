@@ -293,7 +293,15 @@ async function guard(mod="safety_view",force=true){
 }
 async function login(login_id,password){
   reset();
-  const result=await request("auth","login",{login_id,password,presence_v1:true});
+  let result=await request("auth","login",{login_id,password,presence_v1:true});
+  // The server discloses a conflict only after checking the password.
+  // Confirm against that exact session; if a third device won the race, ask again.
+  for(let attempt=0;result.duplicate_session===true&&attempt<2;attempt++){
+    if(typeof result.session_id!=="string"||!result.session_id)throw failure("중복 접속 확인에 실패했습니다.",409);
+    if(!window.confirm("다른 기기에서 동일한 계정을 사용 중입니다.\n\n기존 접속을 종료하고 현재 기기에서 로그인하시겠습니까?\n\n기존 기기의 미저장 작업은 저장되지 않을 수 있습니다."))throw failure("로그인을 취소했습니다. 기존 기기의 접속은 유지됩니다.",409);
+    result=await request("auth","login",{login_id,password,presence_v1:true,replace_session_id:result.session_id});
+  }
+  if(result.duplicate_session===true)throw failure("다른 로그인과 충돌했습니다. 다시 로그인해 주세요.",409);
   if(!result.token||result.account?.status!=="approved")
     throw failure("로그인 세션을 발급받지 못했습니다.",403);
   setToken(result.token);
