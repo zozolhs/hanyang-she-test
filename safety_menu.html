@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZtL1m66tXBZyo2/3sqTmXFVjVV7M3U3V5MY/2sNCKwM='; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>한양이엔지 EHS 플랫폼 | 안전</title>
 <script src="./she-v24-index.js?v=20261126-balanced2"></script>
 <style>
@@ -178,7 +178,7 @@ body,.health-workspace,#menu{background:#fff}
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
             </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
 <main><section class="panel" aria-labelledby="menuTitle">
-<div id="gate" role="status" aria-live="polite"><h1>안전 (SAFETY)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
+<div id="gate" role="status" aria-live="polite"><h1>안전 (SAFETY)</h1><p id="gateText">인증 초기화 대기 중 · 화면이 바뀌지 않으면 페이지 새로고침을 이용해 주세요.</p><button id="retry" type="button" hidden>다시 확인</button><p style="margin:12px 0 0;font-size:12px"><a href="safety_menu.html?v=20261201-csp2" style="color:#16286e;margin-right:12px">페이지 새로고침</a><a href="index.html?view=risk" style="color:#16286e">위험성평가 직접 접속</a></p></div>
 <div id="menu" hidden>
 <aside class="health-sidebar" aria-label="안전 업무 메뉴">
   <details class="workspace-disclosure" open>
@@ -213,5 +213,31 @@ body,.health-workspace,#menu{background:#fff}
 </div>
 </div>
 </section></main>
-<script src="./safety_menu-secure.js?v=20261201-csp1"></script>
+<script>(()=>{"use strict";
+const $=id=>document.getElementById(id);
+let seq=0,pending=null,allowed=false;
+const message={loading:"\uC11C\uBC84 \uAD8C\uD55C \uD655\uC778 \uC911\u2026",denied:"\uC548\uC804 \uC5F4\uB78C \uAD8C\uD55C\uC774 \uD544\uC694\uD569\uB2C8\uB2E4. EHS \uBA54\uC778\uC5D0\uC11C \uB85C\uADF8\uC778 \uBC0F \uAD8C\uD55C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.",error:"\uC778\uC99D \uC5F0\uACB0 \uC2E4\uD328 \u00B7 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.",maintenance:"\uD604\uC7AC \uC11C\uBC84 \uC810\uAC80 \uC911\uC785\uB2C8\uB2E4."};
+function lock(text){allowed=false;window.SHEWorkspace?.clear();$("riskOpen").disabled=true;$("menu").hidden=true;$("gate").hidden=false;$("gateText").textContent=text;$("retry").hidden=false;$("retry").disabled=false;}
+async function verify(){
+ if(pending)return pending;
+ const n=++seq;
+ if(!allowed){$("gateText").textContent=message.loading;$("retry").disabled=true;}
+ const task=(async()=>{let timer;try{
+  if(!window.SHESEC?.guard)throw Error("Missing authentication module");
+  const r=await Promise.race([window.SHESEC.guard("safety",true),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Authentication timeout")),12000);})]);
+  if(n!==seq)return false;
+  if(!r?.ok||window.SHESEC.permit(r.profile,"safety")!==true){lock(r?.reason==="maintenance"?message.maintenance:message.denied);return false;}
+  window.SHEWorkspace?.apply(r.profile);allowed=true;$("riskOpen").disabled=false;$("gate").hidden=true;$("menu").hidden=false;return true;
+ }catch(_){if(n===seq)lock(message.error);return false;}finally{clearTimeout(timer);}})();
+ pending=task;try{return await task;}finally{if(pending===task)pending=null;}
+}
+$("retry").addEventListener("click",verify);
+$("riskOpen").addEventListener("click",async()=>{if(!allowed||$("riskOpen").disabled)return;if(await verify()){try{sessionStorage.setItem("she_nav_from_portal","index.html");}catch(_){}location.href="index.html?view=risk";}});
+document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)verify();});
+window.addEventListener("pageshow",e=>{if(e.persisted){lock(message.loading);verify();}});
+setInterval(()=>{if(!document.hidden&&allowed)verify();},45000);
+verify();
+})();
+</script>
 </body></html>
