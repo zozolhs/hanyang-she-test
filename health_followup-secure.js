@@ -182,10 +182,30 @@ $('histPrev').addEventListener('click',()=>{historyOffset=Math.max(0,historyOffs
 $('histNext').addEventListener('click',()=>{if(historyOffset+200<historyTotal){historyOffset+=200;loadHistory();}});
 $('newCase').addEventListener('click',newCase);$('closeDetail').addEventListener('click',()=>{if(closeDetail())renderList();});$('cancelDetail').addEventListener('click',()=>{if(closeDetail())renderList();});
 $('refresh').addEventListener('click',async()=>{if(!closeDetail())return;if(await verify())await loadPage({candidates:true});});
-document.addEventListener('she:session-reset',()=>lock('로그인 세션이 변경되었습니다.'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authorized)verify();});
+let healthSyncPending=false,healthSyncCandidates=false,healthSyncTimer=null,healthLastCatchup=0;
+function scheduleHealthSync(keys=['health_list','health_candidates'],delay=850){
+ if(keys.some(k=>k==='health_list'||k==='health_candidates'))healthSyncPending=true;
+ if(keys.includes('health_candidates'))healthSyncCandidates=true;
+ if(!healthSyncPending||healthSyncTimer||document.hidden)return;
+ healthSyncTimer=setTimeout(async()=>{
+   healthSyncTimer=null;if(!authorized||document.hidden)return;
+   if(dirty||busy||loading||formMode){
+     if(dirty)message('서버 변경 감지 · 현재 입력은 보존됩니다.','');
+     scheduleHealthSync([],2000);return;
+   }
+   const candidates=healthSyncCandidates;healthSyncPending=false;healthSyncCandidates=false;
+   await loadPage({candidates});healthLastCatchup=Date.now();
+   if(healthSyncPending)scheduleHealthSync([]);
+ },delay);
+}
+document.addEventListener('she:sync-change',e=>scheduleHealthSync(e.detail?.keys||[]));
+document.addEventListener('she:permission-hint',async()=>{
+ const was=authorized;if(await verify()&&!was)await loadPage({candidates:true});
+});
+document.addEventListener('she:session-reset',()=>{healthSyncPending=false;healthSyncCandidates=false;clearTimeout(healthSyncTimer);healthSyncTimer=null;lock('로그인 세션이 변경되었습니다.');});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authorized){verify();scheduleHealthSync();}});
 window.addEventListener('pageshow',e=>{if(e.persisted)verify();});
-setInterval(()=>{if(!document.hidden&&authorized)verify();},45000);
+setInterval(()=>{if(!document.hidden&&authorized){verify();if(Date.now()-healthLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleHealthSync();}},45000);
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
 document.addEventListener('DOMContentLoaded',async()=>{if(await verify())await loadPage({candidates:true});},{once:true});
 })();
