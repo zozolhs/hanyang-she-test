@@ -4,6 +4,7 @@
 const $=id=>document.getElementById(id);
 let seq=0,pending=null,allowed=false,writable=false;
 function locked(message){
+ window.SHEWorkspace?.clear();
  allowed=writable=false;
  $("converter").disabled=$("followup").disabled=true;
  $("menu").hidden=true;$("gate").hidden=false;$("gateText").textContent=message;$("retry").hidden=false;
@@ -14,6 +15,7 @@ function apply(result){
   return false;
  }
  allowed=true;writable=window.SHESEC.canWrite(result.profile,"health");
+ window.SHEWorkspace?.apply(result.profile);
  $("converter").disabled=false;$("followup").disabled=!writable;
  $("followupLabel").textContent=writable?"보건관리 대상 열기":"보건 수정 권한 필요";
  $("accessNote").textContent=writable?"보건 관리 권한으로 두 기능을 이용할 수 있습니다.":"변환기 열람 전용입니다. 보건관리 대상 상세정보는 보건 수정 담당자만 이용할 수 있습니다.";
