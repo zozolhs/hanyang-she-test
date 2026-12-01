@@ -171,11 +171,8 @@ body,.health-workspace,#menu{background:#fff}
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
 <script src="./ehs-workspace.js?v=20261201-quiet1"></script>
 <style id="ehsQuietEntry20261201">
-/* Presentation only: keep access checks and protected content locks intact. */
-@keyframes ehsQuietEntryReveal { from { visibility:hidden; } to { visibility:visible; } }
-#gate:has(#retry[hidden]), #gate:has(#retry:disabled) { visibility:hidden; animation:ehsQuietEntryReveal 1ms linear 700ms forwards; }
-#gate:has(#retry[hidden]) #gateText, #gate:has(#retry:disabled) #gateText { font-size:0; }
-#gate:has(#retry[hidden]) #gateText::after, #gate:has(#retry:disabled) #gateText::after { content:'업무 화면을 불러오는 중입니다.'; font-size:14px; }
+/* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
+#gate:has(#retry[hidden]), #gate:has(#retry:disabled) { display:none !important; }
 </style>
 </head>
 <body>
@@ -185,7 +182,7 @@ body,.health-workspace,#menu{background:#fff}
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
             </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
 <main><section class="panel" aria-labelledby="menuTitle">
-<div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText">접속 권한 확인 중…</p><button id="retry" type="button" hidden>다시 확인</button></div>
+<div id="gate" role="status" aria-live="polite"><h1>보건 (HEALTH)</h1><p id="gateText"></p><button id="retry" type="button" hidden>다시 확인</button></div>
 <div id="menu" hidden>
 <aside class="health-sidebar" aria-label="보건 업무 메뉴">
   <details class="workspace-disclosure" open>
@@ -243,5 +240,5 @@ body,.health-workspace,#menu{background:#fff}
 </div>
 </div>
 </section></main>
-<script src="./health_menu-secure.js?v=20261201-sync2"></script>
+<script src="./health_menu-secure.js?v=20261201-quiet2"></script>
 </body></html>
