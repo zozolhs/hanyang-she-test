@@ -19,7 +19,8 @@ const versions=new Map(),fullRows=new Map();
 const pendingRows=new Map(),pendingBatches=new Map();
 let sessionEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
-const IDLE_MS=3600000, BEAT_MS=60000, IDLE_PREFIX="she_v24_idle_test:";
+const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDEN_MS=15000, IDLE_PREFIX="she_v24_idle_test:";
+let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const IDLE_SESSION_KEY=IDLE_PREFIX+"session", IDLE_ACTIVITY_KEY=IDLE_PREFIX+"activity";
 let sessionId=null,lastActivity=0,lastPersist=0,lastBeat=0,beatTimer=null,deadlineTimer=null,beatPending=false,ending=false,forcedEnd=false,busyWrites=0;
 const readLocal=k=>{try{return localStorage.getItem(k);}catch{return null;}};
@@ -40,7 +41,8 @@ function persistActivity(){
   lastPersist=lastActivity;
 }
 function stopPresence(){
-  clearTimeout(deadlineTimer);clearTimeout(beatTimer);
+  clearTimeout(deadlineTimer);clearTimeout(beatTimer);clearTimeout(sessionCheckTimer);
+  sessionCheckTimer=null;sessionCheckPending=false;lastSessionCheck=0;serverEnded=false;
   deadlineTimer=beatTimer=null;beatPending=false;lastBeat=0;lastActivity=0;lastPersist=0;sessionId=null;ending=false;forcedEnd=false;
   try{sessionStorage.removeItem(IDLE_SESSION_KEY);sessionStorage.removeItem(IDLE_ACTIVITY_KEY);}catch{}
 }
@@ -51,32 +53,40 @@ function protectWrite(fn){
     if(!busyWrites&&token&&sessionId&&(forcedEnd||Date.now()-latestActivity()>=IDLE_MS))expireIdle();
   });
 }
+function coverEndedSession(waiting=false){
+  if(!document.body)return;
+  let shield=document.getElementById("sheIdleLock");
+  if(!shield){
+    shield=document.createElement("div");
+    shield.id="sheIdleLock";shield.setAttribute("role","status");
+    shield.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#f1f5f9;display:grid;place-items:center;color:#16286e;font:700 16px sans-serif;";
+    document.body.append(shield);
+  }
+  shield.replaceChildren();
+  if(waiting)shield.textContent="접속이 종료되었습니다. 진행 중인 서버 요청을 정리하고 있습니다.";
+  else{
+    const link=document.createElement("a");link.href="./index.html?session_ended=1";link.textContent="로그인 세션이 종료되었습니다. 다시 로그인";
+    shield.append(link);
+  }
+  for(const child of document.body.children)if(child!==shield)child.inert=true;
+}
 function expireIdle(){
   if(ending||!token)return;
   forcedEnd=true;
-  if(busyWrites){clearTimeout(deadlineTimer);deadlineTimer=setTimeout(checkDeadline,1000);return;}
+  if(busyWrites){if(serverEnded)coverEndedSession(true);clearTimeout(deadlineTimer);deadlineTimer=setTimeout(checkDeadline,1000);return;}
   ending=true;
   const expiredToken=token,key=activityKey();
   // No advance warning; native beforeunload protection remains for unsaved work.
   // A pending mutation is never aborted by this timer.
   if(key)writeLocal(key,0);
-  try{void fetch(ENDPOINT+"she-v24-auth",{method:"POST",
+  if(!serverEnded)try{void fetch(ENDPOINT+"she-v24-auth",{method:"POST",
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+expiredToken},
     credentials:"omit",keepalive:true,body:JSON.stringify({action:"logout"})}).catch(()=>{});}catch{}
   reset();
   ending=true;
-  // Cover the previous document immediately, including when native unsaved-work
-  // navigation protection is triggered. The existing login gate handles re-entry.
-  if(document.body){
-    const shield=document.createElement("div");
-    shield.id="sheIdleLock";shield.setAttribute("role","status");
-    shield.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#f1f5f9;display:grid;place-items:center;color:#16286e;font:700 16px sans-serif;";
-    const link=document.createElement("a");link.href="./index.html";link.textContent="로그인 세션이 만료되었습니다. 다시 로그인";
-    shield.append(link);document.body.append(shield);
-    // Block access to the former document even if the unload prompt is cancelled.
-    for(const child of document.body.children)if(child!==shield)child.inert=true;
-  }
-  location.replace(new URL("./index.html",location.href).href);
+  // The server has already revoked the old token on a duplicate login; never send a second logout.
+  coverEndedSession(false);
+  location.replace(new URL("./index.html?session_ended=1",location.href).href);
 }
 function checkDeadline(){
   clearTimeout(deadlineTimer);deadlineTimer=null;
@@ -108,6 +118,33 @@ async function sendPresence(force=false){
     if(epoch===sessionEpoch){beatPending=false;scheduleBeat();}
   }
 }
+// Check the existing opaque session without refreshing business data or writing presence.
+function scheduleSessionCheck(immediate=false){
+  clearTimeout(sessionCheckTimer);sessionCheckTimer=null;
+  if(!token||!sessionId||ending||forcedEnd||sessionCheckPending)return;
+  const period=document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS;
+  const delay=immediate?0:Math.max(0,period-(Date.now()-lastSessionCheck))+Math.floor(Math.random()*300);
+  sessionCheckTimer=setTimeout(runSessionCheck,delay);
+}
+async function runSessionCheck(){
+  sessionCheckTimer=null;
+  if(!token||!sessionId||ending||forcedEnd||sessionCheckPending)return;
+  const period=document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS;
+  if(Date.now()-lastSessionCheck<period){scheduleSessionCheck();return;}
+  const epoch=sessionEpoch;sessionCheckPending=true;
+  try{await request("auth","session_check");}
+  catch(e){
+    if(epoch===sessionEpoch&&token&&e.status===403){
+      serverEnded=true;forcedEnd=true;expireIdle();
+    }
+  }finally{
+    if(epoch===sessionEpoch){
+      sessionCheckPending=false;
+      // Network failures must not cause a tight retry loop.
+      lastSessionCheck=Date.now();scheduleSessionCheck();
+    }
+  }
+}
 function startPresence(result,fresh=false){
   if(!token||typeof result.session_id!=="string")return; // compatible with pre-update API
   if(sessionId===result.session_id){checkDeadline();return;}
@@ -122,7 +159,7 @@ function startPresence(result,fresh=false){
   if(!fresh&&readLocal(activityKey())==="0"){expireIdle();return;}
   persistActivity();
   checkDeadline();
-  if(token&&sessionId)scheduleBeat(fresh?BEAT_MS:0);
+  if(token&&sessionId){scheduleBeat(fresh?BEAT_MS:0);lastSessionCheck=Date.now();scheduleSessionCheck();}
   // Remove only obsolete, non-secret timestamp keys; never retain activity history.
   try{for(let i=localStorage.length-1;i>=0;i--){
     const k=localStorage.key(i);
@@ -149,8 +186,8 @@ window.addEventListener("storage",e=>{
   if(e.newValue==="0"&&token){forcedEnd=true;expireIdle();return;}
   latestActivity();checkDeadline();
 });
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&token&&sessionId){checkDeadline();void sendPresence();}});
-window.addEventListener("pageshow",()=>{if(token&&sessionId){checkDeadline();void sendPresence();}});
+document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();}scheduleSessionCheck(!document.hidden);}});
+window.addEventListener("pageshow",()=>{if(token&&sessionId){checkDeadline();void sendPresence();scheduleSessionCheck(true);}});
 
 function clearLegacy(){
   for(const k of LEGACY_KEYS)sessionStorage.removeItem(k);
@@ -168,12 +205,12 @@ async function request(kind,action,data={}){
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
-  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events"].includes(action) ||
+  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
-  if(controller) timeoutId=setTimeout(()=>controller.abort(),30000);
+  if(controller) timeoutId=setTimeout(()=>controller.abort(),action==="session_check"?5000:30000);
   try{
     response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":"she-v24-store"),{
       method:"POST",
@@ -194,11 +231,13 @@ async function request(kind,action,data={}){
   let value;
   try{value=await response.json();}
   catch{throw failure("서버 응답 형식이 올바르지 않습니다.",503);}
+  // Responses from the previous session must never change or populate a new session.
+  if(currentToken&&(currentToken!==token||epoch!==sessionEpoch))throw failure("이전 로그인 세션의 응답입니다.",401);
   if(!response.ok){
     if(response.status===401&&action!=="login"&&currentToken===token&&epoch===sessionEpoch){
       if(sessionId&&/세션이 만료/.test(String(value.error||""))){
-        // Expired server session: lock immediately after in-flight writes settle.
-        forcedEnd=true;
+        // The old token is already invalid at the server. Lock now and finish in-flight writes.
+        serverEnded=true;forcedEnd=true;coverEndedSession(!!busyWrites);
         if(activityKey())writeLocal(activityKey(),0);
         if(busyWrites){clearTimeout(deadlineTimer);deadlineTimer=setTimeout(checkDeadline,1000);}
         else expireIdle();
@@ -206,6 +245,7 @@ async function request(kind,action,data={}){
     }
     throw failure(String(value.error||"서버 요청이 거부됐습니다.").slice(0,240),response.status);
   }
+  if(currentToken&&currentToken===token&&epoch===sessionEpoch)lastSessionCheck=Date.now();
   return value;
 }
 function normalize(a){
