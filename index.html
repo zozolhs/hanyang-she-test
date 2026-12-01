@@ -8812,6 +8812,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 const CFG={size:35,modules:['safety','health','roster','education']};
 const requestedEntry=new URLSearchParams(location.search).get('view');
 let pendingAdminEntry=requestedEntry==='admin';
+let pendingRiskEntry=requestedEntry==='risk';
 const state={current:null,authorized:false,view:requestedEntry==='risk'?'search':'portal',pagination:null,listObserver:null,tabTimer:null,maintenance:false};
 let permissionDialog=null, riskRefreshBusy=false, lastRiskRefreshAt=0;
 let indexNavReady=false, indexNavRestoring=false, indexNavLastRoute='';
@@ -8977,7 +8978,7 @@ async function checkAccess(force=true){
  if(state.view==='search'&&!canSafetyView())state.view='portal';
  applyPortalView(state.view);
  initializeIndexHistory();
- if(state.view==='search'&&canSafetyView()&&typeof renderAll==='function')renderAll();
+ if(pendingRiskEntry){pendingRiskEntry=false;if(state.view==='search'&&canSafetyView()&&typeof renderAll==='function')renderAll();}
  if(pendingAdminEntry){pendingAdminEntry=false;if(canControlUsers())void openSecureAdmin();}
  return true;
 }
