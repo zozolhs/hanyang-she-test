@@ -434,61 +434,102 @@
 </style>
 
 <style id="rosterPortalHeader20261201">
-/* Roster: 90% desktop scale; action bar above hero, live status below. */
-@media screen and (min-width:1101px) and (hover:hover) and (pointer:fine) {
-  html {zoom:.9;}
-}
-.container > .roster-top-status {
-  display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;
-  gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;color:#475569;
-}
-.container > .roster-header-actions .roster-auth-badge {padding:3px 9px;line-height:1.35;white-space:nowrap;margin-right:2px;}
-.container > .roster-top-status #rosterSaveStatus {font-size:13px;line-height:1.4;overflow-wrap:anywhere;}
-.container .roster-portal-header {
-  position:relative;isolation:isolate;overflow:hidden;
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);
-  align-items:center;gap:0;padding:0;margin-bottom:0;
-  min-height:0;background:linear-gradient(112deg,#fff 0%,#f4f9ff 32%,#e1f0fd 66%,#c7e3fb 100%);
-  border:1px solid #d5e4f4;border-radius:10px;box-shadow:0 3px 12px rgba(22,40,110,.045);
-}
-.roster-portal-header .roster-header-wave {position:absolute;inset:auto 0 0;width:100%;height:40%;z-index:-1;pointer-events:none;display:block;}
-.container .roster-portal-header > div {min-width:0;padding:17px 22px;}
-.container .roster-portal-header .page-title {font-size:clamp(24px,1.8vw,34px);line-height:1.3;color:#16286e;letter-spacing:-.035em;font-weight:850;}
-.container .roster-portal-header .roster-brand-symbol {width:34px;height:30px;}
-.container .roster-portal-header .roster-portal-subtitle {margin:7px 0 0 43px;font-size:clamp(14px,1.05vw,18px);color:#435871;font-weight:600;line-height:1.45;word-break:keep-all;}
-.container .roster-portal-header .roster-portal-art {width:min(calc(100% - 36px),clamp(540px,34vw,700px));height:auto;max-height:194px;margin:10px 18px 10px 0;justify-self:end;display:block;pointer-events:none;}
-.container > .roster-header-actions {
-  display:flex;gap:7px;align-items:center;justify-content:flex-end;flex-wrap:wrap;
-  max-width:100%;width:100%;margin:0 0 8px;padding:0;
-}
-.container > .roster-header-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
-.container > .roster-header-actions .roster-nav {background:#fff;color:#16286e;border:1px solid #c1d3e9;}
-.container > .roster-header-actions .btn-primary {background:#16286e;}
-.container > .roster-upload-actions {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 8px;padding:0;width:100%;min-width:0;}
-.container > .roster-upload-actions .roster-import-message {margin-right:auto;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
-.container > .roster-upload-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
-.container > .roster-upload-actions .roster-upload-mode {margin-left:5px;white-space:nowrap;}
-.container > .roster-upload-actions .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
-@media(max-width:1100px) {
-  .container .roster-portal-header {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
-  .container .roster-portal-header .roster-portal-art {max-height:135px;}
-  .container .roster-portal-header > div {padding:13px 15px;}
-}
+/* Roster presentation: same white shell, palette and hero as education and health. */
+body {background:#fff;padding:0!important;}
+@media screen and (min-width:1101px) and (hover:hover) and (pointer:fine) {html {zoom:.9;}}
+.roster-shell.container {width:100%;max-width:none;padding:0!important;border:0;border-radius:0;box-shadow:none;}
+.roster-shell > .roster-portal-topbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;color:#16286e;border-bottom:1px solid #16286e;min-height:56px;padding:10px clamp(14px,2vw,30px);margin:-12px -16px 12px;}
+.roster-shell .portal-brand {display:flex;align-items:center;gap:18px;min-width:0;color:#16286e;}
+.roster-shell .brand-lockup {display:flex;align-items:center;gap:10px;white-space:nowrap;}
+.roster-shell .portal-logo {width:32px;height:28px;flex:none;display:block;}
+.roster-shell .portal-brand strong {font-size:23px;line-height:1;letter-spacing:-.03em;font-family:Pretendard,'Arial Black',sans-serif;font-weight:800;}
+.roster-shell .brand-divider {width:1px;background:#b6c6db;height:24px;flex:none;}
+.roster-shell .portal-name {color:#16286e;font-size:15px;font-weight:700;white-space:nowrap;}
+.roster-shell .roster-header-actions {display:flex;justify-content:flex-end;align-items:center;gap:7px;flex-wrap:wrap;margin-left:auto;max-width:100%;}
+.roster-shell .roster-header-actions .roster-auth-badge {padding:5px 9px;line-height:1.35;border-radius:99px;color:#16286e;background:#eef5fe;border-color:#d4e0ee;}
+.roster-shell .roster-header-actions .btn {white-space:nowrap;min-height:34px;padding:7px 12px;border-radius:7px;font-size:13px;}
+.roster-shell .roster-header-actions .roster-nav {background:#fff;color:#16286e;border-color:#d4e0ee;}
+.roster-shell .roster-header-actions .btn-primary {background:#16286e;color:#fff;}
+.roster-shell > .roster-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+.roster-shell > .roster-breadcrumb a {color:#526d8a;text-decoration:none;}
+.roster-shell .roster-portal-header {position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;min-height:clamp(235px,24vw,355px);padding:26px clamp(22px,4vw,64px) 34px;gap:8px;margin-bottom:0;background:radial-gradient(ellipse at 12% 48%,#fff 0%,#f0f6fd 35%,#c4e1fb 100%);border:1px solid #dce9f8;border-radius:16px;box-shadow:0 2px 8px #16286e08;}
+.roster-shell .roster-heading-lockup {min-width:0;position:relative;z-index:1;padding:0;}
+.roster-shell .roster-hero-title {font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;word-break:keep-all;}
+.roster-shell .roster-portal-subtitle {font-size:clamp(15px,1.7vw,25px);font-weight:650;color:#435871;letter-spacing:-.02em;line-height:1.6;margin:12px 0 0;word-break:keep-all;}
+.roster-shell .roster-header-wave {position:absolute;inset:auto 0 0;width:100%;height:28%;z-index:0;pointer-events:none;}
+.roster-shell .roster-portal-art {height:auto;max-height:282px;width:100%;overflow:visible;display:block;position:relative;z-index:1;justify-self:center;pointer-events:none;}
+.roster-shell > .roster-top-status {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+.roster-shell > .roster-top-status span {line-height:1.4;overflow-wrap:anywhere;}
+/* Neutral panel surfaces only. Education and roster status colors remain original. */
+.roster-shell .she-ux-panel {background:#fff;border-color:#dce7f6;border-radius:12px;box-shadow:0 3px 9px #15286e10;}
+@media(max-width:900px) {.roster-shell .roster-portal-header {min-height:210px;padding:22px 20px 34px;}.roster-shell .roster-portal-art {max-height:190px;}}
+@media(max-width:650px) {.roster-shell.container {padding:12px 12px 28px;}.roster-shell > .roster-portal-topbar {margin:-12px -12px 12px;padding:10px 12px;gap:8px;}.roster-shell .portal-brand {gap:8px;}.roster-shell .portal-brand strong {font-size:19px;}.roster-shell .portal-logo {width:25px;height:23px;}.roster-shell .brand-divider,.roster-shell .portal-name {display:none;}.roster-shell .roster-header-actions {width:100%;gap:6px;}.roster-shell .roster-header-actions .btn {min-height:38px;padding:8px 6px;font-size:12px;}.roster-shell .roster-portal-header {grid-template-columns:1fr;min-height:0;padding:22px 18px 17px;gap:12px;}.roster-shell .roster-hero-title {font-size:28px;}.roster-shell .roster-portal-subtitle {font-size:14px;margin-top:6px;}.roster-shell .roster-portal-art {max-height:140px;}.roster-shell > .roster-top-status {font-size:12px;gap:5px 8px;}}
+
+.roster-shell .roster-workspace > .roster-upload-actions {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 8px;padding:0;width:100%;min-width:0;}
+.roster-shell .roster-workspace > .roster-upload-actions .roster-import-message {margin-right:auto;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
+.roster-shell .roster-workspace > .roster-upload-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
+.roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode {margin-left:5px;white-space:nowrap;}
+.roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
+.roster-shell .roster-workspace > .roster-upload-actions .roster-import-message:empty {display:none;}
 @media(max-width:767px) {
-  .container > .roster-top-status {gap:5px 8px;margin:6px 0 10px;min-height:0;}
-  .container > .roster-top-status #rosterSaveStatus {font-size:12px;}
-  .container > .roster-upload-actions .roster-import-message {margin-right:0;flex-basis:100%;}
-  .container .roster-portal-header {grid-template-columns:minmax(0,1fr);align-items:stretch;}
-  .container .roster-portal-header .page-title {font-size:19px!important;}
-  .container .roster-portal-header .roster-brand-symbol {width:25px;height:22px;}
-  .container .roster-portal-header .roster-portal-subtitle {margin-left:34px;font-size:12px;}
-  .container .roster-portal-header .roster-portal-art {width:calc(100% - 24px);max-height:100px;margin:0 12px 10px;justify-self:center;}
-  .container > .roster-header-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
-  .container > .roster-header-actions .btn {min-height:40px;padding:9px 6px;white-space:normal;overflow-wrap:anywhere;}
-  .container > .roster-upload-actions .roster-upload-mode {margin-left:0;white-space:normal;flex:1 1 180px;flex-wrap:wrap;}
-  .container > .roster-upload-actions .btn {min-height:40px;padding:9px 8px;}
-  .container > .roster-upload-actions .roster-upload-mode select {flex:1 1 140px;}
-  .roster-portal-header .roster-header-wave {height:40%;}
+  .roster-shell .roster-workspace > .roster-upload-actions .roster-import-message {margin-right:0;flex-basis:100%;}
+  .roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode {margin-left:0;white-space:normal;flex:1 1 180px;flex-wrap:wrap;}
+  .roster-shell .roster-workspace > .roster-upload-actions .btn {min-height:40px;padding:9px 8px;}
+  .roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode select {flex:1 1 140px;}
+}
+</style>
+<style id="rosterWorkspace20261201">
+/* Same native disclosure and white workspace as health_menu. */
+.roster-shell.container {padding:0!important;}
+.roster-shell > .roster-portal-topbar {margin:0;}
+.roster-shell > .roster-workspace-layout {display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px);background:#fff;}
+.roster-shell .roster-workspace {min-width:0;max-width:none;width:100%;padding:12px 16px 36px;}
+.roster-shell .roster-workspace > .roster-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+.roster-shell .roster-workspace > .roster-breadcrumb a {color:#526d8a;text-decoration:none;}
+.roster-shell .roster-workspace > .roster-top-status {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+.roster-shell .roster-workspace > .roster-top-status span {line-height:1.4;overflow-wrap:anywhere;}
+.roster-shell .roster-sidebar {background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0;}
+.roster-shell .sidebar-caption {font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
+.roster-shell .roster-sidebar nav {display:grid;gap:6px;}
+.roster-shell .roster-sidebar nav a,.roster-shell .roster-sidebar .side-current {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none;}
+.roster-shell .roster-sidebar nav svg {width:21px;height:21px;flex:none;}
+.roster-shell .roster-sidebar nav a:hover {background:#edf4fc;color:#0b478e;}
+.roster-shell .roster-sidebar .side-current {background:#16286e;color:#fff;}
+.roster-shell .roster-sidebar a:focus-visible,.roster-shell .roster-breadcrumb a:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+.roster-shell .sidebar-footer {margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;}
+.roster-shell .sidebar-footer small {font-size:9px;letter-spacing:.8px;color:#8497ad;}
+.roster-shell .workspace-disclosure {display:flex;flex-direction:column;flex:1;min-width:0;}
+.roster-shell .workspace-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;}
+.roster-shell .workspace-toggle::-webkit-details-marker {display:none;}
+.roster-shell .workspace-toggle::marker {content:"";}
+.roster-shell .workspace-toggle .sidebar-caption {display:block;margin:0;white-space:nowrap;}
+.roster-shell .workspace-toggle:hover {background:#edf4fc;}
+.roster-shell .workspace-toggle:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+.roster-shell .workspace-chevron {width:21px;height:21px;flex:none;}
+.roster-shell .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(180deg);}
+.roster-shell .workspace-disclosure:not([open]) .workspace-toggle {margin-bottom:0;}
+.roster-shell .workspace-disclosure:not([open])>.sidebar-footer,.roster-shell .workspace-disclosure:not([open])>nav {display:none;}
+@media(min-width:901px) {.roster-shell .roster-sidebar {position:sticky;top:0;align-self:start;min-height:calc(100vh - 56px);}}
+@media(max-width:900px) {.roster-shell > .roster-workspace-layout {grid-template-columns:190px minmax(0,1fr);}}
+@media(min-width:651px) {
+  .roster-shell > .roster-workspace-layout:has(.workspace-disclosure:not([open])) {grid-template-columns:58px minmax(0,1fr);}
+  .roster-shell .roster-workspace-layout:has(.workspace-disclosure:not([open])) .roster-sidebar {padding:17px 7px;}
+  .roster-shell .workspace-disclosure:not([open]) .workspace-toggle {justify-content:center;padding:7px 0;}
+  .roster-shell .workspace-disclosure:not([open]) .sidebar-caption {display:none;}
+}
+@media(max-width:650px) {
+  .roster-shell > .roster-workspace-layout {display:block;}
+  .roster-shell .roster-workspace {padding:12px 12px 28px;}
+  .roster-shell .roster-sidebar {padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1;}
+  .roster-shell .roster-sidebar nav {grid-template-columns:1fr 1fr;gap:8px;}
+  .roster-shell .roster-sidebar nav a,.roster-shell .roster-sidebar .side-current {min-height:38px;padding:6px 10px;font-size:13px;gap:8px;}
+  .roster-shell .roster-sidebar nav svg {width:17px;height:17px;}
+  .roster-shell .sidebar-footer {display:none;}
+  .roster-shell .workspace-toggle {padding:5px 10px;min-height:32px;margin-bottom:4px;}
+  .roster-shell .workspace-chevron {width:17px;height:17px;transform:rotate(90deg);}
+  .roster-shell .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(-90deg);}
+  .roster-shell .workspace-toggle .sidebar-caption {font-size:11px;}
+  .roster-shell .roster-workspace > .roster-top-status {font-size:12px;gap:5px 8px;}
 }
 </style>
 </head>
@@ -502,31 +543,40 @@
     </div>
 </div>
 
-<div class="container">
+<div class="container roster-shell">
+    <div class="roster-portal-topbar">
+      <div class="portal-brand"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
+              <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
+              <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
+            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div>
     <div class="roster-header-actions">
         <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
         <button type="button" class="btn roster-nav" onclick="location.href='index.html'">🏠 EHS 메인으로</button>
         <button type="button" class="btn roster-nav" onclick="reloadRoster()">↻ 서버 새로고침</button>
         <button type="button" class="btn btn-primary" onclick="saveRoster(true)">💾 서버 저장</button>
     </div>
+    </div>
+    <div class="roster-workspace-layout">
+      <aside class="roster-sidebar" aria-label="연명부 업무 메뉴">
+  <details class="workspace-disclosure" open>
+  <summary class="workspace-toggle" aria-label="WORKSPACE 접기 또는 펼치기" title="WORKSPACE 접기 / 펼치기"><span class="sidebar-caption">WORKSPACE</span><svg class="workspace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></summary>
+  <nav aria-label="연명부 모듈">
+    <a class="side-home" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>메인화면</a>
+    <div class="side-current" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></svg>근로자 연명부</div>
+  </nav>
+  <div class="sidebar-footer"><span>HANYANG EHS</span><small>ROSTER MANAGEMENT</small></div>
+  </details>
+</aside>
+      <main class="roster-workspace">
+        <nav class="roster-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><span aria-current="page">근로자 연명부</span></nav>
     <div class="top-header-bar roster-portal-header">
-        <svg class="roster-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d="M0 12 C260 60 430 72 720 54 S1180 48 1440 0 V72 H0 Z" fill="#cce6fc"/>
-          <path d="M0 37 C270 68 560 77 870 60 S1290 41 1440 15 V72 H0 Z" fill="#86bff1" fill-opacity=".65"/>
-          <path d="M0 64 C340 78 640 78 930 65 S1310 43 1440 28 V72 H0 Z" fill="#2788df" fill-opacity=".76"/>
-        </svg>
-        <div>
-            <div class="page-title"><svg class="roster-brand-symbol" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
-              <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
-              <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg><span>한양이엔지 EHS | 근로자 연명부</span></div>
-            <p class="roster-portal-subtitle">근로자 정보, 교육 이수, 이력 및 상태 통합관리</p>
-        </div>
-        <svg class="roster-portal-art" viewBox="0 12 780 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-<defs><linearGradient id="rosterPortalTileGrad0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#245d99"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip0"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6599c7"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip1"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16286e"/><stop offset="1" stop-color="#1768bd"/></linearGradient><clipPath id="rosterPortalTileClip2"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#73b4ed"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip3"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath></defs>
-<g transform="translate(0 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterPortalTileGrad0)"/><g clip-path="url(#rosterPortalTileClip0)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M3 160h170M53 159V67l4-3 4 3v92m-12-81 7-12 8 12M10 82l46-15 70 15H10Zm0 0h116m-12 0v33m-3 0h6m-63-31 8 12-8 12 8 12-8 12 8 12m48 15v-33h28v33m-12-33v33M16 159v-18h23v18"/> </g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-2a9 9 0 0 1 18 0v2m-18 0H2a2 2 0 0 0 0 4h20a2 2 0 0 0 0-4h-1M10 5V3h4v2m-4 0v7m4-7v7"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">위험성평가</text></g><g transform="translate(181 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterPortalTileGrad1)"/><g clip-path="url(#rosterPortalTileClip1)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><path d="M1 161h174M10 161v-39l66-27v66m0-43 60 20v23M20 130l13-5v14l-13 5Zm23-9 13-5v14l-13 5Zm-23 27 13-5v13l-13 5Zm23-9 13-5v14l-13 5Z"/><path d="M100 127h9v12h12v9h-12v12h-9v-12H88v-9h12Z" fill="#174c85" stroke="none"/></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/><path d="M4 11h4l2-4 3 8 2-4h5"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">보건</text></g><g transform="translate(362 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterPortalTileGrad2)"/><g clip-path="url(#rosterPortalTileClip2)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g fill="#174c85" stroke="none"><circle cx="46" cy="115" r="10"/><path d="M28 159v-20q18-24 36 0v20Z"/><circle cx="85" cy="128" r="8"/><path d="M72 159v-13q13-20 26 0v13Z"/><circle cx="115" cy="123" r="9"/><path d="M101 159v-14q14-21 28 0v14Z"/><circle cx="145" cy="133" r="7"/><path d="M134 159v-13q11-16 22 0v13Z"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">근로자 연명부</text></g><g transform="translate(543 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterPortalTileGrad3)"/><g clip-path="url(#rosterPortalTileClip3)" opacity=".22" transform="translate(0 0)" stroke="#174c85" fill="none" stroke-width="2"><g transform="translate(10 25)"><g transform="translate(23 117)"><path d="M10 2h116v11H10a6 6 0 0 1 0-11Zm-5 17h116v12H5a6 6 0 0 1 0-12Zm15-35h113v11H20a6 6 0 0 1 0-11Z"/><path d="M15 7h104M10 24h104m-88-35h100"/></g></g></g><g transform="translate(88 38) scale(2.15)" fill="none" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m1 8 11-5 11 5-11 5Z M5 10v7q7 5 14 0v-7m4-2v10m0 0v2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">교육관리 및 일정</text></g>
-</svg>
+      <div class="roster-heading-lockup">
+        <h1 class="roster-hero-title">근로자 연명부</h1>
+        <p class="roster-portal-subtitle">근로자 정보와 교육 이력을<br>한눈에 통합관리합니다.</p>
+      </div>
+      <svg class="roster-portal-art" viewBox="0 0 600 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs><linearGradient id="rosterHealthStyleGrad0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#245d99"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterHealthStyleClip0"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterHealthStyleGrad1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6599c7"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterHealthStyleClip1"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterHealthStyleGrad2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#468bcf"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterHealthStyleClip2"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath></defs><g transform="translate(0 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterHealthStyleGrad0)"/><g clip-path="url(#rosterHealthStyleClip0)" opacity=".22" stroke="#174c85" stroke-width="2" fill="none"><g fill="#174c85" stroke="none"><circle cx="45" cy="115" r="10"/><path d="M27 159v-20q18-24 36 0v20Z"/><circle cx="85" cy="128" r="8"/><path d="M72 159v-13q13-20 26 0v13Z"/><circle cx="120" cy="120" r="9"/><path d="M105 159v-17q15-22 30 0v17Z"/></g></g><g transform="translate(88 38) scale(2.15)" stroke="#fff" fill="none" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">근로자</text></g><g transform="translate(181 36)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterHealthStyleGrad1)"/><g clip-path="url(#rosterHealthStyleClip1)" opacity=".22" stroke="#174c85" stroke-width="2" fill="none"><g transform="translate(20 115)"><path d="M0 0h117v13H0q-8-6 0-13Zm8 19h117v13H8q-8-6 0-13ZM0 38h117v13H0q-8-6 0-13Z"/><path d="M8 7h95m17 19H15m-7 19h95"/></g></g><g transform="translate(88 38) scale(2.15)" stroke="#fff" fill="none" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5-10-5Zm2 4v4l8 4 8-4v-4M4 17v3l8 4 8-4v-3"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">교육이력</text></g><g transform="translate(362 24)"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z" fill="url(#rosterHealthStyleGrad2)"/><g clip-path="url(#rosterHealthStyleClip2)" opacity=".22" stroke="#174c85" stroke-width="2" fill="none"><g transform="translate(30 95)"><rect x="0" y="0" width="110" height="65" rx="5"/><path d="M0 16h110M24-5v13m62-13v13M23 36l11 11 20-20M65 38h30M65 48h30"/></g></g><g transform="translate(88 38) scale(2.15)" stroke="#fff" fill="none" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18m-13 5 2 2 5-5"/></g><text x="112" y="118" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" font-family="Pretendard, Malgun Gothic, sans-serif">재직현황</text></g></svg>
+      <svg class="roster-header-wave" viewBox="0 0 1400 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="rosterHealthStyleWave" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#dceeff"/><stop offset=".52" stop-color="#acd7fb"/><stop offset="1" stop-color="#268de4"/></linearGradient></defs><path d="M0 52C220 77 360 124 650 100S1140 99 1400 12V120H0Z" fill="#c5e2fc" opacity=".77"/><path d="M0 71C220 120 455 120 740 110S1220 109 1400 30V120H0Z" fill="url(#rosterHealthStyleWave)"/></svg>
     </div>
 
     <div class="roster-top-status" aria-label="접속 권한 및 서버 상태">
@@ -762,6 +812,8 @@
     <div class="roster-helper">
         ※ 엑셀 업로드는 열 제목·병합 제목·교육별 DATE를 자동 인식합니다. 동일 인원은 중복 추가하지 않습니다. 기본 보호 모드는 빈칸만 보완하며, 최신 교육 이력 갱신 모드는 더 최신 날짜이고 누적시간이 감소하지 않는 교육값만 교체합니다. 충돌 및 갱신 내역은 보고서에 기록합니다. 교육 0/0h/0.0은 적용하지 않습니다. 날짜를 확인할 수 없는 1~8h 시수는 오류 인원 검토창에서 해당 교육값 제외 또는 인원 전체 제외를 선택합니다. 교육입력 예: <b>2026-11-18 8h</b>. 8h 이상은 이수 완료(초록), 8h 미만이며 교육일 + 2개월 경과 시 만료(빨강)로 표시됩니다.
         직종이 용접공이면 크레인은 해당사항 없음으로 잠기며, 밀폐작업감시자의 34호(밀폐) 교육이 없으면 빨간색 미이수 안내를 표시합니다. 데이터는 변경 후 자동 저장을 시도하며, 서버 저장 상태를 반드시 확인해 주세요. 서버 저장 실패 시 엑셀로 백업하세요.
+    </div>
+      </main>
     </div>
 </div>
 
