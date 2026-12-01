@@ -14,7 +14,7 @@
     <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./she-v24-index.js?v=20261201-realtime1"></script>
+  <script src="./she-v24-index.js?v=20261201-sync2"></script>
     <!-- XLSX/ExcelJS load on first import/export; regular roster viewing is lightweight. -->
     <style>
         :root {
@@ -1574,12 +1574,22 @@ function showSaveError(error) {
   setSaveStatus('⚠ 저장 실패 · 변경사항 미저장', 'error');
 }
 
-async function loadRoster(accessAlreadyVerified = false) {
+function rosterAutoSyncSafe(){
+  return rosterState.authorized&&rosterState.ready&&!rosterState.dirty&&!rosterState.saving&&!rosterState.importing&&!rosterState.autosavePaused&&
+    !document.querySelector('dialog[open]')&&!document.activeElement?.matches?.('#tableBody input[data-field],#tableBody select,#tableBody textarea');
+}
+async function loadRoster(accessAlreadyVerified = false,automatic=false) {
+  if (automatic&&!rosterAutoSyncSafe()) return false;
+  const revision=rosterState.revision,base=rosterState.serverTimestamp;
   if (!accessAlreadyVerified && !(await verifyRosterAccess(true))) return false;
-  setSaveStatus('서버 연명부 불러오는 중…');
+  if (!automatic) setSaveStatus('서버 연명부 불러오는 중…');
   const { data, error } = await rosterState.client.from(ROSTER_CONFIG.table)
     .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow).maybeSingle();
   if (error) throw error;
+  // A local edit can start while a server read is in flight. Never apply it then.
+  if (automatic&&(!rosterAutoSyncSafe()||rosterState.revision!==revision||rosterState.serverTimestamp!==base)) return false;
+  if (automatic&&data?.updated_at===base) return true;
+  if (automatic&&!data) throw Error('서버 연명부를 확인할 수 없어 화면 자료를 유지합니다.');
   rosterState.hasServerRow = Boolean(data);
   rosterState.serverTimestamp = data?.updated_at ?? null;
   rosterState.originalDocuments = Array.isArray(data?.documents) ? data.documents : [];
@@ -1593,7 +1603,16 @@ async function loadRoster(accessAlreadyVerified = false) {
     const uid=row.uid||row._uid||row.id;
     if(uid)for(const key of EDU_KEYS){const val=String(row[key]||'').trim();if(parseEducation(val).hours>8)rosterState.serverEducationOver8.set(uid+'::'+key,val);}
   }
-  renderRows(loaded);
+  if(automatic){
+    const previousSelected=new Set(rosterView.selected),page=rosterView.page;
+    const scrollers=[...document.querySelectorAll('.table-container,.table-scroll,.table-wrap')].map(el=>[el,el.scrollTop,el.scrollLeft]);
+    const scrollX=window.scrollX,scrollY=window.scrollY;
+    rosterView.records=loaded.map(normalizeRecord);rebuildRosterIndex();
+    rosterView.selected=new Set([...previousSelected].filter(uid=>rosterView.byId.has(uid)));
+    rosterView.page=page;updateFilterDropdowns();filterTable(false);
+    for(const [el,top,left] of scrollers){el.scrollTop=top;el.scrollLeft=left;}
+    window.scrollTo(scrollX,scrollY);
+  }else renderRows(loaded);
   setSaveStatus(data ? `✓ 서버 동기화 완료 · ${new Date().toLocaleTimeString('ko-KR')}` : '서버에 저장된 연명부 없음 · 새로 등록 가능', 'success');
   return true;
 }
@@ -2775,18 +2794,51 @@ async function initializeRoster() {
   }
 }
 
+let rosterSyncPending=new Set(),rosterSyncTimer=null,rosterSyncRunning=false,rosterLastCatchup=0;
+function scheduleRosterSync(keys=['roster'],delay=850){
+  for(const key of keys)if(['roster','roster_flags'].includes(key))rosterSyncPending.add(key);
+  if(rosterSyncTimer||!rosterSyncPending.size||document.hidden)return;
+  rosterSyncTimer=setTimeout(async()=>{
+    rosterSyncTimer=null;
+    if(document.hidden||!rosterState.ready||!rosterState.authorized)return;
+    if(rosterSyncRunning||!rosterAutoSyncSafe()){
+      if(rosterState.dirty||rosterState.saving||rosterState.importing)setSaveStatus('● 서버 변경 감지 · 현재 작업 보호 중','pending');
+      scheduleRosterSync([],2000);return;
+    }
+    rosterSyncRunning=true;const keys=[...rosterSyncPending];rosterSyncPending.clear();
+    try{
+      if(keys.includes('roster')&&!(await loadRoster(true,true)))rosterSyncPending.add('roster');
+      if(keys.includes('roster_flags'))await refreshRosterHealth(true);
+      rosterLastCatchup=Date.now();
+    }catch(error){
+      console.warn('연명부 자동 동기화 실패',error);
+      for(const key of keys)rosterSyncPending.add(key);
+      setSaveStatus('서버 변경 확인 필요 · 기존 화면 유지','pending');
+      rosterLastCatchup=Date.now();
+    }finally{rosterSyncRunning=false;if(rosterSyncPending.size)scheduleRosterSync([],5000);}
+  },delay);
+}
+document.addEventListener('she:sync-change',e=>scheduleRosterSync(e.detail?.keys||[]));
+document.addEventListener('she:permission-hint',async()=>{
+  const was=rosterState.authorized;
+  if(await verifyRosterAccess(true)){
+    if(!was&&!rosterState.ready)await loadRoster(true);
+    else scheduleRosterSync(['roster_flags']);
+  }
+});
 window.addEventListener('DOMContentLoaded',initializeRoster);
 document.addEventListener('visibilitychange',() => {
-  if (!document.hidden && rosterState.ready) verifyRosterAccess(true);
+  if (!document.hidden && rosterState.ready) {verifyRosterAccess(true);scheduleRosterSync(['roster']);}
 });
 window.addEventListener('pageshow', e => {
-  if (e.persisted && rosterState.ready) verifyRosterAccess(true);
+  if (e.persisted && rosterState.ready) {verifyRosterAccess(true);scheduleRosterSync(['roster']);}
 });
 // Spread permission heartbeat across shift-start users without changing the
 // existing server-side authorization or Excel import/export behavior.
 setTimeout(() => setInterval(() => {
   if (!document.hidden && rosterState.ready) {
     verifyRosterAccess(true);
+    if(Date.now()-rosterLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleRosterSync(['roster']);
     if (getTodayDate() !== rosterView.lastDay) filterTable(false);
   }
 }, 45000), Math.floor(Math.random() * 12000));
