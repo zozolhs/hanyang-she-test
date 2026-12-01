@@ -297,19 +297,18 @@
 <body>
   <div id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
     <div class="access-card">
-      <div class="access-icon">🔒</div>
       <h2 id="accessTitle">교육관리 접속 권한 확인 중</h2>
       <p id="accessMessage">서버의 승인 상태, EDUCATION 권한 및 점검 모드를 확인합니다.</p>
-      <a class="btn btn-primary" style="display:inline-block;text-decoration:none;" href="index.html">🏠 EHS 메인으로</a>
+      <a class="btn btn-primary" style="display:inline-block;text-decoration:none;" href="index.html">EHS 메인으로</a>
     </div>
   </div>
 
   <div id="app" class="container">
     <div class="dashboard-header-actions">
-      <span class="auth-badge" id="eduUserBadge">🔐 권한 확인 중</span>
-      <button type="button" id="portalBtn" class="btn btn-outline">🏠 EHS 메인으로</button>
+      <span class="auth-badge" id="eduUserBadge">권한 확인 중</span>
+      <button type="button" id="portalBtn" class="btn btn-outline">EHS 메인으로</button>
       <button type="button" id="refreshAllBtn" class="btn btn-outline">↻ 서버 새로고침</button>
-      <button type="button" id="saveScheduleBtn" class="btn btn-primary">💾 일정 저장</button>
+      <button type="button" id="saveScheduleBtn" class="btn btn-primary">일정 저장</button>
     </div>
     <header class="dashboard-header">
       <svg class="edu-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -342,7 +341,7 @@
     <section class="she-ux-panel" id="sheEduWorkQueue" aria-label="오늘 처리할 교육 업무">
       <div class="she-ux-top">
         <div>
-          <div class="she-ux-title">🎯 오늘 처리할 교육 업무</div>
+          <div class="she-ux-title">오늘 처리할 교육 업무</div>
           <div class="she-ux-muted">교육완료는 실제 출석을 확인·확정한 경우에만 연명부에 반영됩니다.</div>
         </div>
       </div>
@@ -352,7 +351,7 @@
         <div class="she-edu-stat"><strong id="sheEduIncomplete">—</strong><span>필수 5종 교육 미이수 재직자</span></div>
         <div class="she-edu-stat"><strong id="sheEduRate">—</strong><span>필수 5종 8h 충족 비율</span></div>
       </div>
-      <div class="she-ux-title" style="font-size:15px">⚠️ 완료 확정 대기 교육</div>
+      <div class="she-ux-title" style="font-size:15px">완료 확정 대기 교육</div>
       <div id="sheEduPendingList" class="she-edu-pending" aria-live="polite">
         <div class="she-ux-muted">서버의 교육 일정을 확인하고 있습니다.</div>
       </div>
@@ -361,7 +360,7 @@
     <div class="dashboard-grid">
       <section class="card calendar-card" aria-labelledby="calendarTitle">
         <div class="card-header">
-          <h2 id="calendarTitle" class="card-title" style="margin:0">📅 월간 교육 일정 캘린더</h2>
+          <h2 id="calendarTitle" class="card-title" style="margin:0">월간 교육 일정 캘린더</h2>
           <div class="calendar-toolbar">
             <button id="prevMonthBtn" class="btn btn-outline" type="button">‹ 이전달</button>
             <span id="monthLabel" class="month-title">-</span>
@@ -377,7 +376,7 @@
 
       <section class="card" aria-labelledby="statsTitle">
         <div class="card-header">
-          <h2 id="statsTitle" class="card-title" style="margin:0">🛡️ 연명부 기반 교육 관리 현황</h2>
+          <h2 id="statsTitle" class="card-title" style="margin:0">연명부 기반 교육 관리 현황</h2>
           <button class="btn btn-outline" id="refreshRosterBtn" type="button">통계 새로고침</button>
         </div>
         <div class="period-panel" aria-label="월별 교육 현황 조회">
@@ -391,7 +390,7 @@
         <div class="regular-card" aria-live="polite">
           <div class="she-regular-card-header">
             <h3 id="regularPeriodTitle">정기안전교육 완료 현황</h3>
-            <button type="button" id="sheRegularQuickBtn" class="btn btn-outline btn-sm">👥 간편 보기</button>
+            <button type="button" id="sheRegularQuickBtn" class="btn btn-outline btn-sm">간편 보기</button>
           </div>
           <div class="regular-numbers">
             <strong id="regularCompleted">—명</strong>
@@ -423,16 +422,16 @@
           </div>
         </div>
         <div class="quick-link-list">
-          <button type="button" id="rosterLink" class="quick-link-item"><span>👥 교육이력관리 상세보기</span><span>›</span></button>
+          <button type="button" id="rosterLink" class="quick-link-item"><span>교육이력관리 상세보기</span><span>›</span></button>
           <button type="button" id="expiredLink" class="quick-link-item"><span>홍채등록 대상자 바로 확인</span><span>›</span></button>
-          <button type="button" id="openCompanyReport" class="quick-link-item"><span>📊 협력사별 8h 이수율 통계 보고서</span><span>›</span></button>
+          <button type="button" id="openCompanyReport" class="quick-link-item"><span>협력사별 8h 이수율 통계 보고서</span><span>›</span></button>
         </div>
         <div class="card-footnote">※ 8h 이수 완료자는 <strong>공통·13호 운반·38호 화재·4호 인화·35호 허가 각 항목 8h 이상</strong>인 근로자만 집계합니다. 교육 일정은 <strong>종료 후 완료 확정</strong> 시에만 서버 연명부에 반영됩니다.</div>
       </section>
 
       <section class="card" aria-labelledby="scheduleTitle">
         <div class="card-header">
-          <h2 id="scheduleTitle" class="card-title" style="margin:0">📌 교육 일정 및 수강자</h2>
+          <h2 id="scheduleTitle" class="card-title" style="margin:0">교육 일정 및 수강자</h2>
           <div class="calendar-toolbar">
             <button id="toggleAllEventsBtn" type="button" class="btn btn-outline">전체 일정</button>
             <button id="addScheduleBtn" type="button" class="btn btn-primary">+ 교육 등록</button>
@@ -445,7 +444,7 @@
       </section>
       <section class="card calendar-card" aria-labelledby="reportsHeading">
         <div class="card-header">
-          <h2 id="reportsHeading" class="card-title" style="margin:0">📊 교육 차수별 결과 보고서</h2>
+          <h2 id="reportsHeading" class="card-title" style="margin:0">교육 차수별 결과 보고서</h2>
           <button id="newBatchReportBtn" type="button" class="btn btn-primary">+ 보고서 작성</button>
         </div>
         <div id="batchReportList" class="batch-list"></div>
@@ -459,7 +458,7 @@
     <div class="modal-card day-agenda-dialog" role="dialog" aria-modal="true" aria-labelledby="dayAgendaTitle" tabindex="-1">
       <div class="modal-head">
         <div>
-          <h2 id="dayAgendaTitle">📅 날짜별 교육 일정</h2>
+          <h2 id="dayAgendaTitle">날짜별 교육 일정</h2>
           <p id="dayAgendaCount" class="day-agenda-count">교육 일정 확인</p>
         </div>
         <button id="dayAgendaCloseBtn" class="btn btn-outline icon-close" type="button" aria-label="날짜별 일정 닫기">×</button>
@@ -481,7 +480,7 @@
       <form id="eventForm">
         <section id="sheAttendeeOverview" class="she-attendee-overview" hidden aria-label="기존 등록 수강자">
           <div class="she-attendee-overview-header">
-            <div><strong>📋 등록·완료된 수강자 전체 명단</strong><div id="sheAttendeeOverviewCount" class="field-hint"></div></div>
+            <div><strong>등록·완료된 수강자 전체 명단</strong><div id="sheAttendeeOverviewCount" class="field-hint"></div></div>
             <button type="button" id="sheAttendeeOverviewBtn" class="btn btn-primary btn-sm">수강자 전체 보기</button>
           </div>
           <div class="field-hint">기존 등록 인원은 전체 명단에서 조회하며, 아래 수강자 등록은 추가·변경하는 기능입니다.</div>
@@ -559,14 +558,14 @@
             <div id="attendeeList" class="participant-list" aria-label="교육 수강자 선택"></div>
             <div class="import-panel">
               <div class="participant-tools">
-                <button type="button" class="btn btn-outline btn-sm" id="eduExcelImportBtn">📤 엑셀 명단 자동선택</button>
+                <button type="button" class="btn btn-outline btn-sm" id="eduExcelImportBtn">엑셀 명단 자동선택</button>
                 <input type="file" id="eduExcelImportFile" accept=".xlsx,.xls,.csv" hidden>
                 <button type="button" class="btn btn-outline btn-sm" id="eduExcelErrorBtn" hidden data-mobile-spreadsheet-export data-mobile-export-key="education_match_csv">불일치 내역 CSV</button>
               </div>
               <div id="eduExcelImportResult" class="import-result" role="status" aria-live="polite">근로번호·성명·생년월일·업체명으로 연명부와 매칭합니다. 기존 선택자는 유지합니다.</div>
             </div>
             <div class="participant-tools">
-              <button id="sheEduAutoSelect" class="btn btn-outline btn-sm" type="button">⚡ 해당 교육 미이수·만료자 자동 선택</button>
+              <button id="sheEduAutoSelect" class="btn btn-outline btn-sm" type="button">해당 교육 미이수·만료자 자동 선택</button>
               <small id="sheEduPresetInfo" class="field-hint" aria-live="polite"></small>
             </div>
             <div class="participant-tools"><button id="selectAllAttendeesBtn" class="btn btn-outline btn-sm" type="button">검색 결과 전체 선택</button><button id="clearAttendeesBtn" class="btn btn-outline btn-sm" type="button">선택 해제</button></div>
@@ -584,7 +583,7 @@
         <div class="modal-actions">
           <button id="deleteEventBtn" class="btn btn-danger" type="button" hidden>교육 삭제</button>
           <button id="cancelEventBtn" class="btn btn-outline" type="button">취소</button>
-          <button id="submitEventBtn" class="btn btn-primary" type="submit">💾 교육 일정 저장</button>
+          <button id="submitEventBtn" class="btn btn-primary" type="submit">교육 일정 저장</button>
         </div>
       </form>
     </div>
@@ -602,14 +601,14 @@
           <div class="field"><label for="irisGuide">인솔자</label><input id="irisGuide" maxlength="100" placeholder="인솔 담당자"></div>
           <div class="field full"><label for="irisSearch">홍채 대상자 (필수 5종 이수 · 물산입사일 미입력)</label><div class="participant-tools"><input id="irisSearch" type="search" placeholder="성명 · 근로번호 · 업체명"><span class="auth-badge" id="irisSelectedCount">선택 0명</span></div><div class="participant-list" id="irisAttendees"></div>
             <div class="import-panel"><div class="participant-tools">
-              <button type="button" class="btn btn-outline btn-sm" id="irisExcelImportBtn">📤 엑셀 명단 자동선택</button>
+              <button type="button" class="btn btn-outline btn-sm" id="irisExcelImportBtn">엑셀 명단 자동선택</button>
               <input type="file" id="irisExcelImportFile" accept=".xlsx,.xls,.csv" hidden>
               <button type="button" class="btn btn-outline btn-sm" id="irisExcelErrorBtn" hidden data-mobile-spreadsheet-export data-mobile-export-key="iris_match_csv">불일치 내역 CSV</button>
             </div><div id="irisExcelImportResult" class="import-result" role="status" aria-live="polite">홍채등록 가능 근로자만 자동선택합니다.</div></div>
             <div class="field-hint" id="irisHint">필수 5종 이수 및 물산입사일 미입력인 재직자 중 홍채등록 가능 인원만 표시합니다.</div></div>
           <div class="field full"><label for="irisNotes">메모 / 특이사항</label><textarea id="irisNotes" maxlength="2500" rows="3"></textarea></div>
         </div>
-        <div class="modal-actions"><button id="deleteIrisBtn" class="btn btn-danger" type="button" hidden>일정 삭제</button><button id="cancelIrisBtn" class="btn btn-outline" type="button">취소</button><button class="btn btn-primary" type="submit">💾 홍채 일정 저장</button></div>
+        <div class="modal-actions"><button id="deleteIrisBtn" class="btn btn-danger" type="button" hidden>일정 삭제</button><button id="cancelIrisBtn" class="btn btn-outline" type="button">취소</button><button class="btn btn-primary" type="submit">홍채 일정 저장</button></div>
       </form>
     </div>
   </div>
@@ -634,20 +633,20 @@
       <div id="batchSummary" class="batch-summary" aria-live="polite"></div>
       <div class="field full"><label for="batchWorkerSearch">수강자 검색</label><input type="search" id="batchWorkerSearch" placeholder="성명 · 업체 · 근로번호 검색"></div>
       <div class="report-scroll" id="batchMatrix" style="margin-top:10px"></div>
-      <div class="modal-actions"><button id="deleteBatchBtn" type="button" class="btn btn-danger" hidden>보고서 삭제</button><button id="exportBatchBtn" type="button" class="btn btn-outline" data-mobile-spreadsheet-export data-mobile-export-key="education_batch_csv">📥 보고서 PPTX</button><button id="cancelBatchBtn" type="button" class="btn btn-outline">닫기</button><button id="saveBatchBtn" type="button" class="btn btn-primary">💾 보고서 저장</button></div>
+      <div class="modal-actions"><button id="deleteBatchBtn" type="button" class="btn btn-danger" hidden>보고서 삭제</button><button id="exportBatchBtn" type="button" class="btn btn-outline" data-mobile-spreadsheet-export data-mobile-export-key="education_batch_csv">보고서 PPTX</button><button id="cancelBatchBtn" type="button" class="btn btn-outline">닫기</button><button id="saveBatchBtn" type="button" class="btn btn-primary">보고서 저장</button></div>
     </div>
   </div>
 
   <div id="reportModal" class="modal-scrim" hidden>
     <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
       <div class="modal-head">
-        <h2 id="reportTitle">📊 협력사별 교육 이수율 통계</h2>
+        <h2 id="reportTitle">협력사별 교육 이수율 통계</h2>
         <button id="closeReportBtn" type="button" class="btn btn-outline icon-close" aria-label="닫기">×</button>
       </div>
       <p class="field-hint">재직 여부와 관계없이 전체 등록 인원을 기준으로 집계합니다. 공통·운반·화재·인화·허가 5개 항목이 각각 8h 이상인 근로자만 완료 인원으로 계산합니다.</p>
       <div id="reportContent" class="report-scroll" style="margin-top:13px"></div>
       <div class="modal-actions">
-        <button id="exportReportBtn" class="btn btn-green" type="button" data-mobile-spreadsheet-export data-mobile-export-key="education_report_csv">📥 CSV 다운로드</button>
+        <button id="exportReportBtn" class="btn btn-green" type="button" data-mobile-spreadsheet-export data-mobile-export-key="education_report_csv">CSV 다운로드</button>
         <button id="reportDoneBtn" class="btn btn-outline" type="button">닫기</button>
       </div>
     </div>
@@ -771,7 +770,7 @@
           const result = await window.SHESEC.guard('education',true);
           if (!result.ok) {
             state.authorized = false;
-            showAccess(result.reason==='maintenance' ? '🔧 서버 점검 중' : '🔒 EDUCATION 접근 제한',
+            showAccess(result.reason==='maintenance' ? '서버 점검 중' : 'EDUCATION 접근 제한',
               '승인된 EDUCATION 관리자로 로그인한 뒤 이용할 수 있습니다.',
               result.reason==='maintenance');
             return false;
@@ -783,7 +782,7 @@
           state.authorized = true;
           state.lastAuthAt = Date.now();
           applyEducationWritePermissions();
-          $('eduUserBadge').textContent = state.isSuper ? '🛡️ 최고관리자' : `🎓 EDUCATION 관리자 · ${result.profile.name}`;
+          $('eduUserBadge').textContent = state.isSuper ? '최고관리자' : `EDUCATION 관리자 · ${result.profile.name}`;
           for (const id of ['rosterLink','expiredLink']) {
             $(id).setAttribute('aria-disabled',String(!state.rosterAllowed));
           }
@@ -791,7 +790,7 @@
         } catch (error) {
           console.error('EDUCATION 인증 실패',error);
           state.authorized = false;
-          showAccess('⚠️ 인증 오류','Supabase Auth 및 RLS 설정을 확인해 주세요.');
+          showAccess('인증 오류','Supabase Auth 및 RLS 설정을 확인해 주세요.');
           return false;
         }
       })();
@@ -1226,7 +1225,7 @@
       } catch (error) {
         console.error('교육용 명단 조회 오류',error);
         state.rosterReady=false;state.roster=null;renderStatistics();
-        updateStatus('rosterStatus','⚠ 교육 통계 조회 실패 · RPC 정책 확인','error');
+        updateStatus('rosterStatus','교육 통계 조회 실패 · RPC 정책 확인','error');
         return false;
       }
     }
@@ -1234,7 +1233,7 @@
       if (!state.authorized) return false;
       if (state.dirty) {
         state.remoteChanged = true;
-        updateStatus('saveStatus','⚠ 미저장 변경사항이 있어 서버 자료로 덮어쓰지 않았습니다.','pending');
+        updateStatus('saveStatus','미저장 변경사항이 있어 서버 자료로 덮어쓰지 않았습니다.','pending');
         return false;
       }
       if (!force && Date.now() - state.lastScheduleFetch < 6000) return true;
@@ -1267,7 +1266,7 @@
         return true;
       } catch (error) {
         console.error('교육 일정 조회 오류:',error);
-        updateStatus('saveStatus','⚠ 교육 일정 조회 실패 · RLS/네트워크 확인','error');
+        updateStatus('saveStatus','교육 일정 조회 실패 · RLS/네트워크 확인','error');
         return false;
       }
     }
@@ -1337,7 +1336,7 @@
         return true;
       } catch (error) {
         console.error('교육 일정 저장 실패:',error);
-        updateStatus('saveStatus','⚠ 일정 저장 실패 · 브라우저 변경사항 미저장','error');
+        updateStatus('saveStatus','일정 저장 실패 · 브라우저 변경사항 미저장','error');
         if (manual) alert(`교육 일정 저장에 실패했습니다.\n${error.message || String(error)}\n현재 작성한 내용은 화면에 남아 있습니다.`);
         return false;
       } finally {
@@ -1442,7 +1441,7 @@
               if (document.hidden || !state.authorized) return;
               if (state.dirty || state.saving) {
                 state.remoteChanged = true;
-                updateStatus('saveStatus','⚠ 서버의 교육 일정이 변경됨 · 저장 충돌 주의','pending');
+                updateStatus('saveStatus','서버의 교육 일정이 변경됨 · 저장 충돌 주의','pending');
                 return;
               }
               void fetchSchedule(true);
@@ -1530,7 +1529,7 @@
         await Promise.all([fetchSchedule(true),fetchRoster(true)]);
         // fetchRoster already emits she:edu-roster-ready when data changes.
         if (!state.ready) {
-          showAccess('⚠️ 교육 일정 로딩 실패',
+          showAccess('교육 일정 로딩 실패',
             '서버 교육 일정 정보를 조회하지 못했습니다. 연결 상태 및 Supabase 정책을 확인해 주세요.');
           return;
         }
@@ -1546,7 +1545,7 @@
         },30000);
       } catch (error) {
         console.error('교육관리 초기화 실패:',error);
-        showAccess('⚠️ EDUCATION 초기화 실패',
+        showAccess('EDUCATION 초기화 실패',
           `교육관리 화면을 시작할 수 없습니다. ${error.message || String(error)}`);
       }
     }
@@ -1818,7 +1817,7 @@
       if(!view.length) frag.appendChild(el('div','empty-state','표시할 일정이 없습니다. 교육 등록 또는 전체 일정을 이용하세요.'));
       for(const e of view) {
         const card=el('article','schedule-item'),info=el('div','schedule-info'),actions=el('div','schedule-item-actions');
-        info.appendChild(el('h4','',`${e.kind==='iris'?'🔐 홍채등록':CATEGORIES[e.category]} | ${e.title}`));
+        info.appendChild(el('h4','',`${e.kind==='iris'?'홍채등록':CATEGORIES[e.category]} | ${e.title}`));
         info.appendChild(el('p','',e.kind==='iris'
           ? `${e.date} (${['일','월','화','수','목','금','토'][strictDate(e.date)?.getDay()??0]}) | ${e.location||'장소 미정'} | 인솔자: ${e.irisGuide||'미입력'}`
           : `${e.date} ${e.startTime}~${e.endTime} (${e.hours}h) | ${e.location||'장소 미정'}`));
@@ -1867,7 +1866,7 @@
       dayAgendaSelectedDate = dateKey;
       const date = new Date(dateKey + 'T00:00:00');
       const weekdays = ['일','월','화','수','목','금','토'];
-      $('dayAgendaTitle').textContent = '📅 ' + date.getFullYear() + '년 ' + (date.getMonth()+1) + '월 ' +
+      $('dayAgendaTitle').textContent = '' + date.getFullYear() + '년 ' + (date.getMonth()+1) + '월 ' +
         date.getDate() + '일 (' + weekdays[date.getDay()] + ')';
       const events = state.events.filter(e => e.date === dateKey).sort(compareEvents);
       $('dayAgendaCount').textContent = '등록된 일정 ' + events.length + '건 (교육·홍채등록 포함)';
@@ -1881,7 +1880,7 @@
         top.appendChild(el('strong','day-agenda-meta',e.startTime + ' ~ ' + e.endTime + (e.kind==='iris'?'':' · '+e.hours+'시간')));
         top.appendChild(el('span','cal-badge ' + eventBadge(e),statusAtTime(e)));
         card.appendChild(top);
-        card.appendChild(el('h3','',((e.kind==='iris'?'🔐 홍채등록':(CATEGORIES[e.category]||'교육')) + ' | ' + e.title)));
+        card.appendChild(el('h3','',((e.kind==='iris'?'홍채등록':(CATEGORIES[e.category]||'교육')) + ' | ' + e.title)));
         const active = e.status==='completed'&&e.kind==='education'?actualAttendanceKeys(e):(e.confirmedKeys || e.attendeeKeys || []);
         const count = e.kind==='iris' ? (e.attendeeKeys||[]).length : active.length + (e.guests||[]).length;
         const addDetail = (label,value) => {
@@ -1952,7 +1951,7 @@
         dateButton.setAttribute('aria-label',key+' 일정 '+events.length+'건 보기');
         dateButton.addEventListener('click',()=>openDayAgenda(key));cell.appendChild(dateButton);
         for(const e of events.slice(0,3)) {
-          const b=el('button','cal-event',(e.kind==='iris'?'🔐':e.startTime)+' '+e.title);
+          const b=el('button','cal-event',(e.kind==='iris'?'홍채':e.startTime)+' '+e.title);
           if(e.kind==='iris'&&e.irisProgress==='completed'||e.status==='completed')b.classList.add('completed');
           if(e.status==='cancelled')b.classList.add('cancelled');
           b.title=e.title+' · '+statusAtTime(e);
@@ -2117,7 +2116,7 @@
         if(!state.authorized||state.user?.id!==actor)return;
         if(state.dirty||state.revision!==revision){
           state.savePaused=true;state.remoteChanged=true;
-          updateStatus('saveStatus','⚠ 교육 삭제 완료 · 미저장 변경사항 별도 확인 필요','error');
+          updateStatus('saveStatus','교육 삭제 완료 · 미저장 변경사항 별도 확인 필요','error');
           return alert('완료 교육은 삭제됐지만 다른 미저장 변경사항이 있습니다. 현재 작성 내용을 보존한 뒤 새로고침하세요.');
         }
         if(state.editingId===id)closeEventModal();
@@ -2125,7 +2124,7 @@
         const refreshed=await fetchSchedule(true);
         if(!refreshed||state.events.some(x=>x.id===id)){
           state.savePaused=true;
-          updateStatus('saveStatus','⚠ 교육 삭제 완료 · 최신 일정 재조회 필요','error');
+          updateStatus('saveStatus','교육 삭제 완료 · 최신 일정 재조회 필요','error');
           return alert('삭제는 완료됐습니다. 최신 일정을 다시 확인하기 위해 페이지를 새로고침하세요.');
         }
         notify(iris?'홍채등록 일정 삭제 완료 · 물산입사일 및 보건 이력 유지':'완료 교육 삭제 완료 · 연명부 교육 이수시간 유지');
