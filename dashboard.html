@@ -14,7 +14,7 @@
   <title>한양이엔지 EHS 플랫폼 | EDUCATION 교육관리</title>
   <script>document.documentElement.classList.add("edu-locked");</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./she-v24-index.js?v=20261201-realtime1"></script>
+  <script src="./she-v24-index.js?v=20261201-sync2"></script>
   <!-- XLSX loads only when an attendance Excel file is selected. -->
   <style>
     :root {
@@ -1311,13 +1311,20 @@ body {background:#fff;}
       renderEverything();
       await saveSchedule(true);
     }
-    async function fetchRoster(force = false) {
+    function educationAutoSyncSafe(){
+      return state.authorized&&state.ready&&!state.dirty&&!state.saving&&!state.savePaused&&!state.pendingConfirm&&!state.reloadInProgress&&
+        ['eventModal','irisModal','confirmModal','batchModal'].every(id=>$(id).hidden);
+    }
+    async function fetchRoster(force = false, automatic=false) {
+      if(automatic&&!educationAutoSyncSafe())return false;
+      const revision=state.revision;
       if (!state.authorized) return false;
       if (!force && Date.now() - state.lastRosterFetch < 6000) return true;
       try {
         // 서버 함수에서 교육 최소 정보만 조회. 연명부 원본 접근 불필요.
         const {data,error,not_modified} = await state.client.rpc('she_education_roster_v2');
         if (error) throw error;
+        if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision))return false;
         // Server validated this user's access and confirmed that the worker
         // roster has not changed: skip costly index rebuild/render work.
         if (not_modified && state.rosterReady) {
@@ -1339,13 +1346,15 @@ body {background:#fff;}
         return true;
       } catch (error) {
         console.error('교육용 명단 조회 오류',error);
-        state.rosterReady=false;state.roster=null;renderStatistics();
+        if(!automatic){state.rosterReady=false;state.roster=null;renderStatistics();}
         updateStatus('rosterStatus','교육 통계 조회 실패 · RPC 정책 확인','error');
         return false;
       }
     }
-    async function fetchSchedule(force = false) {
+    async function fetchSchedule(force = false, automatic=false) {
       if (!state.authorized) return false;
+      if(automatic&&!educationAutoSyncSafe())return false;
+      const revision=state.revision,base=state.scheduleTimestamp;
       if (state.dirty) {
         state.remoteChanged = true;
         updateStatus('saveStatus','미저장 변경사항이 있어 서버 자료로 덮어쓰지 않았습니다.','pending');
@@ -1356,6 +1365,8 @@ body {background:#fff;}
         const response = await state.client.from(CONFIG.table)
           .select('id,items,documents,updated_at').eq('id',CONFIG.scheduleRow).maybeSingle();
         if (response.error) throw response.error;
+        if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision||state.scheduleTimestamp!==base))return false;
+        if(automatic&&!response.data){updateStatus('saveStatus','서버 일정 확인 필요 · 기존 화면 유지','pending');return false;}
         // Keep edits, calendar and form state untouched when nothing changed.
         if (state.ready && state.lastScheduleFetch > 0 &&
             response.data?.updated_at && response.data.updated_at === state.scheduleTimestamp) {
@@ -1545,27 +1556,43 @@ body {background:#fff;}
         }
       });
     }
-    function subscribeUpdates() {
-      if (!state.client || state.channel) return;
-      try {
-        state.channel = state.client.channel('she-education-data-v1')
-          .on('postgres_changes',{event:'*',schema:'public',table:CONFIG.table,filter:`id=eq.${CONFIG.rosterRow}`},
-            () => { if (!document.hidden && state.authorized) void fetchRoster(true); })
-          .on('postgres_changes',{event:'*',schema:'public',table:CONFIG.table,filter:`id=eq.${CONFIG.scheduleRow}`},
-            () => {
-              if (document.hidden || !state.authorized) return;
-              if (state.dirty || state.saving) {
-                state.remoteChanged = true;
-                updateStatus('saveStatus','서버의 교육 일정이 변경됨 · 저장 충돌 주의','pending');
-                return;
-              }
-              void fetchSchedule(true);
-            })
-          .subscribe();
-      } catch (error) {
-        console.warn('교육 실시간 채널 생성 실패 (주기 조회로 대체):',error);
-      }
+    let educationSyncPending=new Set(),educationSyncTimer=null,educationSyncRunning=false,educationLastCatchup=0;
+    function scheduleEducationSync(keys=['education_schedule','education_roster'],delay=850){
+      for(const key of keys)if(['education_schedule','education_roster'].includes(key))educationSyncPending.add(key);
+      if(educationSyncTimer||!educationSyncPending.size||document.hidden)return;
+      educationSyncTimer=setTimeout(async()=>{
+        educationSyncTimer=null;
+        if(document.hidden||!state.ready||!state.authorized)return;
+        if(educationSyncRunning||!educationAutoSyncSafe()){
+          state.remoteChanged=true;
+          if(state.dirty||state.saving)updateStatus('saveStatus','서버 변경 감지 · 현재 작성 내용 보호 중','pending');
+          scheduleEducationSync([],2000);return;
+        }
+        educationSyncRunning=true;const keys=[...educationSyncPending];educationSyncPending.clear();
+        try{
+          if(keys.includes('education_roster')&&!(await fetchRoster(true,true)))educationSyncPending.add('education_roster');
+          if(keys.includes('education_schedule')&&!(await fetchSchedule(true,true)))educationSyncPending.add('education_schedule');
+          educationLastCatchup=Date.now();
+        }finally{
+          educationSyncRunning=false;
+          if(educationSyncPending.size)scheduleEducationSync([],5000);
+          else if(educationAutoSyncSafe())$('lastSyncLabel').textContent='최종 동기화: '+new Date().toLocaleTimeString('ko-KR');
+        }
+      },delay);
     }
+    function subscribeUpdates(){scheduleEducationSync([]);}
+    document.addEventListener('she:sync-change',e=>scheduleEducationSync(e.detail?.keys||[]));
+    document.addEventListener('she:permission-hint',async()=>{
+      const hadRoster=state.rosterAllowed,was=state.authorized;
+      if(await verifyAccess(true)){
+        if(!was&&!state.ready){await Promise.all([fetchRoster(true),fetchSchedule(true)]);return;}
+        if(hadRoster!==state.rosterAllowed){
+          // Immediately remove a now-disallowed richer education roster.
+          state.roster=null;state.rosterReady=false;renderStatistics();
+          scheduleEducationSync(['education_roster']);
+        }
+      }
+    });
     // UI only: keep existing HH:MM values, validation, and independent credited training hours.
     function normalizeEducationTimeInput(value) {
       const raw=String(value).trim();
@@ -1707,8 +1734,7 @@ body {background:#fff;}
       if (document.hidden || !state.ready) return;
       void (async () => {
         if (!(await verifyAccess(true))) return;
-        if (state.dirty) { await fetchRoster(true); return; }
-        await refreshAll({force:true,confirmDirty:false});
+        scheduleEducationSync();
       })();
     });
     window.addEventListener('pageshow',event => {
@@ -1716,7 +1742,7 @@ body {background:#fff;}
         void (async () => {
           if (await verifyAccess(true)) {
             subscribeUpdates();
-            if (!state.dirty) await refreshAll({force:true,confirmDirty:false});
+            scheduleEducationSync();
           }
         })();
       }
@@ -1730,8 +1756,7 @@ body {background:#fff;}
       pollEducationRunning=true;
       try{
         if (!(await verifyAccess(true))) return;
-        await fetchRoster(true);
-        if (!state.dirty) await fetchSchedule(true);
+        if(Date.now()-educationLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleEducationSync();
       }finally{pollEducationRunning=false;}
     };
     setTimeout(() => setInterval(pollEducation, 60000), Math.floor(Math.random() * 15000));
@@ -1740,12 +1765,7 @@ body {background:#fff;}
       event.preventDefault();
       event.returnValue = '';
     });
-    window.addEventListener('pagehide',() => {
-      if (state.channel && state.client) {
-        state.client.removeChannel(state.channel);
-        state.channel = null;
-      }
-    });
+    window.addEventListener('pagehide',() => {clearTimeout(educationSyncTimer);educationSyncTimer=null;});
 
     /* EDUCATION V17: 1,000명 성능 최적화; 기존 DB row/items 포맷과 호환; 연명부 반영은 SQL RPC 트랜잭션만 수행. */
     state.reports = [];
