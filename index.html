@@ -261,10 +261,8 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
 <script src="./ehs-workspace.js?v=20261201-quiet1"></script>
 <style id="ehsQuietEntry20261201">
-/* Presentation only: keep access checks and protected content locks intact. */
-@keyframes ehsQuietEntryReveal { from { visibility:hidden; } to { visibility:visible; } }
-html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { visibility:hidden; animation:ehsQuietEntryReveal 1ms linear 700ms forwards; }
-
+/* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
+html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
 </head>
 <body class="min-h-screen flex flex-col she-locked">
@@ -281,7 +279,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { visibility:hidd
       <label id="sheGateDeptWrap" hidden>소속 업체·부서 <input id="sheGateDept" type="text" maxlength="80" placeholder="소속 업체 및 부서"></label>
       <button id="sheGateSubmit" type="submit">로그인</button>
     </form>
-    <div id="sheAuthMessage" role="status" aria-live="polite">서버 회원 명단과 권한을 확인합니다.</div>
+    <div id="sheAuthMessage" role="status" aria-live="polite">아이디와 비밀번호로 로그인하세요.</div>
   </div>
 </div>
 <div id="sheMaintenanceOverlay" class="she-modal-backdrop hidden" role="alertdialog" aria-modal="true">
