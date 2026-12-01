@@ -17,7 +17,7 @@ let profile=null,verifiedAt=0,ongoing=null,notifiedToken=null;
 const versions=new Map(),fullRows=new Map();
 // Read caches exist only in this browser tab's memory, never in persistent storage.
 const pendingRows=new Map(),pendingBatches=new Map();
-let sessionEpoch=0,educationRosterCache=null,educationRosterPending=null;
+let sessionEpoch=0,authorizationEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
 const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDEN_MS=15000, IDLE_PREFIX="she_v24_idle_test:";
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
@@ -219,6 +219,7 @@ async function startRealtime(){
   let scopedTopic=null,scopeJoinRef=null,scopeNonce="",scopeSeen=false,scopeAccepted=false,scopeJoined=false;
   function failScope(){
     clearTimeout(rtSyncDeadline);rtSyncDeadline=null;rtSyncProof=false;
+    scopeJoined=false;scopeSeen=false;scopeAccepted=false;scopeNonce="";scopeJoinRef=null;scopedTopic=null;
   }
   function proveScope(){
     if(!current()||!scopeJoined||!scopeSeen||!scopeAccepted||rtSyncProof)return;
@@ -287,7 +288,7 @@ async function startRealtime(){
         const p=msg.payload;
         if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;prove();}
         else if(p?.event==="session_revoked"&&p.payload?.kind==="session_revoked")void checkRealtimeHint(epoch);
-        else if(p?.event==="permission_changed"&&p.payload?.kind==="permission_changed")queuePermissionHint();
+        else if(p?.event==="permission_changed"&&p.payload?.kind==="permission_changed"){queuePermissionHint();if(!rtSyncProof&&!scopeJoinRef)joinScope();}
       }
     };
     ws.onerror=fail;ws.onclose=fail;
@@ -351,7 +352,7 @@ function failure(message,status){
   const err=new Error(message);err.status=status;return err;
 }
 async function request(kind,action,data={}){
-  const currentToken=token,epoch=sessionEpoch;
+  const currentToken=token,epoch=sessionEpoch,authEpoch=authorizationEpoch;
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
@@ -383,6 +384,7 @@ async function request(kind,action,data={}){
   catch{throw failure("서버 응답 형식이 올바르지 않습니다.",503);}
   // Responses from the previous session must never change or populate a new session.
   if(currentToken&&(currentToken!==token||epoch!==sessionEpoch))throw failure("이전 로그인 세션의 응답입니다.",401);
+  if(kind!=="auth"&&readOnly&&authEpoch!==authorizationEpoch)throw failure("업무 권한이 변경되어 다시 조회해야 합니다.",403);
   if(!response.ok){
     if(response.status===401&&action!=="login"&&currentToken===token&&epoch===sessionEpoch){
       if(sessionId&&/세션이 만료/.test(String(value.error||""))){
@@ -410,7 +412,7 @@ function normalize(a){
 }
 function reset(){
   stopPresence();
-  sessionEpoch++;ongoing=null;
+  sessionEpoch++;authorizationEpoch++;ongoing=null;
   setToken(null);profile=null;verifiedAt=0;notifiedToken=null;versions.clear();fullRows.clear();
   pendingRows.clear();pendingBatches.clear();
   educationRosterCache=null;educationRosterPending=null;
@@ -448,7 +450,14 @@ async function refresh(force=false){
       finally{if(attach&&epoch===sessionEpoch){beatPending=false;scheduleBeat();}}
       if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
       if(attach&&res.presence_ok===true){lastBeat=Date.now();writeLocal(beatKey(),lastBeat);}
-      profile=normalize(res.account);
+      const next=normalize(res.account);
+      if(profile&&next&&(profile.id!==next.id||profile.role!==next.role||profile.status!==next.status||
+        profile.maintenance!==next.maintenance||!equalJson(profile.permissions,next.permissions))){
+        authorizationEpoch++;
+        versions.clear();fullRows.clear();pendingRows.clear();pendingBatches.clear();
+        educationRosterCache=null;educationRosterPending=null;
+      }
+      profile=next;
       if(!profile||profile.status!=="approved")throw failure("승인된 계정이 아닙니다.",403);
       verifiedAt=Date.now();
       startPresence(res);
@@ -992,14 +1001,14 @@ async function rpc(name,args={}){
           if(epoch!==sessionEpoch||session!==token)
             throw failure("로그인 세션이 변경되었습니다.",401);
           if(res.not_modified && cached && educationRosterCache===cached && cached.updated_at===res.updated_at && cached.view && cached.view===res.view)
-            return {data:cached.workers,not_modified:true,error:null};
+            return {data:cached.workers,not_modified:true,updated_at:cached.updated_at,view:cached.view,error:null};
           if(res.not_modified){
             const full=await request("store","store_education_roster");
             if(epoch!==sessionEpoch||session!==token)
               throw failure("로그인 세션이 변경되었습니다.",401);
             educationRosterCache={workers:full.workers||[],updated_at:full.updated_at,view:full.view};
           }else educationRosterCache={workers:res.workers||[],updated_at:res.updated_at,view:res.view};
-          return {data:educationRosterCache.workers,not_modified:false,error:null};
+          return {data:educationRosterCache.workers,not_modified:false,updated_at:educationRosterCache.updated_at,view:educationRosterCache.view,error:null};
         })();
       }
       task=educationRosterPending;
