@@ -8780,7 +8780,16 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
       throw new Error("일부 자료를 불러오지 못했습니다. 기존 데이터를 수정하지 마세요.");
     return getPrimaryArray("items").length;
   }
+  async function checkSafetyRemoteVersion(){
+    if(!hasCompletedInitialLoad||isSavingNow||isSyncingFromServer||syncTimer!==null||riskLoadPhase!=="ready"||!lastVerifiedRiskUpdatedAt)return null;
+    const version=lastVerifiedRiskUpdatedAt;
+    const {data,error}=await sb.from("hanyang_safety_store").select("id,updated_at").eq("id",META_ROW_ID).maybeSingle();
+    if(error||!data)throw Error("서버 자료 버전 확인 실패");
+    if(isSavingNow||isSyncingFromServer||version!==lastVerifiedRiskUpdatedAt)return null;
+    return data.updated_at!==version;
+  }
   window.sheV32 = Object.freeze({
+    checkSafetyRemoteVersion,
     getRiskLoadPhase:()=>riskLoadPhase,
     isRiskDataReady:()=>riskLoadPhase==="ready" && !isPartialRecoveryState && !!lastVerifiedRiskUpdatedAt,
     reloadSafetyDataReadOnly,
@@ -9857,17 +9866,35 @@ function attachEvents(){
 $('sheRiskRefreshBtn')?.addEventListener('click',refreshSafetyReadOnly);
  $('sheRefreshAccess')?.addEventListener('click',()=>checkAccess(true));
  document.addEventListener('she:permission-hint',()=>{if(state.authorized)void checkAccess(true);});
- document.addEventListener('she:sync-change',e=>{
-   if(!state.authorized||state.view!=='search'||!canSafetyView()||!e.detail?.keys?.includes('safety'))return;
-   const status=$('sheSafetySyncStatus');
-   // A risk editor can have unsaved modal fields before the normal save event.
-   // Never initiate an automatic full snapshot reload while editing is possible.
-   if(canEditSafety()){
-     if(status){status.textContent='서버 자료 변경 감지 · 작업 저장 후 자료 새로고침';status.style.color='#9a3412';}
-     return;
-   }
-   void refreshSafetyReadOnly();
- });
+ let safetySyncPending=false,safetySyncTimer=null,safetySyncRunning=false,safetyLastCheck=0;
+ function queueSafetySync(delay=850){
+   safetySyncPending=true;
+   if(safetySyncTimer||safetySyncRunning||document.hidden||state.view!=='search')return;
+   safetySyncTimer=setTimeout(async()=>{
+     safetySyncTimer=null;
+     if(document.hidden||!state.authorized||state.view!=='search'||!canSafetyView())return;
+     if(riskRefreshBusy){queueSafetySync(3000);return;}
+     safetySyncRunning=true;safetySyncPending=false;
+     try{
+       const changed=await window.sheV32?.checkSafetyRemoteVersion?.();
+       if(changed===null||changed===undefined){safetySyncPending=true;return;}
+       safetyLastCheck=Date.now();
+       if(!changed)return;
+       const status=$('sheSafetySyncStatus');
+       if(canEditSafety()){
+         if(status){status.textContent='서버 자료 변경 감지 · 작업 저장 후 자료 새로고침';status.style.color='#9a3412';}
+         return;
+       }
+       const visibleDialog=[...document.querySelectorAll('[id$="Modal"],[role="dialog"],dialog[open]')].some(el=>!el.hidden&&!el.classList.contains('hidden')&&el.getClientRects().length);
+       if(visibleDialog||Date.now()-lastRiskRefreshAt<10000){safetySyncPending=true;return;}
+       if(state.authorized&&state.view==='search'&&!canEditSafety())await refreshSafetyReadOnly();
+     }catch(error){console.warn('안전 자료 변경 확인 실패',error);safetyLastCheck=Date.now();}
+     finally{safetySyncRunning=false;if(safetySyncPending)queueSafetySync(5000);}
+   },delay);
+ }
+ document.addEventListener('she:sync-change',e=>{if(e.detail?.keys?.includes('safety'))queueSafetySync();});
+ setInterval(()=>{if(!document.hidden&&state.authorized&&state.view==='search'&&canSafetyView()&&
+   Date.now()-safetyLastCheck>=(window.SHESEC?.syncReady?180000:60000))queueSafetySync();},45000);
  window.addEventListener('focus',()=>{if(state.authorized)checkAccess(true);});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.authorized)checkAccess(true);});
 }
