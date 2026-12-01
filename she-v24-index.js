@@ -23,6 +23,30 @@ const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDE
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
 const REALTIME_CHECK_MS=60000;
+let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null;
+const syncKeys=new Set();
+const syncScope=(()=>{const path=location.pathname.split("/").pop();
+  return path==="roster.html"?"roster":path==="dashboard.html"?"education":path==="health_followup.html"?"health_followup":path==="index.html"&&new URLSearchParams(location.search).get("view")==="risk"?"safety":null;
+})();
+const scopeKeys={roster:["roster","roster_flags"],education:["education_schedule","education_roster"],health_followup:["health_list","health_candidates"],safety:["safety"]};
+function flushSyncKeys(){
+  clearTimeout(rtSyncTimer);rtSyncTimer=null;
+  if(document.hidden||!token||!syncKeys.size||ending||forcedEnd)return;
+  const keys=[...syncKeys];syncKeys.clear();
+  document.dispatchEvent(new CustomEvent("she:sync-change",{detail:{keys}}));
+}
+function queueSyncKeys(keys){
+  const allowed=scopeKeys[syncScope]||[];
+  for(const key of Array.isArray(keys)?keys:[])if(allowed.includes(key))syncKeys.add(key);
+  if(!rtSyncTimer&&syncKeys.size&&!document.hidden)rtSyncTimer=setTimeout(flushSyncKeys,700);
+}
+function queuePermissionHint(){
+  clearTimeout(permissionHintTimer);
+  permissionHintTimer=setTimeout(()=>{
+    permissionHintTimer=null;
+    if(token&&!ending&&!forcedEnd)document.dispatchEvent(new Event("she:permission-hint"));
+  },150);
+}
 let rtSocket=null,rtRetry=null,rtHeartbeat=null,rtDeadline=null,rtAwaiting=null,rtProof=false,rtStarting=false,rtFailures=0,rtSequence=0,rtSuspended=false,rtHintPending=false;
 const IDLE_SESSION_KEY=IDLE_PREFIX+"session", IDLE_ACTIVITY_KEY=IDLE_PREFIX+"activity";
 let sessionId=null,lastActivity=0,lastPersist=0,lastBeat=0,beatTimer=null,deadlineTimer=null,beatPending=false,ending=false,forcedEnd=false,busyWrites=0;
@@ -166,7 +190,9 @@ async function realtimeTopic(bearer){
   return "realtime:ehs-session-v1:"+rtHex(await crypto.subtle.digest("SHA-256",enc.encode("she-v24-rt-v1:"+hash)));
 }
 function stopRealtime(){
-  rtSequence++;rtProof=false;rtStarting=false;rtAwaiting=null;
+  rtSequence++;rtProof=false;rtSyncProof=false;rtStarting=false;rtAwaiting=null;
+  clearTimeout(rtSyncTimer);clearTimeout(rtSyncDeadline);clearTimeout(permissionHintTimer);
+  rtSyncTimer=rtSyncDeadline=permissionHintTimer=null;syncKeys.clear();
   clearTimeout(rtRetry);clearTimeout(rtDeadline);clearInterval(rtHeartbeat);
   rtRetry=rtDeadline=rtHeartbeat=null;
   const old=rtSocket;rtSocket=null;
@@ -190,14 +216,30 @@ async function startRealtime(){
   rtStarting=true;const serial=++rtSequence,epoch=sessionEpoch,bearer=token;
   const current=()=>serial===rtSequence&&epoch===sessionEpoch&&bearer===token&&!forcedEnd&&!ending&&!rtSuspended;
   let ws,topic,seq=1,joined=false,probeSeen=false,probeAccepted=false,nonce="",joinRef="1";
+  let scopedTopic=null,scopeJoinRef=null,scopeNonce="",scopeSeen=false,scopeAccepted=false,scopeJoined=false;
+  function failScope(){
+    clearTimeout(rtSyncDeadline);rtSyncDeadline=null;rtSyncProof=false;
+  }
+  function proveScope(){
+    if(!current()||!scopeJoined||!scopeSeen||!scopeAccepted||rtSyncProof)return;
+    clearTimeout(rtSyncDeadline);rtSyncDeadline=null;rtSyncProof=true;
+    // Reconcile once on initial/reconnected subscription to cover missed commits.
+    queueSyncKeys(scopeKeys[syncScope]);
+  }
+  function joinScope(){
+    if(!current()||!syncScope||scopeJoinRef)return;
+    scopedTopic=topic+":"+syncScope;scopeJoinRef=String(++seq);
+    rtSyncDeadline=setTimeout(failScope,12000);
+    try{send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:true}},scopeJoinRef,scopedTopic);}catch{failScope();}
+  }
   const fail=()=>{if(!current())return;stopRealtime();scheduleSessionCheck();retryRealtime();};
   function prove(){
     if(!current()||!joined||!probeAccepted||!probeSeen||rtProof)return;
-    clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();
+    clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();joinScope();
   }
   function send(event,payload,ref,channel=topic){
     if(!current()||!ws||ws.readyState!==1)throw Error("Socket disconnected");
-    ws.send(JSON.stringify({topic:channel,event,payload,ref,join_ref:channel==="phoenix"?null:joinRef}));
+    ws.send(JSON.stringify({topic:channel,event,payload,ref,join_ref:channel==="phoenix"?null:channel===scopedTopic?scopeJoinRef:joinRef}));
   }
   try{
     topic=await realtimeTopic(bearer);
@@ -210,6 +252,22 @@ async function startRealtime(){
       if(!current()||typeof event.data!=="string")return;
       let msg;try{msg=JSON.parse(event.data);}catch{return;}
       if(msg.topic==="phoenix"&&msg.event==="phx_reply"&&msg.ref===rtAwaiting){rtAwaiting=null;return;}
+      if(scopedTopic&&msg.topic===scopedTopic){
+        if(msg.event==="phx_error"||msg.event==="phx_close"){failScope();return;}
+        if(msg.event==="phx_reply"&&msg.ref===scopeJoinRef&&!scopeJoined){
+          if(msg.payload?.status!=="ok"){failScope();return;}
+          scopeJoined=true;scopeNonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
+          clearTimeout(rtSyncDeadline);rtSyncDeadline=setTimeout(failScope,12000);
+          try{const result=await request("auth","realtime_sync_watch",{scope:syncScope,nonce:scopeNonce});if(!current())return;scopeAccepted=result?.ok===true;if(!scopeAccepted){failScope();return;}proveScope();}catch{failScope();}
+          return;
+        }
+        if(msg.event==="broadcast"&&scopeJoined){
+          const p=msg.payload;
+          if(p?.event==="sync_probe"&&scopeNonce&&p.payload?.nonce===scopeNonce){scopeSeen=true;proveScope();}
+          else if(p?.event==="data_committed"&&rtSyncProof)queueSyncKeys(p.payload?.keys);
+        }
+        return;
+      }
       if(msg.topic!==topic)return;
       if(msg.event==="phx_error"||msg.event==="phx_close"){fail();return;}
       if(msg.event==="phx_reply"&&msg.ref===joinRef&&!joined){
@@ -229,6 +287,7 @@ async function startRealtime(){
         const p=msg.payload;
         if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;prove();}
         else if(p?.event==="session_revoked"&&p.payload?.kind==="session_revoked")void checkRealtimeHint(epoch);
+        else if(p?.event==="permission_changed"&&p.payload?.kind==="permission_changed")queuePermissionHint();
       }
     };
     ws.onerror=fail;ws.onclose=fail;
@@ -276,7 +335,7 @@ window.addEventListener("storage",e=>{
   if(e.newValue==="0"&&token){forcedEnd=true;expireIdle();return;}
   latestActivity();checkDeadline();
 });
-document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();void startRealtime();}scheduleSessionCheck(!document.hidden);}});
+document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();void startRealtime();flushSyncKeys();}scheduleSessionCheck(!document.hidden);}});
 window.addEventListener("pagehide",()=>{rtSuspended=true;stopRealtime();});
 window.addEventListener("pageshow",()=>{rtSuspended=false;if(token&&sessionId){checkDeadline();void sendPresence();scheduleSessionCheck(true);void startRealtime();}});
 
@@ -296,12 +355,12 @@ async function request(kind,action,data={}){
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
-  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe"].includes(action) ||
+  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
-  if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe"].includes(action)?5000:30000);
+  if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe","realtime_sync_watch"].includes(action)?5000:30000);
   try{
     response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":"she-v24-store"),{
       method:"POST",
@@ -336,7 +395,7 @@ async function request(kind,action,data={}){
     }
     throw failure(String(value.error||"서버 요청이 거부됐습니다.").slice(0,240),response.status);
   }
-  if(currentToken&&currentToken===token&&epoch===sessionEpoch&&action!=="realtime_probe")recordSessionCheck();
+  if(currentToken&&currentToken===token&&epoch===sessionEpoch&&!["realtime_probe","realtime_sync_watch"].includes(action))recordSessionCheck();
   return value;
 }
 function normalize(a){
@@ -571,6 +630,21 @@ function rememberRow(row){
   fullRows.set(row.id,row);versions.set(row.id,row.updated_at);
   return row;
 }
+function applyReadDelta(base,d,id){
+  const key=deltaKey(id);
+  if(!key||!base||base.redacted_for_education===true||d?.id!==id||d.base_updated_at!==base.updated_at||
+     typeof d.updated_at!=="string"||d.updated_at===base.updated_at||!Number.isFinite(Date.parse(d.updated_at))||
+     Date.parse(d.updated_at)<Date.parse(base.updated_at)||!Array.isArray(base.items)||d.item_count!==base.items.length||
+     !Array.isArray(d.changes)||d.changes.length>100)return null;
+  const items=base.items.slice(),seen=new Set();
+  for(const ch of d.changes){
+    if(!Number.isInteger(ch?.index)||ch.index<0||ch.index>=items.length||seen.has(ch.index)||
+       typeof ch.key!=="string"||!ch.key||items[ch.index]?.[key]!==ch.key||ch.item?.[key]!==ch.key)return null;
+    seen.add(ch.index);items[ch.index]=ch.item;
+  }
+  if(Object.hasOwn(d,"documents")&&!Array.isArray(d.documents)||Object.hasOwn(d,"users")&&!Array.isArray(d.users))return null;
+  return {...base,items,documents:d.documents??base.documents,users:d.users??base.users,updated_at:d.updated_at};
+}
 async function fetchRow(id){
   if(pendingRows.has(id))return pendingRows.get(id);
   const epoch=sessionEpoch,session=token,cached=fullRows.get(id);
@@ -579,6 +653,7 @@ async function fetchRow(id){
     if(cached && typeof cached.updated_at==="string"){
       data.if_updated_at=cached.updated_at;
       data.if_view=cached.redacted_for_education===true?"education_redacted":"full";
+      if(deltaKey(id)&&data.if_view==="full")data.delta_v1=true;
     }
     let res=await request("store","store_get",data);
     if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
@@ -587,6 +662,12 @@ async function fetchRow(id){
       const view=latest?.redacted_for_education===true?"education_redacted":"full";
       if(latest && latest.updated_at===res.updated_at && view===res.view)return latest;
       // Session or cache changed while the request was running: re-fetch safely.
+      res=await request("store","store_get",{id});
+      if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
+    }
+    if(res.delta){
+      const updated=res.view==="full"&&fullRows.get(id)===cached?applyReadDelta(cached,res.delta,id):null;
+      if(updated)return rememberRow(updated);
       res=await request("store","store_get",{id});
       if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
     }
@@ -1004,6 +1085,8 @@ window.SHESEC=Object.freeze({
   permit:(p,m)=>permitted(p,m,false),
   canWrite:(p,m)=>permitted(p,m,true),
   get profile(){return profile;},
+  get realtimeReady(){return rtProof;},
+  get syncReady(){return rtSyncProof;},
   onReadyFor:async m=>(await guard(m,true)).ok
 });
 })();
