@@ -434,36 +434,58 @@
 </style>
 
 <style id="rosterPortalHeader20261201">
-/* Match the portal hero; artwork is decorative and original action controls stay intact. */
+/* Roster only: compact desktop layout at 75%; preserve mobile layout and all original controls. */
+@media screen and (min-width:1101px) and (hover:hover) and (pointer:fine) {
+  html {zoom:.75;}
+}
+.container > .roster-top-status {
+  display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;
+  gap:5px 12px;margin:0 0 7px;min-height:24px;font-size:13px;color:#475569;
+}
+.container > .roster-top-status .roster-auth-badge {padding:3px 9px;line-height:1.35;}
+.container > .roster-top-status #rosterSaveStatus {font-size:13px;line-height:1.4;overflow-wrap:anywhere;}
 .container .roster-portal-header {
-  position:relative; isolation:isolate; overflow:hidden;
-  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
-  align-items:center; gap:7px 20px; padding:16px 23px 15px;
-  min-height:0; background:linear-gradient(112deg,#fff 0%,#f4f9ff 32%,#e1f0fd 66%,#c7e3fb 100%);
-  border:1px solid #d5e4f4; border-radius:12px; box-shadow:0 3px 12px rgba(22,40,110,.045);
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);
+  align-items:center;gap:0;padding:0;margin-bottom:16px;
+  min-height:0;background:linear-gradient(112deg,#fff 0%,#f4f9ff 32%,#e1f0fd 66%,#c7e3fb 100%);
+  border:1px solid #d5e4f4;border-radius:10px;box-shadow:0 3px 12px rgba(22,40,110,.045);
 }
-.roster-portal-header .roster-header-wave {position:absolute;inset:auto 0 0;width:100%;height:44%;z-index:-1;pointer-events:none;display:block;}
-.container .roster-portal-header > div:not(.roster-header-actions) {min-width:0;}
-.container .roster-portal-header .page-title {font-size:clamp(23px,2.15vw,34px);line-height:1.35;color:#16286e;letter-spacing:-.035em;font-weight:850;}
-.container .roster-portal-header .roster-brand-symbol {width:35px;height:31px;}
-.container .roster-portal-header .roster-portal-subtitle {margin:10px 0 0 44px;font-size:clamp(14px,1.05vw,18px);color:#435871;font-weight:600;line-height:1.45;word-break:keep-all;}
-.container .roster-portal-header .roster-info-line {margin-top:10px;color:#475c76;}
-.container .roster-portal-header .roster-portal-art {width:min(100%,720px);height:auto;max-height:172px;justify-self:end;display:block;pointer-events:none;}
-.container .roster-portal-header .roster-header-actions {grid-column:1/-1;gap:8px;align-items:center;justify-content:flex-end;max-width:100%;padding-top:7px;}
+.roster-portal-header .roster-header-wave {position:absolute;inset:auto 0 36px;width:100%;height:38%;z-index:-1;pointer-events:none;display:block;}
+.container .roster-portal-header > div:not(.roster-header-actions) {min-width:0;padding:17px 22px;}
+.container .roster-portal-header .page-title {font-size:clamp(24px,1.8vw,34px);line-height:1.3;color:#16286e;letter-spacing:-.035em;font-weight:850;}
+.container .roster-portal-header .roster-brand-symbol {width:34px;height:30px;}
+.container .roster-portal-header .roster-portal-subtitle {margin:7px 0 0 43px;font-size:clamp(14px,1.05vw,18px);color:#435871;font-weight:600;line-height:1.45;word-break:keep-all;}
+.container .roster-portal-header .roster-portal-art {width:min(calc(100% - 36px),540px);height:auto;max-height:145px;margin:9px 18px 9px 0;justify-self:end;display:block;pointer-events:none;}
+.container .roster-portal-header .roster-header-actions {
+  grid-column:1/-1;display:flex;gap:7px;align-items:center;justify-content:flex-start;
+  max-width:100%;width:100%;padding:8px 12px;background:#fff;border-top:1px solid #d5e4f4;
+}
+.container .roster-portal-header .roster-header-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
 .container .roster-portal-header .roster-nav {background:#fff;color:#16286e;border-color:#c1d3e9;}
+.container .roster-portal-header .roster-header-actions .btn-primary {background:#16286e;}
+.container .roster-portal-header .roster-import-message {flex:1 1 160px;min-width:0;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
+.container .roster-portal-header .roster-upload-mode {margin-left:auto;white-space:nowrap;}
+.container .roster-portal-header .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
 @media(max-width:1100px) {
- .container .roster-portal-header {grid-template-columns:minmax(0,1fr) minmax(0,.92fr);padding:14px 16px 13px;gap:8px;}
- .container .roster-portal-header .roster-portal-art {max-height:135px;}
- .container .roster-portal-header .roster-header-actions {justify-content:flex-start;}
+  .container .roster-portal-header {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
+  .container .roster-portal-header .roster-portal-art {max-height:115px;}
+  .container .roster-portal-header > div:not(.roster-header-actions) {padding:13px 15px;}
 }
-@media(max-width:720px) {
- .container .roster-portal-header {grid-template-columns:minmax(0,1fr);padding:14px 12px 18px;gap:10px;align-items:stretch;}
- .container .roster-portal-header .page-title {font-size:19px!important;}
- .container .roster-portal-header .roster-brand-symbol {width:25px;height:22px;}
- .container .roster-portal-header .roster-portal-subtitle {margin-left:34px;font-size:12px;}
- .container .roster-portal-header .roster-portal-art {width:100%;max-height:100px;justify-self:center;}
- .container .roster-portal-header .roster-header-actions {width:100%;justify-content:stretch;}
- .roster-portal-header .roster-header-wave {height:27%;}
+@media(max-width:767px) {
+  .container > .roster-top-status {gap:5px 8px;margin-bottom:6px;min-height:0;}
+  .container > .roster-top-status #rosterSaveStatus {font-size:12px;}
+  .container .roster-portal-header {grid-template-columns:minmax(0,1fr);align-items:stretch;}
+  .container .roster-portal-header .page-title {font-size:19px!important;}
+  .container .roster-portal-header .roster-brand-symbol {width:25px;height:22px;}
+  .container .roster-portal-header .roster-portal-subtitle {margin-left:34px;font-size:12px;}
+  .container .roster-portal-header .roster-portal-art {width:calc(100% - 24px);max-height:100px;margin:0 12px 10px;justify-self:center;}
+  .container .roster-portal-header .roster-header-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px;}
+  .container .roster-portal-header .roster-header-actions .btn {min-height:40px;padding:9px 6px;white-space:normal;overflow-wrap:anywhere;}
+  .container .roster-portal-header .roster-import-message {grid-column:1/-1;}
+  .container .roster-portal-header .roster-upload-mode {grid-column:1/-1;margin-left:0;white-space:normal;flex-wrap:wrap;}
+  .container .roster-portal-header .roster-upload-mode select {flex:1 1 140px;}
+  .roster-portal-header .roster-header-wave {height:55%;inset:0 0 auto;}
 }
 </style>
 </head>
@@ -478,6 +500,10 @@
 </div>
 
 <div class="container">
+    <div class="roster-top-status" aria-label="접속 권한 및 서버 상태">
+        <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
+        <span id="rosterSaveStatus" aria-live="polite">서버 연결 준비 중…</span>
+    </div>
     <div class="top-header-bar roster-portal-header">
         <svg class="roster-header-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <path d="M0 12 C260 60 430 72 720 54 S1180 48 1440 0 V72 H0 Z" fill="#cce6fc"/>
@@ -491,12 +517,6 @@
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
             </svg><span>한양이엔지 EHS | 근로자 연명부</span></div>
             <p class="roster-portal-subtitle">근로자 정보, 교육 이수, 이력 및 상태 통합관리</p>
-            <div class="roster-info-line">
-                <span>P5-FAB1 Ph1(FAB)</span>
-                <span id="rosterAuthBadge" class="roster-auth-badge">🔐 권한 확인 중</span>
-                <span id="rosterSaveStatus" aria-live="polite">서버 연결 준비 중…</span>
-                <span id="rosterImportStatus" aria-live="polite">엑셀 열 제목 자동 인식 지원</span>
-            </div>
         </div>
         <svg class="roster-portal-art" viewBox="0 12 780 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 <defs><linearGradient id="rosterPortalTileGrad0" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#245d99"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip0"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6599c7"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip1"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16286e"/><stop offset="1" stop-color="#1768bd"/></linearGradient><clipPath id="rosterPortalTileClip2"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath><linearGradient id="rosterPortalTileGrad3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#73b4ed"/><stop offset="1" stop-color="#a6d2f8"/></linearGradient><clipPath id="rosterPortalTileClip3"><path d="M86 6Q93 0 105 0H228Q236 0 232 9L145 181Q142 188 132 188H7Q-2 188 2 180L79 18Q82 10 86 6Z"/></clipPath></defs>
@@ -506,7 +526,8 @@
             <button type="button" class="btn roster-nav" onclick="location.href='index.html'">🏠 EHS 메인으로</button>
             <button type="button" class="btn roster-nav" onclick="reloadRoster()">↻ 서버 새로고침</button>
             <button type="button" class="btn btn-primary" onclick="saveRoster(true)">💾 서버 저장</button>
-            <label style="font-size:12px;display:flex;align-items:center;gap:5px">업로드 방식
+            <span id="rosterImportStatus" class="roster-import-message" aria-live="polite">엑셀 열 제목 자동 인식 지원</span>
+            <label class="roster-upload-mode" style="font-size:12px;display:flex;align-items:center;gap:5px">업로드 방식
               <select id="rosterImportMode" aria-label="연명부 엑셀 업로드 방식" style="max-width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:6px">
                 <option value="protect">기존 데이터 보호</option><option value="latest">최신 교육 이력 갱신</option>
               </select>
