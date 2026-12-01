@@ -865,9 +865,20 @@ body {background:#fff;}
           state.user = result.profile;
           window.SHEWorkspace?.apply(result.profile);
           state.isSuper = result.profile.role==='super_admin';
+          const hadFullRoster=state.rosterAllowed;
           state.rosterAllowed = state.isSuper ||
             (['admin','viewer_admin'].includes(result.profile.role)&&result.profile.permissions?.roster===true);
           state.authorized = true;
+          if(hadFullRoster&&!state.rosterAllowed){
+            // Remove the extra birth field and derived caches without discarding selected attendees or form drafts.
+            if(Array.isArray(state.roster))state.roster=state.roster.map(({birth,...worker})=>worker);
+            state.rosterSnapshotKey=null;state.batchBaseCache=null;rebuildWorkerIndex();renderStatistics();
+            if(!$('eventModal').hidden)renderAttendeeOptions();
+            if(!$('irisModal').hidden)renderIrisAttendees();
+            if(!$('batchModal').hidden)renderBatchMatrix();
+            if(!$('reportModal').hidden)renderCompanyReport();
+            scheduleEducationSync(['education_roster']);
+          }
           state.lastAuthAt = Date.now();
           applyEducationWritePermissions();
           $('eduUserBadge').textContent = state.isSuper ? '최고관리자' : `EDUCATION 관리자 · ${result.profile.name}`;
@@ -1587,11 +1598,7 @@ body {background:#fff;}
       const hadRoster=state.rosterAllowed,was=state.authorized;
       if(await verifyAccess(true)){
         if(!was&&!state.ready){await Promise.all([fetchRoster(true),fetchSchedule(true)]);return;}
-        if(hadRoster!==state.rosterAllowed){
-          // Immediately remove a now-disallowed richer education roster.
-          state.roster=null;state.rosterReady=false;state.rosterSnapshotKey=null;renderStatistics();
-          scheduleEducationSync(['education_roster']);
-        }
+        if(hadRoster!==state.rosterAllowed)scheduleEducationSync(['education_roster']);
       }
     });
     // UI only: keep existing HH:MM values, validation, and independent credited training hours.
