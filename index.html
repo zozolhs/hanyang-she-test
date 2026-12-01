@@ -4988,7 +4988,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./she-v24-index.js?v=20261201-single-session1"></script>
+<script src="./she-v24-index.js?v=20261201-fast-revoke1"></script>
 <script>
 (function() {
   const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
@@ -8958,10 +8958,15 @@ function applyPortalView(view){
  reconcileHeader();
  recordIndexView();
 }
+let authTransition=0;
+let endedNotice=new URLSearchParams(location.search).get('session_ended')==='1';
 async function checkAccess(force=true){
+ const generation=authTransition;
  const res=await window.SHESEC.guard('safety_view',force);
+ if(generation!==authTransition)return false;
  if(!res.ok){
    if(res.reason==='maintenance'){showMaintenance();return false;}
+   if(endedNotice&&res.reason==='login'){endedNotice=false;showGate('이전 로그인 세션이 종료되었습니다. 다시 로그인하세요. 다른 기기가 접속 중이면 중복 접속 확인창이 표시됩니다.');return false;}
    showGate(res.reason==='not-approved'?'서버관리자 승인을 기다리는 계정입니다.':
      res.reason==='login'?'아이디로 로그인해야 합니다.':'접속 권한이 없습니다.');return false;
  }
@@ -8984,6 +8989,7 @@ async function checkAccess(force=true){
 }
 async function onAuthSubmit(e){
  e.preventDefault();
+ authTransition++;endedNotice=false;
  const mode=$('sheGateMode').value,loginId=$('sheGateName').value.trim(),
        password=$('sheGateBirth').value,
        displayName=$('sheGatePin').value.trim(),department=$('sheGateDept').value.trim();
