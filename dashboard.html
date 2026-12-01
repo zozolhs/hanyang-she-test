@@ -784,7 +784,7 @@ body {background:#fff;}
       user: null, authInProgress: null, lastAuthAt: 0, ready: false,
       scheduleExists: false, scheduleTimestamp: null, scheduleDocuments: [],
       events: [], roster: null, rosterReady: false,
-      rosterSnapshotAt: null, dirty: false, saving: false, revision: 0,
+      rosterSnapshotAt: null, rosterSnapshotKey:null, dirty: false, saving: false, revision: 0,
       queuedSave: false, savePaused: false, calendarMonth: new Date(new Date().getFullYear(),new Date().getMonth(),1),
       showAllEvents: false, editingId: null, draftAttendees: new Set(),
       remoteChanged: false, channel: null, reloadInProgress: false,
@@ -1322,18 +1322,19 @@ body {background:#fff;}
       if (!force && Date.now() - state.lastRosterFetch < 6000) return true;
       try {
         // 서버 함수에서 교육 최소 정보만 조회. 연명부 원본 접근 불필요.
-        const {data,error,not_modified} = await state.client.rpc('she_education_roster_v2');
+        const {data,error,not_modified,updated_at,view} = await state.client.rpc('she_education_roster_v2');
         if (error) throw error;
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision))return false;
         // Server validated this user's access and confirmed that the worker
         // roster has not changed: skip costly index rebuild/render work.
-        if (not_modified && state.rosterReady) {
+        const snapshotKey=typeof updated_at==="string"&&typeof view==="string"?updated_at+"|"+view:null;
+        if (not_modified && state.rosterReady && snapshotKey&&state.rosterSnapshotKey===snapshotKey) {
           state.lastRosterFetch = Date.now();
           return true;
         }
         state.roster = Array.isArray(data) ? data.filter(w=>w&&typeof w==='object') : [];
         rebuildWorkerIndex();
-        state.rosterReady = true;
+        state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;
         document.dispatchEvent(new Event("she:edu-roster-ready"));
         state.rosterSnapshotAt = new Date().toISOString();
         state.lastRosterFetch = Date.now();
@@ -1588,7 +1589,7 @@ body {background:#fff;}
         if(!was&&!state.ready){await Promise.all([fetchRoster(true),fetchSchedule(true)]);return;}
         if(hadRoster!==state.rosterAllowed){
           // Immediately remove a now-disallowed richer education roster.
-          state.roster=null;state.rosterReady=false;renderStatistics();
+          state.roster=null;state.rosterReady=false;state.rosterSnapshotKey=null;renderStatistics();
           scheduleEducationSync(['education_roster']);
         }
       }
