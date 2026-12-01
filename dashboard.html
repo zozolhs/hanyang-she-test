@@ -283,6 +283,60 @@ body {background:#fff;}
 @media(max-width:900px) {#app .dashboard-header {min-height:210px;padding:22px 20px 34px;}#app .edu-portal-art {max-height:190px;}}
 @media(max-width:650px) {#app.container {padding:12px 12px 28px;}#app > .edu-portal-topbar {margin:-12px -12px 12px;padding:10px 12px;gap:8px;}#app .portal-brand {gap:8px;}#app .portal-brand strong {font-size:19px;}#app .portal-logo {width:25px;height:23px;}#app .brand-divider,#app .portal-name {display:none;}#app .dashboard-header-actions {width:100%;gap:6px;}#app .dashboard-header-actions .btn {min-height:38px;padding:8px 6px;font-size:12px;}#app .dashboard-header {grid-template-columns:1fr;min-height:0;padding:22px 18px 17px;gap:12px;}#app .dashboard-title {font-size:28px;}#app .dashboard-sub {font-size:14px;margin-top:6px;}#app .edu-portal-art {max-height:140px;}#app > .statusbar {font-size:12px;gap:5px 8px;}}
 </style>
+<style id="eduWorkspace20261201">
+/* Same native disclosure and white workspace as health_menu. */
+#app.container {padding:0;}
+#app > .edu-portal-topbar {margin:0;}
+#app > .edu-workspace-layout {display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px);background:#fff;}
+#app .edu-workspace {min-width:0;max-width:none;width:100%;padding:12px 16px 36px;}
+#app .edu-workspace > .edu-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+#app .edu-workspace > .edu-breadcrumb a {color:#526d8a;text-decoration:none;}
+#app .edu-workspace > .statusbar {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+#app .edu-workspace > .statusbar span {line-height:1.4;overflow-wrap:anywhere;}
+#app .edu-sidebar {background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0;}
+#app .sidebar-caption {font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
+#app .edu-sidebar nav {display:grid;gap:6px;}
+#app .edu-sidebar nav a,#app .edu-sidebar .side-current {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none;}
+#app .edu-sidebar nav svg {width:21px;height:21px;flex:none;}
+#app .edu-sidebar nav a:hover {background:#edf4fc;color:#0b478e;}
+#app .edu-sidebar .side-current {background:#16286e;color:#fff;}
+#app .edu-sidebar a:focus-visible,#app .edu-breadcrumb a:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+#app .sidebar-footer {margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;}
+#app .sidebar-footer small {font-size:9px;letter-spacing:.8px;color:#8497ad;}
+#app .workspace-disclosure {display:flex;flex-direction:column;flex:1;min-width:0;}
+#app .workspace-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;}
+#app .workspace-toggle::-webkit-details-marker {display:none;}
+#app .workspace-toggle::marker {content:"";}
+#app .workspace-toggle .sidebar-caption {display:block;margin:0;white-space:nowrap;}
+#app .workspace-toggle:hover {background:#edf4fc;}
+#app .workspace-toggle:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+#app .workspace-chevron {width:21px;height:21px;flex:none;}
+#app .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(180deg);}
+#app .workspace-disclosure:not([open]) .workspace-toggle {margin-bottom:0;}
+#app .workspace-disclosure:not([open])>.sidebar-footer,#app .workspace-disclosure:not([open])>nav {display:none;}
+@media(min-width:901px) {#app .edu-sidebar {position:sticky;top:0;align-self:start;min-height:calc(100vh - 56px);}}
+@media(max-width:900px) {#app > .edu-workspace-layout {grid-template-columns:190px minmax(0,1fr);}}
+@media(min-width:651px) {
+  #app > .edu-workspace-layout:has(.workspace-disclosure:not([open])) {grid-template-columns:58px minmax(0,1fr);}
+  #app .edu-workspace-layout:has(.workspace-disclosure:not([open])) .edu-sidebar {padding:17px 7px;}
+  #app .workspace-disclosure:not([open]) .workspace-toggle {justify-content:center;padding:7px 0;}
+  #app .workspace-disclosure:not([open]) .sidebar-caption {display:none;}
+}
+@media(max-width:650px) {
+  #app > .edu-workspace-layout {display:block;}
+  #app .edu-workspace {padding:12px 12px 28px;}
+  #app .edu-sidebar {padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1;}
+  #app .edu-sidebar nav {grid-template-columns:1fr 1fr;gap:8px;}
+  #app .edu-sidebar nav a,#app .edu-sidebar .side-current {min-height:38px;padding:6px 10px;font-size:13px;gap:8px;}
+  #app .edu-sidebar nav svg {width:17px;height:17px;}
+  #app .sidebar-footer {display:none;}
+  #app .workspace-toggle {padding:5px 10px;min-height:32px;margin-bottom:4px;}
+  #app .workspace-chevron {width:17px;height:17px;transform:rotate(90deg);}
+  #app .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(-90deg);}
+  #app .workspace-toggle .sidebar-caption {font-size:11px;}
+  #app .edu-workspace > .statusbar {font-size:12px;gap:5px 8px;}
+}
+</style>
 </head>
 <body>
   <div id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -307,6 +361,18 @@ body {background:#fff;}
       <button type="button" id="saveScheduleBtn" class="btn btn-primary">일정 저장</button>
     </div>
     </div>
+    <div class="edu-workspace-layout">
+      <aside class="edu-sidebar" aria-label="교육 업무 메뉴">
+  <details class="workspace-disclosure" open>
+  <summary class="workspace-toggle" aria-label="WORKSPACE 접기 또는 펼치기" title="WORKSPACE 접기 / 펼치기"><span class="sidebar-caption">WORKSPACE</span><svg class="workspace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></summary>
+  <nav aria-label="교육 모듈">
+    <a class="side-home" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg>메인화면</a>
+    <div class="side-current" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18m-13 5 2 2 5-5"/></svg>교육관리 및 일정</div>
+  </nav>
+  <div class="sidebar-footer"><span>HANYANG EHS</span><small>EDUCATION MANAGEMENT</small></div>
+  </details>
+</aside>
+      <main class="edu-workspace">
     <nav class="edu-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><span aria-current="page">교육관리 및 일정</span></nav>
     <header class="dashboard-header">
       <div class="edu-heading-lockup">
@@ -437,6 +503,8 @@ body {background:#fff;}
         <div id="batchReportList" class="batch-list"></div>
         <div class="card-footnote">이미 완료 확정된 교육 일정들을 선택하여 차수별 수강자·교육별 이수·취소·연기 메모를 통합 관리합니다.</div>
       </section>
+    </div>
+      </main>
     </div>
   </div>
 
