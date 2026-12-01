@@ -4988,7 +4988,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./she-v24-index.js?v=20261126-balanced2"></script>
+<script src="./she-v24-index.js?v=20261201-single-session1"></script>
 <script>
 (function() {
   const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
@@ -9506,7 +9506,7 @@ function setupSecurityMonitor(admin,anchor,trigger){
  for(const label of ['발생시각','계정','대상','이벤트','상세']){const th=make('th',label);th.style.cssText='text-align:left;padding:8px;background:#eaf0fa;position:sticky;top:0';head.append(th);}
  const body=table.createTBody();wrap.append(table);panel.append(heading,notice,status,wrap);anchor.after(panel);
  let rows=[],serial=0;
- const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근'};
+ const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근',duplicate_login_replaced:'중복 로그인 기존 세션 종료'};
  const role={worker:'일반',viewer_admin:'조회관리자',admin:'관리자',super_admin:'최고관리자'};
  const stateLabel={pending:'승인대기',approved:'승인완료',blocked:'차단',rejected:'거절'};
  const scopes={roster:'연명부',health:'보건',education_roster:'교육 연명부',health_candidates:'보건 대상자',health_list:'보건 목록',health_history:'보건 이력',health_flags:'보건 상태'};
@@ -9516,6 +9516,7 @@ function setupSecurityMonitor(admin,anchor,trigger){
  const side=x=>[role[x?.role]||x?.role||'—',stateLabel[x?.status]||x?.status||'—',permissionText(x?.permissions)].join(' · ');
  function detail(e){
   const d=e.details||{};
+  if(e.event_type==='duplicate_login_replaced')return '기존 세션 '+String(d.revoked_count||0)+'개 종료 · '+(d.reason==='policy_rollout'?'단일 세션 정책 적용':'새 기기 로그인 확인');
   if(e.event_type==='permission_change')return '변경 전: '+side(d.before)+'\n변경 후: '+side(d.after);
   if(e.event_type==='permission_change_burst')return '5분 내 '+String(d.changes_at_least||0)+'건 이상 변경';
   if(e.event_type==='sensitive_read_burst')return (scopes[d.scope]||String(d.scope||''))+' · '+String(d.requests||0)+'회 / '+String(d.rows||0)+'건';
