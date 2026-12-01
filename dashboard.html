@@ -96,6 +96,13 @@
     .cal-date { border: 0; background: transparent; align-self: flex-start; padding: 1px 3px;
       color: #334155; font-size: 12px; font-weight: 800; }
     .cal-date:hover { color: #1d6ce0; text-decoration: underline; }
+    /* Public-holiday labels are independent of training event/status colors. */
+    .cal-cell.is-sunday .cal-date,.cal-cell.is-holiday .cal-date {color:#b91c1c;}
+    .cal-cell.is-holiday .cal-holiday-label {display:block;color:#b91c1c;font-size:11px;font-weight:750;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;}
+    .cal-cell.is-holiday.is-other-month .cal-holiday-label {opacity:1;}
+    .cal-holiday-note {margin:7px 0 0;font-size:11px;color:#64748b;}
+    .cal-holiday-note.is-unverified {color:#92400e;}
+
     .cal-event { display: block; text-align: left; background: #dbeafe; color: #1e40af; border: none;
       border-radius: 5px; padding: 4px 6px; font-size: 11px; font-weight: 750;
       overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
@@ -430,6 +437,7 @@ body {background:#fff;}
           </div>
         </div>
         <div id="calendarGrid" class="calendar-grid" aria-label="월간 교육 일정"></div>
+        <div id="calendarHolidayNote" class="cal-holiday-note" aria-live="polite"></div>
         <div class="card-footnote">날짜 또는 일정 배지를 누르면 해당 날짜에 등록된 교육·홍채등록을 확인할 수 있습니다. 일정별 상세 확인·수정 및 신규 등록도 가능합니다.</div>
       </section>
 
@@ -1030,11 +1038,37 @@ body {background:#fff;}
       return event.status === 'completed' ? 'badge-green' :
         event.status === 'cancelled' ? 'badge-grey' : 'badge-blue';
     }
+    // Verified Korean public holidays, including additional 2025 temporary holidays and 2026 legal changes.
+    // Source: KASI calendar data, KASA 2027 calendar standards (2026-06-29), MPM notices and amended holiday regulations.
+    // Extend the table when a new official annual calendar or temporary holiday is announced.
+    const KR_EDU_HOLIDAYS = Object.freeze({"2025":{"01-01":"신정","01-27":"임시공휴일","01-28":"설 연휴","01-29":"설날","01-30":"설 연휴","03-01":"삼일절","03-03":"대체공휴일(삼일절)","05-05":"어린이날·부처님오신날","05-06":"대체공휴일","06-03":"대통령선거일","06-06":"현충일","08-15":"광복절","10-03":"개천절","10-05":"추석 연휴","10-06":"추석","10-07":"추석 연휴","10-08":"대체공휴일(추석)","10-09":"한글날","12-25":"성탄절"},"2026":{"01-01":"신정","02-16":"설 연휴","02-17":"설날","02-18":"설 연휴","03-01":"삼일절","03-02":"대체공휴일(삼일절)","05-01":"노동절","05-05":"어린이날","05-24":"부처님오신날","05-25":"대체공휴일(부처님오신날)","06-03":"전국동시지방선거","06-06":"현충일","07-17":"제헌절","08-15":"광복절","08-17":"대체공휴일(광복절)","09-24":"추석 연휴","09-25":"추석","09-26":"추석 연휴","10-03":"개천절","10-05":"대체공휴일(개천절)","10-09":"한글날","12-25":"성탄절"},"2027":{"01-01":"신정","02-06":"설 연휴","02-07":"설날","02-08":"설 연휴","02-09":"대체공휴일(설날)","03-01":"삼일절","05-01":"노동절","05-03":"대체공휴일(노동절)","05-05":"어린이날","05-13":"부처님오신날","06-06":"현충일","07-17":"제헌절","07-19":"대체공휴일(제헌절)","08-15":"광복절","08-16":"대체공휴일(광복절)","09-14":"추석 연휴","09-15":"추석","09-16":"추석 연휴","10-03":"개천절","10-04":"대체공휴일(개천절)","10-09":"한글날","10-11":"대체공휴일(한글날)","12-25":"성탄절","12-27":"대체공휴일(성탄절)"}});
+    function applyCalendarHoliday(cell,number,day,key){
+      const holiday=KR_EDU_HOLIDAYS[day.getFullYear()]?.[key.slice(5)]||'';
+      if(day.getDay()===0)cell.classList.add('is-sunday');
+      if(!holiday)return;
+      cell.classList.add('is-holiday');
+      number.title+=(number.title?' · ':'')+holiday;
+      const aria=number.getAttribute('aria-label');
+      if(aria)number.setAttribute('aria-label',aria+' · '+holiday);
+      const cellAria=cell.getAttribute('aria-label');
+      if(cellAria)cell.setAttribute('aria-label',cellAria+' · '+holiday);
+      const label=el('span','cal-holiday-label',holiday);
+      label.title=holiday;
+      cell.appendChild(label);
+    }
+    function updateCalendarHolidayNote(year){
+      const note=$('calendarHolidayNote');
+      if(!note)return;
+      const covered=Object.prototype.hasOwnProperty.call(KR_EDU_HOLIDAYS,year);
+      note.classList.toggle('is-unverified',!covered);
+      note.textContent=covered?'빨간색: 일요일·공휴일 (2025~2027년 확인 자료)':'공휴일 자료 미등록 연도입니다. 일요일만 빨간색으로 표시되며 공휴일은 별도 확인이 필요합니다.';
+    }
     function renderCalendar() {
       const grid = $('calendarGrid');
       const first = new Date(state.calendarMonth.getFullYear(),state.calendarMonth.getMonth(),1);
       const year = first.getFullYear(), month = first.getMonth();
       $('monthLabel').textContent = `${year}년 ${month+1}월`;
+      updateCalendarHolidayNote(year);
       const frag = document.createDocumentFragment();
       for (const weekday of ['일','월','화','수','목','금','토']) {
         frag.appendChild(el('div','cal-day-header',weekday));
@@ -1059,6 +1093,7 @@ body {background:#fff;}
         number.title = `${key} 교육 등록`;
         number.addEventListener('click',() => openEventModal(null,key));
         cell.appendChild(number);
+        applyCalendarHoliday(cell,number,day,key);
         dayEvents.slice(0,3).forEach(event => {
           const btn = el('button','cal-event',`${event.startTime} ${event.title}`);
           btn.type = 'button';
@@ -1987,6 +2022,7 @@ body {background:#fff;}
     function renderCalendar() {
       const grid=$('calendarGrid'),first=state.calendarMonth,year=first.getFullYear(),month=first.getMonth();
       $('monthLabel').textContent=year+'년 '+(month+1)+'월';
+      updateCalendarHolidayNote(year);
       const frag=document.createDocumentFragment();
       ['일','월','화','수','목','금','토'].forEach(w=>frag.appendChild(el('div','cal-day-header',w)));
       const from=new Date(year,month,1-first.getDay()),days=Math.ceil((first.getDay()+new Date(year,month+1,0).getDate())/7)*7;
@@ -2013,6 +2049,7 @@ body {background:#fff;}
         dateButton.title=key+' 등록 일정 보기';
         dateButton.setAttribute('aria-label',key+' 일정 '+events.length+'건 보기');
         dateButton.addEventListener('click',()=>openDayAgenda(key));cell.appendChild(dateButton);
+        applyCalendarHoliday(cell,dateButton,day,key);
         for(const e of events.slice(0,3)) {
           const b=el('button','cal-event',(e.kind==='iris'?'홍채':e.startTime)+' '+e.title);
           if(e.kind==='iris'&&e.irisProgress==='completed'||e.status==='completed')b.classList.add('completed');
