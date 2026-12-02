@@ -137,7 +137,7 @@ body:not(.she-portal-active) #shePortal{display:none!important}
 }
 #sheSecureAdmin table.she-admin-mobile-table {
   border-collapse:separate; border-spacing:0; table-layout:fixed;
-  width:100%; min-width:1160px!important; font-size:12px;
+  width:100%; min-width:1050px!important; font-size:12px;
 }
 #sheSecureAdmin .she-admin-mobile-table th,
 #sheSecureAdmin .she-admin-mobile-table td {
@@ -202,7 +202,7 @@ body:not(.she-portal-active) #shePortal{display:none!important}
     text-align:center!important; border:0; border-radius:8px;
     background:#f7faff;
   }
-  #sheSecureAdmin .she-admin-mobile-table tbody td:nth-child(-n+5) {
+  #sheSecureAdmin .she-admin-mobile-table tbody td:nth-child(-n+4) {
     background:#eef4fd; overflow-wrap:anywhere;
   }
   #sheSecureAdmin .she-admin-mobile-table tbody td::before {
@@ -9461,13 +9461,13 @@ function setupSecureAdmin(){
  div.style.cssText='position:fixed;inset:0;z-index:100050;background:#fff;padding:0;overflow:auto';
  div.innerHTML=`<div class="she-admin-panel">
  <div style="display:flex;align-items:center;justify-content:space-between;gap:15px"><h2 id="sheSettingsTitle" style="font-size:21px;font-weight:850">설정</h2><button id="sheSecureClose" type="button" style="padding:8px 15px;background:#16286e;color:white;border-radius:9px">닫기</button></div>
- <div id="sheSettingsCards" class="she-settings-cards"><button id="sheSettingsApproval" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-11 2 2 4-4"/></svg><strong>승인</strong><span>계정 가입 요청 처리</span></button><button id="sheSettingsPermission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM8 12l3 3 5-6"/></svg><strong>권한</strong><span>승인 계정 권한 관리</span></button><button id="sheSettingsServer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1M7 17.5h.1"/></svg><strong>서버</strong><span id="sheSettingsServerStatus">정상 운영 중</span></button></div><section id="sheSettingsApprovePanel" hidden><h3>계정 가입 승인 및 인사정보</h3><div class="she-settings-actions" style="justify-content:flex-start;margin:12px 0"><button id="sheApprovalPendingTab" type="button" class="she-settings-primary" aria-pressed="true">승인 대기</button><button id="sheApprovalApprovedTab" type="button" aria-pressed="false">승인 완료</button><input id="sheApprovalSearch" type="search" placeholder="성명 · 부서 검색" aria-label="성명 및 부서 검색" style="padding:9px 12px;border:1px solid #c5d6ee;border-radius:7px;min-width:130px;flex:1"></div><div class="she-settings-approval-wrap"><table class="she-settings-approval-table"><thead><tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th></tr></thead><tbody id="sheSettingsPending"></tbody></table></div><div id="sheSettingsApprovalEditor" hidden></div></section><p id="sheSettingsPermInfo" style="margin:12px 0;font-size:12px;color:#475569">승인된 계정의 시스템 역할 및 업무 권한을 관리합니다. <label><input id="sheSettingsIncludeBlocked" type="checkbox"> 차단 계정 포함</label></p>
+ <div id="sheSettingsCards" class="she-settings-cards"><button id="sheSettingsApproval" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-11 2 2 4-4"/></svg><strong>승인</strong><span>계정 가입 요청 처리</span></button><button id="sheSettingsPermission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM8 12l3 3 5-6"/></svg><strong>권한</strong><span>승인 계정 권한 관리</span></button><button id="sheSettingsServer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1M7 17.5h.1"/></svg><strong>서버</strong><span id="sheSettingsServerStatus">정상 운영 중</span></button></div><section id="sheSettingsApprovePanel" hidden><h3>계정 가입 승인 및 인사정보</h3><div class="she-settings-actions" style="justify-content:flex-start;margin:12px 0"><button id="sheApprovalPendingTab" type="button" class="she-settings-primary" aria-pressed="true">승인 대기</button><button id="sheApprovalApprovedTab" type="button" aria-pressed="false">승인 완료</button><input id="sheApprovalSearch" type="search" placeholder="성명 · 부서 검색" aria-label="성명 및 부서 검색" style="padding:9px 12px;border:1px solid #c5d6ee;border-radius:7px;min-width:130px;flex:1"></div><div class="she-settings-approval-wrap"><table class="she-settings-approval-table"><thead><tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th><th id="sheApprovalPresenceHeader" hidden>접속 상태</th></tr></thead><tbody id="sheSettingsPending"></tbody></table></div><div id="sheSettingsApprovalEditor" hidden></div></section><p id="sheSettingsPermInfo" style="margin:12px 0;font-size:12px;color:#475569">승인된 계정의 시스템 역할 및 업무 권한을 관리합니다. <label><input id="sheSettingsIncludeBlocked" type="checkbox"> 차단 계정 포함</label></p>
  <p id="sheSettingsPermHelp" style="font-size:12px;color:#475569;margin:8px 0">모듈별 열람·수정 권한을 따로 설정합니다. 수정 권한에는 열람 권한이 필요합니다.</p>
  <div class="she-admin-table-wrap"><table class="she-admin-mobile-table"><colgroup>
- <col style="width:9%"><col style="width:8%"><col style="width:10%"><col style="width:10%"><col style="width:9%">
+ <col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:12%">
  <col span="8" style="width:5%"><col style="width:14%">
  </colgroup><thead>
- <tr style="background:#eff6ff;text-align:center"><th rowspan="2">성명</th><th rowspan="2">부서</th><th rowspan="2">역할</th><th rowspan="2">상태</th><th rowspan="2">접속 상태</th><th colspan="2">SAFETY</th><th colspan="2">HEALTH</th><th colspan="2">ROSTER</th><th colspan="2">EDUCATION</th><th rowspan="2">동작</th></tr>
+ <tr style="background:#eff6ff;text-align:center"><th rowspan="2">성명</th><th rowspan="2">부서</th><th rowspan="2">역할</th><th rowspan="2">상태</th><th colspan="2">SAFETY</th><th colspan="2">HEALTH</th><th colspan="2">ROSTER</th><th colspan="2">EDUCATION</th><th rowspan="2">동작</th></tr>
  <tr style="background:#f5f8ff;text-align:center"><th>열람</th><th>수정</th><th>열람</th><th>수정</th><th>열람</th><th>수정</th><th>열람</th><th>수정</th></tr></thead>
  <tbody id="sheSecureUsers"></tbody></table></div>
  <p id="sheSecureMsg" class="she-admin-table-note" role="status" aria-live="polite"></p></div>`;
@@ -9523,13 +9523,13 @@ function setupSecureAdmin(){
  div.addEventListener('click',e=>{if(e.target===div)closeSecureAdmin();});
 }
 let settingsView='home',settingsSerial=0,approvalSaving=false,approvalFilter='pending',approvalAccounts=[];
-function setSettingsView(view){settingsView=view;settingsSerial++;const admin=$('sheSecureAdmin');if(!admin)return;const perm=view==='permission',approve=view==='approval';$('sheSettingsTitle').textContent='설정'+(approve?' · 승인':perm?' · 권한':'');$('sheSettingsApprovePanel').hidden=!approve;$('sheSettingsPermInfo').hidden=!perm;$('sheSettingsPermHelp').hidden=!perm;admin.querySelector('.she-admin-table-wrap').hidden=!perm;$('sheSettingsSignupBar').hidden=!(approve||perm);$('sheAdminMaintenancePanel').hidden=true;$('sheSecurityMonitor').hidden=true;$('sheSettingsApprovalEditor').hidden=true;$('sheSettingsApprovalEditor').replaceChildren();$('sheSecureMsg').textContent='';$('sheV24SignupStatus').hidden=!approve;$('sheV24SignupToggle').hidden=!approve;for(const b of ['sheSettingsApproval','sheSettingsPermission'])$(b).classList.toggle('settings-active',b===(approve?'sheSettingsApproval':perm?'sheSettingsPermission':''));}
+function setSettingsView(view){stopUserTimer();settingsView=view;settingsSerial++;const admin=$('sheSecureAdmin');if(!admin)return;const perm=view==='permission',approve=view==='approval';$('sheSettingsTitle').textContent='설정'+(approve?' · 승인':perm?' · 권한':'');$('sheSettingsApprovePanel').hidden=!approve;$('sheSettingsPermInfo').hidden=!perm;$('sheSettingsPermHelp').hidden=!perm;admin.querySelector('.she-admin-table-wrap').hidden=!perm;$('sheSettingsSignupBar').hidden=!(approve||perm);$('sheAdminMaintenancePanel').hidden=true;$('sheSecurityMonitor').hidden=true;$('sheSettingsApprovalEditor').hidden=true;$('sheSettingsApprovalEditor').replaceChildren();$('sheSecureMsg').textContent='';$('sheV24SignupStatus').hidden=!approve;$('sheV24SignupToggle').hidden=!approve;for(const b of ['sheSettingsApproval','sheSettingsPermission'])$(b).classList.toggle('settings-active',b===(approve?'sheSettingsApproval':perm?'sheSettingsPermission':''));}
 async function switchSettings(view,force=false){if(!canControlUsers()||approvalSaving)return;const unsaved=$('sheSecureAdmin').querySelector('#sheSecureUsers tr[data-she-dirty="1"]');if(settingsView==='permission'&&unsaved&&!confirm('저장하지 않은 권한 변경사항이 있습니다. 이동하시겠습니까?')){if(force)$('sheSettingsIncludeBlocked').checked=!$('sheSettingsIncludeBlocked').checked;return;}setSettingsView(view);if(view==='approval')await Promise.all([refreshPendingAccounts(),refreshSignupStatus()]);if(view==='permission')await refreshUsers();}
 function switchApprovalFilter(filter){if(approvalSaving||!canControlUsers()||settingsView!=='approval')return;approvalFilter=filter;$('sheSettingsApprovalEditor').hidden=true;$('sheSettingsApprovalEditor').replaceChildren();renderApprovalAccounts();}
-function renderApprovalAccounts(){if(!canControlUsers()||settingsView!=='approval')return;for(const [id,filter] of [['sheApprovalPendingTab','pending'],['sheApprovalApprovedTab','approved']]){const b=$(id);b.classList.toggle('she-settings-primary',approvalFilter===filter);b.setAttribute('aria-pressed',String(approvalFilter===filter));b.textContent=(filter==='pending'?'승인 대기':'승인 완료')+' ('+approvalAccounts.filter(u=>u.status===filter).length+')';}const body=$('sheSettingsPending'),query=$('sheApprovalSearch').value.trim().toLocaleLowerCase('ko-KR');body.replaceChildren();const shown=approvalAccounts.filter(u=>u.status===approvalFilter&&(!query||(u.name+' '+u.department).toLocaleLowerCase('ko-KR').includes(query)));for(const u of shown){const row=body.insertRow(),b=document.createElement('button');b.type='button';b.className='she-settings-name';b.textContent=u.name;b.addEventListener('click',()=>editPendingAccount(u));row.insertCell().append(b);row.insertCell().textContent=u.department||'—';row.insertCell().textContent=u.job_rank||'미설정';row.insertCell().textContent=u.status==='approved'?'승인 완료':'승인 대기';}if(!shown.length){const td=body.insertRow().insertCell();td.colSpan=4;td.textContent='표시할 계정이 없습니다.';}$('sheSecureMsg').textContent='조회 '+shown.length+'명';}
-async function refreshPendingAccounts(){if(!canControlUsers()||settingsView!=='approval')return;const n=++settingsSerial;try{const users=await window.SHESEC.users();if(n!==settingsSerial||settingsView!=='approval'||!canControlUsers())return;approvalAccounts=users.filter(u=>u.status==='pending'||u.status==='approved');renderApprovalAccounts();}catch(e){if(n===settingsSerial)$('sheSecureMsg').textContent='조회 실패: '+e.message;}}
+function renderApprovalAccounts(){if(!canControlUsers()||settingsView!=='approval')return;for(const [id,filter] of [['sheApprovalPendingTab','pending'],['sheApprovalApprovedTab','approved']]){const b=$(id);b.classList.toggle('she-settings-primary',approvalFilter===filter);b.setAttribute('aria-pressed',String(approvalFilter===filter));b.textContent=(filter==='pending'?'승인 대기':'승인 완료')+' ('+approvalAccounts.filter(u=>u.status===filter).length+')';}const approved=approvalFilter==='approved';$('sheApprovalPresenceHeader').hidden=!approved;const body=$('sheSettingsPending'),query=$('sheApprovalSearch').value.trim().toLocaleLowerCase('ko-KR');body.replaceChildren();const shown=approvalAccounts.filter(u=>u.status===approvalFilter&&(!query||(u.name+' '+u.department).toLocaleLowerCase('ko-KR').includes(query)));for(const u of shown){const row=body.insertRow(),b=document.createElement('button');b.type='button';b.className='she-settings-name';b.textContent=u.name;b.addEventListener('click',()=>editPendingAccount(u));row.insertCell().append(b);row.insertCell().textContent=u.department||'—';row.insertCell().textContent=u.job_rank||'미설정';row.insertCell().textContent=u.status==='approved'?'승인 완료':'승인 대기';if(approved){const presence=row.insertCell();presence.dataset.presenceAccount=u.id;presence.style.whiteSpace='nowrap';presence.textContent='—';}}if(!shown.length){const td=body.insertRow().insertCell();td.colSpan=approved?5:4;td.textContent='표시할 계정이 없습니다.';}$('sheSecureMsg').textContent='조회 '+shown.length+'명';syncApprovalPresence();}
+async function refreshPendingAccounts(){if(!canControlUsers()||settingsView!=='approval')return;const n=++settingsSerial;try{const users=await window.SHESEC.users();if(n!==settingsSerial||settingsView!=='approval'||!canControlUsers())return;approvalAccounts=users.filter(u=>u.status==='pending'||u.status==='approved');renderApprovalAccounts();if(approvalFilter==='approved')void refreshPresence();}catch(e){if(n===settingsSerial)$('sheSecureMsg').textContent='조회 실패: '+e.message;}}
 function editPendingAccount(u){if(!canControlUsers()||approvalSaving||settingsView!=='approval')return;const existing=u.status==='approved';const editor=$('sheSettingsApprovalEditor');editor.replaceChildren();editor.hidden=false;const form=document.createElement('form');form.className='she-settings-editor';const heading=document.createElement('h3');heading.textContent=(existing?'인사정보 수정 · ':'가입 신청 정보 · ')+u.name;const label=(t,node)=>{const l=document.createElement('label');l.textContent=t;l.append(node);return l;};const dept=document.createElement('input');dept.value=u.department||'';dept.maxLength=100;dept.required=true;dept.setAttribute('list','sheKnownDepartments');const options=document.createElement('datalist');options.id='sheKnownDepartments';for(const name of [...new Set(approvalAccounts.filter(x=>x.status==='approved').map(x=>String(x.department||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'))){const o=document.createElement('option');o.value=name;options.append(o);}const rank=document.createElement('select');rank.add(new Option('직급을 선택하세요',''));for(const r of ['선임','책임','수석'])rank.add(new Option(r,r));rank.value=u.job_rank||'';rank.required=true;const actions=document.createElement('div');actions.className='she-settings-actions';const reject=document.createElement('button');reject.type='button';reject.textContent='가입 거절';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='취소';const approve=document.createElement('button');approve.type='submit';approve.textContent=existing?'변경 저장':'가입 승인';approve.className='she-settings-primary';const sync=()=>approve.disabled=approvalSaving||!dept.value.trim()||!rank.value;dept.addEventListener('input',sync);rank.addEventListener('change',sync);cancel.onclick=()=>{if(!approvalSaving){editor.hidden=true;editor.replaceChildren();}};const save=async status=>{if(approvalSaving||!canControlUsers()||settingsView!=='approval')return;if(status==='approved'&&(!dept.value.trim()||!rank.value))return;if(!existing&&status==='rejected'&&!confirm(u.name+' 계정의 가입 요청을 거절하시겠습니까?'))return;approvalSaving=true;for(const x of [dept,rank,reject,cancel,approve])x.disabled=true;try{const r=existing?await window.SHESEC.editAccountProfile(u.id,dept.value.trim(),rank.value,u.department||'',u.job_rank||''):await window.SHESEC.approveAccount(u.id,dept.value.trim(),rank.value,status);if(!r?.verified)throw Error('서버 확인 필요');if(!canControlUsers()||settingsView!=='approval')return;editor.hidden=true;editor.replaceChildren();await refreshPendingAccounts();$('sheSecureMsg').textContent=u.name+' · '+(existing?'부서 및 직급 변경 완료':status==='approved'?'가입 승인 완료':'가입 거절 완료');}catch(e){$('sheSecureMsg').textContent='저장 실패: '+e.message;}finally{approvalSaving=false;for(const x of [dept,rank,reject,cancel])x.disabled=false;sync();}};form.addEventListener('submit',e=>{e.preventDefault();void save('approved');});reject.onclick=()=>void save('rejected');if(!existing)actions.append(reject);actions.append(cancel,approve);form.append(heading,label('부서',dept),options,label('직급',rank),actions);editor.append(form);sync();}
-function stopUserTimer(){if(state.tabTimer){clearInterval(state.tabTimer);state.tabTimer=null;}}
+function stopUserTimer(){if(state.tabTimer){clearInterval(state.tabTimer);state.tabTimer=null;}presenceEpoch++;presencePending=null;presenceSnapshot=null;}
 function closeSecureAdmin(){const panel=$('sheSecureAdmin');if(panel){panel.dispatchEvent(new Event('she:admin-close'));panel.hidden=true;}settingsSerial++;stopUserTimer();}
 async function refreshSignupStatus(){
  if(!canControlUsers())return;
@@ -9607,33 +9607,34 @@ async function openSecureAdmin(){
  if(!$('sheSecureAdmin'))setupSecureAdmin();
  $('sheSecureAdmin').hidden=false;stopUserTimer();
  setSettingsView('home');window.SHEWorkspace?.apply(state.current);updateAdminMaintenanceUI();
- // Only refresh presence cells; never reconstruct the permission table.
- if(canControlUsers()&&!$('sheSecureAdmin').hidden&&!state.tabTimer)
-   state.tabTimer=setInterval(()=>{if(!document.hidden)void refreshPresence();},60000);
+ // Presence starts only inside the approved-account tab.
 }
-let presencePending=null;
+let presencePending=null,presenceSnapshot=null,presenceEpoch=0;
+function approvalPresenceVisible(){return canControlUsers()&&settingsView==='approval'&&approvalFilter==='approved'&&$('sheSecureAdmin')?.hidden===false;}
+function paintApprovalPresence(){
+ if(!approvalPresenceVisible())return;
+ for(const td of $('sheSettingsPending').querySelectorAll('[data-presence-account]')){
+  if(!presenceSnapshot){td.textContent='—';td.style.color='#94a3b8';td.title='접속 상태 확인 중 또는 조회 실패';continue;}
+  const online=presenceSnapshot.has(td.dataset.presenceAccount);
+  td.textContent=online?'● 접속 중':'● 미접속';
+  td.style.color=online?'#15803d':'#94a3b8';td.style.fontWeight=online?'750':'600';td.title='최근 접속 신호 기준';
+ }
+}
+function syncApprovalPresence(){
+ if(!approvalPresenceVisible()){stopUserTimer();return;}
+ paintApprovalPresence();
+ if(!state.tabTimer){state.tabTimer=setInterval(()=>{if(!document.hidden)void refreshPresence();},60000);void refreshPresence();}
+}
 async function refreshPresence(){
- if(!canControlUsers()||settingsView!=='permission'||$('sheSecureAdmin')?.hidden!==false||document.hidden)return;
+ if(!approvalPresenceVisible()||document.hidden)return;
  if(presencePending)return presencePending;
- presencePending=(async()=>{
-  try{
-   const ids=new Set(await window.SHESEC.connectedUsers());
-   if(!canControlUsers()||$('sheSecureAdmin')?.hidden!==false)return;
-   for(const td of $('sheSecureUsers').querySelectorAll('[data-presence-account]')){
-    const online=ids.has(td.dataset.presenceAccount);
-    td.textContent=online?'● 접속 중':'● 미접속';
-    td.style.color=online?'#15803d':'#94a3b8';
-    td.style.fontWeight=online?'750':'600';
-    td.title='최근 접속 신호 기준';
-   }
-  }catch(e){
-   // Presence failure does not reload the account list or touch permissions.
-   for(const td of $('sheSecureUsers')?.querySelectorAll('[data-presence-account]')||[]){
-    td.textContent='—';td.style.color='#94a3b8';td.title='접속 상태 확인 실패';
-   }
-  }
+ const epoch=presenceEpoch;
+ const task=(async()=>{
+  try{const ids=new Set(await window.SHESEC.connectedUsers());if(epoch!==presenceEpoch||!approvalPresenceVisible())return;presenceSnapshot=ids;paintApprovalPresence();}
+  catch(e){if(epoch===presenceEpoch&&approvalPresenceVisible()){presenceSnapshot=null;paintApprovalPresence();}}
  })();
- try{await presencePending;}finally{presencePending=null;}
+ presencePending=task;
+ try{await task;}finally{if(presencePending===task)presencePending=null;}
 }
 function renderLoginLock(node,account){
  node.textContent='';node.hidden=true;
@@ -9668,7 +9669,6 @@ async function refreshUsers(){
    status.value=u.status;status.disabled=mySelf;const statusCell=cell('');statusCell.appendChild(status);
    const lockInfo=el('div','','font-size:12px;color:#b45309;line-height:1.4;margin-top:4px;white-space:normal');
    statusCell.appendChild(lockInfo);renderLoginLock(lockInfo,u);
-   const presence=cell('—');presence.dataset.presenceAccount=u.id;presence.style.whiteSpace='nowrap';
    const checks={};
    for(const m of CFG.modules){
     const view=document.createElement('input');view.type='checkbox';
@@ -9758,12 +9758,11 @@ async function refreshUsers(){
    }
    actions.appendChild(group);
    // 모바일 카드에서 각 권한 열의 의미를 유지하며 표시합니다.
-   const mobileLabels=['성명','부서','역할','상태','접속 상태','SAFETY 열람','SAFETY 수정','HEALTH 열람','HEALTH 수정','ROSTER 열람','ROSTER 수정','EDUCATION 열람','EDUCATION 수정','동작'];
+   const mobileLabels=['성명','부서','역할','상태','SAFETY 열람','SAFETY 수정','HEALTH 열람','HEALTH 수정','ROSTER 열람','ROSTER 수정','EDUCATION 열람','EDUCATION 수정','동작'];
    Array.from(row.cells).forEach((td,i)=>{td.dataset.mobileLabel=mobileLabels[i]||'권한';});
    body.appendChild(row);
   }
   $('sheSecureMsg').textContent=`권한 관리 계정 ${visibleUsers.length}명 · 권한 변경 시 즉시 DB 반영`;
-  void refreshPresence();
  }catch(err){$('sheSecureMsg').textContent='⚠️ 인원 조회 실패: '+err.message;}
 }
 let maintenanceChangeBusy=false;
