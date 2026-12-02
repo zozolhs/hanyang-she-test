@@ -405,7 +405,7 @@ function normalize(a){
   if(!a)return null;
   return {
     id:a.id,login_id:a.login_id,
-    name:a.name||a.display_name,department:a.department||"",
+    name:a.name||a.display_name,department:a.department||"",job_rank:a.job_rank||"",
     role:a.role,status:a.status,
     permissions:a.permissions||{},
     maintenance:a.maintenance===true
@@ -545,6 +545,11 @@ async function users(){
   if(profile?.role!=="super_admin")throw failure("최고관리자 권한이 필요합니다.",403);
   const data=await request("auth","users");
   return (data.users||[]).map(a=>({...normalize(a),locked_until:a.locked_until||null,server_now:data.server_now||null}));
+}
+async function approveAccount(account_id,department,job_rank,status){
+  await refresh(true);
+  if(profile?.role!=="super_admin")throw failure("최고관리자 권한이 필요합니다.",403);
+  return request("auth","settings_approve",{account_id,department,job_rank,status});
 }
 async function setUser(account_id,role,status,permissions){
   await refresh(true);
@@ -1100,7 +1105,7 @@ const client=Object.freeze({
 });
 window.SHESEC=Object.freeze({
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,deleteUser,
+  client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
   saveSafetySnapshot:(...args)=>protectWrite(()=>saveSafetySnapshot(...args)),
