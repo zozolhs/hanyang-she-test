@@ -15,7 +15,7 @@
   <script>document.documentElement.classList.add("hc-locked");</script>
 
   <!-- PDF.js · ExcelJS · Supabase (브라우저 공개키 사용) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Existing SHESEC gateway provides authentication; no external Supabase SDK required. -->
   <script src="./she-v24-index.js?v=20261201-sync2"></script>
   <!-- ExcelJS loads only when a completed health-check workbook is exported. -->
 
@@ -399,6 +399,7 @@
     #hcV2Detail[hidden]{display:none}
     .hc-v2-open{background:none;border:none;color:#1d4ed8;text-decoration:underline;cursor:pointer;font:inherit;font-weight:bold}
   </style>
+<link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 </head>
 <body>
   <section id="hcAccessOverlay" hidden role="status" aria-live="polite">
