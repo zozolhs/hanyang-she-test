@@ -546,6 +546,11 @@ async function users(){
   const data=await request("auth","users");
   return (data.users||[]).map(a=>({...normalize(a),locked_until:a.locked_until||null,server_now:data.server_now||null}));
 }
+async function editAccountProfile(account_id,department,job_rank,expected_department,expected_rank){
+  await refresh(true);
+  if(profile?.role!=="super_admin")throw failure("최고관리자 권한이 필요합니다.",403);
+  return request("auth","settings_profile_edit",{account_id,department,job_rank,expected_department,expected_rank});
+}
 async function approveAccount(account_id,department,job_rank,status){
   await refresh(true);
   if(profile?.role!=="super_admin")throw failure("최고관리자 권한이 필요합니다.",403);
@@ -1105,7 +1110,7 @@ const client=Object.freeze({
 });
 window.SHESEC=Object.freeze({
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,deleteUser,
+  client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
   saveSafetySnapshot:(...args)=>protectWrite(()=>saveSafetySnapshot(...args)),
