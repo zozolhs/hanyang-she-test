@@ -16,27 +16,27 @@ const modules={
 };
 const key=new URLSearchParams(location.search).get("module");
 const entry=Object.prototype.hasOwnProperty.call(modules,key)?modules[key]:null;
-const communityEntry=["community","suggestions","communication"].includes(key);
-const route=k=>k==="standards"?"site-standards.html?v=20261202-s3":k==="notices"?"notices.html?v=20261202-n1":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
+const communityEntry=["community","suggestions","communication"].includes(key);const libraryEntry=["library","standards","notices"].includes(key);const openEntry=communityEntry||libraryEntry;
+const route=k=>k==="standards"?"site-standards.html?v=20261202-libraryopen":k==="notices"?"notices.html?v=20261202-libraryopen":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
 const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
 let generation=0,pending=null,authorized=false;
 function lock(message){window.SHEWorkspace?.clear();generation++;authorized=false;$("app").hidden=true;$("cards").replaceChildren();$("accessMessage").textContent=message;$("access").hidden=false;}
 function render(){
- $("previewEyebrow").textContent=communityEntry?"HANYANG EHS · 커뮤니티":"HANYANG EHS · 최고관리자 개발 전용";$("previewNote").textContent=communityEntry?"승인된 계정은 모두 이용할 수 있습니다.":"개발 기간에는 최고관리자만 접근할 수 있습니다. 일반 계정의 권한 부여와 접속 개방은 별도 확정 후 적용합니다.";$("location").textContent=entry.title;$("title").textContent=entry.title;$("description").textContent=entry.description;$("symbol").innerHTML=svg(key);document.title="한양EHS | "+entry.title;
+ $("previewEyebrow").textContent=communityEntry?"HANYANG EHS · 커뮤니티":libraryEntry?"HANYANG EHS · 자료실":"HANYANG EHS · 최고관리자 개발 전용";$("previewNote").textContent=openEntry?"승인된 계정은 모두 열람할 수 있습니다.":"개발 기간에는 최고관리자만 접근할 수 있습니다. 일반 계정의 권한 부여와 접속 개방은 별도 확정 후 적용합니다.";$("location").textContent=entry.title;$("title").textContent=entry.title;$("description").textContent=entry.description;$("symbol").innerHTML=svg(key);document.title="한양EHS | "+entry.title;
  if(entry.parent){$("parent").textContent=modules[entry.parent].title;$("parent").href=route(entry.parent);$("parent").hidden=false;$("separator").hidden=false;}
  $("cards").replaceChildren();$("heading").textContent=entry.children?"업무 기능":"개발 상태";$("placeholder").hidden=!!entry.children;
- for(const k of entry.children||[]){const m=modules[k],a=document.createElement("a");a.className="card";a.href=route(k);a.innerHTML=svg(k);const h=document.createElement("h3");h.textContent=m.title;const p=document.createElement("p");p.textContent=m.description;const label=document.createElement("span");label.className="open";label.textContent=["standards","notices"].includes(k)?"업무 화면 열기 →":key==="community"?"게시판 열기 →":"개발 화면 열기 →";a.append(h,p,label);$("cards").append(a);}
- $("communityWorkspace").hidden=!communityEntry;$("access").hidden=true;$("app").hidden=false;
+ for(const k of entry.children||[]){const m=modules[k],a=document.createElement("a");a.className="card";a.href=route(k);a.innerHTML=svg(k);const h=document.createElement("h3");h.textContent=m.title;const p=document.createElement("p");p.textContent=m.description;const label=document.createElement("span");label.className="open";label.textContent=["standards","notices"].includes(k)?"업무 화면 열기 →":key==="community"?"게시판 열기 →":"개발 화면 열기 →";if(k==="law"){label.textContent="개발중";a.removeAttribute("href");a.setAttribute("aria-disabled","true");}a.append(h,p,label);$("cards").append(a);}
+ $("communityWorkspace").hidden=!openEntry;$("access").hidden=true;$("app").hidden=false;
 }
 async function verify(){
  if(pending)return pending;
  const n=generation;
  const task=(async()=>{try{
   if(!entry){lock("존재하지 않는 업무 모듈입니다.");return false;}
-  const result=await window.SHESEC.guard(communityEntry?"safety_view":"admin",true);
+  const result=await window.SHESEC.guard(openEntry?"safety_view":"admin",true);
   if(n!==generation)return false;
-  if(!result?.ok||(!communityEntry&&result.profile?.role!=="super_admin")||result.profile?.status!=="approved"){lock(result?.reason==="maintenance"?"현재 서버 점검 중입니다.":(communityEntry?"승인된 계정만 접속할 수 있습니다.":"준비중인 모듈입니다. 최고관리자만 접속할 수 있습니다."));return false;}
-  window.SHEWorkspace?.apply(result.profile);if(!authorized){authorized=true;if(["suggestions","communication","notices","standards"].includes(key)){location.replace(route(key));return true;}render();}return true;
+  if(!result?.ok||(!openEntry&&result.profile?.role!=="super_admin")||result.profile?.status!=="approved"){lock(result?.reason==="maintenance"?"현재 서버 점검 중입니다.":(openEntry?"승인된 계정만 접속할 수 있습니다.":"준비중인 모듈입니다. 최고관리자만 접속할 수 있습니다."));return false;}
+  if(libraryEntry)document.querySelector("[data-ehs-workspace]").dataset.ehsWorkspace="library";window.SHEWorkspace?.apply(result.profile);if(!authorized){authorized=true;if(["suggestions","communication","notices","standards"].includes(key)){location.replace(route(key));return true;}render();}return true;
  }catch(_){if(n===generation)lock("인증에 실패했습니다. EHS 메인에서 다시 접속해 주세요.");return false;}})();
  pending=task;try{return await task;}finally{if(pending===task)pending=null;}
 }
