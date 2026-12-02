@@ -11,6 +11,8 @@ function paint(){
    nav.insertBefore(b,nav.querySelector('[data-ehs-module="admin"]'));
   }
   if(!nav.querySelector('[data-ehs-module="library"]')){const b=document.createElement("button");b.type="button";b.className="ehs-workspace-link";b.dataset.ehsModule="library";b.disabled=true;b.setAttribute("aria-disabled","true");b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5h7l2 2h9v13H3zM3 10h18"/></svg><span class="ehs-workspace-label">자료실</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';nav.insertBefore(b,nav.querySelector('[data-ehs-module="admin"]'));}
+  const library=nav.querySelector('[data-ehs-module="library"]'),community=nav.querySelector('[data-ehs-module="community"]');
+  if(library&&community&&library.nextElementSibling!==community)nav.insertBefore(library,community);
   nav.querySelectorAll("button[data-ehs-module]").forEach(b=>{
    const k=b.dataset.ehsModule;if(k==="admin"){const label=b.querySelector(".ehs-workspace-label");if(label)label.textContent="설정";}const ok=allowed(verified,k),active=k===current||(current==="risk"&&k==="safety");
    b.classList.toggle("side-current",active);
