@@ -1,1 +1,29 @@
 .nc-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.nc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.nc-number{padding:16px;background:#edf4ff;border:1px solid #d4e3f6;border-radius:9px;margin:12px 0;color:#16286e}.nc-number span,.nc-number strong{display:block}.nc-number strong{font-size:20px;margin:6px 0}.nc-number p{font-size:12px;margin:0}.nc-fields label{min-width:0}#recordForm h3{color:#16286e;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:10px}#recordForm fieldset{display:flex;gap:16px;flex-wrap:wrap;border:1px solid #dce7f6;padding:12px;border-radius:8px}#recordForm fieldset label{display:flex;align-items:center;gap:6px}#recordForm input[type=radio]{width:16px;height:16px;accent-color:#16286e}.nc-details{display:grid;grid-template-columns:120px minmax(0,1fr);gap:0;margin:0}.nc-details dt,.nc-details dd{border-bottom:1px solid #e3ebf6;padding:12px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.nc-details dt{font-weight:700;background:#f4f8fd;color:#16286e}.nc-details dd{background:white}#month{max-width:170px}#listing table{min-width:850px}#listing td:first-child{white-space:nowrap}#app [hidden]{display:none!important}@media(max-width:700px){.nc-fields,.nc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.nc-details{grid-template-columns:85px minmax(0,1fr)}}
+
+/* Detail and editor: paired fields on desktop, stacked fields on narrow screens. */
+#detail .toolbar{align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #dce7f6}
+#detailTitle{font-size:24px;color:#16286e;border-left:4px solid #2354a2;padding-left:12px;line-height:1.4}
+#detail .nc-details{display:grid;grid-template-columns:minmax(100px,12%) minmax(0,1fr) minmax(100px,12%) minmax(0,1fr);border-top:1px solid #dce7f6;border-left:1px solid #dce7f6}
+#detail .nc-details dt,#detail .nc-details dd{padding:12px 14px;border-right:1px solid #dce7f6;min-width:0}
+#detail .nc-details .nc-full{grid-column:span 3}
+#detail .nc-details .nc-long{min-height:72px}
+#detail .nc-category-value{max-height:116px;overflow-y:auto}
+#detail .nc-detail-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:18px;margin-top:16px;border-top:1px solid #dce7f6}
+#detail .nc-detail-actions button{min-width:88px;padding:10px 20px}
+#detail .nc-delete{color:#b91c1c;border-color:#e2baba;background:#fff}
+#detail .nc-delete:hover{background:#fff1f2}
+#editor .nc-fields{gap:14px 20px}
+#editor .nc-category-select{display:block;width:100%;height:148px;overflow-y:auto;padding:5px;scrollbar-gutter:stable}
+#editor .nc-category-select option{padding:6px 9px;white-space:normal}
+#editor .nc-choice-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#editor .nc-choice-fields fieldset{min-width:0;margin:0}
+#editor .nc-date{font-size:13px;margin-top:8px;color:#475569}
+#editor #recordForm>label{margin:12px 0}
+@media(max-width:700px){
+ #detail .nc-details{grid-template-columns:minmax(85px,30%) minmax(0,1fr)}
+ #detail .nc-details .nc-full{grid-column:auto}
+ #detail .nc-details dt,#detail .nc-details dd{padding:10px}
+ #detailTitle{font-size:20px}
+ #editor .nc-fields,#editor .nc-choice-fields{grid-template-columns:minmax(0,1fr)}
+ #detail .nc-detail-actions button{min-width:76px}
+}
