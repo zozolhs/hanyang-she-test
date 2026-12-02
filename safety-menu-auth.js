@@ -17,7 +17,7 @@ async function verify(){
  pending=task;try{return await task;}finally{if(pending===task)pending=null;}
 }
 $("retry").addEventListener("click",verify);
-$("nonconformityPreview").addEventListener("click",()=>{if(!ncAllowed||$("nonconformityPreview").disabled)return;location.href="nonconformity.html?v=20261202-response3";});
+$("nonconformityPreview").addEventListener("click",()=>{if(!ncAllowed||$("nonconformityPreview").disabled)return;location.href="nonconformity.html?v=20261202-editdelete1";});
 $("riskOpen").addEventListener("click",()=>{if(!allowed||$("riskOpen").disabled)return;try{sessionStorage.setItem("she_nav_from_portal","risk.html");}catch(_){}location.href="risk.html?view=risk";});
 document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
