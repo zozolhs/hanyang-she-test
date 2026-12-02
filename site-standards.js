@@ -19,18 +19,14 @@ function buildTable(t,nested=false){
  for(let i=0;i<t.rows;i++){const tr=el("tr"),cells=cellsByRow[i].sort((a,b)=>a[1]-b[1]);for(const [r,c,rs,cs,value,inner] of cells){const td=el(i===0&&t.rows>1?"th":"td");td.rowSpan=rs;td.colSpan=cs;if(i===0&&t.rows>1)td.scope=cs>1?"colgroup":"col";if(value)td.append(el("div",value,"st-cell-text"));if(inner)td.append(buildTable(inner,true));tr.append(td);}tbody.append(tr);}
  table.append(tbody);wrap.append(table);return wrap;
 }
-function renderRecord(record,raw=false){
- const target=$("stBody");target.replaceChildren();target.classList.toggle("st-original",raw);
+function renderRecord(record){
+ const target=$("stBody");target.replaceChildren();
  const body=String(record?.body||""),lines=body.split("\n");
- if(raw){target.append(el("pre",body,"st-raw-text"));return;}
  const addText=text=>{if(!text.trim())return;const block=el("div",undefined,"st-text-block");let blanks=0;for(const ln of text.split("\n")){const s=ln.trim();if(!s){if(blanks++===0)block.append(el("div",undefined,"st-text-space"));continue;}blanks=0;const item=el(/^□/.test(s)?"h3":"div",s,/^□/.test(s)?"st-subhead":"st-text-line");block.append(item);}target.append(block);};
- const tables=(Array.isArray(record?.extracted_tables)?record.extracted_tables:[]).filter(t=>validTable(t));
- const inline=[],separate=[];
- for(const t of tables){if(Number.isInteger(t.start)&&Number.isInteger(t.end)&&t.start>=0&&t.end>t.start&&t.end<=lines.length&&normalizedChars(lines.slice(t.start,t.end).join("\n"))===normalizedChars(tableText(t)))inline.push(t);else separate.push(t);}
- inline.sort((a,b)=>a.start-b.start||a.end-b.end);let cursor=0;
- for(const t of inline){if(t.start<cursor){separate.push(t);continue;}addText(lines.slice(cursor,t.start).join("\n"));target.append(buildTable(t));cursor=t.end;}
+ const tables=(Array.isArray(record?.extracted_tables)?record.extracted_tables:[]).filter(t=>validTable(t)&&Number.isInteger(t.start)&&Number.isInteger(t.end)&&t.start>=0&&t.end>t.start&&t.end<=lines.length&&normalizedChars(lines.slice(t.start,t.end).join("\n"))===normalizedChars(String(t.before||"")+tableText(t)+String(t.after||"")));
+ tables.sort((a,b)=>a.start-b.start||a.end-b.end);let cursor=0;
+ for(const t of tables){if(t.start<cursor)continue;addText(lines.slice(cursor,t.start).join("\n"));addText(String(t.before||""));target.append(buildTable(t));addText(String(t.after||""));cursor=t.end;}
  addText(lines.slice(cursor).join("\n"));
- if(separate.length){const group=el("section",undefined,"st-review-tables");group.append(el("h3","추출 표 · 원본 위치 또는 셀 대조 필요"),el("p","아래 표는 본문을 삭제하지 않고 별도로 표시합니다. 현장 적용 전 원본과 대조하세요.","note"));for(const t of separate)group.append(buildTable(t));target.append(group);}
 }
 function msg(text,error=false){const n=$("stMessage");n.textContent=text;n.hidden=!text;n.classList.toggle("error",error);}
 function controls(){for(const e of document.querySelectorAll(".community-content button,.community-content input"))e.disabled=busy;const i=rows.findIndex(x=>x.document_no===current?.document_no);$("stPrev").disabled=busy||i<=0;$("stNext").disabled=busy||i<0||i>=rows.length-1;}
@@ -43,11 +39,11 @@ function categories(){const counts=new Map();for(const r of all)counts.set(r.cat
 function render(){categories();$("stResultCount").textContent="검색 결과 "+rows.length+"건";const body=$("stRows");body.replaceChildren();for(const r of rows){const tr=el("tr"),title=el("td"),b=el("button",r.title,"post-link");b.type="button";b.onclick=()=>void run(()=>open(r.document_no));title.append(b);tr.append(el("td",r.document_no),title,el("td",String(r.printed_page).padStart(2,"0")));body.append(tr);}if(!rows.length){const tr=el("tr"),td=el("td","검색 결과가 없습니다.");td.colSpan=3;tr.append(td);body.append(tr);}}
 async function init(){const r=await api("list");all=r.rows||[];rows=all;render();}
 async function load(){if(!search)rows=all.filter(r=>!category||r.category===category);else rows=(await api("list",{category,search})).rows||[];render();}
-async function open(id){const result=await api("detail",{document_no:id}),r=result.record;if(!r)throw Error("기준 자료가 없습니다.");current=r;$("stTitle").textContent=r.title;$("stDoc").textContent=r.document_no;$("stRev").textContent=r.revision;$("stDate").textContent=r.revision_date;$("stPage").textContent="기준 "+String(r.printed_page).padStart(2,"0")+" / PDF "+r.pdf_page+"페이지";renderRecord(r);$("stWrap").textContent="원문 보기";$("stSource").textContent="출처: "+r.source_name+" · "+r.revision;$("stBody").scrollTop=0;$("stBody").scrollLeft=0;screen("stDetail");$("stDetail").scrollIntoView({block:"start"});}
+async function open(id){const result=await api("detail",{document_no:id}),r=result.record;if(!r)throw Error("기준 자료가 없습니다.");current=r;$("stTitle").textContent=r.title;$("stDoc").textContent=r.document_no;$("stRev").textContent=r.revision;$("stDate").textContent=r.revision_date;$("stPage").textContent="기준 "+String(r.printed_page).padStart(2,"0")+" / PDF "+r.pdf_page+"페이지";renderRecord(r);$("stSource").textContent="출처: "+r.source_name+" · "+r.revision;$("stBody").scrollTop=0;$("stBody").scrollLeft=0;screen("stDetail");$("stDetail").scrollIntoView({block:"start"});}
 $("stSearchForm").addEventListener("submit",e=>{e.preventDefault();void run(async()=>{search=$("stSearch").value.trim();await load();});});
 $("stReset").onclick=()=>void run(async()=>{search=category="";$("stSearch").value="";await load();});
 $("stBack").onclick=()=>{current=null;$("stBody").textContent="";screen("stList");msg("");};
-$("stWrap").onclick=()=>{if(!current)return;const raw=!$("stBody").classList.contains("st-original");renderRecord(current,raw);$("stWrap").textContent=raw?"표 보기":"원문 보기";};
+
 $("stPrev").onclick=()=>{const i=rows.findIndex(r=>r.document_no===current?.document_no);if(i>0)void run(()=>open(rows[i-1].document_no));};$("stNext").onclick=()=>{const i=rows.findIndex(r=>r.document_no===current?.document_no);if(i>=0&&i+1<rows.length)void run(()=>open(rows[i+1].document_no));};
 document.addEventListener("she:session-reset",()=>lock("로그인 세션이 종료되었습니다."));document.addEventListener("she:permission-hint",()=>void verify());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});window.addEventListener("pageshow",e=>{if(e.persisted){lock("접속 확인이 필요합니다.");void verify();}});setInterval(()=>{if(auth&&!document.hidden)void verify();},45000);void verify();
 })();
