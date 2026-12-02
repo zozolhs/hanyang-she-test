@@ -11,7 +11,7 @@ function paint(){
    nav.insertBefore(b,nav.querySelector('[data-ehs-module="admin"]'));
   }
   nav.querySelectorAll("button[data-ehs-module]").forEach(b=>{
-   const k=b.dataset.ehsModule,ok=allowed(verified,k),active=k===current||(current==="risk"&&k==="safety");
+   const k=b.dataset.ehsModule;if(k==="admin"){const label=b.querySelector(".ehs-workspace-label");if(label)label.textContent="설정";}const ok=allowed(verified,k),active=k===current||(current==="risk"&&k==="safety");
    b.classList.toggle("side-current",active);
    if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
    b.disabled=!ok||k===current;b.setAttribute("aria-disabled",String(b.disabled));b.dataset.ehsPermitted=String(ok);
