@@ -26,7 +26,7 @@ const REALTIME_CHECK_MS=60000;
 let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null,rtEverProved=false;
 const syncKeys=new Set();
 const syncScope=(()=>{const path=location.pathname.split("/").pop();
-  return path==="roster.html"?"roster":path==="dashboard.html"?"education":path==="health_followup.html"?"health_followup":path==="index.html"&&new URLSearchParams(location.search).get("view")==="risk"?"safety":null;
+  return path==="roster.html"?"roster":path==="dashboard.html"?"education":path==="health_followup.html"?"health_followup":(path==="risk.html"||(path==="index.html"&&new URLSearchParams(location.search).get("view")==="risk"))?"safety":null;
 })();
 const scopeKeys={roster:["roster","roster_flags"],education:["education_schedule","education_roster"],health_followup:["health_list","health_candidates"],safety:["safety"]};
 function flushSyncKeys(){
