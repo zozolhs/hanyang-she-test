@@ -1109,6 +1109,7 @@ body {background:#fff;}
       }
       const start = new Date(year,month,1 - first.getDay());
       const cells = Math.ceil((first.getDay() + new Date(year,month+1,0).getDate())/7)*7;
+      const calendarToday=todayString();
       const eventsByDay = new Map();
       for (const event of state.events) {
         if (!eventsByDay.has(event.date)) eventsByDay.set(event.date,[]);
@@ -1121,7 +1122,7 @@ body {background:#fff;}
         const cell = el('div','cal-cell');
         if (day.getMonth() !== month) cell.classList.add('is-other-month');
         if (dayEvents.length) cell.classList.add('has-event');
-        if (key === todayString()) cell.classList.add('is-today');
+        if (key === calendarToday) cell.classList.add('is-today');
         const number = el('button','cal-date',String(day.getDate()));
         number.type = 'button';
         number.title = `${key} 교육 등록`;
@@ -1823,7 +1824,8 @@ body {background:#fff;}
     const REPORT_NOT_JOINED = Object.freeze({none:'미등록',postponed:'연기',cancelled:'취소',absent:'미수강'});
 
     function kstClock() {
-      const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+      const formatter=kstClock.formatter||(kstClock.formatter=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+      const parts=Object.fromEntries(formatter.formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
       return {date:`${parts.year}-${parts.month}-${parts.day}`,minutes:Number(parts.hour)*60+Number(parts.minute)};
     }
     function todayString() { return kstClock().date; }
