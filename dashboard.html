@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#16286e">
   <title>한양이엔지 EHS 플랫폼 | EDUCATION 교육관리</title>
   <script>document.documentElement.classList.add("edu-locked");</script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
   <script src="./she-v24-index.js?v=20261201-sync2"></script>
   <!-- XLSX loads only when an attendance Excel file is selected. -->
   <style>
@@ -352,11 +352,12 @@ body {background:#fff;}
 }
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261202-settings1"></script>
+<script src="./ehs-workspace.js?v=20261202-response3"></script>
 <style id="ehsQuietEntry20261201">
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 #eduAccessOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
+<link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 </head>
 <body>
   <div data-ehs-entry-pending id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -1716,7 +1717,7 @@ body {background:#fff;}
       renderCalendar();
       renderScheduleList();
       try {
-        if (!window.supabase?.createClient) throw new Error('Supabase SDK를 읽지 못했습니다.');
+        if (!window.SHESEC?.client) throw new Error('EHS 서버 연결 모듈을 읽지 못했습니다.');
         state.client = window.SHESEC.client;
         if (!(await verifyAccess(true))) return;
         await Promise.all([fetchSchedule(true),fetchRoster(true)]);
