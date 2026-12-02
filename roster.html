@@ -1446,7 +1446,8 @@ function patchRosterRow(row, record) {
   // Rows are recycled during pagination/search, so reset the resignation style
   // for each current worker, not only when constructing a fresh table row.
   row.classList.toggle('she-roster-resigned',Boolean(String(record.resignDate || '').trim()));
-  if(row._rosterInputs)Object.values(row._rosterInputs).forEach(input=>{input.readOnly=!canEditRoster();});
+  const readOnly=!canEditRoster();
+  if(row._rosterInputs)Object.values(row._rosterInputs).forEach(input=>{if(input.readOnly!==readOnly)input.readOnly=readOnly;});
   const changedWorker = row.dataset.uid !== record.uid;
   if (changedWorker) {
     row.dataset.uid = record.uid;
@@ -1789,9 +1790,17 @@ function getRowEducationState(row) {
 }
 /* 교육시간은 교육별 원본 기록의 정확한 시수로 판단합니다(합산·이상/이하 기준 아님).
  * 예: 2026-11-18 4h는 4h 선택에만 일치하며 날짜가 없는 기록은 제외합니다. */
+const exactEducationHourCache=new Map();
 function matchesEducationHours(value, hours) {
-  const match = String(value ?? '').trim().match(/^(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)h$/i);
-  return Boolean(match && Number(match[2]) === hours && strictDate(match[1]));
+  const raw=String(value ?? '').trim();
+  if(!exactEducationHourCache.has(raw)){
+    const match=raw.match(/^(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)h$/i);
+    const parsed=match&&strictDate(match[1])?Number(match[2]):null;
+    if(exactEducationHourCache.size>=4096)exactEducationHourCache.clear();
+    exactEducationHourCache.set(raw,parsed);
+  }
+  const parsed=exactEducationHourCache.get(raw);
+  return parsed!==null&&parsed===hours;
 }
 /* V14: 먼저 빠른 텍스트 비교를 하고, 필요한 경우에만 교육 상태/날짜를 계산한다.
  * 검색어를 연속으로 입력할 때는 직전 결과만 대상으로 좁혀 검사한다.
