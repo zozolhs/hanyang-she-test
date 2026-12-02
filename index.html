@@ -273,7 +273,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 @media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261202-response3"></script>
+<script src="./ehs-workspace.js?v=20261202-libraryopen"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -854,9 +854,9 @@ function reconcileHeader(){
 if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&&state.view==='search'&&canSafetyView()?'inline-flex':'none';
  for(const mod of [...CFG.modules,...previewModules,'community','admin']){
   const c=document.querySelector(`[data-she-module="${mod}"]`);
-  if(c){const preview=previewModules.has(mod),yes=mod==='community'?state.authorized:preview||mod==='admin'?canControlUsers():mod==='safety'?canSafetyView():hasAccess(mod);
+  if(c){const preview=previewModules.has(mod),yes=['community','library'].includes(mod)?state.authorized:preview||mod==='admin'?canControlUsers():mod==='safety'?canSafetyView():hasAccess(mod);
     c.classList.toggle('is-disabled',!yes);c.setAttribute('aria-disabled',String(!yes));
-     if(preview||mod==='community'){const b=c.querySelector('button'),status=c.querySelector('.she-preview-status');if(b){b.disabled=!yes;b.setAttribute('aria-label',c.querySelector('.she-module-label').textContent+(yes?(mod==='community'?' 열기':' 개발 화면 열기'):' 준비중'));}if(status){status.hidden=mod==='community'&&yes;status.textContent=yes?(mod==='community'?'':'최고관리자 개발 전용'):'준비중';}}}
+     if(preview||mod==='community'){const b=c.querySelector('button'),status=c.querySelector('.she-preview-status');if(b){b.disabled=!yes;b.setAttribute('aria-label',c.querySelector('.she-module-label').textContent+(yes?(['community','library'].includes(mod)?' 열기':' 개발 화면 열기'):' 준비중'));}if(status){status.hidden=['community','library'].includes(mod)&&yes;status.textContent=yes?(['community','library'].includes(mod)?'':'최고관리자 개발 전용'):'준비중';}}}
  }
  const edit=$('toggleEditModeBtn');if(edit)edit.style.display=canEditSafety()?'inline-flex':'none';
  const manual=$('adminManualAddItemBtn');if(manual)manual.style.display=canEditSafety()?'inline-flex':'none';
@@ -1051,7 +1051,7 @@ async function logout(){
 }
 function openModule(module){
  if(!state.authorized)return showGate();
- if(module==='community'){location.href='ehs-preview.html?module=community';return;}
+ if(['community','library'].includes(module)){location.href='ehs-preview.html?module='+encodeURIComponent(module)+'&v=20261202-libraryopen';return;}
  if(previewModules.has(module)){if(!canControlUsers())return;location.href='ehs-preview.html?module='+encodeURIComponent(module);return;}
  if(module==='safety'&&!canSafetyView())return alert('SAFETY 열람 권한이 없습니다.');
  if(module==='admin'){if(!canControlUsers())return alert('최고관리자 전용입니다.');return openSecureAdmin();}
