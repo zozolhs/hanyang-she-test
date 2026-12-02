@@ -211,7 +211,7 @@ body,.health-workspace,#menu{background:#fff}
 <div class="work-heading"><h2>안전 업무</h2><p class="subtitle">이용하실 업무 기능을 선택해 주세요.</p></div>
 <div class="cards">
 <button class="module" id="riskOpen" type="button" style="--accent:#155395" disabled><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 16v-2a9 9 0 0 1 18 0v2m-18 0H2a2 2 0 0 0 0 4h20a2 2 0 0 0 0-4h-1M10 5V3h4v2m-4 0v7m4-7v7"/></svg><h2>위험성평가</h2><p class="description">작업별 위험요인 분석 및 감소대책 관리</p><ul><li>위험성평가 자료 검색 및 열람</li><li>기존 평가 자료 및 이력 관리</li><li>권한별 등록·수정 기능 유지</li></ul><span class="enter"><span>위험성평가 열기</span><span aria-hidden="true">→</span></span></button>
-<button class="module planned-module" id="nonconformityPreview" type="button" style="--accent:#155395" disabled><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.1"/></svg><h2>부적합관리</h2><p class="description">현장 점검 및 부적합사항 관리</p><ul><li>부적합사항 등록 및 관리</li><li>개선조치 이력 관리</li><li>개발중</li></ul><span class="enter"><span>개발중</span><span aria-hidden="true">—</span></span></button>
+<button class="module planned-module" id="nonconformityPreview" type="button" style="--accent:#155395" disabled><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.1"/></svg><h2>부적합관리</h2><p class="description">현장 점검 및 부적합사항 관리</p><ul><li>부적합사항 등록 및 관리</li><li>조치사항 및 패널티 입력</li><li>월별 관리번호 자동 부여</li></ul><span class="enter"><span id="ncEnterLabel">개발중</span><span aria-hidden="true">→</span></span></button>
 <button class="module planned-module" id="recurrencePreview" type="button" style="--accent:#155395" disabled><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 8A9 9 0 0 0 4 7L2 10m0-6v6h6m-4 6a9 9 0 0 0 16 1l2-3m0 6v-6h-6"/></svg><h2>재발방지</h2><p class="description">동일·유사 사고 재발방지 대책 관리</p><ul><li>재발방지 대책 수립</li><li>조치 및 이행 이력 관리</li><li>개발중</li></ul><span class="enter"><span>개발중</span><span aria-hidden="true">—</span></span></button>
 </div><p id="accessNote">등록된 안전 권한에 따라 이용 가능한 기능이 표시됩니다.</p>
 </div>
@@ -219,9 +219,9 @@ body,.health-workspace,#menu{background:#fff}
 </section></main>
 <script>(()=>{"use strict";
 const $=id=>document.getElementById(id);
-let seq=0,pending=null,allowed=false;
+let seq=0,pending=null,allowed=false,ncAllowed=false;
 const message={loading:"\uC11C\uBC84 \uAD8C\uD55C \uD655\uC778 \uC911\u2026",denied:"\uC548\uC804 \uC5F4\uB78C \uAD8C\uD55C\uC774 \uD544\uC694\uD569\uB2C8\uB2E4. EHS \uBA54\uC778\uC5D0\uC11C \uB85C\uADF8\uC778 \uBC0F \uAD8C\uD55C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.",error:"\uC778\uC99D \uC5F0\uACB0 \uC2E4\uD328 \u00B7 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694.",maintenance:"\uD604\uC7AC \uC11C\uBC84 \uC810\uAC80 \uC911\uC785\uB2C8\uB2E4."};
-function lock(text){allowed=false;window.SHEWorkspace?.clear();$("riskOpen").disabled=true;$("menu").hidden=true;$("gate").hidden=false;$("gateText").textContent=text;$("retry").hidden=false;$("retry").disabled=false;}
+function lock(text){allowed=false;ncAllowed=false;$("nonconformityPreview").disabled=true;$("nonconformityPreview").classList.add("planned-module");$("ncEnterLabel").textContent="개발중";window.SHEWorkspace?.clear();$("riskOpen").disabled=true;$("menu").hidden=true;$("gate").hidden=false;$("gateText").textContent=text;$("retry").hidden=false;$("retry").disabled=false;}
 async function verify(){
  if(pending)return pending;
  const n=++seq;
@@ -231,11 +231,12 @@ async function verify(){
   const r=await Promise.race([window.SHESEC.guard("safety",true),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Authentication timeout")),12000);})]);
   if(n!==seq)return false;
   if(!r?.ok||window.SHESEC.permit(r.profile,"safety")!==true){lock(r?.reason==="maintenance"?message.maintenance:message.denied);return false;}
-  window.SHEWorkspace?.apply(r.profile);allowed=true;$("riskOpen").disabled=false;$("gate").hidden=true;$("menu").hidden=false;return true;
+  window.SHEWorkspace?.apply(r.profile);allowed=true;ncAllowed=r.profile?.role==="super_admin"&&r.profile?.status==="approved";$("nonconformityPreview").disabled=!ncAllowed;$("nonconformityPreview").classList.toggle("planned-module",!ncAllowed);$("ncEnterLabel").textContent=ncAllowed?"업무 화면 열기":"개발중";$("riskOpen").disabled=false;$("gate").hidden=true;$("menu").hidden=false;return true;
  }catch(_){if(n===seq)lock(message.error);return false;}finally{clearTimeout(timer);}})();
  pending=task;try{return await task;}finally{if(pending===task)pending=null;}
 }
 $("retry").addEventListener("click",verify);
+$("nonconformityPreview").addEventListener("click",async()=>{if(!ncAllowed||$("nonconformityPreview").disabled)return;if(await verify()&&ncAllowed)location.href="nonconformity.html";});
 $("riskOpen").addEventListener("click",async()=>{if(!allowed||$("riskOpen").disabled)return;if(await verify()){try{sessionStorage.setItem("she_nav_from_portal","index.html");}catch(_){}location.href="index.html?view=risk";}});
 document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
