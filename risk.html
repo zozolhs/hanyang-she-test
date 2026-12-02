@@ -9446,22 +9446,24 @@ function openModule(module){
       if (f.eval === '작업장 평가') continue;
       if (currentCategory !== '전체' && f.eval !== currentCategory) continue;
       if (selectedDocumentId && selectedDocumentId !== 'ALL_SEARCH' && safeStr(item.docId) !== safeStr(selectedDocumentId)) continue;
-      if (query && ![f.title,f.hazard,f.measure,f.cause,f.doc].some(s=>s.toLocaleLowerCase('ko').includes(query))) continue;
+      const primaryFields=[f.title,f.hazard,f.measure,f.cause,f.doc];
+      const normalized=(query&&detailQuery)?primaryFields.map(s=>s.toLocaleLowerCase('ko')):null;
+      if (query && !(normalized?normalized.some(s=>s.includes(query)):primaryFields.some(s=>s.toLocaleLowerCase('ko').includes(query)))) continue;
       // Remove duplicate search-result cards without deleting or rewriting source data.
       const key = riskResultIdentity(item,f);
       if (key && seenIds.has(key)) { duplicatesHidden++; continue; }
       if (key) seenIds.add(key);
       primaryMatchCount++;
-      if (detailQuery && ![f.title,f.hazard,f.measure,f.cause,f.doc,f.no,f.row,f.page,f.rev].some(s=>s.toLocaleLowerCase('ko').includes(detailQuery))) continue;
-      projected.push({item,f});
+      if(detailQuery&&!(normalized?normalized.some(s=>s.includes(detailQuery))||[f.no,f.row,f.page,f.rev].some(s=>s.toLocaleLowerCase('ko').includes(detailQuery)):[...primaryFields,f.no,f.row,f.page,f.rev].some(s=>s.toLocaleLowerCase('ko').includes(detailQuery))))continue;
+      projected.push({item,f,rowSort:numberFrom(f.row),noSort:numberFrom(f.no)});
     }
     const method = safeStr(currentItemSortField || 'itemNo');
     const desc = currentItemSortOrder === 'desc';
     projected.sort((a,b)=>{
       const f=a.f, g=b.f;
       let cmp = method === 'taskTitle' ? f.title.localeCompare(g.title,'ko')
-        : method === 'rowNo' ? numberFrom(f.row)-numberFrom(g.row) : numberFrom(f.no)-numberFrom(g.no);
-      if (cmp === 0) cmp = numberFrom(f.row)-numberFrom(g.row);
+        : method === 'rowNo' ? a.rowSort-b.rowSort : a.noSort-b.noSort;
+      if (cmp === 0) cmp = a.rowSort-b.rowSort;
       return desc ? -cmp : cmp;
     });
     const list = projected.map(({item})=>item);
