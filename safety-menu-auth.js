@@ -17,8 +17,8 @@ async function verify(){
  pending=task;try{return await task;}finally{if(pending===task)pending=null;}
 }
 $("retry").addEventListener("click",verify);
-$("nonconformityPreview").addEventListener("click",async()=>{if(!ncAllowed||$("nonconformityPreview").disabled)return;if(await verify()&&ncAllowed)location.href="nonconformity.html";});
-$("riskOpen").addEventListener("click",async()=>{if(!allowed||$("riskOpen").disabled)return;if(await verify()){try{sessionStorage.setItem("she_nav_from_portal","index.html");}catch(_){}location.href="index.html?view=risk";}});
+$("nonconformityPreview").addEventListener("click",()=>{if(!ncAllowed||$("nonconformityPreview").disabled)return;location.href="nonconformity.html?v=20261202-response3";});
+$("riskOpen").addEventListener("click",()=>{if(!allowed||$("riskOpen").disabled)return;try{sessionStorage.setItem("she_nav_from_portal","index.html");}catch(_){}location.href="index.html?view=risk";});
 document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verify();});
