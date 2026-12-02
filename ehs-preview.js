@@ -4,7 +4,7 @@ const icons={suggestions:'<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',communi
 const modules={
  community:{title:"커뮤니티",description:"건의 · 소통",children:["suggestions","communication"]},
  suggestions:{title:"건의",description:"현장 개선 및 시스템 개선 의견",parent:"community"},
- communication:{title:"소통",description:"업무 관련 정보 및 의견 공유",parent:"community"},
+ communication:{title:"소통",description:"익명으로 업무 관련 정보 및 의견 공유",parent:"community"},
  performance:{title:"실적",description:"현장 사고 및 패널티 관리",children:["accident","penalty"]},
  statistics:{title:"통계",description:"EHS 업무 현황 및 지표 통계"},
  library:{title:"자료실",description:"현장 기준과 공지사항 및 산업안전보건법 자료 관리",children:["standards","notices","law"]},
