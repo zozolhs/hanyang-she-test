@@ -1,7 +1,8 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-const icons={performance:'<path d="M4 19h16M6 16V9m6 7V5m6 11v-4"/><path d="m4 7 6-4 5 4 5-5"/>',statistics:'<path d="M3 3v18h18M7 16v-5m5 5V7m5 9v-9"/>',library:'<path d="M3 7V5h7l2 2h9v13H3z"/><path d="M3 10h18"/>',accident:'<path d="M12 3 2 20h20L12 3zM12 9v4m0 3v.1"/>',penalty:'<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',standards:'<path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4"/>',notices:'<path d="M3 10v5h4l12 5V5L7 10H3zm4 5 2 6h3"/>',law:'<path d="M12 3v17M5 20h14M4 7h16M5 7l-3 7h6L5 7zm14 0-3 7h6l-3-7z"/>'};
+const icons={community:'<path d="M20 11a7 7 0 0 1-7 7H8l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8 10h8M8 13h5"/>',performance:'<path d="M4 19h16M6 16V9m6 7V5m6 11v-4"/><path d="m4 7 6-4 5 4 5-5"/>',statistics:'<path d="M3 3v18h18M7 16v-5m5 5V7m5 9v-9"/>',library:'<path d="M3 7V5h7l2 2h9v13H3z"/><path d="M3 10h18"/>',accident:'<path d="M12 3 2 20h20L12 3zM12 9v4m0 3v.1"/>',penalty:'<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/>',standards:'<path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4"/>',notices:'<path d="M3 10v5h4l12 5V5L7 10H3zm4 5 2 6h3"/>',law:'<path d="M12 3v17M5 20h14M4 7h16M5 7l-3 7h6L5 7zm14 0-3 7h6l-3-7z"/>'};
 const modules={
+ community:{title:"커뮤니티",description:"건의 · 소통"},
  performance:{title:"실적",description:"현장 사고 및 패널티 관리",children:["accident","penalty"]},
  statistics:{title:"통계",description:"EHS 업무 현황 및 지표 통계"},
  library:{title:"자료실",description:"현장 기준과 공지사항 및 산업안전보건법 자료 관리",children:["standards","notices","law"]},
