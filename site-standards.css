@@ -92,3 +92,31 @@
  #stSource,.st-page .community-content>.note{font-size:11px;margin:14px 0 0;line-height:1.5}
 }
 @media(max-width:360px){.st-tools{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);}.st-font-controls{grid-column:1/-1;justify-content:flex-end}.st-font-controls button{min-height:38px;min-width:44px}.st-search button{padding-inline:7px}}
+
+/* Read Korean labels horizontally; keep wide comparisons scrollable. */
+@media(max-width:900px){
+ .st-body .st-data-table th,.st-body .st-data-table td{writing-mode:horizontal-tb;word-break:keep-all;overflow-wrap:break-word;min-width:5.5em;vertical-align:top}
+ .st-body .st-cell-text{writing-mode:horizontal-tb;word-break:keep-all;overflow-wrap:break-word;white-space:pre-wrap;line-height:1.65}
+ .st-body .st-data-table.st-cols-2{min-width:280px}
+ .st-body .st-data-table.st-cols-2>tbody>tr>td:first-child{min-width:7em}
+ .st-body .st-data-table.st-cols-3{min-width:420px}
+ .st-body .st-data-table.st-cols-4{min-width:540px}
+ .st-body .st-data-table.st-cols-5{min-width:680px}
+ .st-body .st-data-table.st-cols-6{min-width:780px}
+ .st-body .st-data-table.st-extra-wide{min-width:920px}
+ .st-body .st-data-table td.st-has-nested{min-width:250px}
+ .st-body .st-table-wrap.st-nested{max-width:min(100%,75vw);width:100%;min-width:0;overflow-x:auto}
+ /* Numbered procedure: number + horizontal title above full-width explanation. */
+ .st-body .st-data-table.st-procedure-table{display:block;width:100%;min-width:0;max-width:100%;border-collapse:separate;border-spacing:0}
+ .st-body .st-procedure-table>tbody{display:block;width:100%;min-width:0}
+ .st-body .st-procedure-table>tbody>tr{display:grid;grid-template-columns:42px minmax(0,1fr);width:100%;min-width:0;max-width:100%;border-bottom:1px solid #bdcce0}
+ .st-body .st-procedure-table>tbody>tr:last-child{border-bottom:0}
+ .st-body .st-procedure-table>tbody>tr:first-child{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .st-body .st-procedure-table>tbody>tr>th,.st-body .st-procedure-table>tbody>tr>td{display:block;width:auto;min-width:0;max-width:100%;border:0;padding:10px 11px;white-space:normal}
+ .st-body .st-procedure-table>tbody>tr>th{font-weight:800;text-align:left}
+ .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="0"]{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:center;font-weight:800;background:#e9f1fb;color:#16286e;padding-inline:4px}
+ .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="1"]{grid-column:2;grid-row:1;background:#e9f1fb;color:#16286e;font-weight:800}
+ .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="2"]{grid-column:1/-1;grid-row:2;padding:11px 12px 15px;min-width:0;max-width:100%;overflow:hidden}
+ .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="2"]>.st-table-wrap{max-width:100%;width:100%;min-width:0;overflow-x:auto}
+ .st-body .st-procedure-table>tbody>tr>td .st-cell-text{word-break:keep-all;overflow-wrap:break-word}
+}
