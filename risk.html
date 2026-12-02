@@ -3091,12 +3091,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       progressPercent.textContent = '10%';
       progressBar.style.width = '10%';
 
+      let pdf=null,loadingTask=null;
       try {
         const pdfLib=await window.EHSLibs.ensure("pdfjs");
         pdfLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
         if(!requireServerAdmin()){progressBox.classList.add("hidden");return;}
         const arrayBuffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        loadingTask=window.pdfjsLib.getDocument({ data: arrayBuffer });
+        pdf=await loadingTask.promise;
         const totalPages = pdf.numPages;
 
         const customTitle = document.getElementById('uploadTargetDocTitle').value.trim();
@@ -3115,7 +3117,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           progressText.textContent = `PDF ${pageNum} / ${totalPages} 페이지 분석 중...`;
 
           const page = await pdf.getPage(pageNum);
-          const textContent = await page.getTextContent();
+          let textContent;
+          try {textContent=await page.getTextContent();}
+          finally {try{page.cleanup();}catch(cleanupError){console.warn('PDF page cleanup:',cleanupError?.message);}}
           const rawStrings = textContent.items.map(i => i.str.trim()).filter(Boolean);
           const fullPageText = rawStrings.join(' ');
 
@@ -3158,6 +3162,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       } catch (err) {
         progressBox.classList.add('hidden');
         alert('PDF 분석 또는 저장 실패: '+(err?.message || '파일을 확인하세요.')+'\n서버의 기존 자료는 임의로 변경하지 않았습니다.');
+      } finally {
+        try {if(pdf)await pdf.destroy();else if(loadingTask)await loadingTask.destroy();}
+        catch(cleanupError){console.warn('PDF document cleanup:',cleanupError?.message);}
       }
     }
 
