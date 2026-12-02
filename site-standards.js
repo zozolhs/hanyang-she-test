@@ -20,11 +20,20 @@ function validTable(t,depth=0){
  for(let y=r;y<r+rs;y++)for(let x=c;x<c+cs;x++){const k=y*t.cols+x;if(occupied.has(k))return false;occupied.add(k);}
  }return occupied.size===t.rows*t.cols;
 }
+function isProcedureTable(t){
+ if(t.cols!==3||t.rows<2)return false;
+ const first=t.cells.filter(c=>c[0]===0);
+ if(first.length!==2||first[0][1]!==0||first[0][2]!==1||first[0][3]!==2||first[1][1]!==2||first[1][2]!==1||first[1][3]!==1)return false;
+ return Array.from({length:t.rows-1},(_,i)=>i+1).every(i=>{
+ const row=t.cells.filter(c=>c[0]===i).sort((a,b)=>a[1]-b[1]);
+ return row.length===3&&row.every((c,j)=>c[1]===j&&c[2]===1&&c[3]===1)&&/^[①-⑳]|^\d+[.)]?$/.test(row[0][4].trim());
+ });
+}
 function buildTable(t,nested=false){
  const wrap=el("div",undefined,"st-table-wrap"+(nested?" st-nested":""));wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label","현장기준 표 (가로 스크롤 가능)");
- const table=el("table",undefined,"st-data-table st-cols-"+t.cols+(t.cols>=5?" st-wide-table":"")+(t.cols>=7?" st-extra-wide":""));const tbody=el("tbody");
+ const table=el("table",undefined,"st-data-table st-cols-"+t.cols+(t.cols>=5?" st-wide-table":"")+(t.cols>=7?" st-extra-wide":"")+(isProcedureTable(t)?" st-procedure-table":""));const tbody=el("tbody");
  const cellsByRow=Array.from({length:t.rows},()=>[]);for(const c of t.cells)cellsByRow[c[0]].push(c);
- for(let i=0;i<t.rows;i++){const tr=el("tr"),cells=cellsByRow[i].sort((a,b)=>a[1]-b[1]);for(const [r,c,rs,cs,value,inner] of cells){const td=el(i===0&&t.rows>1?"th":"td");td.rowSpan=rs;td.colSpan=cs;if(i===0&&t.rows>1)td.scope=cs>1?"colgroup":"col";if(value)td.append(el("div",value,"st-cell-text"));if(inner)td.append(buildTable(inner,true));tr.append(td);}tbody.append(tr);}
+ for(let i=0;i<t.rows;i++){const tr=el("tr"),cells=cellsByRow[i].sort((a,b)=>a[1]-b[1]);for(const [r,c,rs,cs,value,inner] of cells){const td=el(i===0&&t.rows>1?"th":"td");td.rowSpan=rs;td.colSpan=cs;td.dataset.col=String(c);if(inner)td.classList.add("st-has-nested");if(i===0&&t.rows>1)td.scope=cs>1?"colgroup":"col";if(value)td.append(el("div",value,"st-cell-text"));if(inner)td.append(buildTable(inner,true));tr.append(td);}tbody.append(tr);}
  table.append(tbody);wrap.append(table);return wrap;
 }
 function renderRecord(record){
