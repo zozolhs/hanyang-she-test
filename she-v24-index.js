@@ -358,12 +358,13 @@ async function request(kind,action,data={}){
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
-    kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action);
+    kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action) ||
+    kind==="community" && ["list","detail"].includes(action) && data.count_view!==true;
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
   if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe","realtime_sync_watch"].includes(action)?5000:30000);
   try{
-    response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":"she-v24-store"),{
+    response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":kind==="community"?"she-v24-community":"she-v24-store"),{
       method:"POST",
       headers:{
         "Content-Type":"application/json",
@@ -1098,6 +1099,7 @@ const client=Object.freeze({
   rpc:(name,args)=>["she_confirm_iris","she_confirm_education_v2","she_confirm_education_details","she_delete_completed_education"].includes(name)?protectWrite(()=>rpc(name,args)):rpc(name,args),channel
 });
 window.SHESEC=Object.freeze({
+  community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
   client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
