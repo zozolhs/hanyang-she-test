@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","community":"ehs-preview.html?module=community","admin":"index.html?view=admin"});
+const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html?v=20261202-response3","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","community":"ehs-preview.html?module=community","admin":"index.html?view=admin"});
 let verified=null,epoch=0,busy=false;
 const allowed=(p,m)=>!!p&&((m==="home"||m==="community")?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m)===true);
 function paint(){
