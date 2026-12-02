@@ -1,10 +1,15 @@
 (()=>{"use strict";
-const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","admin":"index.html?view=admin"});
+const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","community":"ehs-preview.html?module=community","admin":"index.html?view=admin"});
 let verified=null,epoch=0,busy=false;
-const allowed=(p,m)=>!!p&&(m==="home"?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m)===true);
+const allowed=(p,m)=>!!p&&((m==="home"||m==="community")?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m)===true);
 function paint(){
  document.querySelectorAll("[data-ehs-workspace]").forEach(nav=>{
   const current=nav.dataset.ehsWorkspace;
+  if(!nav.querySelector('[data-ehs-module="community"]')){
+   const b=document.createElement("button");b.type="button";b.className="ehs-workspace-link";b.dataset.ehsModule="community";b.disabled=true;b.setAttribute("aria-disabled","true");
+   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a7 7 0 0 1-7 7H8l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8 10h8M8 13h5"/></svg><span class="ehs-workspace-label">커뮤니티</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+   nav.insertBefore(b,nav.querySelector('[data-ehs-module="admin"]'));
+  }
   nav.querySelectorAll("button[data-ehs-module]").forEach(b=>{
    const k=b.dataset.ehsModule,ok=allowed(verified,k),active=k===current||(current==="risk"&&k==="safety");
    b.classList.toggle("side-current",active);
