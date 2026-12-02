@@ -1,1 +1,17 @@
-.community-workspace{margin:0 0 16px;background:#fff;border:1px solid #dce7f6;border-radius:12px;padding:12px}.community-workspace summary{font-weight:800;color:#16286e;cursor:pointer;padding:5px 8px}.community-workspace .ehs-workspace-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.community-workspace .ehs-workspace-link{width:auto;flex:0 1 auto;min-height:40px;padding:8px 12px}.community-workspace[hidden]{display:none!important}
+/* Community uses the same vertical permission-aware workspace as other modules. */
+#app.community-layout{display:grid;grid-template-columns:244px minmax(0,1fr);gap:20px;align-items:start}
+#app.community-layout[hidden]{display:none!important}
+#app.community-layout:has(>.community-workspace[hidden]){grid-template-columns:minmax(0,1fr)}
+.community-content{min-width:0}
+.community-workspace{background:#fff;border:1px solid #dce7f6;border-radius:12px;padding:20px 13px;min-width:0;min-height:calc(100vh - 120px)}
+.community-workspace summary{font-weight:800;font-size:11px;letter-spacing:1.3px;color:#7185a0;cursor:pointer;padding:9px 11px;margin-bottom:8px}
+.community-workspace .ehs-workspace-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.community-workspace .ehs-workspace-link{width:100%;min-width:0;min-height:48px;padding:10px 11px}
+.community-workspace[hidden]{display:none!important}
+#app.community-layout:has(>.community-workspace:not([hidden]) details:not([open])){grid-template-columns:58px minmax(0,1fr)}
+.community-workspace:has(details:not([open])){padding:14px 5px}
+.community-workspace details:not([open]) summary{font-size:0;letter-spacing:0;text-align:center;padding:8px 0;margin:0;list-style:none}
+.community-workspace details:not([open]) summary::after{content:"›";font-size:24px;color:#155395}
+@media(min-width:901px){.community-workspace{position:sticky;top:12px}}
+@media(min-width:651px) and (max-width:900px){#app.community-layout{grid-template-columns:190px minmax(0,1fr);gap:14px}}
+@media(max-width:650px){#app.community-layout,#app.community-layout:has(>.community-workspace:not([hidden]) details:not([open])){grid-template-columns:minmax(0,1fr);gap:12px}.community-workspace{min-height:0;padding:10px}.community-workspace .ehs-workspace-link{min-height:38px;padding:6px 8px}.community-workspace:has(details:not([open])){padding:8px 10px}.community-workspace details:not([open]) summary{font-size:11px;text-align:left;padding:5px 10px}.community-workspace details:not([open]) summary::after{content:"⌄";font-size:14px;margin-left:8px}}
