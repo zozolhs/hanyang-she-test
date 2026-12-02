@@ -274,7 +274,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 @media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261202-settings1"></script>
+<script src="./ehs-workspace.js?v=20261202-response3"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -1988,7 +1988,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
 
     window.onload = function () {
-      renderAll();
+      if(window.SHEIndex?.isRiskView())renderAll();
       renderUserList();
       updateCurrentUserHeader();
     };
@@ -3094,7 +3094,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       try {
         const pdfLib=await window.EHSLibs.ensure("pdfjs");
         pdfLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-        if(!requireServerAdmin())return;
+        if(!requireServerAdmin()){progressBox.classList.add("hidden");return;}
         const arrayBuffer = await file.arrayBuffer();
         const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const totalPages = pdf.numPages;
@@ -5026,7 +5026,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
 <script src="./she-v24-index.js?v=20261202-settings2"></script>
 <script>
 (function() {
@@ -7512,7 +7512,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   // =========================================================================
   // 12. 무손실 클라우드 DB 동기화 & 부분 유실 보호 브레이크
   // =========================================================================
-  if (!window.supabase) return;
+  if (!window.SHESEC?.client) return;
   const sb = window.SHESEC.client;
 
   function getExpectedTotalItemsFromDocs(docsArr) {
@@ -10012,7 +10012,7 @@ async function init(){
  initLoginForm();bindLegacy();attachEvents();reconcileHeader();
  await checkAccess(true);
 }
-window.SHEIndex=Object.freeze({hasAccess,canControlUsers,checkAccess,logout,
+window.SHEIndex=Object.freeze({hasAccess,canControlUsers,checkAccess,logout,isRiskView:()=>state.authorized&&state.view==='search',
  openModule,showPortal:()=>applyPortalView('portal'),refreshUsers,recordView:recordIndexView,
  canWrite:module=>state.authorized&&window.SHESEC.canWrite(state.current,module),
  closeDetailFromUI});
