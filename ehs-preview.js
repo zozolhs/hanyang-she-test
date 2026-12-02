@@ -17,7 +17,7 @@ const modules={
 const key=new URLSearchParams(location.search).get("module");
 const entry=Object.prototype.hasOwnProperty.call(modules,key)?modules[key]:null;
 const communityEntry=["community","suggestions","communication"].includes(key);
-const route=k=>k==="standards"?"site-standards.html?v=20261202-s1":k==="notices"?"notices.html?v=20261202-n1":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
+const route=k=>k==="standards"?"site-standards.html?v=20261202-s2":k==="notices"?"notices.html?v=20261202-n1":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
 const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
 let generation=0,pending=null,authorized=false;
 function lock(message){window.SHEWorkspace?.clear();generation++;authorized=false;$("app").hidden=true;$("cards").replaceChildren();$("accessMessage").textContent=message;$("access").hidden=false;}
