@@ -13,9 +13,8 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (엑셀 파일 자동 파싱 및 다운로드 라이브러리) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <!-- Mozilla PDF.js (PDF 문서 텍스트 추출 및 자동 파싱 라이브러리) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="./ehs-deferred-libs.js?v=20261123-perf1"></script>
+  <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
   <!-- Pretendard 웹폰트 -->
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
@@ -3093,6 +3092,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       progressBar.style.width = '10%';
 
       try {
+        const pdfLib=await window.EHSLibs.ensure("pdfjs");
+        pdfLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        if(!requireServerAdmin())return;
         const arrayBuffer = await file.arrayBuffer();
         const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const totalPages = pdf.numPages;
@@ -3657,7 +3659,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       return parts.join(' ');
     }
 
-    function handleExcelFileUpload(file) {
+    async function handleExcelFileUpload(file) {
+      try {await window.EHSLibs.ensure("xlsx");} catch(err){showToast(err.message);return;}
+      if(!requireServerAdmin())return;
       const reader = new FileReader();
       reader.onload = function (e) {
         try {
@@ -4141,7 +4145,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       openSmartExcelMapperWithWorkbook(wb, 'P5 FAB1-Ph1(FAB) 폐수배관 설치 최초위험성평가 승인본.xls');
     }
 
-    function downloadTemplateExcel() { if (window.SHEMobileExportGuard?.block("risk_template_excel")) return;
+    async function downloadTemplateExcel() { if (window.SHEMobileExportGuard?.block("risk_template_excel")) return;
+      try{await window.EHSLibs.ensure("xlsx");}catch(err){showToast(err.message);return;}
+      if(window.SHEMobileExportGuard?.block("risk_template_excel"))return;
       const sampleSheetData = [
         {
           '문서명': 'SUP 덕트 설치 작업 정기 위험성평가',
@@ -5773,9 +5779,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       window.__hyLastUploadedExcelName = file.name;
 
       const reader = new FileReader();
-      reader.onload = function(ev) {
+      reader.onload = async function(ev) {
         try {
-          if (!window.XLSX) return;
+          await window.EHSLibs.ensure("xlsx");
+          if (!window.SHEIndex?.canWrite("safety")) return;
           const data = new Uint8Array(ev.target.result);
           const wb = window.XLSX.read(data, { type: "array" });
           const extracted = extractStructuredTableFromWorkbook(wb, file.name);
@@ -8725,8 +8732,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     // every animation frame. Existing enhancement logic is unchanged.
     let scheduled = false;
     let lastRun = 0;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver(records => {
       if (isInternalDomMutating || isRefreshingUI || scheduled) return;
+      // The new portal/settings trees have independent event handlers. Do not run the legacy risk enhancement scan for their internal updates.
+      if(records.length&&records.every(r=>r.target instanceof Element&&r.target.closest("#shePortal,#sheSecureAdmin")))return;
       scheduled = true;
       const delay = Math.max(0, 120 - (performance.now() - lastRun));
       setTimeout(() => requestAnimationFrame(() => {
@@ -8747,6 +8756,19 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
+  let riskInitialLoadStarted=false;
+  function ensureRiskLoaded(){
+    if(riskInitialLoadStarted||!window.SHEIndex?.hasAccess("safety"))return;
+    riskInitialLoadStarted=true;
+    const pendingRun=riskLoadRun+1;
+    void loadAllDataFromSupabase().catch(err=>{
+      if(pendingRun!==riskLoadRun)return;
+      riskLoadPhase="error";isPartialRecoveryState=true;lastVerifiedRiskUpdatedAt=null;
+      console.error("[EHS SAFETY] server data load failed:",err);
+      setStatus("err","위험성평가 서버 로딩 오류 · 자료는 보존됨 · 새로고침으로 재시도하세요.");
+      if(typeof renderAll==="function")renderAll();
+    });
+  }
   function initModule() {
     detectDataVariables(true);
     purgeLegacySampleSixDocsImmediate();
@@ -8761,15 +8783,11 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     enhanceGateModalWithTabsAndPin();
     purgeAllTestBypassButtons();
     setupSmartDomObserver();
-    document.addEventListener("she:authorized", () => {
-      void loadAllDataFromSupabase().catch(err=>{
-        riskLoadPhase="error";
-        isPartialRecoveryState=true;
-        lastVerifiedRiskUpdatedAt=null;
-        console.error("[EHS SAFETY] server data load failed:",err);
-        setStatus("err","위험성평가 서버 로딩 오류 · 자료는 보존됨 · 새로고침으로 재시도하세요.");
-        if (typeof renderAll==="function") renderAll();
-      });
+    // Business data is fetched only when the verified risk view is actually opened.
+    // Permission refresh on the portal no longer starts a hidden full risk load.
+    document.addEventListener("she:session-reset",()=>{
+      riskInitialLoadStarted=false;riskLoadRun++;hasCompletedInitialLoad=false;
+      riskLoadPhase="metadata";isPartialRecoveryState=true;lastVerifiedRiskUpdatedAt=null;
     });
 
     window.addEventListener("resize", fixMobileHeaderLayout, { passive: true });
@@ -8822,7 +8840,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     return data.updated_at!==version;
   }
   window.sheV32 = Object.freeze({
-    checkSafetyRemoteVersion,
+    checkSafetyRemoteVersion,ensureRiskLoaded,
     getRiskLoadPhase:()=>riskLoadPhase,
     isRiskDataReady:()=>riskLoadPhase==="ready" && !isPartialRecoveryState && !!lastVerifiedRiskUpdatedAt,
     reloadSafetyDataReadOnly,
@@ -8896,7 +8914,7 @@ function restoreIndexView(route){
   if(typeof updateCategoryTabStyles==='function')updateCategoryTabStyles();
   document.body.classList.toggle('she-portal-active',state.view==='portal');
   if($('sheSearchBackButton'))$('sheSearchBackButton').style.display=state.view==='search'?'inline-flex':'none';
-  if(typeof renderAll==='function' && state.view==='search')renderAll();
+  if(state.view==='search'){window.sheV32?.ensureRiskLoaded();if(typeof renderAll==='function')renderAll();}
   $('itemDetailModal')?.classList.add('hidden');
   currentEditingItemId=null;
   if(r.modalItem && state.view==='search' && typeof openItemDetailModal==='function')
@@ -8996,9 +9014,11 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
 }
 function applyPortalView(view){
  if(!state.authorized)return;
+ const changed=state.view!==view||document.body.classList.contains('she-portal-active')!==(view==='portal');
  state.view=view;document.body.classList.toggle('she-portal-active',view==='portal');
  if($('sheSearchBackButton'))$('sheSearchBackButton').style.display=view==='search'?'inline-flex':'none';
- if(view==='portal')window.scrollTo(0,0);
+ if(view==='portal'&&changed)window.scrollTo(0,0);
+ if(view==='search')window.sheV32?.ensureRiskLoaded();
  reconcileHeader();
  recordIndexView();
 }
@@ -9211,10 +9231,10 @@ function openModule(module){
  if(module==='safety'&&!canSafetyView())return alert('SAFETY 열람 권한이 없습니다.');
  if(module==='admin'){if(!canControlUsers())return alert('최고관리자 전용입니다.');return openSecureAdmin();}
  if(!hasAccess(module))return alert(`🔒 ${module.toUpperCase()} 권한이 없습니다.`);
- const urls={safety:'safety_menu.html',health:'health_menu.html',roster:'roster.html',education:'dashboard.html'};
+ const urls={safety:'safety_menu.html?v=20261202-response3',health:'health_menu.html',roster:'roster.html',education:'dashboard.html'};
  if(urls[module]){
   // UI-only marker helps module pages distinguish portal navigation from direct entry.
-  try{sessionStorage.setItem('she_nav_from_portal',urls[module]);}catch(_){}
+  try{sessionStorage.setItem('she_nav_from_portal',urls[module].split('?')[0]);}catch(_){}
   location.href=urls[module];
  }
 }
