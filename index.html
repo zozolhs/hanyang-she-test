@@ -984,7 +984,7 @@ async function showCurrentPermissions(){
    el('div','아이디: '+p.login_id+(p.department?' · 소속: '+p.department:''),'font-size:12px;color:#64748b;margin-bottom:14px')
   );
   const grid=el('div',null,'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px');
-  for(const [mod,label] of [['safety','SAFETY 안전'],['health','HEALTH 보건'],['roster','ROSTER 인원'],['education','EDUCATION 교육'],['admin','ADMIN CONSOLE']]){
+  for(const [mod,label] of [...window.SHEPermissionV2.modules.map(m=>[m.id,m.label]),['admin','설정']]){
    const read=window.SHESEC.permit(p,mod);
    const write=mod==='admin'?p.role==='super_admin':window.SHESEC.canWrite(p,mod);
    const card=el('div',null,'border:1px solid #dbe5f4;border-radius:10px;background:#f8fbff;padding:10px 12px');
