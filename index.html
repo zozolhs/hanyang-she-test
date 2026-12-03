@@ -933,7 +933,7 @@ async function onAuthSubmit(e){
   }
   const p=await window.SHESEC.login(loginId,password);
   if(p.status!=='approved')throw Error('가입 승인 대기 또는 차단 상태입니다.');
-  if(!await checkAccess(false)&&!state.maintenance&&$('sheAuthOverlay')&&!$('sheAuthOverlay').classList.contains('hidden')){
+  if(!await checkAccess(true)&&!state.maintenance&&$('sheAuthOverlay')&&!$('sheAuthOverlay').classList.contains('hidden')){
     $('sheAuthMessage').textContent='로그인 정보는 확인됐으나 서버 권한 확인에 실패했습니다. 네트워크 상태를 확인하고 다시 로그인하세요.';
   }
  }catch(err){$('sheAuthMessage').textContent=err.message||'로그인 오류';}
@@ -1273,12 +1273,13 @@ function fitPermissionDepartment(){
  // 14px cell padding + small border/rounding allowance; never truncate long names.
  table.style.setProperty('--she-perm-dept-width',Math.max(68,Math.ceil(max)+18)+'px');
 }
-window.addEventListener('resize',()=>{if(settingsView==='permission'&&$('sheSecureAdmin')?.hidden===false)fitPermissionDepartment();});
+let permissionResizeFrame=0;window.addEventListener('resize',()=>{if(permissionResizeFrame)return;permissionResizeFrame=requestAnimationFrame(()=>{permissionResizeFrame=0;if(settingsView==='permission'&&$('sheSecureAdmin')?.hidden===false)fitPermissionDepartment();});});
+let permissionListGeneration=0;
 async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
  try{
-  const users=await window.SHEPermissionV2.list();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
+  const generation=++permissionListGeneration;const users=await window.SHEPermissionV2.list();if(generation!==permissionListGeneration||!canControlUsers()||settingsView!=='permission')return;if(body.querySelector('tr[data-she-dirty="1"]'))return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));
   const fragment=document.createDocumentFragment();
   const visibleUsers=users.filter(u=>u.status==='approved'||($('sheSettingsIncludeBlocked')?.checked&&u.status==='blocked'));
   for(const u of visibleUsers){
