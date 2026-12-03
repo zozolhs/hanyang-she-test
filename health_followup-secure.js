@@ -17,7 +17,7 @@ const birthText=w=>{const v=String(w?.birth??'').trim();return /^[0-9. /-]{6,12}
 const matchesCandidate=(w,term)=>!term||[w.name,w.no,w.company,w.job,w.birth].some(v=>normalize(v).includes(term))||(/^[0-9. /-]+$/.test(term)&&term.replace(/[^0-9]/g,'').length>0&&String(w.birth||'').replace(/[^0-9]/g,'').includes(term.replace(/[^0-9]/g,'')));
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;}
-let authorized=false,account=null,canDelete=false,generation=0,cases=[],workers=new Map(),offset=0,total=0,selected=null,historyOffset=0,historyTotal=0,formMode='',busy=false,dirty=false,loading=false,verifying=false,historySeq=0,listSeq=0,searchTimer=null,workersReady=false,scopeStats={scopeTotal:0,due:0,overdue:0,longDelay:0};
+let authorized=false,account=null,canDelete=false,writable=false,generation=0,cases=[],workers=new Map(),offset=0,total=0,selected=null,historyOffset=0,historyTotal=0,formMode='',busy=false,dirty=false,loading=false,verifying=false,historySeq=0,listSeq=0,searchTimer=null,workersReady=false,scopeStats={scopeTotal:0,due:0,overdue:0,longDelay:0};
 function message(text,kind=''){const box=$('message');box.textContent=text;box.className='msg '+kind;box.hidden=!text;}
 function closeDetail(force=false){
  if(!force&&(busy||dirty&&!confirm('작성 중인 내용을 닫으시겠습니까?')))return false;
@@ -25,7 +25,7 @@ function closeDetail(force=false){
  $('personSummary').replaceChildren();$('historyRows').replaceChildren();$('detailBody').hidden=true;$('detailEmpty').hidden=false;$('closeDetail').hidden=true;$('detailTitle').textContent='개인별 관리 이력';return true;
 }
 function lock(reason){
- authorized=false;account=null;canDelete=false;generation++;listSeq++;clearTimeout(searchTimer);loading=false;dirty=false;cases=[];workers.clear();workersReady=false;offset=0;total=0;scopeStats={scopeTotal:0,due:0,overdue:0,longDelay:0};
+ authorized=false;account=null;canDelete=writable=false;generation++;listSeq++;clearTimeout(searchTimer);loading=false;dirty=false;cases=[];workers.clear();workersReady=false;offset=0;total=0;scopeStats={scopeTotal:0,due:0,overdue:0,longDelay:0};
  $('caseRows').replaceChildren();$('worker').replaceChildren();$('search').value='';$('candidateSearch').value='';closeDetail(true);
  $('app').hidden=true;$('gate').hidden=false;$('gateText').textContent=reason;message('');
 }
@@ -34,21 +34,21 @@ async function verify(){
  verifying=true;
  try{
   if(!window.SHESEC||!api())throw Error('보건 연결 모듈을 불러오지 못했습니다.');
-  const r=await window.SHESEC.guard('health',true);
-  if(!r.ok||!window.SHESEC.canWrite(r.profile,'health')){lock('승인된 보건 수정 담당자 또는 최고관리자만 사후관리 상세정보를 볼 수 있습니다.');return false;}
+  const r=await window.SHESEC.guard('health_followup',true);
+  if(!r.ok){lock('승인된 보건 사후관리 담당 권한이 필요합니다.');return false;}
   if(account&&account!==r.profile.id)lock('계정 변경으로 기존 화면을 정리했습니다.');
-  account=r.profile.id;canDelete=r.profile.role==='super_admin';authorized=true;$('gate').hidden=true;$('app').hidden=false;return true;
+  account=r.profile.id;canDelete=r.profile.role==='super_admin';const prevWrite=writable;writable=window.SHESEC.canWrite(r.profile,'health_followup');if(prevWrite&&!writable)closeDetail(true);$('newCase').hidden=!writable;authorized=true;$('gate').hidden=true;$('app').hidden=false;return true;
  }catch(e){lock(e.message||'보건 권한 확인 실패');return false;}
  finally{verifying=false;}
 }
 async function loadPage({candidates=false}={}){
  if(!authorized)return;
  const epoch=generation,seq=++listSeq;
- loading=true;$('refresh').disabled=true;$('prev').disabled=true;$('next').disabled=true;$('newCase').disabled=!workersReady;
+ loading=true;$('refresh').disabled=true;$('prev').disabled=true;$('next').disabled=true;$('newCase').disabled=!writable||!workersReady;
  $('listHint').textContent='전체 관리대상 조회 중…';
  try{
   const candidateRequest=candidates?api().candidates().then(result=>{
-    if(epoch===generation&&authorized){workers=new Map((result.workers||[]).map(w=>[w.uid,w]));workersReady=true;$('newCase').disabled=false;if(formMode==='new')renderCandidates();}
+    if(epoch===generation&&authorized){workers=new Map((result.workers||[]).map(w=>[w.uid,w]));workersReady=true;$('newCase').disabled=!writable;if(formMode==='new')renderCandidates();}
   }):Promise.resolve();
   const [result]=await Promise.all([api().list(offset,$('scope').value==='active',$('search').value.trim().slice(0,100),$('quick').value),candidateRequest]);
   if(epoch!==generation||seq!==listSeq||!authorized)return;
@@ -56,7 +56,7 @@ async function loadPage({candidates=false}={}){
   if(offset>=total&&offset>0){offset=Math.max(0,Math.floor(Math.max(0,total-1)/200)*200);return loadPage();}
   cases=Array.isArray(result.cases)?result.cases:[];renderList();
  }catch(e){if(epoch===generation&&seq===listSeq){if(e.status===401||e.status===403)lock('보건 권한이 만료되거나 변경되었습니다.');else{message(e.message||'목록 조회 실패','error');$('listHint').textContent='최신 조회 실패 · 이전 조회 결과일 수 있습니다.';}}}
- finally{if(epoch===generation&&seq===listSeq){loading=false;$('refresh').disabled=false;$('newCase').disabled=!workersReady;updatePager();}}
+ finally{if(epoch===generation&&seq===listSeq){loading=false;$('refresh').disabled=false;$('newCase').disabled=!writable||!workersReady;updatePager();}}
 }
 function updatePager(){$('prev').disabled=loading||offset===0;$('next').disabled=loading||offset+200>=total;$('pageInfo').textContent=total?(offset+1)+'~'+Math.min(total,offset+200)+' / '+total+'건':'0건';}
 function renderList(){
@@ -102,7 +102,7 @@ function renderCandidates(){
  if(result.some(w=>w.uid===previous))$('worker').value=previous;
  $('candidateHint').textContent='등록 가능 대상 '+result.length+'명. 이미 관리 중인 사람은 서버에서 중복 등록을 차단합니다.';
 }
-function displayForm(mode,c=null){
+function displayForm(mode,c=null){if(!writable)return;
  formMode=mode;dirty=false;$('caseForm').reset();$('caseForm').hidden=false;$('save').disabled=false;
  for(const id of ['candidateFields','plannedField','openedField','reasonField'])$(id).hidden=mode!=='new';
  $('worker').required=$('planned').required=$('opened').required=mode==='new';
@@ -121,7 +121,7 @@ function showDetail(title){
  $('detailEmpty').hidden=true;$('detailBody').hidden=false;$('closeDetail').hidden=false;$('detailTitle').textContent=title;
 }
 function newCase(){
- if(!authorized||!workersReady||!closeDetail())return;
+ if(!authorized||!writable||!workersReady||!closeDetail())return;
  showDetail('신규 사후관리 등록');$('personSummary').textContent='연명부에서 필수 5종 교육 완료 및 물산입사일 미입력 근로자를 선택합니다.';
  $('historySection').hidden=true;displayForm('new');
 }
@@ -131,7 +131,7 @@ async function openCase(c){
  const w=workers.get(c.worker_uid);
  $('personSummary').textContent=c.worker_name+' / '+birthText(w)+' / '+c.company+' / '+(c.worker_no||'근로번호 없음')+'\n최초 발생 '+c.opened_on+' · 입사 예정 '+c.planned_entry+' · 지연 '+days(c)+'일\n현재 상태: '+(STATUS[c.status]||'확인 필요')+' · 실제 물산입사일: '+(w?.entered||'미입력/연명부 미확인');
  $('personSummary').style.whiteSpace='pre-wrap';
- $('caseForm').hidden=!active(c);if(active(c))displayForm('update',c);
+ $('caseForm').hidden=!active(c)||!writable;if(active(c)&&writable)displayForm('update',c);
  $('historySection').hidden=false;renderList();await loadHistory();
 }
 async function loadHistory(){
@@ -153,7 +153,7 @@ $('caseForm').addEventListener('input',()=>{dirty=true;});
 $('status').addEventListener('change',updateStatusForm);
 $('candidateSearch').addEventListener('input',renderCandidates);
 $('caseForm').addEventListener('submit',async e=>{
- e.preventDefault();if(!authorized||busy)return;
+ e.preventDefault();if(!authorized||!writable||busy)return;
  const mode=formMode,c=selected;
  const status=$('status').value,final=['entered','closed'].includes(status);
  const payload={status,next_action:final?null:$('actionDate').value,note:$('note').value.trim()};
