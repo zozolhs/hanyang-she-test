@@ -1,0 +1,89 @@
+name: EHS live browser and 25-session load QA
+on:
+  push:
+    branches: [feature/permission-v2-staging]
+    paths: [.github/workflows/ehs-live-browser-load.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Prepare pinned browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - name: Run live QA without storing credentials or personal data
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from "node:module";
+          const require=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json");
+          const {chromium}=require("playwright-core");
+          const origin="https://zozolhs.github.io",site=origin+"/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-";
+          const qa=base+"isolated-browser-load-20261203";
+          let failed=0,fixture=null,browser=null;
+          async function control(action){
+            const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            url.searchParams.set("audience","ehs-browser-load-20261203");
+            const id=await fetch(url,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+            if(!id.ok)throw Error("OIDC");
+            const {value}=await id.json();
+            const r=await fetch(qa,{method:"POST",headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},body:JSON.stringify({action}),signal:AbortSignal.timeout(30000)});
+            if(!r.ok)throw Error("QA control status "+r.status);
+            return r.json();
+          }
+          async function api(token,slug,body){
+            const start=performance.now();
+            try{const r=await fetch(base+slug,{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            let value=null;try{value=await r.json()}catch{}
+            return {status:r.status,ms:performance.now()-start,value};
+            }catch{return {status:0,ms:performance.now()-start,value:null};}
+          }
+          function check(name,ok,ms=0){console.log("BROWSER",name,ok?"PASS":"FAIL",Math.round(ms));if(!ok)failed++;}
+          function stats(name,rows){const times=rows.map(x=>x.ms).sort((a,b)=>a-b);const statuses=rows.reduce((m,x)=>(m[x.status]=(m[x.status]||0)+1,m),{});const round=x=>Math.round(x);const success=rows.filter(x=>x.status===200).length;console.log("LOAD",JSON.stringify({name,requests:rows.length,success,statuses,mean:round(times.reduce((a,b)=>a+b,0)/times.length),p95:round(times[Math.ceil(times.length*.95)-1]),max:round(times.at(-1))}));if(success!==rows.length)failed++;}
+          try{
+            fixture=await control("setup");
+            if(fixture.tokens?.length!==24||typeof fixture.login_id!=="string"||typeof fixture.password!=="string")throw Error("fixture shape");
+            let token="";
+            try{
+              browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+              const context=await browser.newContext({viewport:{width:1440,height:900}});
+              const page=await context.newPage();
+              const start=performance.now();
+              try{
+                await page.goto(site+"index.html",{waitUntil:"domcontentloaded",timeout:30000});
+                await page.locator("#sheGateName").fill(fixture.login_id,{timeout:20000});
+                await page.locator("#sheGateBirth").fill(fixture.password);
+                await page.locator("#sheGateSubmit").click();
+                await page.waitForFunction(()=>document.body.classList.contains("she-portal-active"),{},{timeout:25000});
+                token=await page.evaluate(()=>sessionStorage.getItem("she_v24_opaque_session_test")||"");
+                check("login_form",/^[A-Za-z0-9_-]{43}$/.test(token),performance.now()-start);
+              }catch{check("login_form",false,performance.now()-start);}
+              if(token){
+                async function visible(name,path,selector){const t=performance.now();try{await page.goto(site+path,{waitUntil:"domcontentloaded",timeout:25000});await page.locator(selector).first().waitFor({state:"visible",timeout:18000});check(name,true,performance.now()-t);}catch{check(name,false,performance.now()-t);}}
+                for(const [name,path,selector] of [
+                  ["safety","safety_menu.html","#menu"],["risk","risk.html?view=risk","#searchInput"],["roster","roster.html","#dataTable"],["education","dashboard.html","#calendarGrid"],["health","health_menu.html","#menu"],["converter","health_check.html","#hcSearchInput"],["followup_denied","health_followup.html","#gate"],["nc_denied","nonconformity.html","#denied"],["recurrence_denied","recurrence.html","#denied"],["library","ehs-preview.html?module=library","#app"],["standards","site-standards.html","#stRows"],["notices","notices.html","#ntRows"],["suggestions","community.html?board=suggestions","#listing"],["communication","community.html?board=communication","#listing"],["performance_denied","ehs-preview.html?module=performance","#access"],["statistics_denied","ehs-preview.html?module=statistics","#access"]
+                ])await visible(name,path,selector);
+                await page.setViewportSize({width:390,height:844});
+                await visible("mobile_standards","site-standards.html","#stRows");
+                try{const ok=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2);check("mobile_no_page_overflow",ok);}catch{check("mobile_no_page_overflow",false);}
+                await visible("mobile_roster","roster.html","#dataTable");
+              }
+            }catch{check("browser_runtime",false);}finally{if(browser)await browser.close().catch(()=>{});}
+            if(!token){const l=await api("","auth",{action:"login",login_id:fixture.login_id,password:fixture.password});token=l.value?.token||"";}
+            if(!/^[A-Za-z0-9_-]{43}$/.test(token))throw Error("QA login missing");
+            const tokens=[token,...fixture.tokens];if(new Set(tokens).size!==25)throw Error("session uniqueness");
+            const ids=await Promise.all(tokens.map(t=>api(t,"auth",{action:"me"})));
+            const unique=new Set(ids.map(x=>x.value?.account?.id));
+            const verified=ids.every(x=>x.status===200&&x.value?.account?.status==="approved")&&unique.size===25;
+            console.log("INDEPENDENT_ACCOUNTS",verified?"25 PASS":"FAIL");if(!verified)throw Error("account verification");
+            for(const [name,slug,body] of [["session","auth",{action:"session_check"}],["standards","site-standards",{action:"list",search:"QA_NO_MATCH_20261203",category:""}]]){
+              const rows=[];for(let i=0;i<2;i++){const batch=await Promise.all(tokens.map(t=>api(t,slug,body)));rows.push(...batch.map(({status,ms})=>({status,ms})));if(batch.some(x=>x.status!==200))break;}
+              stats(name,rows);
+            }
+          }catch(e){console.log("QA_RUN_FAILED",e?.message?.startsWith("QA control status")?e.message:"execution");failed++;}
+          finally{try{const c=await control("cleanup");console.log("CLEANUP",c.cleanup===true?"PASS":"FAIL");if(c.cleanup!==true)failed++;}catch{console.log("CLEANUP FAIL");failed++;}}
+          if(failed)process.exitCode=1;
+          NODE

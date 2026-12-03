@@ -1,0 +1,70 @@
+name: EHS final scoped permission QA retest
+on:
+  push:
+    branches: [feature/permission-v2-staging]
+    paths: [.github/workflows/ehs-final-permission-qa.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - name: Verify education scopes and permission screen
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from "node:module";
+          import fs from "node:fs/promises";
+          import path from "node:path";
+          const {chromium}=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json")("playwright-core");
+          const site="https://zozolhs.github.io/hanyang-she-test/",origin="https://zozolhs.github.io",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-",qa=base+"final-permission-qa-20261203";
+          let failed=0,browser,fixture;
+          const checks=[];
+          async function control(action){const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);u.searchParams.set("audience","ehs-final-permission-qa-20261203-retest");const id=await fetch(u,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});if(!id.ok)throw Error("OIDC");const {value}=await id.json();const r=await fetch(qa,{method:"POST",headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},body:JSON.stringify({action}),signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error("control "+r.status);return r.json();}
+          function mark(name,ok,ms=0){checks.push({name,ok});console.log("FINAL_QA",name,ok?"PASS":"FAIL",Math.round(ms));if(!ok)failed++;}
+          async function api(token,slug,body){try{const r=await fetch(base+slug,{method:"POST",headers:{Authorization:"Bearer "+token,Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});return {status:r.status,body:await r.json()};}catch{return {status:0,body:null};}}
+          async function test(page,name,file,fn){const t=performance.now();try{await page.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});await fn();mark(name,true,performance.now()-t);}catch{let diag={};try{diag=await page.evaluate(()=>({ready:typeof state!=="undefined"&&state.ready,rosterReady:typeof state!=="undefined"&&state.rosterReady,role:window.SHESEC?.profile?.role,write:typeof canEditEducation==="function"&&canEditEducation(),locked:document.documentElement.classList.contains("edu-locked"),editorVisible:["eventModal","irisModal","batchModal"].map(id=>document.getElementById(id)?.hidden===false)}));}catch{}console.log("DIAGNOSTIC",name,JSON.stringify(diag));mark(name,false,performance.now()-t);}}
+          const scopes=["education_schedule","education_iris","education_history","education_regular","education_reports"];
+          try{
+            fixture=await control("setup");
+            browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+            const context=await browser.newContext({viewport:{width:1440,height:900}});
+            await context.route(site+"**",async route=>{const url=new URL(route.request().url()),name=url.pathname.slice(new URL(site).pathname.length);if(!/^[A-Za-z0-9_.-]+\.(html|js|css)$/.test(name))return route.continue();try{const body=await fs.readFile(path.join(process.cwd(),name));return route.fulfill({status:200,contentType:name.endsWith(".js")?"application/javascript; charset=utf-8":name.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",body});}catch{return route.continue();}});
+            const page=await context.newPage();
+            await page.goto(site+"index.html",{waitUntil:"domcontentloaded",timeout:25000});
+            await page.locator("#sheGateName").fill(fixture.login_id,{timeout:15000});await page.locator("#sheGateBirth").fill(fixture.password);await page.locator("#sheGateSubmit").click();
+            await page.waitForFunction(()=>document.body.classList.contains("she-portal-active"),{},{timeout:20000});
+            const token=await page.evaluate(()=>sessionStorage.getItem("she_v24_opaque_session_test")||"");mark("login",/^[A-Za-z0-9_-]{43}$/.test(token));
+            for(const [scope,selector] of [[scopes[0],"#calendarGrid"],[scopes[1],"#calendarGrid"],[scopes[2],"#eduHistoryScopedRows table"],[scopes[3],"#regularMonthTabs"],[scopes[4],"#batchReportList"]]){
+              await control(scope);
+              await test(page,scope+"_page","dashboard.html?scope="+scope,async()=>{
+                await page.waitForFunction(()=>document.getElementById("eduAccessOverlay")?.hidden===true&&document.getElementById("eduScopeHeading")?.textContent?.length>0&&window.SHESEC?.profile?.status==="approved",{},{timeout:15000});
+                await page.locator(selector).first().waitFor({state:"visible",timeout:15000});
+                if(await page.locator("#eduScopeNav button").count()!==1)throw Error("nav");
+                if(await page.locator("#saveScheduleBtn").isVisible())throw Error("viewer write");
+                if(scope==="education_history"){await page.locator("#eduHistoryScopedSearch").fill("QA_NO_MATCH_20261203");if(await page.locator("#eduHistoryScopedRows tbody tr").count()!==0)throw Error("search");}
+              });
+              const read=await api(token,"extension-v2",{action:"education_scoped_read",scope});mark(scope+"_read",read.status===200&&read.body?.data?.scope===scope);
+              const wrong=scopes.find(x=>x!==scope),deny=await api(token,"extension-v2",{action:"education_scoped_read",scope:wrong});mark(scope+"_cross_deny",deny.status===403);
+              const old=await api(token,"store",{action:"store_get",id:"main_v1_edu_schedule"});mark(scope+"_legacy_denied",old.status===403);
+              const write=await api(token,"extension-v2",{action:"education_scoped_save",scope,expected_updated_at:"2000-01-01T00:00:00Z",values:[]});mark(scope+"_viewer_write_denied",write.status===403);
+            }
+            await control("schedule_writer");
+            await test(page,"schedule_editor","dashboard.html?scope=education_schedule",async()=>{await page.waitForFunction(()=>state.ready&&state.rosterReady&&canEditEducation(),{},{timeout:18000});await page.locator("#addScheduleBtn").waitFor({state:"visible",timeout:15000});await page.locator("#addScheduleBtn").click();await page.locator("#eventModal").waitFor({state:"visible",timeout:15000});if(await page.locator("#eventTitle").isDisabled()||await page.locator("#addIrisBtn").isVisible())throw Error("editor");await page.locator("#cancelEventBtn").click();});
+            await control("iris_writer");
+            await test(page,"iris_editor","dashboard.html?scope=education_iris",async()=>{await page.waitForFunction(()=>state.ready&&state.rosterReady&&canEditEducation(),{},{timeout:18000});await page.locator("#addIrisBtn").waitFor({state:"visible",timeout:15000});await page.locator("#addIrisBtn").click();await page.locator("#irisModal").waitFor({state:"visible",timeout:15000});if(await page.locator("#irisLocation").isDisabled()||await page.locator("#addScheduleBtn").isVisible())throw Error("editor");});
+            await control("report_writer");
+            await test(page,"report_editor","dashboard.html?scope=education_reports",async()=>{await page.waitForFunction(()=>state.ready&&state.rosterReady&&canEditEducation(),{},{timeout:18000});await page.locator("#newBatchReportBtn").waitFor({state:"visible",timeout:15000});await page.locator("#newBatchReportBtn").click();await page.locator("#batchModal").waitFor({state:"visible",timeout:15000});if(await page.locator("#saveBatchBtn").isHidden())throw Error("editor");});
+            await control("all_legacy");
+            await test(page,"legacy_dashboard","dashboard.html",async()=>{await page.locator("#calendarGrid").waitFor({state:"visible",timeout:15000});await page.locator("#batchReportList").waitFor({state:"visible"});await page.locator("#regularMonthTabs").waitFor({state:"visible"});});
+            await test(page,"legacy_roster","roster.html",async()=>{await page.locator("#dataTable").waitFor({state:"visible",timeout:15000});});
+            const roleCheck=await page.evaluate(async()=>{const code=await fetch("./permission-v2-ui.js?v=20261203-final").then(r=>r.text());new Function(code)();const m=window.SHEPermissionV2;let n=0;for(const role of ["admin","viewer_admin","worker"]){for(let x=0;x<243;x++){let a=x;const d=Object.fromEntries(m.modules.map(k=>[k.id,0]));for(const k of m.edu){d[k]=a%3;a=Math.floor(a/3);}const p=m.normalize(d,role);if(role!=="admin"&&Object.entries(p).some(([k,v])=>k.endsWith("_write")&&v))return 0;if(p.education&&m.edu.some(k=>Object.hasOwn(p,k)))return 0;if(p.education_history_write||p.education_regular_write)return 0;n++;}}return n;});mark("permission_serialization_729",roleCheck===729);
+          }catch{mark("execution",false);}
+          finally{if(browser)await browser.close().catch(()=>{});try{const c=await control("cleanup");console.log("CLEANUP",c.cleanup===true?"PASS":"FAIL");if(c.cleanup!==true)failed++;}catch{console.log("CLEANUP FAIL");failed++;}}
+          console.log("TOTAL",checks.filter(c=>c.ok).length,checks.length);if(failed)process.exitCode=1;
+          NODE

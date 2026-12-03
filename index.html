@@ -273,7 +273,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 @media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
 </style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261201-1">
-<script src="./ehs-workspace.js?v=20261202-libraryfirst"></script>
+<script src="./ehs-workspace.js?v=20261203-permission-final"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -286,7 +286,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
-</head>
+<script src="./permission-v2-ui.js?v=20261203-permission-final"></script><link rel="stylesheet" href="./permission-v2-ui.css?v=20261203-permission-final"></head>
 <body class="min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
 
@@ -791,7 +791,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
   }
 </style>
-<script src="./she-v24-index.js?v=20261202-structure1"></script>
+<script src="./she-v24-index.js?v=20261203-permission-final"></script>
 <script id="sheIndexMasterScript" data-version="20261202-structure1">
 
 /* HANYANG ENG SHE V24 Index Master | Edge gateway is the server access gate */
@@ -826,7 +826,7 @@ const $=id=>document.getElementById(id);
 const safeStr=s=>String(s==null?'':s);
 const esc=s=>safeStr(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isSuper=()=>state.authorized&&state.current?.role==='super_admin';
-const hasAccess=module=>state.authorized&&window.SHESEC.permit(state.current,module);
+const hasAccess=module=>state.authorized&&window.SHESEC.permit(state.current,module==='safety'?'safety_menu':module==='health'?'health_menu':module==='education'?'education_menu':module);
 const canSafetyView=()=>hasAccess('safety');
 const canEditSafety=()=>state.authorized&&window.SHESEC.canWrite(state.current,'safety');
 const canControlUsers=()=>isSuper();
@@ -868,7 +868,7 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
 }
 function applyPortalView(view){
  if(!state.authorized)return;
- if(view==='search'){if(canSafetyView())location.href='risk.html?view=risk';return;}
+ if(view==='search'){if(state.authorized&&window.SHESEC.permit(state.current,'safety'))location.href='risk.html?view=risk';return;}
  const changed=!document.body.classList.contains('she-portal-active');
  state.view='portal';document.body.classList.add('she-portal-active');
  if(changed)window.scrollTo(0,0);
@@ -984,7 +984,7 @@ async function showCurrentPermissions(){
    el('div','아이디: '+p.login_id+(p.department?' · 소속: '+p.department:''),'font-size:12px;color:#64748b;margin-bottom:14px')
   );
   const grid=el('div',null,'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px');
-  for(const [mod,label] of [['safety','SAFETY 안전'],['health','HEALTH 보건'],['roster','ROSTER 인원'],['education','EDUCATION 교육'],['admin','ADMIN CONSOLE']]){
+  for(const [mod,label] of [...window.SHEPermissionV2.modules.map(m=>[m.id,m.label]),['admin','설정']]){
    const read=window.SHESEC.permit(p,mod);
    const write=mod==='admin'?p.role==='super_admin':window.SHESEC.canWrite(p,mod);
    const card=el('div',null,'border:1px solid #dbe5f4;border-radius:10px;background:#f8fbff;padding:10px 12px');
@@ -1069,13 +1069,12 @@ function setupSecureAdmin(){
  div.innerHTML=`<div class="she-admin-panel">
  <div style="display:flex;align-items:center;justify-content:space-between;gap:15px"><h2 id="sheSettingsTitle" style="font-size:21px;font-weight:850">설정</h2><button id="sheSecureClose" type="button" style="padding:8px 15px;background:#16286e;color:white;border-radius:9px">닫기</button></div>
  <div id="sheSettingsCards" class="she-settings-cards"><button id="sheSettingsApproval" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-11 2 2 4-4"/></svg><strong>승인</strong><span>계정 가입 요청 처리</span></button><button id="sheSettingsPermission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM8 12l3 3 5-6"/></svg><strong>권한</strong><span>승인 계정 권한 관리</span></button><button id="sheSettingsServer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1M7 17.5h.1"/></svg><strong>서버</strong><span id="sheSettingsServerStatus">정상 운영 중</span></button></div><section id="sheSettingsApprovePanel" hidden><h3>계정 가입 승인 및 인사정보</h3><div class="she-settings-actions" style="justify-content:flex-start;margin:12px 0"><button id="sheApprovalPendingTab" type="button" class="she-settings-primary" aria-pressed="true">승인 대기</button><button id="sheApprovalApprovedTab" type="button" aria-pressed="false">승인 완료</button><input id="sheApprovalSearch" type="search" placeholder="성명 · 부서 검색" aria-label="성명 및 부서 검색" style="padding:9px 12px;border:1px solid #c5d6ee;border-radius:7px;min-width:130px;flex:1"></div><div class="she-settings-approval-wrap"><table class="she-settings-approval-table"><thead><tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th><th id="sheApprovalPresenceHeader" hidden>접속 상태</th></tr></thead><tbody id="sheSettingsPending"></tbody></table></div><div id="sheSettingsApprovalEditor" hidden></div></section><p id="sheSettingsPermInfo" style="margin:12px 0;font-size:12px;color:#475569">승인된 계정의 시스템 역할 및 업무 권한을 관리합니다. <label><input id="sheSettingsIncludeBlocked" type="checkbox"> 차단 계정 포함</label></p>
- <p id="sheSettingsPermHelp" style="font-size:12px;color:#475569;margin:8px 0">모듈별 열람·수정 권한을 따로 설정합니다. 수정 권한에는 열람 권한이 필요합니다.</p>
- <div class="she-admin-table-wrap"><table class="she-admin-mobile-table"><colgroup>
+ <p id="sheSettingsPermHelp" style="font-size:12px;color:#475569;margin:8px 0">계정별 권한 요약 · 세부 설정에서 대분류 권한과 프리셋을 적용합니다. 수정 권한에는 열람 권한이 필요합니다. 교육이력·정기안전교육은 열람 전용이며 기존 통합 권한은 호환됩니다.</p>
+ <div class="she-admin-table-wrap"><div class="perm-v2-filter"><input id="permV2Search" type="search" placeholder="성명 · 부서 검색" aria-label="계정 검색"><select id="permV2Role" aria-label="역할 필터"><option value="">전체 역할</option><option value="admin">관리자</option><option value="viewer_admin">조회관리자</option><option value="worker">일반 사용자</option><option value="super_admin">최고관리자</option></select><select id="permV2Module" aria-label="모듈별 권한 필터"><option value="">전체 모듈</option><option value="safety">안전</option><option value="health">보건</option><option value="roster">연명부</option><option value="education">교육</option></select><select id="permV2Level" aria-label="권한 종류"><option value="">모든 권한</option><option value="열람">열람</option><option value="수정">수정</option><option value="제한">제한</option></select><span id="permV2Count" role="status"></span></div><table class="she-admin-mobile-table perm-v2-table"><colgroup>
  <col style="width:11%"><col class="she-perm-department"><col class="she-perm-role"><col class="she-perm-status">
- <col span="8"><col style="width:14%">
+ <col span="4"><col style="width:24%">
  </colgroup><thead>
- <tr style="background:#eff6ff;text-align:center"><th rowspan="2">성명</th><th rowspan="2">부서</th><th rowspan="2">역할</th><th rowspan="2">상태</th><th colspan="2">SAFETY</th><th colspan="2">HEALTH</th><th colspan="2">ROSTER</th><th colspan="2">EDUCATION</th><th rowspan="2">동작</th></tr>
- <tr style="background:#f5f8ff;text-align:center"><th>열람</th><th>수정</th><th>열람</th><th>수정</th><th>열람</th><th>수정</th><th>열람</th><th>수정</th></tr></thead>
+ <tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th><th>안전</th><th>보건</th><th>연명부</th><th>교육</th><th>동작</th></tr></thead>
  <tbody id="sheSecureUsers"></tbody></table></div>
  <p id="sheSecureMsg" class="she-admin-table-note" role="status" aria-live="polite"></p></div>`;
  const panel=div.querySelector('.she-admin-panel');const shell=document.createElement('div');shell.className='she-settings-shell';const header=document.createElement('header');header.className='she-settings-header';header.textContent='한양EHS | EHS 통합 플랫폼';const sidebar=document.createElement('aside');sidebar.className='she-settings-sidebar';const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent='WORKSPACE';const original=document.querySelector('[data-ehs-workspace="risk"]');if(original){const nav=original.cloneNode(true);nav.dataset.ehsWorkspace='admin';details.append(summary,nav);}else details.append(summary);sidebar.append(details);shell.append(sidebar,panel);div.append(header,shell);document.body.appendChild(div);
@@ -1263,7 +1262,7 @@ async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
  try{
-  const users=await window.SHESEC.users();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
+  const users=await window.SHEPermissionV2.list();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
   const visibleUsers=users.filter(u=>u.status==='approved'||($('sheSettingsIncludeBlocked')?.checked&&u.status==='blocked'));
   for(const u of visibleUsers){
    const row=document.createElement('tr');row.style.borderBottom='1px solid #e2e8f0';
@@ -1271,7 +1270,7 @@ async function refreshUsers(){
    const markDirty=()=>{if(u.id!==state.current.id)row.dataset.sheDirty='1';};
    const cell=t=>{const td=row.insertCell();td.textContent=t||'';return td;};
    cell(u.name+(u.job_rank?' · '+u.job_rank:''));const deptCell=cell(''),deptText=document.createElement('span');deptText.className='she-perm-dept-text';deptText.textContent=u.department||'';deptCell.append(deptText);
-   const mySelf=u.id===state.current.id;
+   const mySelf=u.id===state.current.id||u.role==='super_admin';
    const role= document.createElement('select');
    // 한글 표시는 선택지의 label에만 적용하고 서버로 전달하는 value는 유지합니다.
    const roleLabels={worker:'일반 사용자',viewer_admin:'조회관리자',admin:'관리자',super_admin:'최고관리자'};
@@ -1284,29 +1283,32 @@ async function refreshUsers(){
    const lockInfo=el('div','','font-size:12px;color:#b45309;line-height:1.4;margin-top:4px;white-space:normal');
    statusCell.appendChild(lockInfo);renderLoginLock(lockInfo,u);
    const checks={};
-   for(const m of CFG.modules){
+   for(const m of window.SHEPermissionV2.modules.map(x=>x.id)){
     const view=document.createElement('input');view.type='checkbox';
     view.setAttribute('aria-label',m.toUpperCase()+' 열람 권한: '+u.name);
-    view.checked=u.role==='super_admin'||u.permissions?.[m]===true;
+    view.checked=window.SHEPermissionV2.level(u.permissions,m,u.role)>0;
     const write=document.createElement('input');write.type='checkbox';
     write.setAttribute('aria-label',m.toUpperCase()+' 수정 권한: '+u.name);
-    write.checked=u.role==='super_admin'||u.permissions?.[m+'_write']===true;
+    write.checked=window.SHEPermissionV2.level(u.permissions,m,u.role)===2&&!window.SHEPermissionV2.readonly.has(m);
     checks[m]={view,write};
     const sync=()=>{
       if(!view.checked)write.checked=false;
-      write.disabled=mySelf||u.role==='super_admin'||role.value!=='admin'||!view.checked;
+      write.disabled=mySelf||u.role==='super_admin'||role.value!=='admin'||!view.checked||window.SHEPermissionV2.readonly.has(m);
     };
     view.disabled=mySelf||u.role==='super_admin';
     view.addEventListener('change',()=>{sync();markDirty();});
     write.addEventListener('change',()=>{if(write.checked)view.checked=true;sync();markDirty();});
-    cell('').appendChild(view);
-    cell('').appendChild(write);
+    const parent=window.SHEPermissionV2.groups.find(g=>g.keys.includes(m)).id;
+    let permCell=row.querySelector('[data-perm-module="'+parent+'"]');
+    if(!permCell){permCell=cell('');permCell.dataset.permModule=parent;}
+    const inputs=document.createElement('div');inputs.hidden=true;inputs.append(view,write);permCell.append(inputs);
     checks[m].sync=sync;sync();
    }
-   status.addEventListener('change',markDirty);
+   for(const g of window.SHEPermissionV2.groups)window.SHEPermissionV2.bindSummary(g.id,checks,role,row.querySelector('[data-perm-module="'+g.id+'"]'));status.addEventListener('change',markDirty);
    role.addEventListener('change',()=>{
     markDirty();
-    for(const m of CFG.modules){
+    for(const m of Object.keys(checks)){
+      if(role.value==='worker')checks[m].view.checked=m==='safety';
       if(role.value!=='admin')checks[m].write.checked=false;
       checks[m].sync();
     }
@@ -1316,15 +1318,12 @@ async function refreshUsers(){
    save.onclick=async()=>{
     if(save.disabled||!canControlUsers())return;
     const submittedRole=role.value,submittedStatus=status.value;
-    const perm=Object.fromEntries(CFG.modules.flatMap(m=>[
-      [m,checks[m].view.checked],
-      [m+'_write',submittedRole==='admin'&&checks[m].view.checked&&checks[m].write.checked]
-    ]));
+    const perm=Object.fromEntries(Object.keys(checks).map(m=>[m,checks[m].view.checked?(submittedRole==='admin'&&checks[m].write.checked?2:1):0]));
     const controls=[role,status,...Object.values(checks).flatMap(c=>[c.view,c.write]),...row.querySelectorAll('button')];
     const disabledBefore=controls.map(c=>c.disabled);
     controls.forEach(c=>c.disabled=true);save.disabled=true;
     try{
-     const result=await window.SHESEC.setUser(u.id,submittedRole,submittedStatus,perm);
+     const result=await window.SHEPermissionV2.save(u,submittedRole,submittedStatus,perm);
      if(!canControlUsers()||!row.isConnected)return;
      const confirmed=result?.account;
      if(result?.verified!==true||confirmed?.id!==u.id){
@@ -1332,7 +1331,7 @@ async function refreshUsers(){
        $('sheSecureMsg').textContent='⚠️ '+(result?.message||'저장 후 최신 서버 상태 확인이 필요합니다. 회원 목록을 새로고침하세요.');
        return;
      }
-     u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;
+     u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;u.updated_at=confirmed.updated_at;
      u.locked_until=confirmed.locked_until||null;u.server_now=result.server_now;
      const locked=renderLoginLock(lockInfo,u);
      row.dataset.sheDirty='0';
@@ -1344,7 +1343,7 @@ async function refreshUsers(){
    const actions=cell('');
    const group=document.createElement('div');
    group.className='she-admin-actions';
-   group.appendChild(save);
+   const detail=document.createElement('button');detail.type='button';detail.textContent='세부 설정';detail.className='perm-v2-detail';detail.disabled=mySelf;detail.onclick=()=>window.SHEPermissionV2.openEditor({user:u,users,checks,role,onApply:markDirty,allowed:()=>canControlUsers()&&settingsView==='permission'&&row.isConnected&&!save.disabled});group.append(detail,save);
    if(!mySelf&&u.role!=='super_admin'){
     const remove=document.createElement('button');
     remove.type='button';remove.textContent='🗑 삭제';
@@ -1372,10 +1371,11 @@ async function refreshUsers(){
    }
    actions.appendChild(group);
    // 모바일 카드에서 각 권한 열의 의미를 유지하며 표시합니다.
-   const mobileLabels=['성명','부서','역할','상태','SAFETY 열람','SAFETY 수정','HEALTH 열람','HEALTH 수정','ROSTER 열람','ROSTER 수정','EDUCATION 열람','EDUCATION 수정','동작'];
+   const mobileLabels=['성명','부서','역할','상태','안전','보건','연명부','교육','동작'];
    Array.from(row.cells).forEach((td,i)=>{td.dataset.mobileLabel=mobileLabels[i]||'권한';});
-   body.appendChild(row);
+   row.dataset.permSearch=(u.name+' '+(u.department||'')+' '+(u.job_rank||'')).toLowerCase();row.dataset.permRole=u.role;role.addEventListener('change',()=>{row.dataset.permRole=role.value;});body.appendChild(row);
   }
+  const filter=()=>{let n=0;const term=$('permV2Search').value.trim().toLowerCase(),r=$('permV2Role').value,m=$('permV2Module').value,l=$('permV2Level').value;for(const tr of body.rows){const levels=[...tr.querySelectorAll('[data-perm-module]')].filter(c=>!m||c.dataset.permModule===m).map(c=>c.querySelector('.perm-v2-level')?.textContent);const yes=(!term||tr.dataset.permSearch.includes(term))&&(!r||tr.dataset.permRole===r)&&(!l||levels.includes(l));tr.hidden=!yes;if(yes)n++;}$('permV2Count').textContent=n+'명 표시';};for(const id of ['permV2Search','permV2Role','permV2Module','permV2Level'])$(id).oninput=filter;filter();
   fitPermissionDepartment();
   $('sheSecureMsg').textContent=`권한 관리 계정 ${visibleUsers.length}명 · 권한 변경 시 즉시 DB 반영`;
  }catch(err){$('sheSecureMsg').textContent='⚠️ 인원 조회 실패: '+err.message;}

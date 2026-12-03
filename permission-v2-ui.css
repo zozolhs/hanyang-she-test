@@ -1,0 +1,24 @@
+/* Staging permission interface: compact matrix, accessible modal and mobile cards. */
+#sheSecureAdmin .perm-v2-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0}
+#sheSecureAdmin .perm-v2-filter input,#sheSecureAdmin .perm-v2-filter select{padding:9px 11px;border:1px solid #cbd9eb;border-radius:7px;background:#fff;color:#16286e;min-width:110px;font-size:13px}
+#sheSecureAdmin .perm-v2-filter input{flex:1;min-width:160px}
+#sheSecureAdmin .perm-v2-filter span{font-size:12px;color:#52617a}
+#sheSecureAdmin .perm-v2-table{min-width:760px!important}
+#sheSecureAdmin .perm-v2-table [hidden]{display:none!important}
+.perm-v2-level{font-size:13px;font-weight:750;color:#53657e}
+.perm-v2-level[data-level="열람"]{color:#126149}
+.perm-v2-level[data-level="수정"]{color:#1555a5}
+.perm-v2-detail{border:1px solid #b8cbe7;border-radius:7px;background:#fff;color:#16286e;font-weight:750;padding:7px 9px}
+.perm-v2-dialog{border:1px solid #cbd9eb;border-radius:15px;max-width:680px;width:calc(100% - 28px);max-height:90vh;overflow:auto;padding:20px;color:#16286e;background:#fff;font-family:inherit}
+.perm-v2-dialog::backdrop{background:#0b173c99}
+.perm-v2-dialog h3{font-size:20px;margin:0 0 9px}
+.perm-v2-note{font-size:12px;color:#52617a;line-height:1.55;margin:6px 0}
+.perm-v2-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.perm-v2-group{border:1px solid #dce7f6;border-radius:9px;padding:10px;min-width:0}
+.perm-v2-group summary{font-weight:800;cursor:pointer;margin-bottom:7px}
+.perm-v2-tools{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.perm-v2-tools button,.perm-v2-tools select{padding:8px 11px;border:1px solid #cbd9eb;border-radius:7px;color:#16286e;background:#fff;font-size:13px;font-weight:650}
+.perm-v2-tools button[aria-pressed="true"],.perm-v2-tools .perm-v2-primary{background:#16286e;color:#fff}
+.perm-v2-tools button:disabled{opacity:.45;cursor:not-allowed}
+.perm-v2-child{font-size:13px;color:#243c68;margin:7px 0}
+@media(max-width:767px){#sheSecureAdmin .perm-v2-table{min-width:0!important} .perm-v2-groups{grid-template-columns:1fr}.perm-v2-tools button,.perm-v2-tools select{min-height:44px}.perm-v2-dialog{padding:14px}#sheSecureAdmin .perm-v2-filter input{flex-basis:100%}}
