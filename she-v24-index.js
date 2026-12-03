@@ -364,7 +364,7 @@ async function request(kind,action,data={}){
   let timeoutId=null;
   if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe","realtime_sync_watch"].includes(action)?5000:30000);
   try{
-    response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":kind==="community"?"she-v24-community":kind==="nonconformity"?"she-v24-nonconformity":"she-v24-store"),{
+    response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension":kind==="community"?"she-v24-community":kind==="nonconformity"?"she-v24-nonconformity-v2":"she-v24-store"),{
       method:"POST",
       headers:{
         "Content-Type":"application/json",
@@ -429,7 +429,8 @@ function permitted(p,mod,write=false){
   if(mod==="safety_view")return !write;
   // Preserve existing worker access to basic SAFETY search only.
   if(mod==="safety"&&p.role==="worker")return !write;
-  if(!MODULES.includes(mod))return false;
+  if(mod==="safety_menu")return !write&&["safety","nonconformity","recurrence"].some(m=>permitted(p,m));
+  if(!MODULES.includes(mod)&&!["nonconformity","recurrence"].includes(mod))return false;
   if(p.role!=="admin"&&p.role!=="viewer_admin")return false;
   const canRead=p.permissions?.[mod]===true;
   if(!write)return canRead;
