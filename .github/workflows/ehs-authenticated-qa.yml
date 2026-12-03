@@ -1,4 +1,4 @@
-name: EHS isolated authenticated QA
+name: EHS isolated authenticated QA short retest
 on:
   push:
     branches: [feature/permission-v2-staging]
@@ -16,7 +16,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
-          url.searchParams.set("audience","ehs-isolated-qa-20261203");
+          url.searchParams.set("audience","ehs-isolated-qa-20261203-retest");
           const id=await fetch(url,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
           if(!id.ok)throw Error("OIDC request failed");
           const {value}=await id.json();
