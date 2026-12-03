@@ -1262,7 +1262,7 @@ async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
  try{
-  const users=await window.SHESEC.users();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
+  const users=await window.SHEPermissionV2.list();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
   const visibleUsers=users.filter(u=>u.status==='approved'||($('sheSettingsIncludeBlocked')?.checked&&u.status==='blocked'));
   for(const u of visibleUsers){
    const row=document.createElement('tr');row.style.borderBottom='1px solid #e2e8f0';
@@ -1322,7 +1322,7 @@ async function refreshUsers(){
     const disabledBefore=controls.map(c=>c.disabled);
     controls.forEach(c=>c.disabled=true);save.disabled=true;
     try{
-     const result=await window.SHESEC.setUser(u.id,submittedRole,submittedStatus,perm);
+     const result=await window.SHEPermissionV2.save(u,submittedRole,submittedStatus,perm);
      if(!canControlUsers()||!row.isConnected)return;
      const confirmed=result?.account;
      if(result?.verified!==true||confirmed?.id!==u.id){
@@ -1330,7 +1330,7 @@ async function refreshUsers(){
        $('sheSecureMsg').textContent='⚠️ '+(result?.message||'저장 후 최신 서버 상태 확인이 필요합니다. 회원 목록을 새로고침하세요.');
        return;
      }
-     u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;
+     u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;u.updated_at=confirmed.updated_at;
      u.locked_until=confirmed.locked_until||null;u.server_now=result.server_now;
      const locked=renderLoginLock(lockInfo,u);
      row.dataset.sheDirty='0';
