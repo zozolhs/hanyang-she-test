@@ -1,0 +1,18 @@
+/* Mobile-only roster presentation and casual clipboard protection. No layout changes to PC. */
+@media screen and (max-width:767px), screen and (hover:none) and (pointer:coarse) {
+  .roster-helper, .she-smart-pager { display:none!important; }
+  body, body * { -webkit-user-select:none!important; user-select:none!important; }
+  input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), [contenteditable="true"] {
+    -webkit-user-select:text!important; user-select:text!important;
+  }
+  #sheSmartList, #sheRosterDetail, #dataTable { -webkit-touch-callout:none; }
+}
+html.ehs-roster-mobile-privacy .roster-helper,
+html.ehs-roster-mobile-privacy .she-smart-pager { display:none!important; }
+html.ehs-roster-mobile-privacy body, html.ehs-roster-mobile-privacy body * { -webkit-user-select:none!important; user-select:none!important; }
+html.ehs-roster-mobile-privacy input:not([readonly]):not([disabled]),
+html.ehs-roster-mobile-privacy textarea:not([readonly]):not([disabled]),
+html.ehs-roster-mobile-privacy [contenteditable="true"] { -webkit-user-select:text!important; user-select:text!important; }
+html.ehs-roster-mobile-privacy #sheSmartList,
+html.ehs-roster-mobile-privacy #sheRosterDetail,
+html.ehs-roster-mobile-privacy #dataTable { -webkit-touch-callout:none; }
