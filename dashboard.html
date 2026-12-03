@@ -436,7 +436,7 @@ body {background:#fff;}
       </div>
     </section>
 
-    <div class="dashboard-grid">
+    <section id="eduHistoryScoped" class="card" hidden style="margin:12px 0"><div class="card-header"><h2 class="card-title">근로자 교육이력 조회</h2></div><input id="eduHistoryScopedSearch" type="search" placeholder="성명 · 업체 · 근로번호 검색" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px"><div id="eduHistoryScopedRows" style="overflow-x:auto;margin-top:10px"></div><div class="calendar-toolbar"><button type="button" class="btn btn-outline" id="eduHistoryPrev">이전</button><span id="eduHistoryPage"></span><button type="button" class="btn btn-outline" id="eduHistoryNext">다음</button></div></section><div class="dashboard-grid">
       <section class="card calendar-card" aria-labelledby="calendarTitle">
         <div class="card-header">
           <h2 id="calendarTitle" class="card-title" style="margin:0">월간 교육 일정 캘린더</h2>
@@ -827,6 +827,7 @@ body {background:#fff;}
       $('irisModal').hidden = true;
       $('confirmModal').hidden = true;
       $('batchModal').hidden = true;
+      if(scoped){$('eduHistoryScopedRows')?.replaceChildren();state.roster=null;state.rosterReady=false;state.events=[];state.reports=[];state.scheduleDocuments=[];state.ready=false;state.lastScheduleFetch=state.lastRosterFetch=0;state.workerIndex=new Map();state.workerSearch=[];for(const id of ['scheduleList','calendarGrid','batchReportList'])$(id).replaceChildren();}
     }
     function clearAccess() {
       $('eduAccessOverlay').hidden = true;
@@ -941,6 +942,8 @@ body {background:#fff;}
       const items=[...(window.SHESEC.permit(p,'education')?[['','통합 교육관리']]:[]),...Object.entries(EDU_SCOPES).filter(([k])=>window.SHESEC.permit(p,k))];
       for(const [k,label] of items){const b=document.createElement('button');b.type='button';b.className='btn btn-outline';b.textContent=label;b.setAttribute('aria-pressed',String((scoped||'')===k));b.onclick=()=>{if(state.dirty||state.saving){notify('저장되지 않은 변경사항을 먼저 저장하세요.');return;}const u=new URL(location.href);if(k)u.searchParams.set('scope',k);else u.searchParams.delete('scope');location.href=u.href;};nav.append(b);}
       if(!scoped)return;
+      $('eduHistoryScoped').hidden=scoped!=='education_history';
+      $('dayAgendaAddBtn').hidden=scoped!=='education_schedule'||!canEditEducation();
       const set=(selector,hide)=>{const e=document.querySelector(selector);if(e)e.style.display=hide?'none':'';};
       set('#sheEduWorkQueue',scoped!=='education_schedule');
       set('[aria-labelledby="calendarTitle"]',!['education_schedule','education_iris'].includes(scoped));
@@ -949,7 +952,7 @@ body {background:#fff;}
       set('[aria-labelledby="reportsHeading"]',scoped!=='education_reports');
       set('.period-panel',scoped!=='education_regular');set('.regular-card',scoped!=='education_regular');
       set('.stat-summary-row',scoped!=='education_history');set('.quick-link-list',scoped!=='education_history');
-      set('#expiredLink',true);set('#openCompanyReport',scoped!=='education_history');
+      set('#expiredLink',true);set('#openCompanyReport',scoped!=='education_history');set('#rosterLink',true);
       $('scheduleTitle').textContent=EDU_SCOPES[scoped]+' · 상세 목록';
       $('eduScopeHeading').textContent=EDU_SCOPES[scoped]+' 관리';
     }
@@ -1050,6 +1053,18 @@ body {background:#fff;}
       $('statCompleted').textContent = summary.completed.toLocaleString('ko-KR') + '명';
       $('statExpired').textContent = summary.expired.toLocaleString('ko-KR') + '명';
       renderRegularStats();
+      if(scoped==='education_history')renderScopedHistory();
+    }
+    let historyPage=0;
+    function renderScopedHistory(){
+      if(scoped!=='education_history'||!state.authorized)return;
+      const q=$('eduHistoryScopedSearch').value.trim().toLowerCase(),rows=(state.roster||[]).filter(w=>!q||[w.name,w.company,w.job,w.workerNo].some(v=>String(v||'').toLowerCase().includes(q)));
+      const pages=Math.max(1,Math.ceil(rows.length/25));historyPage=Math.max(0,Math.min(historyPage,pages-1));
+      const root=$('eduHistoryScopedRows');root.replaceChildren();const table=el('table','report-table'),head=el('thead'),tr=el('tr');
+      const cols=[['workerNo','근로번호'],['name','성명'],['company','업체'],['job','공종'],['eduCommon','공통'],['edu13ho','13호'],['edu38ho','38호'],['edu4ho','4호'],['edu35ho','35호'],['eduClosed','밀폐'],['edu2ho','2호'],['eduCrane','크레인']];
+      for(const [,v] of cols)tr.append(el('th','',v));head.append(tr);table.append(head);const body=el('tbody');
+      for(const w of rows.slice(historyPage*25,historyPage*25+25)){const row=el('tr');for(const [k] of cols)row.append(el('td','',String(w[k]||'—')));body.append(row);}table.append(body);root.append(table);
+      $('eduHistoryPage').textContent=(historyPage+1)+' / '+pages+' · '+rows.length+'명';$('eduHistoryPrev').disabled=historyPage===0;$('eduHistoryNext').disabled=historyPage>=pages-1;
     }
     function makeId() {
       if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
@@ -1680,7 +1695,7 @@ body {background:#fff;}
       });
     }
     function bindEvents() {
-      bindEducationTimeInputs();
+      bindEducationTimeInputs();$('eduHistoryScopedSearch').addEventListener('input',()=>{historyPage=0;renderScopedHistory();});$('eduHistoryPrev').onclick=()=>{historyPage--;renderScopedHistory();};$('eduHistoryNext').onclick=()=>{historyPage++;renderScopedHistory();};
       $('portalBtn').addEventListener('click',() => location.href='index.html');
       $('refreshAllBtn').addEventListener('click',() => refreshAll({force:true}));
       $('refreshRosterBtn').addEventListener('click',async () => {
