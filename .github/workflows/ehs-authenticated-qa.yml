@@ -1,0 +1,33 @@
+name: EHS isolated authenticated QA
+on:
+  push:
+    branches: [feature/permission-v2-staging]
+    paths: [.github/workflows/ehs-authenticated-qa.yml]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request one-use server-side regression
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set("audience","ehs-isolated-qa-20261203");
+          const id=await fetch(url,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+          if(!id.ok)throw Error("OIDC request failed");
+          const {value}=await id.json();
+          if(typeof value!=="string")throw Error("OIDC token missing");
+          const r=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-isolated-qa-20261203",{method:"POST",headers:{Authorization:"Bearer "+value},signal:AbortSignal.timeout(120000)});
+          if(r.status!==200){console.log("QA_HTTP",r.status);process.exitCode=1;}
+          else{
+            const data=await r.json();
+            const checks=Array.isArray(data.checks)?data.checks:[];
+            for(const c of checks)console.log("CHECK",c.name,c.status,c.expected,c.ok?"PASS":"FAIL",c.ms);
+            console.log("CLEANUP",data.cleanup===true?"PASS":"FAIL");
+            if(!checks.length||checks.some(c=>!c.ok)||data.cleanup!==true)process.exitCode=1;
+          }
+          NODE
