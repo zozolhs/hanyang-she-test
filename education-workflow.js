@@ -14,7 +14,7 @@ const node=(tag,cls,text)=>{
  if(text!==undefined)n.textContent=String(text);return n;
 };
 function canEdit(){
- return state.authorized && window.SHESEC?.canWrite(state.user,"education")===true;
+ return state.authorized && window.SHESEC?.canWrite(state.user,(typeof scoped!=="undefined"&&scoped)||"education")===true;
 }
 function today(){return todayString();}
 function metrics(){
