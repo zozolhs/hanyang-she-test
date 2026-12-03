@@ -41,6 +41,7 @@ function queueSyncKeys(keys){
   if(!rtSyncTimer&&syncKeys.size&&!document.hidden)rtSyncTimer=setTimeout(flushSyncKeys,700);
 }
 function queuePermissionHint(){
+  inFlightReads.clear();
   clearTimeout(permissionHintTimer);
   permissionHintTimer=setTimeout(()=>{
     permissionHintTimer=null;
@@ -364,13 +365,14 @@ function request(kind,action,data={}){
     return requestDirect(kind,action,data);
   }
   const key=JSON.stringify([sessionEpoch,authorizationEpoch,kind,action,data]);
+  const clone=v=>typeof structuredClone==="function"?structuredClone(v):JSON.parse(JSON.stringify(v));
   const prior=inFlightReads.get(key);
-  if(prior)return prior.then(v=>structuredClone(v));
-  const task=requestDirect(kind,action,data);
-  inFlightReads.set(key,task);
-  const finish=()=>{if(inFlightReads.get(key)===task)inFlightReads.delete(key);};
-  task.then(finish,finish);
-  return task.then(v=>structuredClone(v));
+  if(prior){prior.shared=true;return prior.task.then(clone);}
+  const entry={task:requestDirect(kind,action,data),shared:false};
+  inFlightReads.set(key,entry);
+  const finish=()=>{if(inFlightReads.get(key)===entry)inFlightReads.delete(key);};
+  entry.task.then(finish,finish);
+  return entry.task.then(v=>entry.shared?clone(v):v);
 }
 async function requestDirect(kind,action,data={}){
   const currentToken=token,epoch=sessionEpoch,authEpoch=authorizationEpoch;
