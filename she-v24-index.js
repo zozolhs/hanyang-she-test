@@ -358,7 +358,7 @@ async function request(kind,action,data={}){
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
-    kind==="extension" && ["health_candidates","health_list","health_history","health_flags"].includes(action) ||
+    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action) ||
     kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="nonconformity" && ["list","detail"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
@@ -431,6 +431,14 @@ function permitted(p,mod,write=false){
   if(mod==="safety"&&p.role==="worker")return !write;
   if(mod==="safety_menu")return !write&&["safety","nonconformity","recurrence"].some(m=>permitted(p,m));
   if(mod==="health_menu")return !write&&["health","health_followup"].some(m=>permitted(p,m));
+  const educationScopes=["education_schedule","education_iris","education_history","education_regular","education_reports"];
+  if(mod==="education_menu")return !write&&(permitted(p,"education")||educationScopes.some(m=>permitted(p,m)));
+  if(educationScopes.includes(mod)){
+    if(write&&["education_history","education_regular"].includes(mod))return false;
+    if(!educationScopes.some(m=>Object.hasOwn(p.permissions||{},m)))return permitted(p,"education",write);
+    if(p.role!=="admin"&&p.role!=="viewer_admin")return false;
+    return p.permissions?.[mod]===true&&(!write||p.role==="admin"&&p.permissions?.[mod+"_write"]===true);
+  }
   if(mod==="health_followup"&&!Object.hasOwn(p.permissions||{},"health_followup"))return permitted(p,"health",true);
   if(!MODULES.includes(mod)&&!["nonconformity","recurrence","health_followup"].includes(mod))return false;
   if(p.role!=="admin"&&p.role!=="viewer_admin")return false;
@@ -1114,7 +1122,11 @@ const client=Object.freeze({
 window.SHESEC=Object.freeze({
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  client,healthFollowup,refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
+  client,healthFollowup,educationScoped:Object.freeze({
+    read:scope=>extensionRequest("education_scoped_read",{scope}),
+    roster:scope=>extensionRequest("education_scoped_roster",{scope}),
+    save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
+  }),refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
   saveSafetySnapshot:(...args)=>protectWrite(()=>saveSafetySnapshot(...args)),
