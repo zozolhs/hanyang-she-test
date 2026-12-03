@@ -5,7 +5,7 @@ const manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));
 assert.equal(manifest.start_url,'./index.html');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
 for(const n of [180,192,512]){const b=fs.readFileSync('pwa/icon-'+n+'.png');assert.equal(b.subarray(1,4).toString(),'PNG');assert.equal(b.readUInt32BE(16),n);assert.equal(b.readUInt32BE(20),n);}
 const html=fs.readFileSync('index.html','utf8');
-for(const x of ['manifest.webmanifest','pwa/icon-180.png','pwa/install.js','pwa/install.css','sheGateForm','sheAuthOverlay','she-secure.js','mobile-export-guard.js'])assert.ok(html.includes(x),x);
+for(const x of ['manifest.webmanifest','pwa/icon-180.png','pwa/install.js','pwa/install.css','sheGateForm','sheAuthOverlay','she-v24-index.js','mobile-export-guard.js'])assert.ok(html.includes(x),x);
 assert.equal((html.match(/class="ehs-pwa-install"/g)||[]).length,2);
 const worker=fs.readFileSync('ehs-pwa-sw.js','utf8');assert.ok(!/caches\s*\.|indexedDB|skipWaiting\(|clients\.claim\(/.test(worker));
 let listener;let calls=0;let fail=false;let status=200;
