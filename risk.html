@@ -7988,6 +7988,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         let completed=0;
         const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
           for(let attemptNo=0;attemptNo<2;attemptNo++){
+            if(thisRun!==riskLoadRun)return null;
             try{
               const result=await sb.from("hanyang_safety_store")
                 .select("id,items").in("id",group);
