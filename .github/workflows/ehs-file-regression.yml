@@ -1,0 +1,23 @@
+name: EHS synthetic file regression
+on:
+  push:
+    branches: [qa/20261203-file-regression]
+    paths: [.github/workflows/ehs-file-regression.yml, qa/file-regression.mjs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts xlsx@0.18.5 exceljs@4.4.0 pdfjs-dist@3.11.174 pdf-lib@1.17.1
+      - run: node qa/file-regression.mjs
+      - name: Check deployed roster fix
+        run: |
+          node --input-type=module <<'NODE'
+          const url="https://zozolhs.github.io/hanyang-she-test/roster.html?qa=20261203-same-date";
+          const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(15000)}),s=await r.text();
+          const ok=r.ok&&s.includes("b.date===a.date&&b.hours>a.hours");console.log("DEPLOYED_ROSTER",ok?"PASS":"FAIL");if(!ok)process.exitCode=1;
+          NODE
