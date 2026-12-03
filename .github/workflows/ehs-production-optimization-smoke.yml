@@ -1,0 +1,30 @@
+name: EHS production optimization smoke
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ehs-production-optimization-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          node --input-type=module <<'NODE'
+          const site="https://zozolhs.github.io/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-";
+          const assets=[["index.html","sheGateMobileSwitch"],["risk.html","mapRiskBatches"],["dashboard.html","state.rosterVersion"],["roster.html","roster-smart-view.js?v=20261203-opt9"],["she-v24-index.js","const inFlightReads=new Map()"],["roster-smart-view.js","getSmartMemo"],["community.css","ehs-mobile-list"],["health_followup.html","ehs-mobile-opt9"]];
+          let pass=false;
+          for(let i=0;i<8&&!pass;i++){
+            const vals=await Promise.all(assets.map(async([name,marker])=>{try{const r=await fetch(site+name+"?opt-release="+i,{cache:"no-store",signal:AbortSignal.timeout(15000)});return r.ok&&(await r.text()).includes(marker);}catch{return false;}}));
+            pass=vals.every(Boolean);console.log("PROD_ASSETS",vals.filter(Boolean).length,vals.length);
+            if(!pass)await new Promise(r=>setTimeout(r,5000));
+          }
+          let failed=pass?0:1;
+          for(const [slug,action] of [["store","store_get"],["extension-v2","education_scoped_read"],["extension-v2","education_scoped_roster"],["permission-v2","list"],["nonconformity-v2","list"],["recurrence-v2","list"],["notices","list"],["community","list"]]){
+            try{const r=await fetch(base+slug,{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://zozolhs.github.io"},body:JSON.stringify({action,scope:"education_schedule",id:"main_v1_roster_master",board:"suggestions"}),signal:AbortSignal.timeout(10000)});const ok=[401,403].includes(r.status);console.log("PROD_DENY",slug,action,r.status,ok?"PASS":"FAIL");if(!ok)failed++;}
+            catch{console.log("PROD_DENY",slug,"NETWORK_FAIL");failed++;}
+          }
+          if(failed)process.exitCode=1;
+          NODE
