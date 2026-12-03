@@ -7,9 +7,9 @@ for(const n of [180,192,512]){const b=fs.readFileSync('pwa/icon-'+n+'.png');asse
 const html=fs.readFileSync('index.html','utf8');
 for(const x of ['manifest.webmanifest','pwa/icon-180.png','pwa/install.js','pwa/install.css','sheGateForm','sheAuthOverlay','she-v24-index.js','mobile-export-guard.js'])assert.ok(html.includes(x),x);
 assert.equal((html.match(/class="ehs-pwa-install"/g)||[]).length,2);
-const worker=fs.readFileSync('ehs-pwa-sw.js','utf8');assert.ok(!/caches\s*\.|indexedDB|skipWaiting\(|clients\.claim\(/.test(worker));
+const worker=fs.readFileSync('ehs-pwa-sw.js','utf8');assert.ok(!/caches\s*\.|indexedDB|skipWaiting\(/.test(worker));
 let listener;let calls=0;let fail=false;let status=200;
-vm.runInNewContext(worker,{URL,Response,self:{registration:{scope:'https://example.com/hanyang-she-test/'},addEventListener(n,f){assert.equal(n,'fetch');listener=f;}},fetch:async(r,o)=>{calls++;assert.equal(o.cache,'no-store');if(fail)throw Error('offline');return new Response('network',{status});}});
+vm.runInNewContext(worker,{URL,Response,self:{registration:{scope:'https://example.com/hanyang-she-test/'},addEventListener(n,f){if(n==='fetch')listener=f;else assert.equal(n,'activate');}},fetch:async(r,o)=>{calls++;assert.equal(o.cache,'no-store');if(fail)throw Error('offline');return new Response('network',{status});}});
 function invoke(url,method='GET',mode='navigate'){let p;listener({request:{url,method,mode},respondWith(v){p=v;}});return p;}
 assert.equal(await invoke('https://example.com/hanyang-she-test/index.html').then(r=>r.text()),'network');
 status=403;assert.equal((await invoke('https://example.com/hanyang-she-test/roster.html')).status,403);

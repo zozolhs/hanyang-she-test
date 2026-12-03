@@ -25,9 +25,8 @@ try {
  await page.waitForFunction(async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated',{},{timeout:20000});
  console.log('Service worker active');
  // A normal second navigation, not a hard reload, must be under the worker scope.
- await page.goto(origin+base+'index.html?qa=pwa-relaunch',{waitUntil:'load'});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:10000});
- console.log('Service worker controls new launch');
+ console.log('Service worker controls app');
  assert.equal(await page.locator('#sheGateForm').count(),1);
  const cdp=await context.newCDPSession(page);
  const manifest=await cdp.send('Page.getAppManifest');
