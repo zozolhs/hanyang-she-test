@@ -1286,10 +1286,10 @@ async function refreshUsers(){
    for(const m of window.SHEPermissionV2.modules.map(x=>x.id)){
     const view=document.createElement('input');view.type='checkbox';
     view.setAttribute('aria-label',m.toUpperCase()+' 열람 권한: '+u.name);
-    view.checked=u.role==='super_admin'||u.permissions?.[m]===true;
+    view.checked=window.SHEPermissionV2.level(u.permissions,m,u.role)>0;
     const write=document.createElement('input');write.type='checkbox';
     write.setAttribute('aria-label',m.toUpperCase()+' 수정 권한: '+u.name);
-    write.checked=u.role==='super_admin'||u.permissions?.[m+'_write']===true;
+    write.checked=window.SHEPermissionV2.level(u.permissions,m,u.role)===2;
     checks[m]={view,write};
     const sync=()=>{
       if(!view.checked)write.checked=false;
@@ -1298,14 +1298,14 @@ async function refreshUsers(){
     view.disabled=mySelf||u.role==='super_admin';
     view.addEventListener('change',()=>{sync();markDirty();});
     write.addEventListener('change',()=>{if(write.checked)view.checked=true;sync();markDirty();});
-    const child=['nonconformity','recurrence'].includes(m);const permCell=child?row.querySelector('[data-perm-module="safety"]'):cell('');const inputs=document.createElement('div');inputs.hidden=true;inputs.append(view,write);permCell.append(inputs);if(!child){permCell.dataset.permModule=m;if(m!=='safety')window.SHEPermissionV2.bindSummary(m,checks,role,permCell);}
+    const child=['nonconformity','recurrence','health_followup'].includes(m);const permCell=child?row.querySelector(m==='health_followup'?'[data-perm-module="health"]':'[data-perm-module="safety"]'):cell('');const inputs=document.createElement('div');inputs.hidden=true;inputs.append(view,write);permCell.append(inputs);if(!child){permCell.dataset.permModule=m;if(m!=='safety'&&m!=='health')window.SHEPermissionV2.bindSummary(m,checks,role,permCell);}
     checks[m].sync=sync;sync();
    }
-   window.SHEPermissionV2.bindSummary('safety',checks,role,row.querySelector('[data-perm-module="safety"]'));status.addEventListener('change',markDirty);
+   window.SHEPermissionV2.bindSummary('safety',checks,role,row.querySelector('[data-perm-module="safety"]'));window.SHEPermissionV2.bindSummary('health',checks,role,row.querySelector('[data-perm-module="health"]'));status.addEventListener('change',markDirty);
    role.addEventListener('change',()=>{
     markDirty();
     for(const m of Object.keys(checks)){
-      if(role.value==='worker'&&['nonconformity','recurrence'].includes(m))checks[m].view.checked=false;
+      if(role.value==='worker'&&['nonconformity','recurrence','health_followup'].includes(m))checks[m].view.checked=false;
       if(role.value!=='admin')checks[m].write.checked=false;
       checks[m].sync();
     }
