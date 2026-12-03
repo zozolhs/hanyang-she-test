@@ -1,0 +1,40 @@
+name: EHS read-only live smoke
+on:
+  push:
+    branches: [feature/permission-v2-staging]
+    paths: [.github/workflows/ehs-permission-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public shell and unauthenticated API denial
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const site="https://zozolhs.github.io/hanyang-she-test/";
+          const base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/";
+          const origin="https://zozolhs.github.io";
+          let failed=0;
+          for(const page of ["index.html","safety_menu.html","risk.html","nonconformity.html","recurrence.html","health_menu.html","health_check.html","health_followup.html","site-standards.html","notices.html"]){
+            try {
+              const r=await fetch(site+page,{signal:AbortSignal.timeout(15000)});
+              const body=await r.text();
+              const ok=r.status===200&&/<!doctype html|<html/i.test(body);
+              console.log("SHELL",page,r.status,ok?"PASS":"FAIL");
+              if(!ok)failed++;
+            } catch { console.log("SHELL",page,"NETWORK_FAIL");failed++; }
+          }
+          for(const [slug,action] of [["auth","me"],["store","store_list"],["extension","health_list"],["data","read"],["nonconformity","list"],["recurrence","list"],["notices","list"],["site-standards","list"],["community","list"],["permission-v2","list"]]){
+            try{
+              const r=await fetch(base+"she-v24-"+slug,{method:"POST",headers:{"Content-Type":"application/json","Origin":origin},body:JSON.stringify({action}),signal:AbortSignal.timeout(15000)});
+              const ok=[401,403].includes(r.status);
+              console.log("AUTH_DENIAL",slug,r.status,ok?"PASS":"FAIL");
+              if(!ok)failed++;
+            }catch{console.log("AUTH_DENIAL",slug,"NETWORK_FAIL");failed++;}
+          }
+          if(failed)process.exitCode=1;
+          NODE
