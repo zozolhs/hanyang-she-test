@@ -1,0 +1,18 @@
+name: EHS PWA regression
+on:
+  push:
+    branches: [feature/20261203-pwa-install, main]
+    paths: [index.html, manifest.webmanifest, ehs-pwa-sw.js, 'pwa/**', qa/pwa-regression.mjs, .github/workflows/ehs-pwa-regression.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --check pwa/install.js && node --check ehs-pwa-sw.js && node qa/pwa-regression.mjs
+      - name: Verify legacy portal unchanged except PWA metadata and install controls
+        run: |
+          git show 9c2300618b48655fd24b1c6308925627895074f7:index.html > "$RUNNER_TEMP/portal-before.html"
+          python3 -c 'import re, pathlib, os; old=pathlib.Path(os.environ["RUNNER_TEMP"]+"/portal-before.html").read_text(); new=pathlib.Path("index.html").read_text(); new=re.sub(r"  <!-- Install metadata only;.*?  <link rel=\"stylesheet\" href=\"./pwa/install.css\?v=20261203-1\">\n\n", "", new, flags=re.S); new=re.sub(r"    <div class=\"ehs-pwa-entry\" hidden>.*?</div>\n", "", new); new=re.sub(r"  <div class=\"ehs-pwa-entry ehs-pwa-portal\" hidden>.*?</div>\n", "", new); assert new==old, "Non-PWA portal changes detected"; print("Portal legacy content identical")'

@@ -10,6 +10,16 @@
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://cdn.tailwindcss.com">
   <meta name="referrer" content="no-referrer">
   <title>한양EHS | EHS 통합 플랫폼</title>
+  <!-- Install metadata only; authentication and business data remain server-controlled. -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./pwa/icon-180.png">
+  <meta name="theme-color" content="#16286e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="한양EHS">
+  <script src="./pwa/install.js?v=20261203-1" defer></script>
+  <link rel="stylesheet" href="./pwa/install.css?v=20261203-1">
+
   <!-- Portal uses static local utility styles; no runtime compiler. -->
   <link rel="stylesheet" href="./ehs-portal-static.css?v=20261202-structure1">
   <script>if(new URLSearchParams(location.search).get("view")==="risk")location.replace("risk.html"+location.search+location.hash);</script>
@@ -316,6 +326,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       <button id="sheGateSubmit" type="submit">로그인</button><button id="sheGateMobileSwitch" class="she-gate-mobile-switch" type="button">신규 회원가입</button>
     </form>
     <div id="sheAuthMessage" role="status" aria-live="polite">아이디와 비밀번호로 로그인하세요.</div>
+    <div class="ehs-pwa-entry" hidden><button type="button" class="ehs-pwa-install">한양EHS 앱 설치</button><p class="ehs-pwa-help" role="status" hidden></p></div>
   </div>
 </div>
 <div id="sheMaintenanceOverlay" class="she-modal-backdrop hidden" role="alertdialog" aria-modal="true">
@@ -397,6 +408,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
 <section id="shePortal" aria-label="한양이엔지 EHS 플랫폼">
   <nav class="she-home-breadcrumb" aria-label="현재 위치"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="m12 2 11 9h-3v10h-6v-7h-4v7H4V11H1Z"/></svg><span>홈</span><span aria-hidden="true">›</span><span aria-current="page">메인화면</span></nav>
+  <div class="ehs-pwa-entry ehs-pwa-portal" hidden><button type="button" class="ehs-pwa-install">한양EHS 앱 설치</button><p class="ehs-pwa-help" role="status" hidden></p></div>
   <div class="she-hero">
     <div class="she-portal-copy"><h1>EHS 통합 플랫폼 <small>안전 · 보건 · 인원 · 교육 통합관리</small></h1></div>
     <svg class="she-portal-art" viewBox="0 0 765 246" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">

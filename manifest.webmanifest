@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "한양EHS | EHS 통합 플랫폼",
+  "short_name": "한양EHS",
+  "description": "안전 · 보건 · 인원 · 교육 통합관리",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#16286e",
+  "background_color": "#f3f7fc",
+  "icons": [
+    {
+      "src": "./pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
