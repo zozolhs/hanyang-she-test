@@ -14,7 +14,7 @@
   <title>한양이엔지 EHS 플랫폼 | EDUCATION 교육관리</title>
   <script>document.documentElement.classList.add("edu-locked");</script>
   <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261203-permission-final"></script>
+  <script src="./she-v24-index.js?v=20261203-opt9"></script>
   <!-- XLSX loads only when an attendance Excel file is selected. -->
   <style>
     :root {
@@ -358,6 +358,7 @@ body {background:#fff;}
 #eduAccessOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
 <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
+<style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#app .edu-workspace,#app .dashboard-grid,#app .card,#app .report-scroll,#app #eduHistoryScopedRows{min-width:0;max-width:100%;box-sizing:border-box}#app .report-scroll,#app #eduHistoryScopedRows{overflow:auto;overscroll-behavior-x:contain}#eduScopeNav button,.schedule-item-actions button,.calendar-toolbar .btn,.participant-list .btn{min-height:44px}#eduScopeNav{display:flex;flex-wrap:wrap;gap:6px}#app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea{font-size:16px}.schedule-item-actions{flex-wrap:wrap}.schedule-info{min-width:0;overflow-wrap:anywhere}.calendar-grid{min-width:0}.cal-cell{min-width:0;overflow-wrap:anywhere}.cal-cell .cal-date{min-height:30px}.report-table th,.report-table td{white-space:nowrap}}</style>
 </head>
 <body>
   <div data-ehs-entry-pending id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -939,9 +940,9 @@ body {background:#fff;}
     }
     function applyScopedLayout(p){
       const nav=document.getElementById('eduScopeNav');
-      nav.replaceChildren();
       const items=[...(window.SHESEC.permit(p,'education')?[['','통합 교육관리']]:[]),...Object.entries(EDU_SCOPES).filter(([k])=>window.SHESEC.permit(p,k))];
-      for(const [k,label] of items){const b=document.createElement('button');b.type='button';b.className='btn btn-outline';b.textContent=label;b.setAttribute('aria-pressed',String((scoped||'')===k));b.onclick=()=>{if(state.dirty||state.saving){notify('저장되지 않은 변경사항을 먼저 저장하세요.');return;}const u=new URL(location.href);if(k)u.searchParams.set('scope',k);else u.searchParams.delete('scope');location.href=u.href;};nav.append(b);}
+      const signature=JSON.stringify(items);if(nav.dataset.signature!==signature){nav.replaceChildren();nav.dataset.signature=signature;
+      for(const [k,label] of items){const b=document.createElement('button');b.type='button';b.className='btn btn-outline';b.textContent=label;b.setAttribute('aria-pressed',String((scoped||'')===k));b.onclick=()=>{if(state.dirty||state.saving){notify('저장되지 않은 변경사항을 먼저 저장하세요.');return;}const u=new URL(location.href);if(k)u.searchParams.set('scope',k);else u.searchParams.delete('scope');location.href=u.href;};nav.append(b);}}
       if(!scoped)return;
       $('eduHistoryScoped').hidden=scoped!=='education_history';
       $('dayAgendaAddBtn').hidden=scoped!=='education_schedule'||!canEditEducation();
@@ -1044,6 +1045,8 @@ body {background:#fff;}
       return result;
     }
     function renderStatistics() {
+      if(scoped==='education_regular'){renderRegularStats();return;}
+      if(scoped&&scoped!=='education_history')return;
       if (!state.rosterReady || !state.roster) {
         for (const id of ['statTotal','statActive','statCompleted','statExpired']) $(id).textContent = '-';
         return;
@@ -1386,19 +1389,22 @@ body {background:#fff;}
       if (!force && Date.now() - state.lastRosterFetch < 6000) return true;
       try {
         // 서버 함수에서 교육 최소 정보만 조회. 연명부 원본 접근 불필요.
-        const {data,error,not_modified,updated_at,view} = scoped?await window.SHESEC.educationScoped.roster(scoped).then(r=>({data:r.workers,updated_at:r.updated_at,view:r.view,error:null})):await state.client.rpc('she_education_roster_v2');
+        const cached=state.rosterReady&&state.rosterVersion&&state.rosterView;
+        const {data,error,not_modified,updated_at,view} = scoped?await window.SHESEC.educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null).then(r=>({data:r.workers,not_modified:r.not_modified,updated_at:r.updated_at,view:r.view,error:null})):await state.client.rpc('she_education_roster_v2');
         if (error) throw error;
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision))return false;
         // Server validated this user's access and confirmed that the worker
         // roster has not changed: skip costly index rebuild/render work.
         const snapshotKey=typeof updated_at==="string"&&typeof view==="string"?updated_at+"|"+view:null;
-        if (not_modified && state.rosterReady && snapshotKey&&state.rosterSnapshotKey===snapshotKey) {
+        if (not_modified) {
+          if(!state.authorized||!state.rosterReady||!snapshotKey||state.rosterSnapshotKey!==snapshotKey)return false;
           state.lastRosterFetch = Date.now();
           return true;
         }
+        if(!state.authorized)return false;
         state.roster = Array.isArray(data) ? data.filter(w=>w&&typeof w==='object') : [];
         rebuildWorkerIndex();
-        state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;if(scoped)applyEducationWritePermissions();
+        state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;state.rosterVersion=updated_at;state.rosterView=view;if(scoped)applyEducationWritePermissions();
         document.dispatchEvent(new Event("she:edu-roster-ready"));
         state.rosterSnapshotAt = new Date().toISOString();
         state.lastRosterFetch = Date.now();
@@ -1427,10 +1433,12 @@ body {background:#fff;}
       }
       if (!force && Date.now() - state.lastScheduleFetch < 6000) return true;
       try {
-        const response = scoped?await window.SHESEC.educationScoped.read(scoped).then(r=>({data:{id:CONFIG.scheduleRow,items:r.data.events,documents:[{__schema:'hanyang_edu_schedule_v2',reports:r.data.reports}],updated_at:r.updated_at},error:null})):await state.client.from(CONFIG.table)
+        const response = scoped?await window.SHESEC.educationScoped.read(scoped,state.ready?state.scheduleTimestamp:null).then(r=>r.not_modified?{not_modified:true,updated_at:r.updated_at,error:null}:{data:{id:CONFIG.scheduleRow,items:r.data.events,documents:[{__schema:'hanyang_edu_schedule_v2',reports:r.data.reports}],updated_at:r.updated_at},error:null}):await state.client.from(CONFIG.table)
           .select('id,items,documents,updated_at').eq('id',CONFIG.scheduleRow).maybeSingle();
         if (response.error) throw response.error;
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision||state.scheduleTimestamp!==base))return false;
+        if(!state.authorized||state.dirty||state.revision!==revision||state.scheduleTimestamp!==base)return false;
+        if(response.not_modified){if(!state.ready||response.updated_at!==state.scheduleTimestamp)return false;state.lastScheduleFetch=Date.now();return true;}
         if(automatic&&!response.data){updateStatus('saveStatus','서버 일정 확인 필요 · 기존 화면 유지','pending');return false;}
         // Keep edits, calendar and form state untouched when nothing changed.
         if (state.ready && state.lastScheduleFetch > 0 &&
@@ -1888,7 +1896,7 @@ body {background:#fff;}
       return !(courseKey==='eduCrane' && isWelder(worker));
     }
     function calculateStats(workers) {
-      if(state.statMemo?.source===workers)return state.statMemo.value;
+      const statDate=todayString();if(state.statMemo?.source===workers&&state.statMemo.date===statDate)return state.statMemo.value;
       const result={total:0,active:0,completed:0,expired:0,companies:[]};
       const companies=new Map(),referenceDate=strictDate(todayString());
       // 동일한 교육 날짜·시간은 직원마다 반복됩니다. 이번 통계 계산 내에서만 결과를 재사용합니다.
@@ -1913,7 +1921,7 @@ body {background:#fff;}
         if(complete)row.completed++;if(expired)row.expired++;
       }
       result.companies=[...companies.values()].sort((a,b)=>b.total-a.total||a.company.localeCompare(b.company,'ko'));
-      state.statMemo={source:workers,value:result};return result;
+      state.statMemo={source:workers,date:statDate,value:result};return result;
     }
     // 월별 정기안전교육: 확인 완료된 일정의 참석 근로자만 집계하고 미확정/취소/연기는 제외.
     function monthKey(date) {return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;}
@@ -1940,6 +1948,7 @@ body {background:#fff;}
       return result;
     }
     function renderRegularStats() {
+      if(scoped&&scoped!=='education_regular')return;
       if (!$('regularMonthTabs')) return;
       const root=$('regularMonthTabs'); root.replaceChildren();
       const makeTab=(label,value)=>{
@@ -2046,6 +2055,7 @@ body {background:#fff;}
       return e.status==='completed'?'badge-green':e.status==='cancelled'?'badge-grey':'badge-blue';
     }
     function renderScheduleList() {
+      if(scoped==='education_reports')return;
       const root = $('scheduleList');
       const sorted = [...state.events].sort((a,b)=>-compareEvents(a,b));
       const now=kstClock();
@@ -2162,6 +2172,7 @@ body {background:#fff;}
       $('dayAgendaCloseBtn').focus();
     }
     function renderCalendar() {
+      if(scoped&&!['education_schedule','education_iris'].includes(scoped))return;
       const grid=$('calendarGrid'),first=state.calendarMonth,year=first.getFullYear(),month=first.getMonth();
       $('monthLabel').textContent=year+'년 '+(month+1)+'월';
       updateCalendarHolidayNote(year);
@@ -2684,6 +2695,7 @@ body {background:#fff;}
       return true;
     }
     function renderBatchList() {
+      if(scoped&&scoped!=='education_reports')return;
       const root=$('batchReportList');if(!root)return;
       const frag=document.createDocumentFragment();
       for(const report of state.reports) {

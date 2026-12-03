@@ -286,20 +286,34 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
-<script src="./permission-v2-ui.js?v=20261203-permission-final"></script><link rel="stylesheet" href="./permission-v2-ui.css?v=20261203-permission-final"></head>
+<script src="./permission-v2-ui.js?v=20261203-permission-final"></script><link rel="stylesheet" href="./permission-v2-ui.css?v=20261203-permission-final"><style>
+.she-gate-mobile-switch{display:none}
+@media(max-width:900px),(pointer:coarse){
+#sheAuthOverlay{padding:16px;overflow:auto;align-items:center}
+#sheAuthOverlay .she-gate-box{width:min(100%,420px);max-height:calc(100dvh - 32px);overflow:auto;border-radius:16px;padding:24px 20px;box-sizing:border-box}
+#sheAuthOverlay .she-gate-logo{font-size:13px;letter-spacing:.07em}
+#sheAuthOverlay h2{font-size:23px;line-height:1.3}
+#sheAuthOverlay #sheGateModeWrap{display:none!important}
+#sheAuthOverlay input,#sheAuthOverlay button{min-height:48px;font-size:16px;box-sizing:border-box}
+#sheAuthOverlay label{font-size:14px}
+#sheAuthOverlay .she-gate-mobile-switch{display:block!important;width:100%;background:white;color:#16286e;border:1px solid #c5d6ee}
+#sheAuthOverlay #sheGateForm [hidden]{display:none!important}
+}
+</style>
+</head>
 <body class="min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
 
 <div data-ehs-entry-pending id="sheAuthOverlay" class="she-modal-backdrop" role="dialog" aria-modal="true" aria-label="한양이엔지 EHS 로그인">
   <div class="she-gate-box"><span class="she-gate-logo">HANYANG ENG · EHS</span>
-    <h2>🔐 EHS 플랫폼 로그인</h2><p>Safety · Health · Education<br>서버에서 가입 승인된 계정만 열람할 수 있습니다.</p>
+    <h2 id="sheGateTitle">EHS 플랫폼 로그인</h2><p id="sheGateIntro">Safety · Health · Education<br>서버에서 가입 승인된 계정만 열람할 수 있습니다.</p>
     <form id="sheGateForm" class="she-gate-form">
-      <label>접속 구분 <select id="sheGateMode"><option value="login">기존회원 로그인</option><option value="register">신규 가입 승인 신청</option></select></label>
+      <label id="sheGateModeWrap">접속 구분 <select id="sheGateMode"><option value="login">기존회원 로그인</option><option value="register">신규 가입 승인 신청</option></select></label>
       <label>아이디 <input type="text" id="sheGateName" required autocomplete="username" minlength="4" maxlength="32" pattern="[a-z0-9][a-z0-9._-]{3,31}" placeholder="고유 아이디"></label>
       <label>비밀번호 <input id="sheGateBirth" type="password" required minlength="6" maxlength="128" placeholder="최소 6자리 비밀번호" autocomplete="current-password"></label>
       <label hidden>성명 (가입 신청 전용) <input id="sheGatePin" type="text" maxlength="100" autocomplete="name" placeholder="신규 가입 신청자 성명"></label>
       <label id="sheGateDeptWrap" hidden>소속 업체·부서 <input id="sheGateDept" type="text" maxlength="80" placeholder="소속 업체 및 부서"></label>
-      <button id="sheGateSubmit" type="submit">로그인</button>
+      <button id="sheGateSubmit" type="submit">로그인</button><button id="sheGateMobileSwitch" class="she-gate-mobile-switch" type="button">신규 회원가입</button>
     </form>
     <div id="sheAuthMessage" role="status" aria-live="polite">아이디와 비밀번호로 로그인하세요.</div>
   </div>
@@ -791,7 +805,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
   }
 </style>
-<script src="./she-v24-index.js?v=20261203-permission-final"></script>
+<script src="./she-v24-index.js?v=20261203-opt9"></script>
 <script id="sheIndexMasterScript" data-version="20261202-structure1">
 
 /* HANYANG ENG SHE V24 Index Master | Edge gateway is the server access gate */
@@ -943,8 +957,10 @@ function initLoginForm(){
   $('sheGateDeptWrap').hidden=!reg;
   $('sheGateSubmit').textContent=reg?'가입 승인 신청':'로그인';
   pwd.autocomplete=reg?'new-password':'current-password';
+  $('sheGateTitle').textContent=reg?'신규 회원가입':'EHS 플랫폼 로그인';
+  $('sheGateMobileSwitch').textContent=reg?'로그인 화면으로 돌아가기':'신규 회원가입';
  };
- $('sheGateMode').addEventListener('change',setMode);setMode();
+ $('sheGateMode').addEventListener('change',setMode);$('sheGateMobileSwitch').onclick=()=>{if($('sheGateSubmit').disabled)return;const mode=$('sheGateMode');mode.value=mode.value==='login'?'register':'login';pwd.value='';mode.dispatchEvent(new Event('change'));$('sheAuthMessage').textContent=mode.value==='register'?'가입 후 최고관리자 승인이 필요합니다.':'아이디와 비밀번호로 로그인하세요.';name.focus();};setMode();
  $('sheGateForm').addEventListener('submit',onAuthSubmit);
 }
 function el(tag,text,style){
@@ -1257,12 +1273,14 @@ function fitPermissionDepartment(){
  // 14px cell padding + small border/rounding allowance; never truncate long names.
  table.style.setProperty('--she-perm-dept-width',Math.max(68,Math.ceil(max)+18)+'px');
 }
-window.addEventListener('resize',()=>{if(settingsView==='permission'&&$('sheSecureAdmin')?.hidden===false)fitPermissionDepartment();});
+let permissionResizeFrame=0;window.addEventListener('resize',()=>{if(permissionResizeFrame)return;permissionResizeFrame=requestAnimationFrame(()=>{permissionResizeFrame=0;if(settingsView==='permission'&&$('sheSecureAdmin')?.hidden===false)fitPermissionDepartment();});});
+let permissionListGeneration=0;
 async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
  try{
-  const users=await window.SHEPermissionV2.list();if(!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));body.replaceChildren();
+  const generation=++permissionListGeneration;const users=await window.SHEPermissionV2.list();if(generation!==permissionListGeneration||!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));
+  const fragment=document.createDocumentFragment();
   const visibleUsers=users.filter(u=>u.status==='approved'||($('sheSettingsIncludeBlocked')?.checked&&u.status==='blocked'));
   for(const u of visibleUsers){
    const row=document.createElement('tr');row.style.borderBottom='1px solid #e2e8f0';
@@ -1373,8 +1391,9 @@ async function refreshUsers(){
    // 모바일 카드에서 각 권한 열의 의미를 유지하며 표시합니다.
    const mobileLabels=['성명','부서','역할','상태','안전','보건','연명부','교육','동작'];
    Array.from(row.cells).forEach((td,i)=>{td.dataset.mobileLabel=mobileLabels[i]||'권한';});
-   row.dataset.permSearch=(u.name+' '+(u.department||'')+' '+(u.job_rank||'')).toLowerCase();row.dataset.permRole=u.role;role.addEventListener('change',()=>{row.dataset.permRole=role.value;});body.appendChild(row);
+   row.dataset.permSearch=(u.name+' '+(u.department||'')+' '+(u.job_rank||'')).toLowerCase();row.dataset.permRole=u.role;role.addEventListener('change',()=>{row.dataset.permRole=role.value;});fragment.appendChild(row);
   }
+  body.replaceChildren(fragment);
   const filter=()=>{let n=0;const term=$('permV2Search').value.trim().toLowerCase(),r=$('permV2Role').value,m=$('permV2Module').value,l=$('permV2Level').value;for(const tr of body.rows){const levels=[...tr.querySelectorAll('[data-perm-module]')].filter(c=>!m||c.dataset.permModule===m).map(c=>c.querySelector('.perm-v2-level')?.textContent);const yes=(!term||tr.dataset.permSearch.includes(term))&&(!r||tr.dataset.permRole===r)&&(!l||levels.includes(l));tr.hidden=!yes;if(yes)n++;}$('permV2Count').textContent=n+'명 표시';};for(const id of ['permV2Search','permV2Role','permV2Module','permV2Level'])$(id).oninput=filter;filter();
   fitPermissionDepartment();
   $('sheSecureMsg').textContent=`권한 관리 계정 ${visibleUsers.length}명 · 권한 변경 시 즉시 DB 반영`;

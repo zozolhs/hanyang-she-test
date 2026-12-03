@@ -287,6 +287,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
+<style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#itemCardsContainer,#documentCardsContainer,#itemListView{min-width:0;max-width:100%}#itemCardsContainer{overflow-wrap:anywhere}#itemListView input:not([type=checkbox]):not([type=radio]),#itemListView select{font-size:16px}#itemListView button:not([hidden]),#documentCardsContainer button:not([hidden]){min-height:44px}#itemCardsContainer>div{min-width:0}}</style>
 </head>
 <body class="min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
@@ -5034,7 +5035,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 </style>
 
 <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-<script src="./she-v24-index.js?v=20261203-permission-final"></script>
+<script src="./she-v24-index.js?v=20261203-opt9"></script>
 <script>
 (function() {
   const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
@@ -7791,6 +7792,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
   }
 
+  // Bound simultaneous large reads; preserve ordering and complete-snapshot validation.
+  async function mapRiskBatches(groups,limit,read){
+    const result=new Array(groups.length);let next=0;
+    await Promise.all(Array.from({length:Math.min(limit,groups.length)},async()=>{
+      while(next<groups.length){const index=next++;result[index]=await read(groups[index]);}
+    }));
+    return result;
+  }
   async function forceRecoverAllChunksFromServer(showAlert) {
     setStatus("work", "서버 백업 청크 전수 스캔 및 복구 중...");
     await clearLocalIDB();
@@ -7978,8 +7987,9 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         for(let start=0;start<chunkIds.length;start+=2)
           groups.push(chunkIds.slice(start,start+2));
         let completed=0;
-        const batches=await Promise.all(groups.map(async group=>{
+        const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
           for(let attemptNo=0;attemptNo<2;attemptNo++){
+            if(thisRun!==riskLoadRun)return null;
             try{
               const result=await sb.from("hanyang_safety_store")
                 .select("id,items").in("id",group);
@@ -7995,7 +8005,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             }
           }
           return null;
-        }));
+        });
         if (thisRun !== riskLoadRun) return;
         if (batches.some(batch=>!Array.isArray(batch))){
           riskLoadPhase="error";

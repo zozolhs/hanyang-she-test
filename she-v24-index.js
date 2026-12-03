@@ -41,6 +41,7 @@ function queueSyncKeys(keys){
   if(!rtSyncTimer&&syncKeys.size&&!document.hidden)rtSyncTimer=setTimeout(flushSyncKeys,700);
 }
 function queuePermissionHint(){
+  inFlightReads.clear();
   clearTimeout(permissionHintTimer);
   permissionHintTimer=setTimeout(()=>{
     permissionHintTimer=null;
@@ -351,7 +352,29 @@ function setToken(next){
 function failure(message,status){
   const err=new Error(message);err.status=status;return err;
 }
-async function request(kind,action,data={}){
+// Merge only simultaneous, identical business reads, never completed responses.
+const inFlightReads=new Map();
+function request(kind,action,data={}){
+  const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action)||
+    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action)||
+    kind==="community"&&["list","detail"].includes(action)&&data.count_view!==true||
+    kind==="nonconformity"&&["list","detail"].includes(action);
+  if(!share||!token){
+    // Any mutation or auth request separates subsequent reads from older ones.
+    if(!["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action)||kind!=="auth")inFlightReads.clear();
+    return requestDirect(kind,action,data);
+  }
+  const key=JSON.stringify([sessionEpoch,authorizationEpoch,kind,action,data]);
+  const clone=v=>typeof structuredClone==="function"?structuredClone(v):JSON.parse(JSON.stringify(v));
+  const prior=inFlightReads.get(key);
+  if(prior){prior.shared=true;return prior.task.then(clone);}
+  const entry={task:requestDirect(kind,action,data),shared:false};
+  inFlightReads.set(key,entry);
+  const finish=()=>{if(inFlightReads.get(key)===entry)inFlightReads.delete(key);};
+  entry.task.then(finish,finish);
+  return entry.task.then(v=>entry.shared?clone(v):v);
+}
+async function requestDirect(kind,action,data={}){
   const currentToken=token,epoch=sessionEpoch,authEpoch=authorizationEpoch;
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
@@ -413,7 +436,7 @@ function normalize(a){
 }
 function reset(){
   stopPresence();
-  sessionEpoch++;authorizationEpoch++;ongoing=null;
+  sessionEpoch++;authorizationEpoch++;ongoing=null;inFlightReads.clear();
   setToken(null);profile=null;verifiedAt=0;notifiedToken=null;versions.clear();fullRows.clear();
   pendingRows.clear();pendingBatches.clear();
   educationRosterCache=null;educationRosterPending=null;
@@ -465,7 +488,7 @@ async function refresh(force=false){
       const next=normalize(res.account);
       if(profile&&next&&(profile.id!==next.id||profile.role!==next.role||profile.status!==next.status||
         profile.maintenance!==next.maintenance||!equalJson(profile.permissions,next.permissions))){
-        authorizationEpoch++;
+        authorizationEpoch++;inFlightReads.clear();
         versions.clear();fullRows.clear();pendingRows.clear();pendingBatches.clear();
         educationRosterCache=null;educationRosterPending=null;
       }
@@ -1123,8 +1146,8 @@ window.SHESEC=Object.freeze({
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
   client,healthFollowup,educationScoped:Object.freeze({
-    read:scope=>extensionRequest("education_scoped_read",{scope}),
-    roster:scope=>extensionRequest("education_scoped_roster",{scope}),
+    read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
+    roster:(scope,version,view)=>extensionRequest("education_scoped_roster",{scope,...(version&&view?{if_updated_at:version,if_view:view}:{})}),
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
   }),refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,

@@ -1,0 +1,70 @@
+import fs from "node:fs/promises";
+import {createRequire} from "node:module";
+import vm from "node:vm";
+const require=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json"),{chromium}=require("playwright-core");
+let count=0,failed=0;
+function check(name,v){console.log("OPT_CHECK",name,v?"PASS":"FAIL");count++;if(!v)failed++;}
+const read=n=>fs.readFile(n,"utf8");
+function between(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw Error("anchor "+a);return s.slice(i,j);}
+const files=["index.html","risk.html","roster.html","dashboard.html","health_menu.html","health_followup.html","health_check.html","safety_menu.html","nonconformity.html","recurrence.html","community.html","site-standards.html","notices.html","ehs-preview.html"];
+for(const n of files){const s=await read(n);try{for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
+for(const n of ["she-v24-index.js","roster-smart-view.js"]){try{new vm.Script(await read(n));check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
+const auth=await read("she-v24-index.js"),wrapper=between(auth,"const inFlightReads=new Map();","async function requestDirect(");
+const h=new Function("structuredClone","let token='A',sessionEpoch=1,authorizationEpoch=1,calls=0,pending=[];function requestDirect(k,a,d){calls++;return new Promise((resolve,reject)=>pending.push({resolve,reject,k,a,d}));}"+wrapper+";return {request,pending,calls:()=>calls,epoch:()=>authorizationEpoch++,logout:()=>{token=null;sessionEpoch++;inFlightReads.clear()},login:()=>{token='B';sessionEpoch++}}")(structuredClone);
+let a=h.request("extension","education_scoped_read",{scope:"education_schedule"}),b=h.request("extension","education_scoped_read",{scope:"education_schedule"});
+check("identical_reads_coalesced",h.calls()===1);h.pending.shift().resolve({rows:[1]});const [x,y]=await Promise.all([a,b]);x.rows.push(2);check("duplicate_result_isolation",y.rows.length===1);
+a=h.request("extension","education_scoped_read",{scope:"education_schedule"});check("no_completed_response_cache",h.calls()===2);h.pending.shift().resolve({ok:true});await a;
+a=h.request("extension","education_scoped_read",{scope:"education_schedule"});b=h.request("extension","education_scoped_read",{scope:"education_iris"});check("scope_isolation",h.calls()===4);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b]);
+a=h.request("extension","education_scoped_read",{scope:"education_schedule"});h.epoch();b=h.request("extension","education_scoped_read",{scope:"education_schedule"});check("authorization_epoch_isolation",h.calls()===6);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b]);
+a=h.request("extension","education_scoped_read",{scope:"education_schedule"});const w=h.request("extension","education_scoped_save",{scope:"education_schedule"});b=h.request("extension","education_scoped_read",{scope:"education_schedule"});check("mutation_boundary",h.calls()===9);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b,w]);
+a=h.request("extension","education_scoped_save",{scope:"education_schedule"});b=h.request("extension","education_scoped_save",{scope:"education_schedule"});check("writes_never_coalesced",h.calls()===11);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b]);
+a=h.request("auth","session_check");b=h.request("auth","session_check");check("auth_checks_never_coalesced",h.calls()===13);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b]);
+a=h.request("extension","education_scoped_read",{scope:"education_schedule"});h.logout();h.login();b=h.request("extension","education_scoped_read",{scope:"education_schedule"});check("session_boundary",h.calls()===15);h.pending.splice(0).forEach(p=>p.resolve({ok:true}));await Promise.all([a,b]);
+const risk=await read("risk.html"),map=new Function(between(risk,"async function mapRiskBatches(","  async function forceRecoverAllChunksFromServer(")+"\nreturn mapRiskBatches")();
+for(const limit of [2,3]){let active=0,peak=0;const result=await map(Array.from({length:8},(_,i)=>i),limit,async i=>{peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,2));active--;return i});check("risk_limit_"+limit,peak===limit&&result.every((v,i)=>v===i));}
+const roster=await read("roster-smart-view.js"),memo=between(roster,"let smartMemo=null;","document.addEventListener(\"she:session-reset\"");
+const m=new Function("rosterView","recordState","parseEducation","must","todayCacheInvalidation",memo+"\nreturn getSmartMemo");
+let evaluations=0;const rv={filterEpoch:0,lastDay:"2026-12-03"},records=[{uid:"1",name:"QA",company:"A",edu:"8h"},{uid:"2",name:"QB",company:"B",edu:"2h"}],f=m(rv,r=>{evaluations++;return {resigned:false,expired:false,soon:false}},v=>({completed:v==="8h"}),["edu"],()=>{});
+const first=f(records);f(records);check("roster_memo_reuse",evaluations===2&&first.counts.active===2&&first.counts.incomplete===1);records[1].edu="8h";rv.filterEpoch++;const second=f(records);check("roster_memo_edit_invalidation",evaluations===4&&second.counts.incomplete===0);rv.lastDay="2026-12-04";f(records);check("roster_memo_day_invalidation",evaluations===6);
+const dashboard=await read("dashboard.html");check("scoped_read_version",dashboard.includes("educationScoped.read(scoped,state.ready?state.scheduleTimestamp:null)"));check("scoped_roster_view_version",dashboard.includes("educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null)"));check("scoped_revision_guard",dashboard.includes("if(!state.authorized||state.dirty||state.revision!==revision||state.scheduleTimestamp!==base)return false;"));
+const old=await read("index.html");check("forced_postlogin_check_preserved",old.includes("if(!await checkAccess(true)&&!state.maintenance"));
+let browser;
+try{
+ browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ const site="https://zozolhs.github.io/hanyang-she-test/";
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ await context.route("**/*",async route=>{
+  const u=new URL(route.request().url());
+  if(u.hostname==="ahmqthuympannqsrszvv.supabase.co")return route.fulfill({status:401,contentType:"application/json",body:'{"error":"QA no session"}'});
+  if(u.href.startsWith(site)){
+   const name=u.pathname.slice(new URL(site).pathname.length);
+   if(!/^[A-Za-z0-9_.-]+\.(html|js|css)$/.test(name))return route.continue();
+   try{const body=await fs.readFile(name);return route.fulfill({status:200,contentType:name.endsWith(".js")?"application/javascript; charset=utf-8":name.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",body});}catch{return route.continue();}
+  }
+  return route.continue();
+ });
+ const p=await context.newPage();
+ await p.goto(site+"index.html",{waitUntil:"domcontentloaded",timeout:30000});
+ await p.locator("#sheGateMobileSwitch").waitFor({state:"visible",timeout:15000});
+ check("mobile_login_switch",await p.locator("#sheGateModeWrap").isHidden()&&await p.locator("#sheGatePin").isHidden());
+ await p.locator("#sheGateBirth").fill("synthetic-password");await p.locator("#sheGateMobileSwitch").click();
+ check("mobile_signup_view",await p.locator("#sheGatePin").isVisible()&&await p.locator("#sheGateTitle").textContent()==="신규 회원가입"&&await p.locator("#sheGateBirth").inputValue()==="");
+ await p.locator("#sheGateMobileSwitch").click();check("mobile_login_return",await p.locator("#sheGatePin").isHidden());
+ for(const width of [320,390,768,1440]){
+  await p.setViewportSize({width,height:844});
+  const v=await p.evaluate(()=>{const b=document.querySelector("#sheAuthOverlay .she-gate-box").getBoundingClientRect();return {left:b.left,right:b.right,w:innerWidth,mode:getComputedStyle(document.getElementById("sheGateModeWrap")).display};});
+  check("login_width_"+width,v.left>=-1&&v.right<=v.w+1&&(width<901?v.mode==="none":v.mode!=="none"));
+ }
+ for(const [file,num] of [["nonconformity.html",8],["recurrence.html",5],["notices.html",3],["community.html",6]]){
+  try{
+   await p.setViewportSize({width:390,height:844});await p.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});
+   const setup=await p.evaluate(n=>{const t=document.querySelector("table.ehs-mobile-list");if(!t)return false;for(let e=t;e;e=e.parentElement){e.hidden=false;if(getComputedStyle(e).display==="none")e.style.display="block";}const body=t.tBodies[0]||t.createTBody();body.replaceChildren();const tr=body.insertRow();for(let i=0;i<n;i++){const td=tr.insertCell();td.textContent="가상 시험 데이터 "+i+" · 긴 자료명";}return true;},num);
+   if(!setup)throw Error("fixture");
+   const mobile=await p.evaluate(()=>{const t=document.querySelector("table.ehs-mobile-list"),r=t.tBodies[0].rows[0];return {style:getComputedStyle(r).display,labels:[...r.cells].every(c=>getComputedStyle(c,"::before").content!=="none"&&getComputedStyle(c,"::before").content!=='""'),width:t.getBoundingClientRect().width,container:t.parentElement.clientWidth}});
+   check(file+"_mobile_cards",mobile.style==="grid"&&mobile.labels&&mobile.width<=mobile.container+2);
+   await p.setViewportSize({width:1440,height:900});const desktop=await p.evaluate(()=>getComputedStyle(document.querySelector("table.ehs-mobile-list tbody tr")).display);check(file+"_desktop_table",desktop==="table-row");
+  }catch(e){check(file+"_layout",false);console.log("LAYOUT_ERROR",file,String(e.message).slice(0,140));}
+ }
+ await context.close();
+}catch(e){check("browser_execution",false);console.log("BROWSER_ERROR",String(e.message).slice(0,180));}finally{if(browser)await browser.close();}
+console.log("OPT_TOTAL",count-failed,count);if(failed)process.exitCode=1;
