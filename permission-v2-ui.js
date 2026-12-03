@@ -6,7 +6,7 @@ const modules=Object.freeze(Object.entries({safety:"위험성평가",nonconformi
 const roles={admin:"관리자",viewer_admin:"조회관리자",worker:"일반 사용자",super_admin:"최고관리자"};
 const label=["제한","열람","수정"];
 function level(p,m,role){
- if(role==="super_admin")return readonly.has(m)?1:2;
+ if(role==="super_admin")return readonly.has(m)?1:2;if(role==="worker")return m==="safety"?1:0;
  if(m==="health_followup"&&!Object.hasOwn(p||{},m))return role==="admin"&&p?.health===true&&p?.health_write===true?2:0;
  if(edu.includes(m)&&!edu.some(k=>Object.hasOwn(p||{},k)))m="education";
  return p?.[m]===true?(role==="admin"&&p?.[m+"_write"]===true?2:1):0;
@@ -54,14 +54,14 @@ async function request(action,data={}){
  if(!verified?.ok||verified.profile?.role!=="super_admin")throw Error("최고관리자 권한이 필요합니다.");
  const key="she_v24_opaque_session_test",token=sessionStorage.getItem(key);
  if(!token)throw Error("로그인이 필요합니다.");
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
+ const ctl=action==="list"?new AbortController():null,timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
  try{
- const res=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-permission-v2",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"omit",cache:"no-store",signal:ctl.signal});
+ const res=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-permission-v2",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"omit",cache:"no-store",...(ctl?{signal:ctl.signal}:{})});
  const result=await res.json();
  if(sessionStorage.getItem(key)!==token)throw Error("로그인 세션이 변경되었습니다.");
  if(!res.ok)throw Error(result.error||"서버 요청 실패");
  return result;
- }finally{clearTimeout(timer);}
+ }finally{if(timer!==null)clearTimeout(timer);}
 }
 async function list(){const r=await request("list");return (r.users||[]).map(u=>({...u,server_now:r.server_now}));}
 async function save(user,role,status,permissions){return request("save",{account_id:user.id,expected_updated_at:user.updated_at,role,status,permissions:normalize(permissions,role)});}
