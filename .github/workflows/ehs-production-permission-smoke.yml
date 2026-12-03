@@ -16,7 +16,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const site="https://zozolhs.github.io/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-";
-          const assetChecks=[["index.html","permission-v2-ui.js?v=20261203-permission-final"],["dashboard.html","education_scoped"],["permission-v2-ui.js","education_history"],["she-v24-index.js","education_scoped_save"],["safety-menu-auth.js","nonconformity"],["health_menu-secure.js","health_followup"]];
+          const assetChecks=[["index.html","permission-v2-ui.js?v=20261203-permission-final"],["dashboard.html","educationScoped.save"],["permission-v2-ui.js","education_history"],["she-v24-index.js","education_scoped_save"],["safety-menu-auth.js","nonconformity"],["health_menu-secure.js","health_followup"]];
           let ok=false;
           for(let attempt=0;attempt<8&&!ok;attempt++){
             const tests=await Promise.all(assetChecks.map(async([path,marker])=>{try{const r=await fetch(site+path+"?qa-release="+attempt,{cache:"no-store",signal:AbortSignal.timeout(12000)});const s=await r.text();return r.status===200&&s.includes(marker);}catch{return false;}}));
