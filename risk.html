@@ -7791,6 +7791,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
   }
 
+  // Bound simultaneous large reads; preserve ordering and complete-snapshot validation.
+  async function mapRiskBatches(groups,limit,read){
+    const result=new Array(groups.length);let next=0;
+    await Promise.all(Array.from({length:Math.min(limit,groups.length)},async()=>{
+      while(next<groups.length){const index=next++;result[index]=await read(groups[index]);}
+    }));
+    return result;
+  }
   async function forceRecoverAllChunksFromServer(showAlert) {
     setStatus("work", "서버 백업 청크 전수 스캔 및 복구 중...");
     await clearLocalIDB();
@@ -7978,7 +7986,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         for(let start=0;start<chunkIds.length;start+=2)
           groups.push(chunkIds.slice(start,start+2));
         let completed=0;
-        const batches=await Promise.all(groups.map(async group=>{
+        const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
           for(let attemptNo=0;attemptNo<2;attemptNo++){
             try{
               const result=await sb.from("hanyang_safety_store")
@@ -7995,7 +8003,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             }
           }
           return null;
-        }));
+        });
         if (thisRun !== riskLoadRun) return;
         if (batches.some(batch=>!Array.isArray(batch))){
           riskLoadPhase="error";
