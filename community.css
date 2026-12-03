@@ -18,3 +18,29 @@
  .ehs-mobile-list button:not(.post-link){min-height:44px;white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){.community-layout button{transition:none}}
+
+@media(max-width:700px){
+.ehs-mobile-list [hidden]{display:none!important}
+.ehs-list-nc>tbody>tr>td:nth-child(1):not([colspan])::before{content:"관리번호"}
+.ehs-list-nc>tbody>tr>td:nth-child(2):not([colspan])::before{content:"공종"}
+.ehs-list-nc>tbody>tr>td:nth-child(3):not([colspan])::before{content:"업체명"}
+.ehs-list-nc>tbody>tr>td:nth-child(4):not([colspan])::before{content:"위반자"}
+.ehs-list-nc>tbody>tr>td:nth-child(5):not([colspan])::before{content:"유형"}
+.ehs-list-nc>tbody>tr>td:nth-child(6):not([colspan])::before{content:"조치사항"}
+.ehs-list-nc>tbody>tr>td:nth-child(7):not([colspan])::before{content:"작업중지"}
+.ehs-list-nc>tbody>tr>td:nth-child(8):not([colspan])::before{content:"패널티"}
+.ehs-list-rp>tbody>tr>td:nth-child(1):not([colspan])::before{content:"사고일자"}
+.ehs-list-rp>tbody>tr>td:nth-child(2):not([colspan])::before{content:"사고사례 제목"}
+.ehs-list-rp>tbody>tr>td:nth-child(3):not([colspan])::before{content:"유형"}
+.ehs-list-rp>tbody>tr>td:nth-child(4):not([colspan])::before{content:"파일 크기"}
+.ehs-list-rp>tbody>tr>td:nth-child(5):not([colspan])::before{content:"관리"}
+.ehs-list-nt>tbody>tr>td:nth-child(1):not([colspan])::before{content:"일자"}
+.ehs-list-nt>tbody>tr>td:nth-child(2):not([colspan])::before{content:"제목"}
+.ehs-list-nt>tbody>tr>td:nth-child(3):not([colspan])::before{content:"관리"}
+.ehs-list-community>tbody>tr>td:nth-child(1):not([colspan])::before{content:"구분"}
+.ehs-list-community>tbody>tr>td:nth-child(2):not([colspan])::before{content:"제목"}
+.ehs-list-community>tbody>tr>td:nth-child(3):not([colspan])::before{content:"작성자"}
+.ehs-list-community>tbody>tr>td:nth-child(4):not([colspan])::before{content:"작성일"}
+.ehs-list-community>tbody>tr>td:nth-child(5):not([colspan])::before{content:"조회"}
+.ehs-list-community>tbody>tr>td:nth-child(6):not([colspan])::before{content:"상태"}
+}
