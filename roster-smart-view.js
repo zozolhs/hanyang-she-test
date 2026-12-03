@@ -20,6 +20,20 @@ function getSmartMemo(all){
 document.addEventListener("she:session-reset",()=>{smartMemo=null;});
 let mode="",quick="active",openUid=null,pending=false,lastAccount=null;
 let currentResults=[],renderedCount=0,resetScroll=true,scrollPending=false;
+let mobileDetailReturn=null;
+function isMobileDetail(){return document.documentElement.classList.contains("ehs-roster-mobile-privacy")||matchMedia("(max-width:767px), (hover:none) and (pointer:coarse)").matches;}
+function jumpMobileDetail(side,uid){
+ if(!isMobileDetail()||side.hidden||openUid!==uid)return;
+ side.scrollTop=0;
+ side.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
+}
+function openPersonDetail(uid){
+ const mobile=isMobileDetail();
+ if(mobile)mobileDetailReturn={x:window.scrollX,y:window.scrollY};
+ detail(uid);
+ const side=q("sheRosterDetail");
+ if(mobile&&!side.hidden&&openUid===uid)requestAnimationFrame(()=>jumpMobileDetail(side,uid));
+}
 const eduFields=[
  ["eduCommon","공통교육"],["edu13ho","13호(운반)"],["edu38ho","38호(화재)"],
  ["edu4ho","4호(인화)"],["edu35ho","35호(허가)"],["eduClosed","34호(밀폐)"],
@@ -73,7 +87,7 @@ function matches(rec,term,company){
  if(quick==="incomplete"&&(st.resigned||must.every(k=>parseEducation(rec[k]).completed)))return false;
  return true;
 }
-function hideDetail(){const side=q("sheRosterDetail");side.hidden=true;openUid=null;}
+function hideDetail(returnToList=false){const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
 function detail(uid){
  if(!rosterState.authorized)return;
  const rec=rosterView.byId.get(uid);if(!rec)return;
@@ -84,7 +98,7 @@ function detail(uid){
  const head=node("div","she-smart-detail-head");
  const title=node("h3","",rec.name||"성명 미입력");
  const close=node("button","she-smart-action","닫기");
- close.type="button";close.addEventListener("click",hideDetail);
+ close.type="button";close.addEventListener("click",()=>hideDetail(true));
  head.append(title,close);side.append(head);
  const [tag,kind]=status(rec);side.append(node("span","she-smart-state "+kind,tag));
  const general=[["근로번호",rec.workerNo],["업체",rec.company],["직종",rec.job],
@@ -205,7 +219,7 @@ function smartPersonCard(rec){
   }
   const health=healthLabel(rec);
   if(health){const badge=node("span","roster-health-badge",health);badge.dataset.state=health==="입사 가능 확인"?"cleared":"hold";main.insertBefore(badge,main.lastElementChild);}
-  main.addEventListener("click",()=>detail(rec.uid));
+  main.addEventListener("click",()=>openPersonDetail(rec.uid));
   item.append(main,node("span","she-smart-state "+kind,tag));return item;
 }
 function updateSmartScrollStatus(){

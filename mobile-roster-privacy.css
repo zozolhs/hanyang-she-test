@@ -16,3 +16,9 @@ html.ehs-roster-mobile-privacy [contenteditable="true"] { -webkit-user-select:te
 html.ehs-roster-mobile-privacy #sheSmartList,
 html.ehs-roster-mobile-privacy #sheRosterDetail,
 html.ehs-roster-mobile-privacy #dataTable { -webkit-touch-callout:none; }
+
+/* Only the user-selected worker jumps into view; background data refresh never scrolls. */
+@media screen and (max-width:767px), screen and (hover:none) and (pointer:coarse) {
+  #sheRosterDetail { scroll-margin-top:16px; }
+}
+html.ehs-roster-mobile-privacy #sheRosterDetail { scroll-margin-top:16px; }

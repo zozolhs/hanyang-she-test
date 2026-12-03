@@ -1,0 +1,14 @@
+name: Roster mobile detail navigation
+on:
+  push:
+    branches: [fix/20261203-roster-detail-jump, main]
+    paths: [roster.html, roster-smart-view.js, mobile-roster-privacy.css, qa/roster-detail-navigation.mjs, .github/workflows/roster-detail-navigation.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --check roster-smart-view.js && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs
