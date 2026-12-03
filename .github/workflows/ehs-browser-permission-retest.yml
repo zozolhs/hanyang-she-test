@@ -1,0 +1,55 @@
+name: EHS browser permission retest
+on:
+  push:
+    branches: [feature/permission-v2-staging]
+    paths: [.github/workflows/ehs-browser-permission-retest.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  retest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - name: Validate live pages and staged child module guards
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from "node:module";
+          import fs from "node:fs/promises";
+          import path from "node:path";
+          const {chromium}=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json")("playwright-core");
+          const site="https://zozolhs.github.io/hanyang-she-test/",qa="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-isolated-browser-retest-20261203";
+          let failed=0,browser;
+          async function control(action){const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);u.searchParams.set("audience","ehs-browser-retest-20261203");const id=await fetch(u,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});if(!id.ok)throw Error("OIDC");const {value}=await id.json();const r=await fetch(qa,{method:"POST",headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},body:JSON.stringify({action}),signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error("control "+r.status);return r.json();}
+          function check(name,ok,ms=0){console.log("RETEST",name,ok?"PASS":"FAIL",Math.round(ms));if(!ok)failed++;}
+          try{
+            const f=await control("setup");
+            browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+            const context=await browser.newContext({viewport:{width:1440,height:900}});const page=await context.newPage();
+            await page.goto(site+"index.html",{waitUntil:"domcontentloaded",timeout:30000});await page.locator("#sheGateName").fill(f.login_id,{timeout:15000});await page.locator("#sheGateBirth").fill(f.password);await page.locator("#sheGateSubmit").click();await page.waitForFunction(()=>document.body.classList.contains("she-portal-active"),{},{timeout:20000});check("live_login",true);
+            async function test(name,file,fn){const t=performance.now();try{await page.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});await fn();check(name,true,performance.now()-t);}catch{check(name,false,performance.now()-t);}}
+            await test("converter_initial_state","health_check.html",async()=>{await page.waitForFunction(()=>!document.documentElement.classList.contains("hc-locked")&&document.getElementById("hcAccessOverlay")?.hidden===true&&window.SHESEC?.profile?.status==="approved",{},{timeout:15000});await page.locator("#hcModeLegacy").waitFor({state:"visible"});if(!await page.locator("#hcModeV2").isDisabled())throw Error("V2 flag");});
+            await page.setViewportSize({width:390,height:844});
+            await test("mobile_roster_smart_view","roster.html",async()=>{await page.locator("#sheSmartList").waitFor({state:"visible",timeout:18000});await page.locator("#sheSmartSearch").waitFor({state:"visible"});});
+            await page.setViewportSize({width:1440,height:900});
+            const allowed=new Set(["she-v24-index.js","ehs-workspace.js","index.html","safety-menu-auth.js","nonconformity.js","recurrence.js","health_menu-secure.js","health_followup-secure.js","permission-v2-ui.js","permission-v2-ui.css","safety_menu.html","nonconformity.html","recurrence.html","health_menu.html","health_followup.html"]);
+            await context.route(site+"**",async route=>{const u=new URL(route.request().url());const name=u.pathname.split("/").pop();if(!allowed.has(name))return route.continue();try{const body=await fs.readFile(path.join(process.cwd(),name));return route.fulfill({status:200,contentType:name.endsWith(".js")?"application/javascript; charset=utf-8":name.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",body});}catch{return route.abort();}});
+            await control("grant_nc");
+            await test("nc_only_menu","safety_menu.html",async()=>{await page.locator("#menu").waitFor({state:"visible",timeout:15000});if(await page.locator("#nonconformityPreview").isDisabled()||!await page.locator("#riskOpen").isDisabled()||!await page.locator("#recurrencePreview").isDisabled())throw Error("gate");});
+            await test("nc_viewer_screen","nonconformity.html",async()=>{await page.locator("#listing").waitFor({state:"visible",timeout:15000});if(await page.locator("#write").isVisible())throw Error("write visible");});
+            await test("nc_other_module_denied","recurrence.html",async()=>{await page.locator("#denied").waitFor({state:"visible",timeout:15000});});
+            await control("grant_recurrence");
+            await test("recurrence_viewer_screen","recurrence.html",async()=>{await page.locator("#rpList").waitFor({state:"visible",timeout:15000});if(await page.locator("#rpNew").isVisible())throw Error("write visible");});
+            await test("recurrence_other_module_denied","nonconformity.html",async()=>{await page.locator("#denied").waitFor({state:"visible",timeout:15000});});
+            await control("grant_health");
+            await test("health_followup_only_menu","health_menu.html",async()=>{await page.locator("#menu").waitFor({state:"visible",timeout:15000});if(!await page.locator("#converter").isDisabled()||await page.locator("#followup").isDisabled())throw Error("gate");});
+            await test("health_followup_viewer_screen","health_followup.html",async()=>{await page.locator("#app").waitFor({state:"visible",timeout:15000});if(await page.locator("#newCase").isVisible())throw Error("write visible");});
+            await test("health_converter_denied","health_check.html",async()=>{await page.locator("#hcAccessOverlay").waitFor({state:"visible",timeout:15000});});
+          }catch{check("execution",false);}
+          finally{if(browser)await browser.close().catch(()=>{});try{const c=await control("cleanup");console.log("CLEANUP",c.cleanup===true?"PASS":"FAIL");if(c.cleanup!==true)failed++;}catch{console.log("CLEANUP FAIL");failed++;}}
+          if(failed)process.exitCode=1;
+          NODE
