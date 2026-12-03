@@ -1279,7 +1279,7 @@ async function refreshUsers(){
  if(!canControlUsers())return;
  const body=$('sheSecureUsers');if(!body)return;
  try{
-  const generation=++permissionListGeneration;const users=await window.SHEPermissionV2.list();if(generation!==permissionListGeneration||!canControlUsers()||settingsView!=='permission')return;if(body.querySelector('tr[data-she-dirty="1"]'))return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));
+  const generation=++permissionListGeneration;const users=await window.SHEPermissionV2.list();if(generation!==permissionListGeneration||!canControlUsers()||settingsView!=='permission')return;securityActorNames=new Map(users.map(u=>[u.id,u.name]));
   const fragment=document.createDocumentFragment();
   const visibleUsers=users.filter(u=>u.status==='approved'||($('sheSettingsIncludeBlocked')?.checked&&u.status==='blocked'));
   for(const u of visibleUsers){
