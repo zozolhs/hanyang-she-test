@@ -53,6 +53,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // Android window-level screen capture protection; covers all WebViews in this activity.
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setStatusBarColor(0xff16286e);
         getWindow().setNavigationBarColor(0xff16286e);
         root = new FrameLayout(this);

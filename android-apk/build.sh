@@ -13,25 +13,14 @@ find src "$out/generated" -name '*.java' -print0 | xargs -0 javac --release 8 -c
 "$bt/d8" --min-api 26 --lib "$jar" --output "$out/dex" $(find "$out/classes" -name '*.class')
 (cd "$out/dex" && zip -q -0 "$out/base.apk" classes*.dex)
 "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
-# First internal signing identity; NEVER publish raw signing key or password.
-# For subsequent versions, use the same key and increase versionCode.
-if [[ -n "${EHS_KEYSTORE:-}" && -n "${EHS_SIGN_PASSWORD:-}" ]]; then
-  cp "$EHS_KEYSTORE" "$out/private/hanyang-ehs-signing.p12"
-  pass="$EHS_SIGN_PASSWORD"
-elif [[ -z "${EHS_KEYSTORE:-}" && -z "${EHS_SIGN_PASSWORD:-}" ]]; then
-  pass="$(openssl rand -hex 32)"
-  echo "::add-mask::$pass"
-  keytool -genkeypair -keystore "$out/private/hanyang-ehs-signing.p12" -storetype PKCS12 -storepass "$pass" -keypass "$pass" -alias hanyang-ehs -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Hanyang EHS Internal Release" >/dev/null 2>&1
-else
-  echo 'Both EHS_KEYSTORE and EHS_SIGN_PASSWORD are required' >&2; exit 1
-fi
-export EHS_INTERNAL_SIGN_PASS="$pass"
-"$bt/apksigner" sign --ks "$out/private/hanyang-ehs-signing.p12" --ks-key-alias hanyang-ehs --ks-pass env:EHS_INTERNAL_SIGN_PASS --key-pass env:EHS_INTERNAL_SIGN_PASS --out "$out/private/HanyangEHS-1.0.0.apk" "$out/aligned.apk"
-"$bt/apksigner" verify --verbose --print-certs "$out/private/HanyangEHS-1.0.0.apk"
-"$bt/zipalign" -c -p 4 "$out/private/HanyangEHS-1.0.0.apk"
-"$bt/aapt2" dump badging "$out/private/HanyangEHS-1.0.0.apk" | head -n 15
-printf '%s\n' "$pass" > "$out/private/SIGNING-PASSWORD.txt"
-(cd "$out/private" && sha256sum HanyangEHS-1.0.0.apk > APK-SHA256.txt && zip -q "$out/private.zip" HanyangEHS-1.0.0.apk hanyang-ehs-signing.p12 SIGNING-PASSWORD.txt APK-SHA256.txt)
+# Signing occurs offline with the existing release key. CI never receives the key.
+"$bt/zipalign" -c -p 4 "$out/aligned.apk"
+"$bt/aapt2" dump badging "$out/aligned.apk" | sed -n '1,15p'
+javap -c -p -classpath "$out/classes" kr.co.hanyang.ehs.MainActivity > "$out/bytecode.txt"
+grep -A2 'sipush        8192' "$out/bytecode.txt" | grep -q 'android/view/Window.addFlags'
+echo 'FLAG_SECURE compiled: PASS'
 mkdir -p dist
+cp "$out/aligned.apk" "$out/private/HanyangEHS-1.0.1-unsigned.apk"
+cp "$bt/lib/apksigner.jar" "$out/private/apksigner.jar"
+(cd "$out/private" && sha256sum HanyangEHS-1.0.1-unsigned.apk apksigner.jar > SHA256.txt && zip -q "$out/private.zip" HanyangEHS-1.0.1-unsigned.apk apksigner.jar SHA256.txt)
 openssl cms -encrypt -binary -aes-256-cbc -in "$out/private.zip" -outform DER -out dist/HanyangEHS-private.cms delivery.crt
-sha256sum "$out/private/HanyangEHS-1.0.0.apk"
