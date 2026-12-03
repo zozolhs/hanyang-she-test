@@ -19,11 +19,15 @@ try {
  const origin='http://127.0.0.1:'+server.address().port;
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
- const page=await context.newPage();
+ let page=await context.newPage();
  await page.goto(origin+base+'index.html',{waitUntil:'load'});
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active,{},{timeout:20000});
- await page.reload({waitUntil:'load'});
- await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ console.log('Service worker active');
+ // A normal second navigation, not a hard reload, must be under the worker scope.
+ await page.close();page=await context.newPage();
+ await page.goto(origin+base+'index.html',{waitUntil:'load'});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:10000});
+ console.log('Service worker controls new launch');
  assert.equal(await page.locator('#sheGateForm').count(),1);
  const cdp=await context.newCDPSession(page);
  const manifest=await cdp.send('Page.getAppManifest');
