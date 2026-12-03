@@ -27,9 +27,9 @@ function educationTypeLabel(value){
 }
 const healthAvailable=()=>typeof rosterHealthAvailable==="function"&&rosterHealthAvailable();
 const healthLabel=rec=>healthAvailable()?rosterHealthLabel(rec):"";
-function allowedToTransfer(kind="education"){
+function allowedToTransfer(kind="any"){
  return rosterState.authorized&&rosterState.ready&&
-   (window.SHESEC?.canWrite(rosterState.user,"education")===true||window.SHESEC?.canWrite(rosterState.user,kind==="iris"?"education_iris":"education_schedule")===true);
+   (window.SHESEC?.canWrite(rosterState.user,"education")===true||(kind!=="iris"&&window.SHESEC?.canWrite(rosterState.user,"education_schedule")===true||kind!=="education"&&window.SHESEC?.canWrite(rosterState.user,"education_iris")===true));
 }
 function setMode(next,remember=true){
  mode=next==="smart"?"smart":"full";
@@ -162,8 +162,8 @@ function render(){
  resetScroll=false;
  queueSmartScroll();
 
- q("sheSmartTransfer").hidden=!allowedToTransfer();
- if(q("sheSmartIrisTransfer"))q("sheSmartIrisTransfer").hidden=!allowedToTransfer();
+ q("sheSmartTransfer").hidden=!allowedToTransfer("education");
+ if(q("sheSmartIrisTransfer"))q("sheSmartIrisTransfer").hidden=!allowedToTransfer("iris");
  updateTransfer();
  if(openUid&&rosterView.byId.has(openUid))detail(openUid);
 }
@@ -285,7 +285,7 @@ function updateTransfer(){
  updateSmartSelection();
  const eligible=[...selected].filter(uid=>rosterView.byId.has(uid));
  q("sheSmartTransfer").textContent="교육일정 등록 ("+eligible.length+"명)";
- q("sheSmartTransfer").disabled=eligible.length===0||!allowedToTransfer();
+ q("sheSmartTransfer").disabled=eligible.length===0||!allowedToTransfer("education");
  const iris=q("sheSmartIrisTransfer");
  if(iris){iris.textContent="홍채일정 등록 ("+eligible.length+"명)";iris.disabled=eligible.length===0||!allowedToTransfer("iris");}
 
