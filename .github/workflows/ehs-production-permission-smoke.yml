@@ -1,0 +1,32 @@
+name: EHS production permission release smoke
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ehs-production-permission-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check deployed permission assets and unauthenticated denial
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const site="https://zozolhs.github.io/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-";
+          const assetChecks=[["index.html","permission-v2-ui.js?v=20261203-permission-final"],["dashboard.html","education_scoped"],["permission-v2-ui.js","education_history"],["she-v24-index.js","education_scoped_save"],["safety-menu-auth.js","nonconformity"],["health_menu-secure.js","health_followup"]];
+          let ok=false;
+          for(let attempt=0;attempt<8&&!ok;attempt++){
+            const tests=await Promise.all(assetChecks.map(async([path,marker])=>{try{const r=await fetch(site+path+"?qa-release="+attempt,{cache:"no-store",signal:AbortSignal.timeout(12000)});const s=await r.text();return r.status===200&&s.includes(marker);}catch{return false;}}));
+            ok=tests.every(Boolean);console.log("ASSETS",attempt+1,tests.filter(Boolean).length,tests.length);
+            if(!ok)await new Promise(r=>setTimeout(r,6000));
+          }
+          let failed=ok?0:1;
+          for(const [slug,action] of [["permission-v2","list"],["extension-v2","education_scoped_read"],["extension","health_list"],["nonconformity-v2","list"],["recurrence-v2","list"]]){
+            try{const r=await fetch(base+slug,{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://zozolhs.github.io"},body:JSON.stringify({action}),signal:AbortSignal.timeout(12000)});const pass=[401,403].includes(r.status);console.log("DENIED",slug,r.status,pass?"PASS":"FAIL");if(!pass)failed++;}
+            catch{console.log("DENIED",slug,"NETWORK_FAIL");failed++;}
+          }
+          if(failed)process.exitCode=1;
+          NODE
