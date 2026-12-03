@@ -22,11 +22,10 @@ try {
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  let page=await context.newPage();
  await page.goto(origin+base+'index.html',{waitUntil:'load'});
- await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active,{},{timeout:20000});
+ await page.waitForFunction(async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated',{},{timeout:20000});
  console.log('Service worker active');
  // A normal second navigation, not a hard reload, must be under the worker scope.
- await page.close();page=await context.newPage();
- await page.goto(origin+base+'index.html',{waitUntil:'load'});
+ await page.goto(origin+base+'index.html?qa=pwa-relaunch',{waitUntil:'load'});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:10000});
  console.log('Service worker controls new launch');
  assert.equal(await page.locator('#sheGateForm').count(),1);
