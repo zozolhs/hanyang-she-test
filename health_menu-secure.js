@@ -2,10 +2,10 @@
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id);
-let seq=0,pending=null,allowed=false,writable=false;
+let seq=0,pending=null,allowed=false,writable=false,converterAllowed=false;
 function locked(message){
  window.SHEWorkspace?.clear();
- allowed=writable=false;
+ allowed=writable=converterAllowed=false;
  $("converter").disabled=$("followup").disabled=true;
  $("menu").hidden=true;$("gate").hidden=false;$("gateText").textContent=message;$("retry").hidden=false;
 }
@@ -14,11 +14,11 @@ function apply(result){
   locked(result?.reason==="maintenance"?"현재 서버 점검 중입니다.": "승인된 보건 권한이 필요합니다. EHS 메인에서 로그인 또는 권한을 확인해 주세요.");
   return false;
  }
- allowed=true;writable=window.SHESEC.canWrite(result.profile,"health");
+ allowed=true;writable=window.SHESEC.permit(result.profile,"health_followup");converterAllowed=window.SHESEC.permit(result.profile,"health");
  window.SHEWorkspace?.apply(result.profile);
- $("converter").disabled=false;$("followup").disabled=!writable;
- $("followupLabel").textContent=writable?"보건관리 대상 열기":"보건 수정 권한 필요";
- $("accessNote").textContent=writable?"보건 관리 권한으로 두 기능을 이용할 수 있습니다.":"변환기 열람 전용입니다. 보건관리 대상 상세정보는 보건 수정 담당자만 이용할 수 있습니다.";
+ $("converter").disabled=!converterAllowed;$("followup").disabled=!writable;
+ $("followupLabel").textContent=writable?"보건관리 대상 열기":"보건관리 대상 권한 필요";
+ $("accessNote").textContent="부여된 세부 보건 권한에 따라 이용할 수 있습니다.";
  $("gate").hidden=true;$("menu").hidden=false;
  return true;
 }
@@ -28,7 +28,7 @@ async function verify(){
  const task=(async()=>{
   try{
    if(!window.SHESEC)throw Error("auth");
-   const r=await window.SHESEC.guard("health",true);
+   const r=await window.SHESEC.guard("health_menu",true);
    return n===seq&&apply(r);
   }catch(e){if(n===seq)locked("권한 확인에 실패했습니다. 다시 확인해 주세요.");return false;}
  })();
@@ -36,7 +36,7 @@ async function verify(){
  try{return await task;}finally{if(pending===task)pending=null;}
 }
 function open(kind){
- if(!allowed||(kind==="followup"&&!writable))return;
+ if(!allowed||(kind==="followup"?!writable:!converterAllowed))return;
  const path=kind==="followup"?"health_followup.html":"health_check.html";
  try{sessionStorage.setItem("she_nav_from_portal",path);}catch(e){}
  location.href=path;
