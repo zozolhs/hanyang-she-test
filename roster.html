@@ -2376,7 +2376,7 @@ function latestRosterEducation(key,present,incoming) {
   const parse=v=>{const m=String(v).match(/^(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)h$/i);
     return m&&strictDate(m[1])&&Number(m[2])>0&&Number.isFinite(Number(m[2]))?{date:m[1],hours:Number(m[2])}:null;};
   const a=parse(present),b=parse(incoming);
-  return Boolean(a&&b&&b.date>a.date&&b.hours>=a.hours&&b.hours<=8);
+  return Boolean(a&&b&&b.hours<=8&&((b.date===a.date&&b.hours>a.hours)||(b.date>a.date&&b.hours>=a.hours)));
 }
 function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
   const combined=currentRecords.map(normalizeRecord);
