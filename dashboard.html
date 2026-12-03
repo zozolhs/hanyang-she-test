@@ -934,6 +934,7 @@ body {background:#fff;}
           (['addIrisBtn','addIrisCalendarBtn'].includes(id)&&scoped!=='education_iris')||
           (['addScheduleBtn','addFromCalendarBtn'].includes(id)&&scoped!=='education_schedule')||
           (id==='newBatchReportBtn'&&scoped!=='education_reports')));
+        if(scoped)button.disabled=!state.ready||!state.rosterReady;
       }
     }
     function applyScopedLayout(p){
@@ -1397,7 +1398,7 @@ body {background:#fff;}
         }
         state.roster = Array.isArray(data) ? data.filter(w=>w&&typeof w==='object') : [];
         rebuildWorkerIndex();
-        state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;
+        state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;if(scoped)applyEducationWritePermissions();
         document.dispatchEvent(new Event("she:edu-roster-ready"));
         state.rosterSnapshotAt = new Date().toISOString();
         state.lastRosterFetch = Date.now();
@@ -1444,6 +1445,7 @@ body {background:#fff;}
         state.events = response.data ? extractEvents(response.data) : [];
         state.events.sort(compareEvents);
         state.ready = true;
+        if(scoped)applyEducationWritePermissions();
         state.lastScheduleFetch = Date.now();
         state.remoteChanged = false;
         renderCalendar();
