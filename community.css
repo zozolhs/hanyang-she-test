@@ -44,3 +44,5 @@
 .ehs-list-community>tbody>tr>td:nth-child(5):not([colspan])::before{content:"조회"}
 .ehs-list-community>tbody>tr>td:nth-child(6):not([colspan])::before{content:"상태"}
 }
+
+@media(max-width:700px){.ehs-mobile-list>tbody>tr>td:not([colspan])>*{grid-column:2;min-width:0;max-width:100%}.ehs-mobile-list>tbody>tr>td[colspan]>*{max-width:100%}}
