@@ -1,0 +1,16 @@
+name: EHS extreme optimization regression
+on:
+  push:
+    branches: [feature/20261203-extreme-optimization]
+    paths: [.github/workflows/ehs-optimization-regression.yml, qa/optimization-regression.mjs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - run: node qa/optimization-regression.mjs
