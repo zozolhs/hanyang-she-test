@@ -5,7 +5,9 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json')('playwright-core');
 const root=process.cwd(), base='/hanyang-she-test/';
+let disconnected=false;
 const server=http.createServer(async(req,res)=>{
+ if(disconnected){req.socket.destroy();return;}
  const url=new URL(req.url,'http://localhost');
  if(!url.pathname.startsWith(base)){res.writeHead(404).end();return;}
  const relative=url.pathname.slice(base.length)||'index.html';
@@ -34,12 +36,13 @@ try {
  assert.equal(JSON.parse(manifest.data).short_name,'한양EHS');
  for(const n of [180,192,512])assert.equal(await page.evaluate(async n=>{const i=new Image();i.src='./pwa/icon-'+n+'.png';await i.decode();return i.naturalWidth},n),n);
  assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
- await context.setOffline(true);
+ // Interrupt the actual origin socket, including worker fetches (CDP page offline does not cover separate workers).
+ disconnected=true;
  await page.goto(origin+base+'roster.html',{waitUntil:'load'});
  assert.match(await page.locator('body').innerText(),/업무 데이터는 오프라인에서 열람하거나 저장할 수 없습니다/);
  assert.equal(await page.locator('a').getAttribute('href'),'./index.html');
  assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
- await context.setOffline(false);
+ disconnected=false;
  await page.locator('a').click();await page.waitForURL('**/index.html');
  assert.equal(await page.locator('#sheGateForm').count(),1);
  console.log('Chromium manifest parsing, icon decoding, service worker control, offline denial, cache empty, reconnect PASS');
