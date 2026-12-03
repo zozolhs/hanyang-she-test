@@ -35,6 +35,8 @@ public final class MainActivity extends Activity {
     private byte[] pendingSave;
     private boolean downloading;
     private boolean rendererRestarting;
+    private AlertDialog exitDialog;
+    private static final String PORTAL_EXIT_CONFIRM = "EHS 플랫폼 메인 화면입니다. 사이트를 종료하고 이전 페이지로 이동하시겠습니까?";
     private final Handler handler=new Handler(Looper.getMainLooper());
 
     private static boolean trusted(String url) {
@@ -144,6 +146,16 @@ public final class MainActivity extends Activity {
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsConfirm(WebView v,String url,String message,JsResult result) {
+                // Only the existing portal exit prompt is native-handled. All other
+                // confirmations retain the original WebView behavior.
+                if(v==active() && trusted(url) && trusted(v.getUrl())
+                    && isPortal(url) && isPortal(v.getUrl()) && PORTAL_EXIT_CONFIRM.equals(message)) {
+                    showExitDialog(result);
+                    return true;
+                }
+                return super.onJsConfirm(v,url,message,result);
+            }
             @Override public void onProgressChanged(WebView v,int p) {
                 if(v==active() && progress!=null) {
                     progress.setProgress(p);
@@ -268,14 +280,37 @@ public final class MainActivity extends Activity {
         active().setVisibility(View.VISIBLE);
         errorPanel.setVisibility(View.GONE); progress.setVisibility(View.GONE);
     }
+    private static boolean isPortal(String url) {
+        try {
+            String path=new URI(url).getPath();
+            return BASE.equals(path)|| (BASE+"index.html").equals(path);
+        } catch(Exception e){ return false; }
+    }
+    private void showExitDialog(JsResult result) {
+        if(isFinishing() || isDestroyed() || (exitDialog!=null&&exitDialog.isShowing())) {
+            if(result!=null)result.cancel();
+            return;
+        }
+        // Cancel the web confirmation before closing the Android task: never allow
+        // the old portal JavaScript to run history.back() on acceptance.
+        final Runnable cancelWeb=()->{if(result!=null)result.cancel();};
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setMessage("한양EHS 앱을 종료하시겠습니까?")
+            .setNegativeButton("취소",(d,i)->cancelWeb.run())
+            .setPositiveButton("종료",(d,i)->{cancelWeb.run();finishAndRemoveTask();})
+            .setOnCancelListener(d->cancelWeb.run()).create();
+        exitDialog=dialog;
+        if(dialog.getWindow()!=null)dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.setOnDismissListener(d->{if(exitDialog==dialog)exitDialog=null;});
+        dialog.show();
+    }
     @Override public void onBackPressed() {
         WebView v=active();
         if(v==null) { super.onBackPressed(); return; }
         if(errorPanel.getVisibility()==View.VISIBLE) errorPanel.setVisibility(View.GONE);
         if(v.canGoBack()) { v.goBack(); return; }
         if(pages.size()>1) { closePage(); return; }
-        new AlertDialog.Builder(this).setMessage("한양EHS 앱을 종료하시겠습니까?")
-            .setNegativeButton("취소",null).setPositiveButton("종료",(d,i)->finish()).show();
+        showExitDialog(null);
     }
     @Override protected void onPause() { super.onPause(); if(active()!=null) active().onPause(); }
     @Override protected void onResume() { super.onResume(); if(active()!=null) active().onResume(); }
