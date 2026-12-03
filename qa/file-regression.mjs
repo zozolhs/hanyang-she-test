@@ -46,7 +46,7 @@ await section("health",async()=>{
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
  for(const label of ["QA page one","QA page two"]){const page=pdf.addPage();page.drawText(label,{x:30,y:700,font,size:12});}
  const bytes=await pdf.save();
- const window={EHSLibs:{ensure:async key=>key==="pdfjs"?pdfjs:ExcelJS},SHEMobileExportGuard:{block:dl.block}};
+ const window={EHSLibs:{ensure:async key=>key==="pdfjs"?{GlobalWorkerOptions:pdfjs.GlobalWorkerOptions,getDocument(options){pdfjs.GlobalWorkerOptions.workerSrc=require.resolve("pdfjs-dist/legacy/build/pdf.worker.js");return pdfjs.getDocument(options)}}:ExcelJS},SHEMobileExportGuard:{block:dl.block}};
  const code=funcs(src,["extractPagesTextFromPdf","extractBirthDate","parseHealthGrades","hcIsEcgTarget","parseEcgStatus","extractExplicitRiskLevel","parseHealthDataFromPages","downloadCompletedExcel"],"    ");
  const m=new Function("window","ExcelJS","document","URL","hcAccess","hcRequireWrite","hcBatchBusy","hcMode","parsedRecords","alert","setTimeout",code+"\nreturn {extractPagesTextFromPdf,parseHealthDataFromPages,downloadCompletedExcel};")(window,ExcelJS,dl.document,dl.URL,{allowed:true},()=>true,false,"legacy",parsedRecords,e=>{throw Error(e)},(f,ms)=>ms===0?globalThis.setTimeout(f,0):0);
  const lines=await m.extractPagesTextFromPdf(bytes.buffer);check("actual_pdf_text_extract",lines.length===2&&lines[0].includes("QA page one")&&lines[1].includes("QA page two"));
