@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html?v=20261202-response3","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","community":"ehs-preview.html?module=community","library":"ehs-preview.html?module=library&v=20261202-libraryopen","admin":"index.html?view=admin"});
 let verified=null,epoch=0,busy=false;
-const allowed=(p,m)=>!!p&&((m==="home"||m==="community"||m==="library")?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m==="safety"?"safety_menu":m==="health"?"health_menu":m)===true);
+const allowed=(p,m)=>!!p&&((m==="home"||m==="community"||m==="library")?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m==="safety"?"safety_menu":m==="health"?"health_menu":m==="education"?"education_menu":m)===true);
 function paint(){
  document.querySelectorAll("[data-ehs-workspace]").forEach(nav=>{
   const current=nav.dataset.ehsWorkspace;
