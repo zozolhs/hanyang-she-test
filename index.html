@@ -826,7 +826,7 @@ const $=id=>document.getElementById(id);
 const safeStr=s=>String(s==null?'':s);
 const esc=s=>safeStr(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isSuper=()=>state.authorized&&state.current?.role==='super_admin';
-const hasAccess=module=>state.authorized&&window.SHESEC.permit(state.current,module);
+const hasAccess=module=>state.authorized&&window.SHESEC.permit(state.current,module==='safety'?'safety_menu':module);
 const canSafetyView=()=>hasAccess('safety');
 const canEditSafety=()=>state.authorized&&window.SHESEC.canWrite(state.current,'safety');
 const canControlUsers=()=>isSuper();
