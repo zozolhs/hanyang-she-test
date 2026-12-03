@@ -1395,10 +1395,12 @@ body {background:#fff;}
         // Server validated this user's access and confirmed that the worker
         // roster has not changed: skip costly index rebuild/render work.
         const snapshotKey=typeof updated_at==="string"&&typeof view==="string"?updated_at+"|"+view:null;
-        if (not_modified && state.rosterReady && snapshotKey&&state.rosterSnapshotKey===snapshotKey) {
+        if (not_modified) {
+          if(!state.authorized||!state.rosterReady||!snapshotKey||state.rosterSnapshotKey!==snapshotKey)return false;
           state.lastRosterFetch = Date.now();
           return true;
         }
+        if(!state.authorized)return false;
         state.roster = Array.isArray(data) ? data.filter(w=>w&&typeof w==='object') : [];
         rebuildWorkerIndex();
         state.rosterReady = true;state.rosterSnapshotKey=snapshotKey;state.rosterVersion=updated_at;state.rosterView=view;if(scoped)applyEducationWritePermissions();
@@ -1434,7 +1436,8 @@ body {background:#fff;}
           .select('id,items,documents,updated_at').eq('id',CONFIG.scheduleRow).maybeSingle();
         if (response.error) throw response.error;
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision||state.scheduleTimestamp!==base))return false;
-        if(response.not_modified&&state.ready&&response.updated_at===state.scheduleTimestamp){state.lastScheduleFetch=Date.now();return true;}
+        if(!state.authorized||state.dirty||state.revision!==revision||state.scheduleTimestamp!==base)return false;
+        if(response.not_modified){if(!state.ready||response.updated_at!==state.scheduleTimestamp)return false;state.lastScheduleFetch=Date.now();return true;}
         if(automatic&&!response.data){updateStatus('saveStatus','서버 일정 확인 필요 · 기존 화면 유지','pending');return false;}
         // Keep edits, calendar and form state untouched when nothing changed.
         if (state.ready && state.lastScheduleFetch > 0 &&
