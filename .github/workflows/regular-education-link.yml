@@ -1,0 +1,14 @@
+name: Regular education roster linkage regression
+on:
+  push:
+    branches: [fix/20261204-regular-education-link, main]
+    paths: [dashboard.html, education-workflow.js, supabase/regular-education-link.sql, qa/regular-education-link.mjs, .github/workflows/regular-education-link.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node qa/regular-education-link.mjs

@@ -630,6 +630,7 @@ body {background:#fff;}
             <label for="eventCourse">교육 항목 구분</label>
             <select id="eventCourse">
               <option value="">연명부 연계 항목 없음</option>
+              <option value="eduRegular">정기교육 (최신 이수일)</option>
               <option value="eduCommon">공통교육</option>
               <option value="edu13ho">13호(운반)</option>
               <option value="edu38ho">38호(화재)</option>
@@ -640,7 +641,7 @@ body {background:#fff;}
               <option value="eduCrane">크레인</option>
               <option value="edu2ho">2호(용접)</option>
             </select>
-            <span class="field-hint">교육 종료 후 [교육완료 확정] 시 연계 교육시간을 연명부에 반영합니다. MSDS는 일정·수강 기록만 보관하며 연명부에 반영하지 않습니다. 연계 교육은 8h 초과 시 경고합니다.</span>
+            <span class="field-hint">교육완료 확정 시 정기교육은 정상 참석자의 최신 교육일만 연명부에 반영합니다. 기존 시간 연계 교육은 누적하며 8h 초과 시 경고합니다. MSDS는 연명부 미연동입니다.</span>
           </div>
           <div class="field full" id="sheAttendeeEditor">
             <label for="attendeeSearch">수강자 추가·변경 (연명부 조회)</label>
@@ -779,7 +780,7 @@ body {background:#fff;}
     const COURSE_LABELS = Object.freeze({
       eduCommon:'공통교육',edu13ho:'13호(운반)',edu38ho:'38호(화재)',
       edu4ho:'4호(인화)',edu35ho:'35호(허가)',eduClosed:'34호(밀폐)',eduMsds:'MSDS (연명부 미연동)',
-      eduCrane:'크레인',edu2ho:'2호(용접)'
+      eduCrane:'크레인',edu2ho:'2호(용접)',eduRegular:'정기교육'
     });
     const EDU_SCOPES=Object.freeze({education_schedule:'교육일정',education_iris:'홍채등록',education_history:'교육이력',education_regular:'정기안전교육',education_reports:'교육 보고서'});
     const requestedScope=new URLSearchParams(location.search).get('scope');
@@ -1751,7 +1752,8 @@ body {background:#fff;}
       $('eventForm').addEventListener('submit',submitEventForm);
       $('deleteEventBtn').addEventListener('click',deleteEvent);
       $('attendeeSearch').addEventListener('input',()=>debounceParticipant('education'));
-      $('eventCourse').addEventListener('change',()=>{applyCourseEligibility();renderAttendeeOptions();});
+      $('eventCategory').addEventListener('change',()=>{syncRegularCourse('category');applyCourseEligibility();renderAttendeeOptions();});
+      $('eventCourse').addEventListener('change',()=>{syncRegularCourse('course');applyCourseEligibility();renderAttendeeOptions();});
       $('openCompanyReport').addEventListener('click',showReport);
       $('closeReportBtn').addEventListener('click',() => $('reportModal').hidden = true);
       $('reportDoneBtn').addEventListener('click',() => $('reportModal').hidden = true);
@@ -2231,6 +2233,16 @@ body {background:#fff;}
     function eligibleWorkers(kind='education',course='') {
       return state.workerSearch.filter(x=>workerEligible(x.worker,course,kind));
     }
+    function isRegularDateLinked(e) {return e.category==='regular'&&e.courseKey!=='eduMsds';}
+    function syncRegularCourse(source) {
+      const category=$('eventCategory'),course=$('eventCourse');
+      if(source==='course'){
+        if(course.value==='eduRegular')category.value='regular';
+      }else if(source==='category'){
+        if(category.value==='regular')course.value='eduRegular';
+        else if(course.value==='eduRegular')course.value='';
+      }else if(category.value==='regular'&&!course.value)course.value='eduRegular';
+    }
     function applyCourseEligibility() {
       if($('eventCourse').value!=='eduCrane')return;
       for(const key of [...state.draftAttendees])if(!workerEligible(state.workerIndex.get(key),'eduCrane'))state.draftAttendees.delete(key);
@@ -2284,6 +2296,7 @@ body {background:#fff;}
       $('deleteEventBtn').hidden=!original||(locked&&!canDeleteCompletedEducation(original));
       $('submitEventBtn').hidden=locked;
       [...$('eventForm').querySelectorAll('input,select,textarea')].forEach(field=>field.disabled=locked);
+      if(!locked)syncRegularCourse('open');
       $('eventModal').hidden=false;renderAttendeeOptions();
       if(!locked)$('eventTitle').focus();
     }
@@ -2315,7 +2328,7 @@ body {background:#fff;}
       e.preventDefault();if(!requireEditEducation())return;
       const current=state.events.find(x=>x.id===state.editingId);
       if(current?.status==='completed')return alert('완료 확정된 교육은 변경할 수 없습니다. [복제]로 새 일정을 만드세요.');
-      applyCourseEligibility();
+      syncRegularCourse('open');applyCourseEligibility();
       const guest=$('guestAttendees').value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean);
       const item=normalizeEvent({
         ...(current||{}),id:current?.id||makeId(),kind:'education',title:$('eventTitle').value.trim(),
@@ -2337,7 +2350,7 @@ body {background:#fff;}
       if(!old||old.kind!=='education'||old.status!=='completed')return;
       openEventModal();state.draftAttendees=new Set(old.attendeeKeys);
       $('eventTitle').value=old.title;$('eventCategory').value=old.category;
-      $('eventHours').value=String(old.hours);$('eventCourse').value=old.courseKey;
+      $('eventHours').value=String(old.hours);$('eventCourse').value=old.courseKey;syncRegularCourse('open');
       $('eventLocation').value=old.location;$('eventInstructor').value=old.instructor;
       $('eventNotes').value=old.notes;$('guestAttendees').value=old.guests.join('\n');
       $('eventDate').value=todayString();$('eventStatus').value='scheduled';
@@ -2401,11 +2414,11 @@ body {background:#fff;}
       if(!e||!pastEducationEnd(e))return alert('종료시각이 지난 미확정 교육만 완료 확정할 수 있습니다.');
       if(state.dirty||state.savePaused)return alert('미저장 일정이 있습니다. 서버 저장 상태를 확인한 후 확정하세요.');
       if(!state.rosterReady)return alert('연명부 조회에 실패했습니다. 연명부를 새로고침하세요.');
-      if(!e.courseKey && !confirm('연명부 연계 항목이 없습니다. 완료 확정해도 연명부 교육시간은 반영되지 않습니다. 계속하시겠습니까?'))return;
+      if(!e.courseKey && !isRegularDateLinked(e) && !confirm('연명부 연계 항목이 없습니다. 완료 확정해도 연명부 교육시간은 반영되지 않습니다. 계속하시겠습니까?'))return;
       $('commitConfirmBtn').textContent=e.courseKey==='eduMsds'?'✓ 교육완료 확정 (연명부 미연동)':'✓ 교육완료 확정 및 연명부 반영';
       state.confirmId=id;state.confirmDraft=new Map();state.confirmDetails=new Map();state.confirmPage=0;
       $('confirmTitle').textContent=`교육완료 확정 · ${e.title}`;
-      $('confirmSummary').textContent=`${e.date} · ${e.hours}h · ${COURSE_LABELS[e.courseKey]||'연명부 연계 없음'}`;
+      $('confirmSummary').textContent=`${e.date} · ${e.hours}h · ${COURSE_LABELS[e.courseKey]||(isRegularDateLinked(e)?'정기교육':'연명부 연계 없음')}`;
       for(const key of e.attendeeKeys) {
         const w=state.workerIndex.get(key);
         state.confirmDraft.set(key,!w||!workerEligible(w,e.courseKey)?'absent':e.attendeeOutcomes?.[key]||'attended');
@@ -2428,7 +2441,7 @@ body {background:#fff;}
       for(const key of keys.slice(start,start+perPage)) {
         const w=state.workerIndex.get(key),r=el('tr');
         r.append(el('td','',w?`${w.name} (${w.workerNo||key})`:key));
-        r.append(el('td','',w?(e.courseKey==='eduMsds'?'연명부 미연동':(w[e.courseKey]||'미이수')):'연명부 일치 없음'));
+        r.append(el('td','',w?(e.courseKey==='eduMsds'?'연명부 미연동':(w[e.courseKey||(isRegularDateLinked(e)?'eduRegular':'')]||'미이수')):'연명부 일치 없음'));
         const td=el('td'),select=el('select');select.dataset.key=key;select.dataset.confirmField='status';
         for(const [v,label] of Object.entries(ATTENDANCE)){const opt=new Option(label,v);if(v==='partial'&&e.hours<=.5)opt.disabled=true;select.add(opt);}
         select.value=state.confirmDraft.get(key)||'absent';
@@ -2493,7 +2506,7 @@ body {background:#fff;}
       }
       if(validation.length)return alert(`교육완료 확정 불가 (${validation.length}명)\n${validation.slice(0,12).join('\n')}\n근로번호/대상자 구분을 확인하세요.`);
       if(!showHourWarnings({...e,attendeeOutcomes:outcomes,attendeeActualHours:actualHours},true))return;
-      if(!confirm(`${e.title}\n정상 참석 ${Object.values(outcomes).filter(v=>v==='attended').length}명 / 부분 이수 ${Object.values(outcomes).filter(v=>v==='partial').length}명\n${e.courseKey==='eduMsds'?'연명부 반영 없이 교육완료를 확정하겠습니까?':'개인별 실제 교육시간을 누적하겠습니까?'}\n확정 후에는 직접 수정·삭제할 수 없습니다.`))return;
+      if(!confirm(`${e.title}\n정상 참석 ${Object.values(outcomes).filter(v=>v==='attended').length}명 / 부분 이수 ${Object.values(outcomes).filter(v=>v==='partial').length}명\n${e.courseKey==='eduMsds'?'연명부 반영 없이 교육완료를 확정하겠습니까?':isRegularDateLinked(e)?(e.courseKey&&e.courseKey!=='eduRegular'?'정상 참석자의 정기교육 날짜 및 기존 연계 교육시간을 반영하겠습니까?':'정상 참석자의 최신 정기교육 날짜를 반영하겠습니까?'):'개인별 실제 교육시간을 누적하겠습니까?'}\n확정 후에는 직접 수정·삭제할 수 없습니다.`))return;
       state.pendingConfirm=true;$('commitConfirmBtn').disabled=true;
       try{
         if(!(await verifyAccess(true)))throw Error('권한 확인 실패');
@@ -2506,7 +2519,7 @@ body {background:#fff;}
         state.pendingConfirm=false;$('commitConfirmBtn').disabled=false;closeConfirm();
         state.lastScheduleFetch=0;state.lastRosterFetch=0;
         await Promise.all([fetchSchedule(true),fetchRoster(true)]);
-        notify(e.courseKey==='eduMsds'?'✓ MSDS 교육완료 확정 · 연명부 미연동':'✓ 교육완료 확정 및 연명부 누적 반영 완료');
+        notify(e.courseKey==='eduMsds'?'✓ MSDS 교육완료 확정 · 연명부 미연동':isRegularDateLinked(e)?'✓ 교육완료 확정 및 최신 정기교육 날짜 반영 완료':'✓ 교육완료 확정 및 연명부 누적 반영 완료');
       }catch(error){
         console.error('교육완료 확정 실패',error);
         alert(`교육완료 확정 실패: ${error.message||String(error)}\n서버의 SQL 기능 및 저장 권한을 확인하세요. 서버 반영 여부를 새로고침하여 확인해 주세요.`);
@@ -3302,7 +3315,7 @@ body {background:#fff;}
     }
 
   </script>
-<script src="./education-workflow.js?v=20261203-permission-final"></script>
+<script src="./education-workflow.js?v=20261204-regular1"></script>
 <script src="./education-attendee-view.js?v=20261126-partial1"></script>
 <script src="./education-monthly-quickview.js?v=20261123-pendingfirst1"></script>
 <script src="./education-dashboard-lookup.js?v=20261127-irisconfirm1"></script>

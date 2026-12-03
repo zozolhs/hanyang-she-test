@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html=fs.readFileSync('dashboard.html','utf8');
+const sql=fs.readFileSync('supabase/regular-education-link.sql','utf8');
+const flow=fs.readFileSync('education-workflow.js','utf8');
+for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){if(match[1].trim())new vm.Script(match[1]);}
+new vm.Script(flow);
+assert.match(html,/<option value="eduRegular">정기교육/);
+assert.doesNotMatch(html.match(/const EDU_FIELDS = Object.freeze\(\[[\s\S]*?\]\)/)[0],/eduRegular/);
+const part=html.slice(html.indexOf('function isRegularDateLinked('),html.indexOf('function applyCourseEligibility()'));
+const category={value:'regular'},course={value:''};
+const ctx={$:id=>id==='eventCategory'?category:course};
+vm.createContext(ctx);vm.runInContext(part+';globalThis.api={syncRegularCourse,isRegularDateLinked}',ctx);
+ctx.api.syncRegularCourse('open');assert.equal(course.value,'eduRegular');
+category.value='special';ctx.api.syncRegularCourse('category');assert.equal(course.value,'');
+course.value='eduRegular';ctx.api.syncRegularCourse('course');assert.equal(category.value,'regular');
+course.value='eduCommon';ctx.api.syncRegularCourse('open');assert.equal(course.value,'eduCommon');
+assert.equal(ctx.api.isRegularDateLinked({category:'regular',courseKey:''}),true);
+assert.equal(ctx.api.isRegularDateLinked({category:'regular',courseKey:'eduMsds'}),false);
+assert.equal((sql.match(/v_state='attended' AND COALESCE\(v_event->>'category',''\)='regular'/g)||[]).length,3);
+assert.equal((sql.match(/IF v_course='eduRegular' THEN/g)||[]).length,3);
+assert.match(flow,/course==="eduRegular"/);
+console.log('Regular date-only link, auto-select, MSDS and hourly course preservation: PASS');

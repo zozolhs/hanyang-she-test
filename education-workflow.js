@@ -62,6 +62,22 @@ function suggestCourseAttendees(){
  const course=$id("eventCourse").value;
  if(!course)return alert("연명부 교육 항목을 먼저 선택해 주세요.");
  if(course==="eduMsds")return alert("MSDS는 연명부 교육이력과 연동하지 않습니다. 수강자를 직접 선택해 주세요.");
+ if(course==="eduRegular"){
+  const month=String($id("eventDate").value||today()).slice(0,7);
+  const completed=new Set();
+  for(const e of state.events||[]){
+   if(e.kind==="education"&&e.category==="regular"&&e.status==="completed"&&e.confirmedAt&&String(e.date||"").startsWith(month+"-")&&Array.isArray(e.confirmedKeys)){
+    for(const key of e.confirmedKeys)completed.add(key);
+   }
+  }
+  let eligible=0;
+  for(const [key,worker] of state.workerIndex||[]){
+   if(workerEligible(worker,course)&&!completed.has(key)){state.draftAttendees.add(key);eligible++;}
+  }
+  renderAttendeeOptions();
+  $id("sheEduPresetInfo").textContent=month+" 정기교육 미완료 대상 "+eligible+"명 자동 선택. 실제 교육 대상자를 확인 후 저장하세요.";
+  return;
+ }
  const todayDate=strictDate(today());
  const todayPlus7=new Date(todayDate);todayPlus7.setDate(todayPlus7.getDate()+7);
  let eligible=0;
