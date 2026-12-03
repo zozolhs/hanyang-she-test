@@ -287,6 +287,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
+<style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#itemCardsContainer,#documentCardsContainer,#itemListView{min-width:0;max-width:100%}#itemCardsContainer{overflow-wrap:anywhere}#itemListView input:not([type=checkbox]):not([type=radio]),#itemListView select{font-size:16px}#itemListView button:not([hidden]),#documentCardsContainer button:not([hidden]){min-height:44px}#itemCardsContainer>div{min-width:0}}</style>
 </head>
 <body class="min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
