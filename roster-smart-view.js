@@ -27,9 +27,9 @@ function educationTypeLabel(value){
 }
 const healthAvailable=()=>typeof rosterHealthAvailable==="function"&&rosterHealthAvailable();
 const healthLabel=rec=>healthAvailable()?rosterHealthLabel(rec):"";
-function allowedToTransfer(){
+function allowedToTransfer(kind="education"){
  return rosterState.authorized&&rosterState.ready&&
-   window.SHESEC?.canWrite(rosterState.user,"education")===true;
+   (window.SHESEC?.canWrite(rosterState.user,"education")===true||window.SHESEC?.canWrite(rosterState.user,kind==="iris"?"education_iris":"education_schedule")===true);
 }
 function setMode(next,remember=true){
  mode=next==="smart"?"smart":"full";
@@ -287,11 +287,11 @@ function updateTransfer(){
  q("sheSmartTransfer").textContent="교육일정 등록 ("+eligible.length+"명)";
  q("sheSmartTransfer").disabled=eligible.length===0||!allowedToTransfer();
  const iris=q("sheSmartIrisTransfer");
- if(iris){iris.textContent="홍채일정 등록 ("+eligible.length+"명)";iris.disabled=eligible.length===0||!allowedToTransfer();}
+ if(iris){iris.textContent="홍채일정 등록 ("+eligible.length+"명)";iris.disabled=eligible.length===0||!allowedToTransfer("iris");}
 
 }
 function transfer(kind="education"){
- if(!allowedToTransfer()){alert("교육일정 수정 권한이 필요합니다.");return;}
+ if(!allowedToTransfer(kind)){alert("교육일정 수정 권한이 필요합니다.");return;}
  const keys=[...selected].map(uid=>rosterView.byId.get(uid)).filter(rec=>rec&&!recordState(rec).resigned)
   .map(rec=>String(rec.workerNo||"").trim()? "worker:"+String(rec.workerNo).trim()
     : rec.uid?"uid:"+rec.uid:null).filter(Boolean);
@@ -303,7 +303,7 @@ function transfer(kind="education"){
  sessionStorage.setItem(route==="iris"?irisTransferKey:transferKey,JSON.stringify({
   owner:rosterState.user.id,issued_at:Date.now(),kind:route,keys:[...new Set(keys)]
  }));
- location.href="dashboard.html?from=roster&register="+route;
+ location.href="dashboard.html?from=roster&register="+route+(window.SHESEC?.canWrite(rosterState.user,"education")?"":"&scope="+(route==="iris"?"education_iris":"education_schedule"));
 }
 function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();});}
 function init(){
