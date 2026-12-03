@@ -23,5 +23,21 @@ function openEditor({user,users,checks,role,onApply,allowed}){
  toolbar.append(select,copy);const actions=el("div",undefined,"perm-v2-tools");const close=()=>{d.close();d.remove();};actions.append(button("취소",close),button("선택 적용 (저장 전)",()=>{if(!allowed())return close();const p=normalize(draft,role.value);for(const {id:m} of modules){checks[m].view.checked=p[m];checks[m].write.checked=p[m+"_write"];checks[m].view.dispatchEvent(new Event("change"));checks[m].write.dispatchEvent(new Event("change"));}onApply();close();},"perm-v2-primary"));
  d.addEventListener("cancel",e=>{e.preventDefault();close();});const reset=()=>close();document.addEventListener("she:session-reset",reset,{once:true});d.addEventListener("close",()=>{document.removeEventListener("she:session-reset",reset);d.remove();},{once:true});d.append(heading,description,toolbar,body,actions);document.body.append(d);render();d.showModal();
 }
-window.SHEPermissionV2=Object.freeze({modules,level,normalize,copyFrom,preset,bindSummary,openEditor});
+async function request(action,data={}){
+ const verified=await window.SHESEC.guard("admin",true);
+ if(!verified?.ok||verified.profile?.role!=="super_admin")throw Error("최고관리자 권한이 필요합니다.");
+ const key="she_v24_opaque_session_test",token=sessionStorage.getItem(key);
+ if(!token)throw Error("로그인이 필요합니다.");
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
+ try{
+ const res=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-permission-v2",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"omit",cache:"no-store",signal:ctl.signal});
+ const result=await res.json();
+ if(sessionStorage.getItem(key)!==token)throw Error("로그인 세션이 변경되었습니다.");
+ if(!res.ok)throw Error(result.error||"서버 요청 실패");
+ return result;
+ }finally{clearTimeout(timer);}
+}
+async function list(){const r=await request("list");return (r.users||[]).map(u=>({...u,server_now:r.server_now}));}
+async function save(user,role,status,permissions){return request("save",{account_id:user.id,expected_updated_at:user.updated_at,role,status,permissions:{...permissions,nonconformity:false,nonconformity_write:false,recurrence:false,recurrence_write:false}});}
+window.SHEPermissionV2=Object.freeze({modules,level,normalize,copyFrom,preset,bindSummary,openEditor,list,save});
 })();
