@@ -1,0 +1,32 @@
+name: Hanyang EHS private Android APK
+on:
+  push:
+    branches: [android-apk-packaging]
+    paths:
+      - 'android-apk/**'
+      - '.github/workflows/android-apk-packaging.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Ensure Android SDK
+        shell: bash
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar" && test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" || sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile, sign, verify and encrypt
+        run: bash android-apk/build.sh
+      - name: Upload encrypted private package only
+        uses: actions/upload-artifact@v4
+        with:
+          name: HanyangEHS-encrypted
+          path: android-apk/dist/HanyangEHS-private.cms
+          if-no-files-found: error
+          retention-days: 3
