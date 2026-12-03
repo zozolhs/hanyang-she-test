@@ -1283,7 +1283,7 @@ async function refreshUsers(){
    const lockInfo=el('div','','font-size:12px;color:#b45309;line-height:1.4;margin-top:4px;white-space:normal');
    statusCell.appendChild(lockInfo);renderLoginLock(lockInfo,u);
    const checks={};
-   for(const m of CFG.modules){
+   for(const m of window.SHEPermissionV2.modules.map(x=>x.id)){
     const view=document.createElement('input');view.type='checkbox';
     view.setAttribute('aria-label',m.toUpperCase()+' 열람 권한: '+u.name);
     view.checked=u.role==='super_admin'||u.permissions?.[m]===true;
@@ -1298,13 +1298,14 @@ async function refreshUsers(){
     view.disabled=mySelf||u.role==='super_admin';
     view.addEventListener('change',()=>{sync();markDirty();});
     write.addEventListener('change',()=>{if(write.checked)view.checked=true;sync();markDirty();});
-    const permCell=cell('');const inputs=document.createElement('div');inputs.hidden=true;inputs.append(view,write);permCell.append(inputs);permCell.dataset.permModule=m;window.SHEPermissionV2.bindSummary(m,checks,role,permCell);
+    const child=['nonconformity','recurrence'].includes(m);const permCell=child?row.querySelector('[data-perm-module="safety"]'):cell('');const inputs=document.createElement('div');inputs.hidden=true;inputs.append(view,write);permCell.append(inputs);if(!child){permCell.dataset.permModule=m;if(m!=='safety')window.SHEPermissionV2.bindSummary(m,checks,role,permCell);}
     checks[m].sync=sync;sync();
    }
-   status.addEventListener('change',markDirty);
+   window.SHEPermissionV2.bindSummary('safety',checks,role,row.querySelector('[data-perm-module="safety"]'));status.addEventListener('change',markDirty);
    role.addEventListener('change',()=>{
     markDirty();
-    for(const m of CFG.modules){
+    for(const m of Object.keys(checks)){
+      if(role.value==='worker'&&['nonconformity','recurrence'].includes(m))checks[m].view.checked=false;
       if(role.value!=='admin')checks[m].write.checked=false;
       checks[m].sync();
     }
@@ -1314,7 +1315,7 @@ async function refreshUsers(){
    save.onclick=async()=>{
     if(save.disabled||!canControlUsers())return;
     const submittedRole=role.value,submittedStatus=status.value;
-    const perm=Object.fromEntries(CFG.modules.flatMap(m=>[
+    const perm=Object.fromEntries(Object.keys(checks).flatMap(m=>[
       [m,checks[m].view.checked],
       [m+'_write',submittedRole==='admin'&&checks[m].view.checked&&checks[m].write.checked]
     ]));
