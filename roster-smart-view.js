@@ -59,9 +59,9 @@ function status(rec){
  return ["교육 미이수","warning"];
 }
 function matches(rec,term,company){
- const st=recordState(rec);
  if(company&&rec.company!==company)return false;
  if(term&&!((smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch?smartMemo.search.get(rec.uid):null)??[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase()).includes(term))return false;
+ const st=recordState(rec);
  if(quick==="active"&&st.resigned)return false;
  if(quick==="resigned"&&!st.resigned)return false;
  if(quick==="iris"&&String(rec.samsungStartDate??"").trim())return false;
@@ -139,13 +139,13 @@ function render(){
   quick="active";resetScroll=true;document.querySelectorAll("[data-she-roster-quick]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sheRosterQuick==="active")));
  }
  const account=rosterState.user?.id||null;
- if(lastAccount!==account){selected.clear();lastAccount=account;resetScroll=true;hideDetail();}
+ if(lastAccount!==account){smartMemo=null;selected.clear();lastAccount=account;resetScroll=true;hideDetail();}
  pruneSmartSelection();
  const all=rosterView.records||[];
  const {companies,counts}=getSmartMemo(all);
  const companyInput=q("sheSmartCompany"),prev=companyInput.value;
  const signature=JSON.stringify(companies);
- if(companyInput.dataset.signature!==signature){
+ if(companyInput.dataset.signature!==signature||companyInput.options.length!==companies.length+1){
   const frag=document.createDocumentFragment(),first=node("option","","전체 업체");first.value="";frag.append(first);
   companies.forEach(name=>{const opt=node("option","",name);opt.value=name;frag.append(opt);});
   companyInput.replaceChildren(frag);companyInput.dataset.signature=signature;
