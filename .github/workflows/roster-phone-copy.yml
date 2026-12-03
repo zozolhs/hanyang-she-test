@@ -1,0 +1,14 @@
+name: Roster phone-only copy regression
+on:
+  push:
+    branches: [fix/20261203-roster-phone-copy, main]
+    paths: [roster.html, roster-smart-view.js, mobile-roster-privacy.css, mobile-roster-privacy.js, qa/roster-phone-copy.mjs, .github/workflows/roster-phone-copy.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --check roster-smart-view.js && node qa/roster-phone-copy.mjs && node qa/mobile-roster-privacy.mjs && node qa/roster-detail-navigation.mjs

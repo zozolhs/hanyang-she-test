@@ -88,6 +88,48 @@ function matches(rec,term,company){
  return true;
 }
 function hideDetail(returnToList=false){const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
+// Only a verified, currently visible roster phone field can be copied by this button.
+function copyablePhone(value){
+ const phone=String(value??"").trim();
+ const digits=phone.replace(/[^0-9]/g,"");
+ return phone.length<=32&&/^\+?[0-9(][0-9() .-]*[0-9)]$/.test(phone)&&digits.length>=7&&digits.length<=15?phone:"";
+}
+function legacyCopyPhone(phone){
+ if(typeof document.execCommand!=="function")return false;
+ const previous=document.activeElement;
+ const field=document.createElement("textarea");
+ field.value=phone;field.readOnly=true;field.tabIndex=-1;
+ field.setAttribute("aria-label","전화번호 복사");
+ field.style.cssText="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;user-select:text!important;-webkit-user-select:text!important;font-size:16px";
+ let written=false;
+ // The global clipboard guard remains in effect. Only this synchronous, scoped
+ // copy event receives the validated number; no selection is allowed through.
+ const write=e=>{
+  if(document.activeElement!==field||!e.clipboardData)return;
+  e.preventDefault();
+  try{e.clipboardData.clearData();e.clipboardData.setData("text/plain",phone);written=true;}catch(_){}
+ };
+ document.body.append(field);
+ document.addEventListener("copy",write,true);
+ try{field.focus({preventScroll:true});field.select();field.setSelectionRange(0,phone.length);return document.execCommand("copy")&&written;}
+ catch(_){return false;}
+ finally{document.removeEventListener("copy",write,true);field.remove();if(previous?.isConnected)previous.focus?.({preventScroll:true});}
+}
+async function copyRosterPhone(uid,button,feedback){
+ if(!isMobileDetail()||!rosterState.ready||!rosterState.authorized||openUid!==uid||!button.isConnected||button.disabled)return;
+ const account=rosterState.user?.id;
+ const phone=copyablePhone(rosterView.byId.get(uid)?.phone);
+ if(!account||!phone)return;
+ button.disabled=true;feedback.textContent="";
+ const stillAllowed=()=>isMobileDetail()&&rosterState.ready&&rosterState.authorized&&rosterState.user?.id===account&&openUid===uid&&button.isConnected&&copyablePhone(rosterView.byId.get(uid)?.phone)===phone;
+ let ok=false;
+ try{
+  if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+   try{await navigator.clipboard.writeText(phone);ok=true;}catch(_){if(stillAllowed())ok=legacyCopyPhone(phone);}
+  }else if(stillAllowed())ok=legacyCopyPhone(phone);
+ }catch(_){}
+ finally{if(button.isConnected){button.disabled=false;if(stillAllowed())feedback.textContent=ok?"복사 완료":"복사 실패 · 다시 시도";}}
+}
 function detail(uid){
  if(!rosterState.authorized)return;
  const rec=rosterView.byId.get(uid);if(!rec)return;
@@ -123,6 +165,16 @@ function detail(uid){
   for(const [label,value] of items){
    const dd=node("dd","",label==="교육구분"?undefined:(value||"—"));
    if(label==="교육구분")dd.append(educationTypeLabel(value));
+   if(heading==="기본 정보"&&label==="연락처"&&copyablePhone(value)){
+    dd.classList.add("roster-phone-copy-cell");
+    const tools=node("span","roster-phone-copy-tools");
+    const copy=node("button","roster-phone-copy-button","복사");
+    copy.type="button";copy.setAttribute("aria-label","연락처 전화번호 복사");
+    const feedback=node("span","roster-phone-copy-feedback");
+    feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+    copy.addEventListener("click",()=>void copyRosterPhone(uid,copy,feedback));
+    tools.append(copy,feedback);dd.append(tools);
+   }
    const dt=node("dt","",label);
    if(label==="보건관리 상태"){dt.dataset.rosterHealthOnly="true";dd.dataset.rosterHealthOnly="true";}
    list.append(dt,dd);
