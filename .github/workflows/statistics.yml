@@ -1,0 +1,14 @@
+name: Statistics module regression
+on:
+  push:
+    branches: [feature/20261204-statistics, main]
+    paths: [statistics.html, statistics.js, statistics.css, she-v24-index.js, index.html, ehs-workspace.js, supabase/statistics-20261204.sql, qa/statistics.mjs, .github/workflows/statistics.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node qa/statistics.mjs && node qa/performance-module.mjs && node qa/regular-education-link.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs

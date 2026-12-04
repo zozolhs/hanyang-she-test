@@ -39,7 +39,7 @@ function openEditor({user,users,checks,role,onApply,allowed}){
  const bulk=el("div",undefined,"perm-v2-tools");
  for(let v=0;v<3;v++){const b=button("전체 "+label[v],()=>{for(const k of group.keys)draft[k]=readonly.has(k)?Math.min(v,1):v;Object.assign(draft,levels(draft,role.value));render();});b.disabled=v===2&&role.value!=="admin"||role.value==="worker";bulk.append(b);}section.append(bulk);
  for(const k of group.keys){section.append(el("p",modules.find(m=>m.id===k).label,"perm-v2-child"));const buttons=el("div",undefined,"perm-v2-tools");for(let v=0;v<3;v++){const b=button(label[v],()=>{draft[k]=v;render();});b.disabled=role.value==="worker"||v===2&&(role.value!=="admin"||readonly.has(k));b.setAttribute("aria-pressed",String(draft[k]===v));buttons.append(b);}section.append(buttons);}body.append(section);}
- for(const [group,desc] of [["자료실","현장기준·공지사항: 승인 계정 공통 열람 / 공지 관리: 최고관리자"],["커뮤니티","기존 승인 계정 정책 유지"],["통계","개발중 / 최고관리자 전용"]]){const section=el("section",undefined,"perm-v2-group");section.append(el("strong",group),el("p",desc,"perm-v2-note"));body.append(section);}
+ for(const [group,desc] of [["자료실","현장기준·공지사항: 승인 계정 공통 열람 / 공지 관리: 최고관리자"],["커뮤니티","기존 승인 계정 정책 유지"],["통계","월별 업무 집계 / 최고관리자 전용"]]){const section=el("section",undefined,"perm-v2-group");section.append(el("strong",group),el("p",desc,"perm-v2-note"));body.append(section);}
  }
  const applyPreset=name=>{Object.assign(draft,preset(name,role.value));render();};
  toolbar.append(button("전체 제한",()=>applyPreset("none")),button("전체 열람",()=>applyPreset("read")));

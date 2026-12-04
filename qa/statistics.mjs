@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+for(const f of ['statistics.js','she-v24-index.js','ehs-workspace.js','permission-v2-ui.js'])new vm.Script(fs.readFileSync(f,'utf8'));
+const s=fs.readFileSync('statistics.html','utf8'),j=fs.readFileSync('statistics.js','utf8'),sql=fs.readFileSync('supabase/statistics-20261204.sql','utf8');
+for(const m of j.matchAll(/\$\("([^"]+)"\)/g))assert.ok(s.includes('id="'+m[1]+'"'),m[1]);
+assert.match(j,/role!=="super_admin"/);assert.match(sql,/role='super_admin'/);assert.match(sql,/count\(DISTINCT worker_key\)/);assert.match(sql,/confirmedKeys/);assert.match(sql,/samsungStartDate/);assert.match(sql,/REVOKE ALL/);assert.match(j,/연동 준비 중/);console.log('Statistics scope, monthly identity aggregation, UI wiring and syntax PASS');
