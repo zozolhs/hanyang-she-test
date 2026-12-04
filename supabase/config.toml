@@ -1,8 +1,56 @@
-# HANYANG SHE TEST V24: each API validates an opaque signed-in session internally.
+# Snapshot of deployed Edge Function settings, 2026-12-04. V24 uses opaque sessions validated within each business gateway; closed QA endpoints return 410. Do not deploy blindly.
 [functions.she-v24-auth]
 verify_jwt = false
 
+[functions.she-v24-community]
+verify_jwt = false
+
 [functions.she-v24-data]
+verify_jwt = false
+
+[functions.she-v24-extension]
+verify_jwt = false
+
+[functions.she-v24-extension-v2]
+verify_jwt = false
+
+[functions.she-v24-final-permission-qa-20261203]
+verify_jwt = false
+
+[functions.she-v24-isolated-browser-load-20261203]
+verify_jwt = false
+
+[functions.she-v24-isolated-browser-retest-20261203]
+verify_jwt = false
+
+[functions.she-v24-isolated-qa-20261203]
+verify_jwt = false
+
+[functions.she-v24-nonconformity]
+verify_jwt = false
+
+[functions.she-v24-nonconformity-v2]
+verify_jwt = false
+
+[functions.she-v24-notices]
+verify_jwt = false
+
+[functions.she-v24-performance]
+verify_jwt = false
+
+[functions.she-v24-permission-v2]
+verify_jwt = false
+
+[functions.she-v24-recurrence]
+verify_jwt = false
+
+[functions.she-v24-recurrence-v2]
+verify_jwt = false
+
+[functions.she-v24-site-standards]
+verify_jwt = false
+
+[functions.she-v24-statistics]
 verify_jwt = false
 
 [functions.she-v24-store]

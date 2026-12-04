@@ -35,7 +35,46 @@ function responseHeaders(req: Request): HeadersInit {
     "Vary": "Origin",
   };
 }
+// BEGIN EHS TRAFFIC GUARD V1: bounded, observe-only; no database I/O.
+const trafficService="data";
+const trafficWindow={start:0,rejected:0,ok:0,largeOrLimited:0,warnedRejected:false,warnedOk:false,warnedSize:false,warnedAccount:false};
+const trafficAccounts=new Map<string,number>();
+function trafficRotate(now=Date.now()){
+  if(now-trafficWindow.start>=60000||now<trafficWindow.start){
+    Object.assign(trafficWindow,{start:now,rejected:0,ok:0,largeOrLimited:0,warnedRejected:false,warnedOk:false,warnedSize:false,warnedAccount:false});
+    trafficAccounts.clear();
+  }
+}
+function trafficWarn(event:string,count:number){
+  try{console.warn("SHE_V24_TRAFFIC",JSON.stringify({service:trafficService,event,count,window_seconds:60,scope:"edge_isolate"}));}catch{/* telemetry never changes a response */}
+}
+function trafficObserveStatus(status:number,now=Date.now()){
+  trafficRotate(now);
+  if(status>=200&&status<300){
+    trafficWindow.ok++;
+    if(trafficWindow.ok>=600&&!trafficWindow.warnedOk){trafficWindow.warnedOk=true;trafficWarn("success_volume",trafficWindow.ok);}
+    return;
+  }
+  if(![400,401,403,405,413,429].includes(status))return;
+  trafficWindow.rejected++;
+  if(status===413||status===429){
+    trafficWindow.largeOrLimited++;
+    if(!trafficWindow.warnedSize){trafficWindow.warnedSize=true;trafficWarn("size_or_existing_limit",trafficWindow.largeOrLimited);}
+  }
+  if(trafficWindow.rejected>=30&&!trafficWindow.warnedRejected){trafficWindow.warnedRejected=true;trafficWarn("rejected_burst",trafficWindow.rejected);}
+}
+function trafficObserveAccount(accountId:string,now=Date.now()){
+  trafficRotate(now);
+  if(typeof accountId!=="string"||accountId.length>64||!accountId)return;
+  if(!trafficAccounts.has(accountId)&&trafficAccounts.size>=256)return;
+  const count=(trafficAccounts.get(accountId)||0)+1;
+  trafficAccounts.set(accountId,count);
+  if(count>=120&&!trafficWindow.warnedAccount){trafficWindow.warnedAccount=true;trafficWarn("verified_account_volume",count);}
+}
+// END EHS TRAFFIC GUARD V1
+
 function respond(req: Request, status: number, result: Record<string, unknown>) {
+  trafficObserveStatus(status);
   return new Response(JSON.stringify(result), { status, headers: responseHeaders(req) });
 }
 async function sha256Hex(value: string): Promise<string> {
@@ -48,37 +87,58 @@ type Account = {
   role: string;
   permissions: Record<string, boolean> | null;
 };
-async function authenticatedAccount(req: Request): Promise<Account> {
-  const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("Authorization") || "");
-  if (!match) throw new APIError(401, "로그인이 필요합니다.");
-  const hash = await sha256Hex(match[1]);
-  const { data: session, error: sessionError } = await db
-    .from("she_v24_sessions")
-    .select("account_id,expires_at,revoked_at")
-    .eq("refresh_hash", hash)
-    .maybeSingle();
-  if (sessionError) throw new APIError(503, "세션 확인 실패");
-  if (!session || session.revoked_at || !Number.isFinite(Date.parse(session.expires_at)) ||
-      Date.parse(session.expires_at) <= Date.now())
-    throw new APIError(401, "로그인 세션이 만료되었습니다.");
-
-  const { data: account, error: accountError } = await db
-    .from("she_v24_accounts")
-    .select("id,role,status,permissions")
-    .eq("id", session.account_id)
-    .maybeSingle();
-  if (accountError) throw new APIError(503, "계정 확인 실패");
-  if (!account || account.status !== "approved")
-    throw new APIError(403, "승인된 계정이 아닙니다.");
-
-  const { data: settings, error: settingsError } = await db
-    .from("she_settings").select("maintenance_mode").limit(100);
-  if (settingsError) throw new APIError(503, "시스템 점검 상태 확인 실패");
-  if (Array.isArray(settings) && settings.some(r => r.maintenance_mode === true) &&
-      account.role !== "super_admin")
-    throw new APIError(503, "시스템 점검 중입니다.");
-
-  return account as Account;
+// Only confirmed invalid tokens are cached; never cache successful authorization.
+const invalidHashes=new Map<string,number>();
+function knownInvalid(hash:string){
+ const until=invalidHashes.get(hash);
+ if(until===undefined)return false;
+ if(until<=Date.now()){invalidHashes.delete(hash);return false;}
+ return true;
+}
+function rememberInvalid(hash:string){
+ if(invalidHashes.size>=512&&!invalidHashes.has(hash))invalidHashes.delete(invalidHashes.keys().next().value!);
+ invalidHashes.set(hash,Date.now()+15000);
+}
+const readWindows=new Map<string,{start:number;calls:number;rows:number;warned:boolean}>();
+async function observeRead(actorId:string,scope:string,rows:number){
+ if(!Number.isSafeInteger(rows)||rows<1)return;
+ const now=Date.now(),key=actorId+":"+scope;
+ let win=readWindows.get(key);
+ if(!win||now-win.start>=60000){
+  if(readWindows.size>=512&&!readWindows.has(key))readWindows.delete(readWindows.keys().next().value!);
+  win={start:now,calls:0,rows:0,warned:false};readWindows.set(key,win);
+ }
+ win.calls++;win.rows+=rows;
+ console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_read",account_id:actorId,scope,rows}));
+ if(win.warned||(win.calls<30&&win.rows<100000))return;
+ win.warned=true;
+ const details={scope,requests:win.calls,rows:win.rows,window_seconds:60};
+ console.warn("SHE_V24_SECURITY",JSON.stringify({event:"sensitive_read_burst",account_id:actorId,...details}));
+ try{const {error}=await db.from("she_v24_security_events").insert({actor_id:actorId,event_type:"sensitive_read_burst",severity:"warning",details});
+ if(error)console.warn("SHE_V24_SECURITY_EVENT_WRITE_FAILED");}catch{console.warn("SHE_V24_SECURITY_EVENT_WRITE_FAILED");}
+}
+async function readBounded(req:Request,max:number){
+ if(!req.body)return "";
+ const reader=req.body.getReader();const decoder=new TextDecoder();const pieces:string[]=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+ if(size>max){void reader.cancel().catch(()=>{});throw new APIError(413,"요청 크기를 초과했습니다.");}
+ pieces.push(decoder.decode(value,{stream:true}));}
+ pieces.push(decoder.decode());return pieces.join("");
+ }finally{try{reader.releaseLock();}catch{}}
+}
+async function authenticatedAccount(req:Request):Promise<Account>{
+ const bearer=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("Authorization")||"");
+ if(!bearer)throw new APIError(401,"로그인이 필요합니다.");
+ const digest=await sha256Hex(bearer[1]);
+ if(knownInvalid(digest))throw new APIError(401,"로그인 세션이 만료되었습니다.");
+ const {data,error}=await db.rpc("she_v24_gateway_auth",{p_hash:digest});
+ if(error||!data)throw new APIError(503,"세션 검증을 할 수 없습니다.");
+ if(data.code===401){if(data.cacheable===true)rememberInvalid(digest);throw new APIError(401,"로그인 세션이 만료되었습니다.");}
+ if(data.code===403)throw new APIError(403,"승인되지 않은 계정입니다.");
+ if(data.code===503)throw new APIError(503,"시스템 점검 중입니다.");
+ if(data.code!==200||!data.account)throw new APIError(503,"계정 검증을 할 수 없습니다.");
+ trafficObserveAccount(String(data.account.id));
+ return data.account as Account;
 }
 type DataScope = "safety_view" | "roster" | "education" | "health" | "users_admin";
 function scopeForId(id: string): DataScope | null {
@@ -93,13 +153,27 @@ function scopeForId(id: string): DataScope | null {
 function permit(account: Account, scope: DataScope): boolean {
   if (account.role === "super_admin") return true;
   if (scope === "users_admin") return false;
-  // Existing she_v24_can_access('safety_view',false) grants basic safety
-  // viewing to every approved user, including workers.
-  if (scope === "safety_view") return true;
+  // Preserve the legacy worker safety search, but honor selectable
+  // SAFETY read permission for administrators and viewer administrators.
+  if (scope === "safety_view")
+    return account.role === "worker" ||
+      ((account.role === "admin" || account.role === "viewer_admin") &&
+        account.permissions?.safety === true);
   if (account.role !== "admin" && account.role !== "viewer_admin") return false;
   if (scope === "roster")
     return account.permissions?.roster === true || account.permissions?.education === true;
   return account.permissions?.[scope] === true;
+}
+function educationRosterView(row:Record<string,unknown>) {
+  const safe = new Set(["uid","workerNo","name","company","job","process","educationType",
+    "edu2ho","edu4ho","edu13ho","edu35ho","edu38ho","eduMsds","eduCrane",
+    "eduClosed","eduCommon","eduRegular"]);
+  const items=(row.items as Record<string,unknown>[]).map(item=>
+    Object.fromEntries(Object.entries(item).filter(([key])=>safe.has(key))));
+  return {
+    id:row.id, updated_at:row.updated_at, documents:[],
+    items, users:[], redacted_for_education:true
+  };
 }
 async function readStore(
   account: Account, action: "store_counts" | "store_get", data: Record<string, unknown>
@@ -121,17 +195,21 @@ async function readStore(
   if (!Array.isArray(row.documents) || !Array.isArray(row.items) ||
       !Array.isArray(row.users)) throw new APIError(503, "저장 데이터 형식 오류");
 
+  // Match the current store API: education-only roles receive an allowlisted roster.
+  const restricted = scope === "roster" && account.role !== "super_admin" &&
+    account.permissions?.roster !== true;
+  const scoped = restricted ? educationRosterView(row) : row;
   if (action === "store_counts") {
     return {
-      id: row.id, scope, updated_at: row.updated_at,
-      documents_count: row.documents.length,
-      items_count: row.items.length,
-      users_count: row.users.length,
+      id: scoped.id, scope, updated_at: scoped.updated_at,
+      documents_count: scoped.documents.length,
+      items_count: scoped.items.length,
+      users_count: scoped.users.length,
+      ...(restricted ? { redacted_for_education: true } : {}),
     };
   }
-  // A full row is returned only after the identical auth, status,
-  // maintenance, fixed-ID and module-permission checks above.
-  return { row };
+  if(scope==="roster"||scope==="health")await observeRead(account.id,scope,scoped.items.length);
+  return { row: scoped };
 }
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -149,17 +227,20 @@ Deno.serve(async (req: Request) => {
     const sizeHint = req.headers.get("Content-Length");
     if (sizeHint && /^\d+$/.test(sizeHint) && Number(sizeHint) > 2048)
       throw new APIError(413, "요청 크기 초과");
-    const raw = await req.text();
-    if (raw.length > 2048) throw new APIError(413, "요청 크기 초과");
+    // Existing bearer syntax check, before reading the body.
+    if(!/^Bearer ([A-Za-z0-9_-]{43})$/.test(req.headers.get("Authorization")||""))
+      throw new APIError(401,"로그인이 필요합니다.");
+    if(req.body===null)throw new APIError(400,"JSON 형식 오류");
+    const raw = await readBounded(req,2048);
     let body: unknown;
     try { body = JSON.parse(raw); } catch { throw new APIError(400, "JSON 형식 오류"); }
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw new APIError(400, "요청 형식 오류");
     const request = body as Record<string, unknown>;
     // Authentication is mandatory for every operation (including counts).
-    const account = await authenticatedAccount(req);
     if (request.action !== "store_counts" && request.action !== "store_get")
       throw new APIError(400, "지원하지 않는 요청입니다.");
+    const account = await authenticatedAccount(req);
     return respond(req, 200, await readStore(account, request.action, request));
   } catch (e) {
     if (e instanceof APIError) return respond(req, e.status, { error: e.message });

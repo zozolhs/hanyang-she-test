@@ -21,6 +21,7 @@ function headers(req:Request):HeadersInit {
     ...(origin === ORIGIN ? {"Access-Control-Allow-Origin":origin}:{}),
     "Access-Control-Allow-Headers":"authorization,content-type",
     "Access-Control-Allow-Methods":"POST,OPTIONS",
+    ...(req.method==="OPTIONS" && req.headers.get("Origin")===ORIGIN ? {"Access-Control-Max-Age":"600"} : {}),
     "Content-Type":"application/json; charset=utf-8",
     "Cache-Control":"no-store",
     "X-Content-Type-Options":"nosniff",
@@ -30,45 +31,104 @@ function headers(req:Request):HeadersInit {
     "Vary":"Origin"
   };
 }
-function send(req:Request,status:number,body:Record<string,unknown>) {
-  // Sample suspicious traffic without persisting tokens or request data.
-  // Normal authorized workbook uploads/downloads are never rate-limited here.
-  if(status===413||status===429||
-     ([400,401,403,405].includes(status)&&Math.random()<0.05)) {
-    console.warn("SHE_V24_SECURITY",JSON.stringify({
-      service:"store",event:"request_rejected",code:status,method:req.method,
-      has_origin:req.headers.has("Origin")
-    }));
+// BEGIN EHS TRAFFIC GUARD V1: bounded, observe-only; no database I/O.
+const trafficService="store";
+const trafficWindow={start:0,rejected:0,ok:0,largeOrLimited:0,warnedRejected:false,warnedOk:false,warnedSize:false,warnedAccount:false};
+const trafficAccounts=new Map<string,number>();
+function trafficRotate(now=Date.now()){
+  if(now-trafficWindow.start>=60000||now<trafficWindow.start){
+    Object.assign(trafficWindow,{start:now,rejected:0,ok:0,largeOrLimited:0,warnedRejected:false,warnedOk:false,warnedSize:false,warnedAccount:false});
+    trafficAccounts.clear();
   }
+}
+function trafficWarn(event:string,count:number){
+  try{console.warn("SHE_V24_TRAFFIC",JSON.stringify({service:trafficService,event,count,window_seconds:60,scope:"edge_isolate"}));}catch{/* telemetry never changes a response */}
+}
+function trafficObserveStatus(status:number,now=Date.now()){
+  trafficRotate(now);
+  if(status>=200&&status<300){
+    trafficWindow.ok++;
+    if(trafficWindow.ok>=600&&!trafficWindow.warnedOk){trafficWindow.warnedOk=true;trafficWarn("success_volume",trafficWindow.ok);}
+    return;
+  }
+  if(![400,401,403,405,413,429].includes(status))return;
+  trafficWindow.rejected++;
+  if(status===413||status===429){
+    trafficWindow.largeOrLimited++;
+    if(!trafficWindow.warnedSize){trafficWindow.warnedSize=true;trafficWarn("size_or_existing_limit",trafficWindow.largeOrLimited);}
+  }
+  if(trafficWindow.rejected>=30&&!trafficWindow.warnedRejected){trafficWindow.warnedRejected=true;trafficWarn("rejected_burst",trafficWindow.rejected);}
+}
+function trafficObserveAccount(accountId:string,now=Date.now()){
+  trafficRotate(now);
+  if(typeof accountId!=="string"||accountId.length>64||!accountId)return;
+  if(!trafficAccounts.has(accountId)&&trafficAccounts.size>=256)return;
+  const count=(trafficAccounts.get(accountId)||0)+1;
+  trafficAccounts.set(accountId,count);
+  if(count>=120&&!trafficWindow.warnedAccount){trafficWindow.warnedAccount=true;trafficWarn("verified_account_volume",count);}
+}
+// END EHS TRAFFIC GUARD V1
+
+function send(req:Request,status:number,body:Record<string,unknown>) {
+  trafficObserveStatus(status);
   return new Response(JSON.stringify(body), {status,headers:headers(req)});
 }
 async function hashToken(raw:string):Promise<string> {
   const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(raw)));
   return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 }
-async function authenticate(req:Request):Promise<Account> {
-  const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("Authorization")||"");
-  if (!bearer) throw new ApiError(401,"로그인이 필요합니다.");
-  const digest=await hashToken(bearer[1]);
-  const {data:session,error:se}=await db.from("she_v24_sessions")
-    .select("account_id,expires_at,revoked_at").eq("refresh_hash",digest).maybeSingle();
-  if (se) throw new ApiError(503,"세션 검증을 할 수 없습니다.");
-  if (!session || session.revoked_at || !Number.isFinite(Date.parse(session.expires_at)) ||
-      Date.parse(session.expires_at)<=Date.now())
-    throw new ApiError(401,"로그인 세션이 만료되었습니다.");
-
-  const {data:account,error:ae}=await db.from("she_v24_accounts")
-    .select("id,role,status,permissions").eq("id",session.account_id).maybeSingle();
-  if (ae) throw new ApiError(503,"계정 검증을 할 수 없습니다.");
-  if (!account || account.status!=="approved")
-    throw new ApiError(403,"승인되지 않은 계정입니다.");
-
-  const {data:settings,error:me}=await db.from("she_settings")
-    .select("maintenance_mode").limit(100);
-  if (me) throw new ApiError(503,"점검 상태를 확인할 수 없습니다.");
-  if (settings?.some(s=>s.maintenance_mode === true) && account.role!=="super_admin")
-    throw new ApiError(503,"시스템 점검 중입니다.");
-  return account as Account;
+// Only confirmed invalid tokens are cached; never cache successful authorization.
+const invalidHashes=new Map<string,number>();
+function knownInvalid(hash:string){
+ const until=invalidHashes.get(hash);
+ if(until===undefined)return false;
+ if(until<=Date.now()){invalidHashes.delete(hash);return false;}
+ return true;
+}
+function rememberInvalid(hash:string){
+ if(invalidHashes.size>=512&&!invalidHashes.has(hash))invalidHashes.delete(invalidHashes.keys().next().value!);
+ invalidHashes.set(hash,Date.now()+15000);
+}
+const readWindows=new Map<string,{start:number;calls:number;rows:number;warned:boolean}>();
+async function observeRead(actorId:string,scope:string,rows:number){
+ if(!Number.isSafeInteger(rows)||rows<1)return;
+ const now=Date.now(),key=actorId+":"+scope;
+ let win=readWindows.get(key);
+ if(!win||now-win.start>=60000){
+  if(readWindows.size>=512&&!readWindows.has(key))readWindows.delete(readWindows.keys().next().value!);
+  win={start:now,calls:0,rows:0,warned:false};readWindows.set(key,win);
+ }
+ win.calls++;win.rows+=rows;
+ console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_read",account_id:actorId,scope,rows}));
+ if(win.warned||(win.calls<30&&win.rows<100000))return;
+ win.warned=true;
+ const details={scope,requests:win.calls,rows:win.rows,window_seconds:60};
+ console.warn("SHE_V24_SECURITY",JSON.stringify({event:"sensitive_read_burst",account_id:actorId,...details}));
+ try{const {error}=await db.from("she_v24_security_events").insert({actor_id:actorId,event_type:"sensitive_read_burst",severity:"warning",details});
+ if(error)console.warn("SHE_V24_SECURITY_EVENT_WRITE_FAILED");}catch{console.warn("SHE_V24_SECURITY_EVENT_WRITE_FAILED");}
+}
+async function readBounded(req:Request,max:number){
+ if(!req.body)return "";
+ const reader=req.body.getReader();const decoder=new TextDecoder();const pieces:string[]=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+ if(size>max){void reader.cancel().catch(()=>{});throw new ApiError(413,"요청 크기를 초과했습니다.");}
+ pieces.push(decoder.decode(value,{stream:true}));}
+ pieces.push(decoder.decode());return pieces.join("");
+ }finally{try{reader.releaseLock();}catch{}}
+}
+async function authenticate(req:Request):Promise<Account>{
+ const bearer=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("Authorization")||"");
+ if(!bearer)throw new ApiError(401,"로그인이 필요합니다.");
+ const digest=await hashToken(bearer[1]);
+ if(knownInvalid(digest))throw new ApiError(401,"로그인 세션이 만료되었습니다.");
+ const {data,error}=await db.rpc("she_v24_gateway_auth",{p_hash:digest});
+ if(error||!data)throw new ApiError(503,"세션 검증을 할 수 없습니다.");
+ if(data.code===401){if(data.cacheable===true)rememberInvalid(digest);throw new ApiError(401,"로그인 세션이 만료되었습니다.");}
+ if(data.code===403)throw new ApiError(403,"승인되지 않은 계정입니다.");
+ if(data.code===503)throw new ApiError(503,"시스템 점검 중입니다.");
+ if(data.code!==200||!data.account)throw new ApiError(503,"계정 검증을 할 수 없습니다.");
+ trafficObserveAccount(String(data.account.id));
+ return data.account as Account;
 }
 function scopeOf(id:string):Scope|null {
   if (id === "main_v10_meta" || /^main_v10_chunk_(0|[1-9][0-9]{0,3})$/.test(id))return "safety";
@@ -113,24 +173,55 @@ function educationRosterView(row:Record<string,unknown>) {
 }
 async function educationRoster(a:Account,input:Record<string,unknown>={}) {
   if (!canRead(a,"education"))throw new ApiError(403,"교육 연명부 조회 권한이 없습니다.");
-  // Check only the version on repeat polls. Permissions are checked above on every call.
+  // Explicit ROSTER access only: canRead(roster) also permits redacted education reads.
+  const includeBirth=a.role==="super_admin" || ((a.role==="admin" || a.role==="viewer_admin") && a.permissions?.roster===true);
+  // Only the operational eligibility decision is exposed, never medical reasons or case records.
+  const held=new Set<string>();
+  for(let offset=0;;offset+=500){
+    const {data,error}=await db.from("she_v24_health_followup_cases").select("worker_uid")
+      .is("closed_on",null).neq("status","cleared").order("worker_uid").range(offset,offset+499);
+    if(error)throw new ApiError(503,"홍채 대상자 자격 확인 실패");
+    for(const item of data||[])held.add(String(item.worker_uid));
+    if(!data||data.length<500)break;
+    if(offset>=99500)throw new ApiError(503,"홍채 대상자 확인 범위 초과");
+  }
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([...held].sort())));
+  const revisionKey=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const view=(includeBirth?"education_birth_v2":"education_redacted_v2")+":"+revisionKey;
+  // The permission view is part of cache validation so a permission change forces a new projection.
   const {data:revision,error:revisionError}=await db.from("hanyang_safety_store")
     .select("updated_at").eq("id","main_v1_roster_master").maybeSingle();
   if (revisionError)throw new ApiError(503,"교육 연명부 버전 확인 실패");
   if (!revision)throw new ApiError(503,"교육 연명부가 없습니다.");
   if (typeof input.if_updated_at==="string" && input.if_updated_at.length<=64 &&
-      input.if_updated_at===revision.updated_at)
-    return {not_modified:true,updated_at:revision.updated_at};
-  const {data:row,error}=await db.from("hanyang_safety_store")
-    .select("items,updated_at").eq("id","main_v1_roster_master").maybeSingle();
-  if (error)throw new ApiError(503,"교육 연명부 조회 실패");
-  if (!row || !Array.isArray(row.items))throw new ApiError(503,"교육 연명부가 없습니다.");
+      input.if_updated_at===revision.updated_at && input.if_view===view)
+    return {not_modified:true,updated_at:revision.updated_at,view};
   const safe=new Set(["uid","workerNo","name","company","job","resignDate","samsungStartDate",
     "eduCommon","edu13ho","edu38ho","edu4ho","edu35ho","eduClosed",
     "eduMsds","edu2ho","eduCrane"]);
-  return {workers:row.items.map((r:Record<string,unknown>)=>
-    Object.fromEntries(Object.entries(r).filter(([k])=>safe.has(k)))),
-    updated_at:row.updated_at};
+  if(includeBirth)safe.add("birth");
+  const required=["eduCommon","edu13ho","edu38ho","edu4ho","edu35ho"];
+  const projectWorker=(r:Record<string,unknown>)=>({
+    ...Object.fromEntries(Object.entries(r).filter(([k])=>safe.has(k))),
+    irisEligible:!String(r.resignDate||"").trim()&&!String(r.samsungStartDate||"").trim()&&
+      !held.has(String(r.uid||""))&&required.every(k=>Number(/(?:^|\s)(\d+(?:\.\d+)?)\s*h\b/i.exec(String(r[k]||""))?.[1]||0)>=8)
+  });
+  // A changed eligibility/permission view cannot reuse an older projection.
+  if(input.delta_v1===true&&input.if_view===view&&typeof input.if_updated_at==="string"&&
+     input.if_updated_at.length<=64&&Number.isFinite(Date.parse(input.if_updated_at))){
+    const {data:delta,error:deltaError}=await db.rpc("she_v24_read_store_delta",{p_id:"main_v1_roster_master",p_base:input.if_updated_at});
+    if(!deltaError&&delta?.id==="main_v1_roster_master"&&Array.isArray(delta.changes)){
+      await observeRead(a.id,"education_roster",delta.changes.length);
+      return {delta:{id:"main_v1_roster_master",base_updated_at:input.if_updated_at,updated_at:delta.updated_at,
+        item_count:delta.item_count,changes:delta.changes.map((ch:{index:number,key:string,item:Record<string,unknown>})=>({index:ch.index,key:ch.key,item:projectWorker(ch.item)}))},view};
+    }
+  }
+  const {data:row,error}=await db.from("hanyang_safety_store")
+    .select("items,updated_at").eq("id","main_v1_roster_master").maybeSingle();
+  if(error)throw new ApiError(503,"교육 연명부 조회 실패");
+  if(!row||!Array.isArray(row.items))throw new ApiError(503,"교육 연명부가 없습니다.");
+  await observeRead(a.id,"education_roster",row.items.length);
+  return {workers:row.items.map(projectWorker),updated_at:row.updated_at,view};
 }
 async function confirmEducation(a:Account,input:Record<string,unknown>) {
   if (!canWrite(a,"education"))throw new ApiError(403,"교육 확정 권한이 없습니다.");
@@ -252,6 +343,7 @@ async function safetyImportCommit(a:Account,input:Record<string,unknown>){
   if(data?.status==="integrity")throw new ApiError(409,"서버의 기존 데이터 개수가 일치하지 않습니다. 안전 확인이 필요합니다.");
   if(data?.status==="mass_loss"||data?.status==="large_replacement")throw new ApiError(409,"기존 평가 항목의 대량 감소가 감지되어 덮어쓰기를 차단했습니다.");
   if(data?.status==="not_found")throw new ApiError(404,"선택한 문서를 찾지 못했습니다. 새로고침 후 다시 확인하세요.");
+  if(data?.status==="duplicate")throw new ApiError(409,"기존 문서의 같은 작업명·기인물·위험요인·감소대책 항목이 이미 등록되어 있습니다. 개정파일은 누적 추가가 아닌 기존 문서 덮어쓰기를 선택하세요.");
   if(data?.status!=="ok")throw new ApiError(400,"위험성평가 업로드 자료를 검증하지 못했습니다.");
   return data;
 }
@@ -411,6 +503,17 @@ async function getBatch(a:Account,input:Record<string,unknown>) {
   const checks=ids.map(id=>requireId(id));
   if(checks.some(({scope})=>!canRead(a,scope)))
     throw new ApiError(403,"일괄 조회 권한이 없습니다.");
+  if(input.if_versions && typeof input.if_versions==="object" && !Array.isArray(input.if_versions) &&
+      checks.every(({id,scope})=>scope==="safety"&&/^main_v10_(meta|chunk_[0-9]+)$/.test(id))){
+    const versions=input.if_versions as Record<string,unknown>;
+    const clean=Object.fromEntries(ids.filter(id=>typeof versions[id]==="string"&&String(versions[id]).length<=64).map(id=>[id,versions[id]]));
+    const {data,error}=await db.rpc("she_v24_risk_batch_conditional",{p_ids:ids,p_versions:clean});
+    if(error||!data||!Array.isArray(data.rows)||!Array.isArray(data.not_modified))throw new ApiError(503,"일괄 자료 조회 실패");
+    if(data.rows.some((row:Record<string,unknown>)=>!ids.includes(row.id)||![row.documents,row.items,row.users].every(Array.isArray))||
+       data.not_modified.some((row:Record<string,unknown>)=>!ids.includes(row.id)||row.updated_at!==clean[String(row.id)]))
+      throw new ApiError(503,"저장 자료 형식 오류");
+    return {rows:data.rows,not_modified:data.not_modified};
+  }
   const {data,error}=await db.from("hanyang_safety_store")
     .select("id,documents,items,users,updated_at").in("id",ids);
   if(error)throw new ApiError(503,"일괄 자료 조회 실패");
@@ -421,6 +524,7 @@ async function getBatch(a:Account,input:Record<string,unknown>) {
     return scope==="roster" && a.role!=="super_admin" &&
       a.permissions?.roster!==true ? educationRosterView(row) : row;
   });
+  for(const row of rows){const scope=scopeOf(row.id);if(scope==="roster"||scope==="health")await observeRead(a.id,scope,row.items.length);}
   // Do not include any privileged data unless every requested ID was authorized.
   return {rows};
 }
@@ -448,6 +552,15 @@ async function getRow(a:Account,input:Record<string,unknown>,counts=false) {
     if(revision && revision.updated_at===input.if_updated_at)
       return {not_modified:true,id,updated_at:revision.updated_at,view};
   }
+  if(!counts&&view==="full"&&input.delta_v1===true&&input.if_view==="full"&&
+     (id==="main_v1_roster_master"||id==="main_v1_edu_schedule")&&
+     typeof input.if_updated_at==="string"&&input.if_updated_at.length<=64&&Number.isFinite(Date.parse(input.if_updated_at))){
+    const {data:delta,error:deltaError}=await db.rpc("she_v24_read_store_delta",{p_id:id,p_base:input.if_updated_at});
+    if(!deltaError&&delta&&delta.id===id&&Array.isArray(delta.changes)){
+      if(scope==="roster")await observeRead(a.id,scope,delta.changes.length);
+      return {delta:{...delta,base_updated_at:input.if_updated_at},view};
+    }
+  }
   const {data:row,error}=await db.from("hanyang_safety_store")
     .select("id,documents,items,users,updated_at").eq("id",id).maybeSingle();
   if (error)throw new ApiError(503,"업무 데이터 조회 실패");
@@ -458,10 +571,7 @@ async function getRow(a:Account,input:Record<string,unknown>,counts=false) {
   // its birth dates, phone numbers, blood type, employee IDs or notes.
   const scoped=scope==="roster" && a.role!=="super_admin" &&
     a.permissions?.roster!==true ? educationRosterView(row) : row;
-  if (!counts && (scope==="roster"||scope==="health"))
-    console.info("SHE_V24_AUDIT",JSON.stringify({
-      event:"sensitive_data_read",scope,account_id:a.id
-    }));
+  if(!counts&&(scope==="roster"||scope==="health"))await observeRead(a.id,scope,scoped.items.length);
   if (counts)return {
     id:scoped.id, scope, updated_at:scoped.updated_at,
     documents_count:scoped.documents.length,
@@ -496,8 +606,59 @@ async function putRow(a:Account,input:Record<string,unknown>) {
   if(scope==="roster"||scope==="health")console.info("SHE_V24_AUDIT",JSON.stringify({
     event:"sensitive_data_write",scope,account_id:a.id
   }));
-  return {status:"ok",id,updated_at:data.updated_at};
+  return {status:"ok",id,updated_at:data.updated_at,unchanged:data.unchanged===true};
 }
+async function patchRow(a:Account,input:Record<string,unknown>) {
+  const {id,scope}=requireId(input.id);
+  if (!canWrite(a,scope))throw new ApiError(403,"해당 데이터의 수정 권한이 없습니다.");
+  if(id!=="main_v1_roster_master"&&id!=="main_v1_edu_schedule")
+    throw new ApiError(400,"변경분 저장 대상이 아닙니다.");
+  const expected=input.expected_updated_at,docs=input.documents,users=input.users,changes=input.changes,count=input.item_count;
+  if(typeof expected!=="string"||expected.length>60||!Number.isFinite(Date.parse(expected))||
+     !Array.isArray(docs)||docs.length>2000||!Array.isArray(users)||users.length>2000||
+     !Array.isArray(changes)||changes.length>100||typeof count!=="number"||!Number.isInteger(count)||count<0||count>10000)
+    throw new ApiError(400,"변경분 저장 데이터 형식 오류");
+  const {data,error}=await db.rpc("she_v24_cas_patch_store",{
+    p_id:id,p_expected_updated_at:expected,p_documents:docs,p_users:users,
+    p_changes:changes,p_item_count:count,p_actor:a.id
+  });
+  if(error)throw new ApiError(503,"데이터 저장 실패");
+  if(data?.status==="conflict")throw new ApiError(409,"다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.");
+  if(data?.status==="not_found")throw new ApiError(404,"저장할 데이터가 없습니다.");
+  if(data?.status!=="ok")throw new ApiError(400,"변경분 저장 요청이 유효하지 않습니다.");
+  if(scope==="roster"&&data.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope,account_id:a.id}));
+  return {status:"ok",id,updated_at:data.updated_at,unchanged:data.unchanged===true};
+}
+
+// One consolidated invalidation per committed action, not per record or upload part.
+// No worker identities, values, or medical information in Realtime payloads.
+async function notifyCommitted(areas:string[],result:Record<string,unknown>){
+  if(!result||result.unchanged===true||!areas.length||result.status==="already_completed")return result;
+  // These wrappers run only after the existing mutation handler has validated success.
+  // Education completion and health workflows return domain statuses rather than "ok".
+  const dispatch=async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1600);
+  try{
+    const {data,error}=await db.rpc("she_v24_sync_targets",{p_areas:areas,p_account:null}).abortSignal(controller.signal);
+    if(error||!Array.isArray(data))return result;
+    const messages=data.filter(t=>typeof t.topic==="string"&&/^ehs-session-v1:[a-f0-9]{64}:(safety|roster|education|health_followup)$/.test(t.topic)&&Array.isArray(t.keys)&&t.keys.length)
+      .map(t=>({topic:t.topic,event:"data_committed",payload:{keys:t.keys},private:true}));
+    for(let i=0;i<messages.length;i+=100){
+      const response=await fetch(URL+"/realtime/v1/api/broadcast",{method:"POST",headers:{"Content-Type":"application/json",apikey:SECRET,Authorization:"Bearer "+SECRET},body:JSON.stringify({messages:messages.slice(i,i+100)}),signal:controller.signal});
+      if(!response.ok)break;
+    }
+  }catch{/* No notification error may change the successful save result. */}
+  finally{clearTimeout(timer);}
+  };
+  const task=dispatch();
+  // Supabase's runtime keeps the best-effort notification task alive after the
+  // authoritative save response. A notification failure must not block saving.
+  const runtime=(globalThis as unknown as {EdgeRuntime?:{waitUntil:(p:Promise<unknown>)=>void}}).EdgeRuntime;
+  try{if(typeof runtime?.waitUntil==="function"){runtime.waitUntil(task);return result;}}catch{}
+  await task;
+  return result;
+}
+
 Deno.serve(async (req:Request)=>{
   if(req.method==="OPTIONS")return new Response(null,{
     status:req.headers.get("Origin")===ORIGIN?204:403,headers:headers(req)});
@@ -510,9 +671,14 @@ Deno.serve(async (req:Request)=>{
       throw new ApiError(413,"요청 크기를 초과했습니다.");
     // Validate the session BEFORE parsing potentially large workbook-save JSON.
     // Authorized requests retain the original 1.5 MB body allowance.
+    // Reject impossible empty requests before database access.
+    if(req.body===null){
+      if(!/^Bearer ([A-Za-z0-9_-]{43})$/.test(req.headers.get("Authorization")||""))
+        throw new ApiError(401,"로그인이 필요합니다.");
+      throw new ApiError(400,"JSON 형식 오류");
+    }
     const a=await authenticate(req);
-    const raw=await req.text();
-    if(enc.encode(raw).length>MAX_BODY_BYTES)throw new ApiError(413,"요청 크기를 초과했습니다.");
+    const raw=await readBounded(req,MAX_BODY_BYTES);
     let input:Record<string,unknown>;
     try {input=JSON.parse(raw);} catch{throw new ApiError(400,"JSON 형식 오류");}
     if (!input || typeof input!=="object" || Array.isArray(input))
@@ -522,14 +688,15 @@ Deno.serve(async (req:Request)=>{
       case "store_get":return send(req,200,await getRow(a,input,false));
       case "store_get_batch":return send(req,200,await getBatch(a,input));
       case "store_counts":return send(req,200,await getRow(a,input,true));
-      case "store_put":return send(req,200,await putRow(a,input));
-      case "store_put_batch":return send(req,200,await putSafetyBatch(a,input));
+      case "store_put":return send(req,200,await notifyCommitted(scopeOf(String(input.id))==="roster"?["roster"]:scopeOf(String(input.id))==="education"?["education"]:["health"],await putRow(a,input)));
+      case "store_patch":return send(req,200,await notifyCommitted(input.id==="main_v1_roster_master"?["roster"]:["education"],await patchRow(a,input)));
+      case "store_put_batch":return send(req,200,await notifyCommitted(["safety"],await putSafetyBatch(a,input)));
       case "safety_import_part":return send(req,200,await safetyImportPart(a,input));
-      case "safety_import_commit":return send(req,200,await safetyImportCommit(a,input));
-      case "safety_snapshot_commit":return send(req,200,await safetySnapshotCommit(a,input));
-      case "safety_document_delete":return send(req,200,await safetyDeleteDocument(a,input));
+      case "safety_import_commit":return send(req,200,await notifyCommitted(["safety"],await safetyImportCommit(a,input)));
+      case "safety_snapshot_commit":return send(req,200,await notifyCommitted(["safety"],await safetySnapshotCommit(a,input)));
+      case "safety_document_delete":return send(req,200,await notifyCommitted(["safety"],await safetyDeleteDocument(a,input)));
       case "store_education_roster":return send(req,200,await educationRoster(a,input));
-      case "store_confirm_education":return send(req,200,await confirmEducation(a,input));
+      case "store_confirm_education":return send(req,200,await notifyCommitted(["roster","education"],await confirmEducation(a,input)));
       case "onepage_get":return send(req,200,await onepageGet(a));
       case "onepage_put":return send(req,200,await onepagePut(a,input));
       case "onepage_photo_list":return send(req,200,await onepagePhotoList(a));
