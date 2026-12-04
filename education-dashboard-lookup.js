@@ -10,6 +10,7 @@ const COURSE_FIELDS=[
  ["edu2ho","2호(용접)"],["eduCrane","크레인"]
 ];
 const REQUIRED=["eduCommon","edu13ho","edu38ho","edu4ho","edu35ho"];
+const compareWorkerNo=new Intl.Collator("ko",{numeric:true}).compare;
 const MAX_ROWS=35;
 let overlay=null,mode=null,status="all",historyDue="all",page=0,returnFocus=null;
 let title,description,filters,search,summary,tableHead,tableBody,pagerInfo,prev,next;
@@ -79,7 +80,8 @@ function ensure(){
  search=e("input");search.type="search";search.id="sheLookupSearch";
  search.placeholder="근로자번호 · 이름 · 업체 · 생년월일 검색";
  search.setAttribute("aria-label","근로자 검색");
- search.addEventListener("input",()=>{page=0;render();});
+ let searchFrame=0;
+ search.addEventListener("input",()=>{page=0;if(searchFrame)return;searchFrame=requestAnimationFrame(()=>{searchFrame=0;render();});});
  searchWrap.append(search);
  summary=e("p","she-lookup-summary");summary.setAttribute("aria-live","polite");
  const wrap=e("div","she-lookup-table-wrap");
@@ -159,12 +161,12 @@ function renderHistory(){
   const resigned=Boolean(textVal(w.resignDate));
   if(status==="active"&&resigned)return false;
   if(status==="resigned"&&!resigned)return false;
+  if(q&&![w.workerNo,w.name,w.company,w.birth].some(v=>normalize(v).includes(q)))return false;
   if(status==="complete"||status==="incomplete"){
    const complete=REQUIRED.every(key=>educationState(w[key],today).completed);
    if(status==="complete"&&!complete)return false;
    if(status==="incomplete"&&complete)return false;
   }
-  if(q&&![w.workerNo,w.name,w.company,w.birth].some(v=>normalize(v).includes(q)))return false;
   if(dueFilter){
    const due=historyDueEntry(w,today,historyDue);
    if(!due)return false;
@@ -175,7 +177,7 @@ function renderHistory(){
  people.sort((a,b)=>(dueFilter?dueByWorker.get(a).dueMs-dueByWorker.get(b).dueMs:0)||
   Number(Boolean(textVal(a.resignDate)))-Number(Boolean(textVal(b.resignDate)))||
   textVal(a.company).localeCompare(textVal(b.company),"ko")||
-  textVal(a.workerNo).localeCompare(textVal(b.workerNo),"ko",{numeric:true}));
+  compareWorkerNo(textVal(a.workerNo),textVal(b.workerNo)));
  title.textContent="교육이력관리 상세보기";
  description.textContent="근로자별 교육 항목의 8h 이수·진행·만료·미이수 상태를 한눈에 확인합니다.";
  buildHistoryFilters();
@@ -216,7 +218,7 @@ function renderIrisCandidates(){
  const candidates=workers().filter(w=>isIrisCandidate(w,today));
  const rows=candidates.filter(w=>!q||[w.workerNo,w.name,w.company,w.birth].some(v=>normalize(v).includes(q)));
  rows.sort((a,b)=>textVal(a.company).localeCompare(textVal(b.company),"ko")||
-  textVal(a.workerNo).localeCompare(textVal(b.workerNo),"ko",{numeric:true})||
+  compareWorkerNo(textVal(a.workerNo),textVal(b.workerNo))||
   textVal(a.name).localeCompare(textVal(b.name),"ko"));
  title.textContent="홍채등록 대상자 바로 확인";
  description.textContent="필수 5종 교육을 모두 이수하고 물산입사일이 입력되지 않은 재직 근로자입니다.";

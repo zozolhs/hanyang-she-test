@@ -2888,7 +2888,7 @@ body {background:#fff;}
     }
     function batchPptxModel(base,title,memo,notes){
       const clean=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').trim();
-      const cmp=(a,b)=>a.localeCompare(b,'ko',{numeric:true});
+      const cmp=new Intl.Collator('ko',{numeric:true}).compare;
       const people=new Map(base.people.map(p=>[p.key,p.worker]));
       const byEvent=new Map(base.items.map(x=>[x.e.id,new Set()]));
       for(const [id,n] of Object.entries(notes)){
@@ -3317,8 +3317,8 @@ body {background:#fff;}
   </script>
 <script src="./education-workflow.js?v=20261204-regular1"></script>
 <script src="./education-attendee-view.js?v=20261126-partial1"></script>
-<script src="./education-monthly-quickview.js?v=20261123-pendingfirst1"></script>
-<script src="./education-dashboard-lookup.js?v=20261127-irisconfirm1"></script>
+<script src="./education-monthly-quickview.js?v=20261204-response1"></script>
+<script src="./education-dashboard-lookup.js?v=20261204-response1"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>

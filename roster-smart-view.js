@@ -13,9 +13,9 @@ function getSmartMemo(all){
  if(typeof todayCacheInvalidation==="function")todayCacheInvalidation();
  const epoch=rosterView.filterEpoch,day=rosterView.lastDay;
  if(smartMemo?.source===all&&smartMemo.epoch===epoch&&smartMemo.day===day)return smartMemo;
- const counts={active:0,expired:0,soon:0,incomplete:0},names=new Set(),search=new Map();
- for(const rec of all){if(rec.company)names.add(rec.company);search.set(rec.uid,[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase());const st=recordState(rec);if(st.resigned)continue;counts.active++;if(st.expired)counts.expired++;if(st.soon)counts.soon++;if(!must.every(k=>parseEducation(rec[k]).completed))counts.incomplete++;}
- smartMemo={source:all,epoch,day,counts,companies:[...names].sort((a,b)=>a.localeCompare(b,"ko")),search};return smartMemo;
+ const counts={active:0,expired:0,soon:0,incomplete:0},names=new Set(),search=new Map(),incomplete=new Set();
+ for(const rec of all){if(rec.company)names.add(rec.company);search.set(rec.uid,[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase());const st=recordState(rec);if(st.resigned)continue;counts.active++;if(st.expired)counts.expired++;if(st.soon)counts.soon++;if(!must.every(k=>parseEducation(rec[k]).completed)){counts.incomplete++;incomplete.add(rec);}}
+ smartMemo={source:all,epoch,day,counts,companies:[...names].sort((a,b)=>a.localeCompare(b,"ko")),search,incomplete};return smartMemo;
 }
 document.addEventListener("she:session-reset",()=>{smartMemo=null;});
 let mode="",quick="active",openUid=null,pending=false,lastAccount=null;
@@ -85,7 +85,7 @@ function matches(rec,term,company){
  if(quick==="soon"&&(!st.soon||st.resigned))return false;
  if(quick==="month1"&&(!st.month1||st.resigned))return false;
  if(quick==="month2"&&(!st.month2||st.resigned))return false;
- if(quick==="incomplete"&&(st.resigned||must.every(k=>parseEducation(rec[k]).completed)))return false;
+ if(quick==="incomplete"&&(st.resigned||!(smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch?smartMemo.incomplete.has(rec):!must.every(k=>parseEducation(rec[k]).completed))))return false;
  return true;
 }
 function hideDetail(returnToList=false){clearPerfHistory();const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}

@@ -73,7 +73,7 @@ test("Excel import and export libraries and workflows remain reachable", () => {
   has(roster, "async function importRosterExcel(file)");
   has(roster, "function exportRosterExcel()");
   has(roster, "window.XLSX");
-  has(roster, "window.ExcelJS");
+  has(roster, "EHSLibs.ensure('exceljs')"); has(roster, "new ExcelJS.Workbook()"); has(load("ehs-deferred-libs.js"), "global:'ExcelJS'");
   has(roster, 'window.SHESEC.canWrite(rosterState.user,"roster")');
   has(health, "exceljs");
   has(education, "xlsx");
@@ -82,7 +82,7 @@ test("Existing V24 portal session bridge is retained", () => {
   has(index, "she-v24-index.js");
   has(roster, "she-v24-index.js");
   has(health, "she-v24-index.js");
-  has(bridge, "register,logout,users,setUser,deleteUser");
+  for(const name of ["register","logout","users","setUser","deleteUser"]) assert.match(bridge.slice(bridge.lastIndexOf("window.SHESEC=Object.freeze")),new RegExp("\\b"+name+"\\b"));
 });
 test("No raw secrets introduced in public script", () => {
   for (const s of [index,roster,health,education,bridge]) {
@@ -105,10 +105,14 @@ const permissions=[
  ["super_admin edits health",canWrite(acct("super_admin"),"health"),true],
  ["super_admin edits education",canWrite(acct("super_admin"),"education"),true],
  ["super_admin edits safety",canWrite(acct("super_admin"),"safety"),true],
- ["authorized admin edits roster",canWrite(acct("admin",{roster:true}),"roster"),true],
- ["authorized admin edits health",canWrite(acct("admin",{health:true}),"health"),true],
- ["authorized admin edits education",canWrite(acct("admin",{education:true}),"education"),true],
- ["authorized admin edits safety",canWrite(acct("admin",{safety:true}),"safety"),true],
+ ["authorized admin edits roster",canWrite(acct("admin",{roster:true,roster_write:true}),"roster"),true],
+ ["read-only admin cannot edit roster",canWrite(acct("admin",{roster:true}),"roster"),false],
+ ["authorized admin edits health",canWrite(acct("admin",{health:true,health_write:true}),"health"),true],
+ ["read-only admin cannot edit health",canWrite(acct("admin",{health:true}),"health"),false],
+ ["authorized admin edits education",canWrite(acct("admin",{education:true,education_write:true}),"education"),true],
+ ["read-only admin cannot edit education",canWrite(acct("admin",{education:true}),"education"),false],
+ ["authorized admin edits safety",canWrite(acct("admin",{safety:true,safety_write:true}),"safety"),true],
+ ["read-only admin cannot edit safety",canWrite(acct("admin",{safety:true}),"safety"),false],
  ["admin without rights cannot edit roster",canWrite(acct("admin"),"roster"),false],
  ["education admin can see limited roster",canRead(acct("admin",{education:true}),"roster"),true],
  ["education admin cannot edit roster",canWrite(acct("admin",{education:true}),"roster"),false],

@@ -17,6 +17,7 @@ const currentMonth=()=>{
 };
 const correctMonth=value=>/^\d{4}-(0[1-9]|1[0-2])$/.test(value)?value:currentMonth();
 let panel=null,month=currentMonth(),page=0,previousFocus=null;
+const compareWorkerNo=new Intl.Collator("ko",{numeric:true}).compare;
 const perPage=50;
 function isReady(){
  return typeof state!=="undefined"&&state.authorized===true&&state.ready===true&&state.rosterReady===true;
@@ -60,7 +61,8 @@ function ensure(){
  [["all","전체 인원"],["completed","이수 완료"],["pending","미이수"]].forEach(([value,name])=>{
   const option=el("option","",name);option.value=value;select.append(option);
  });
- search.addEventListener("input",()=>{page=0;render();});
+ let searchFrame=0;
+ search.addEventListener("input",()=>{page=0;if(searchFrame)return;searchFrame=requestAnimationFrame(()=>{searchFrame=0;render();});});
  select.addEventListener("change",()=>{page=0;render();});
  filters.append(search,select);
  const wrap=el("div","she-regular-quick-table-wrap");
@@ -120,7 +122,7 @@ function render(){
  // Uncompleted workers first, completed workers last; stable company/worker-number ordering within each group.
  found.sort((a,b)=>Number(a.completed)-Number(b.completed)||
   a.company.localeCompare(b.company,"ko")||
-  a.workerNo.localeCompare(b.workerNo,"ko",{numeric:true}));
+  compareWorkerNo(a.workerNo,b.workerNo));
  const pages=Math.max(1,Math.ceil(found.length/perPage));page=Math.max(0,Math.min(page,pages-1));
  const frag=document.createDocumentFragment();
  for(const p of found.slice(page*perPage,(page+1)*perPage)){
