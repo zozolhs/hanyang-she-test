@@ -6,3 +6,5 @@ assert.match(j,/role!=="super_admin"/);assert.match(sql,/role='super_admin'/);as
 assert.match(j,/r\.resigned/);assert.match(sql,/'resigned'/);assert.match(j,/conic-gradient/);assert.match(j,/function bars/);assert.match(s,/입·퇴사 현황/);
 
 assert.match(j,/function paintCompanies/);assert.match(j,/한양이엔지/);assert.match(sql,/'companies'/);assert.doesNotMatch(j,/bars\("performanceRows","선택 월 사고·패널티 건수"/);assert.match(s,/id="safeCompany"/);assert.match(s,/id="eduCompany"/);
+
+assert.match(sql,/'five_scope'/);assert.match(sql,/'five_course_counts'/);assert.match(j,/e\.five_scope\?\.target/);assert.match(j,/e\.five_course_counts\?\.\[k\]/);assert.match(j,/pie\("regularRows","선택 월 정기교육 이수율",n,e.active\)/);
