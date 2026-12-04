@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - run: git worktree add --detach "$RUNNER_TEMP/ehs-baseline" a83079079627201b66da085d3ee1e6193e35d445
-      - run: node qa/adaptive-worker.mjs
+      - run: git worktree add --detach "$RUNNER_TEMP/ehs-baseline" c7f074fa80ea2dcbd06e0220483ece809c4d8d80
+      - run: node qa/adaptive-worker.mjs && node qa/navigation-progressive.mjs
       - if: always()
         run: node qa/response-latency.mjs && node qa/education-response-parity.mjs "$RUNNER_TEMP/ehs-baseline"
       - if: always()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import fs from 'node:fs/promises';import http from 'node:http';import {createRequire} from 'node:module';
 const require=createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json');const {chromium}=require('playwright-core'),XLSX=require('xlsx');
 const worker=await fs.readFile('ehs-xlsx-worker.js','utf8'),adaptive=await fs.readFile('ehs-adaptive-worker.js','utf8'),lib=await fs.readFile(require.resolve('xlsx/dist/xlsx.full.min.js'));
-const workbook=XLSX.utils.book_new();const rows=[['번호','성명','일자','값'],...Array.from({length:2200},(_,i)=>[i,'가상'+i+'X'.repeat(100),new Date(Date.UTC(2026,0,1+i%20)),i/2])];
+const workbook=XLSX.utils.book_new();const rows=[['번호','성명','일자','값'],...Array.from({length:2200},(_,i)=>[i,'가상'+i+'X'.repeat(320),new Date(Date.UTC(2026,0,1+i%20)),i/2])];
 const sheet=XLSX.utils.aoa_to_sheet(rows,{cellDates:true});sheet['!merges']=[{s:{r:0,c:0},e:{r:0,c:1}}];XLSX.utils.book_append_sheet(workbook,sheet,'테스트');XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([['두번째'],[123]]),'second');
 const bytes=XLSX.write(workbook,{type:'buffer',bookType:'xlsx',compression:false});assert.ok(bytes.length>600000);
 const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');if(p==='/ehs-xlsx-worker.js')return res.end(worker.replace('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','/xlsx.js'));if(p==='/xlsx.js')return res.end(lib);if(p==='/adaptive.js')return res.end(adaptive);res.end('<script src="/xlsx.js"></script><script src="/adaptive.js"></script>');});
