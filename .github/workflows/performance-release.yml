@@ -23,7 +23,7 @@ jobs:
             const pass=[401,403].includes(r.status);console.log('API DENIAL',slug,action,r.status,pass?'PASS':'FAIL');if(!pass)failed++;
           }
           if(process.env.GITHUB_REF==='refs/heads/main'){
-            const assets=[['performance.html','performance-menu.js?v=20261204-design2'],['performance-detail.html','performance.js?v=20261204-design2'],['index.html','permission-v2-ui.js?v=20261204-performance1'],['roster.html','roster-smart-view.js?v=20261204-performance1'],['nonconformity.html','ncWorkerKey']];
+            const assets=[['performance.html','performance-menu.js?v=20261204-design2'],['performance-detail.html','performance.js?v=20261204-design3'],['index.html','permission-v2-ui.js?v=20261204-performance1'],['roster.html','roster-smart-view.js?v=20261204-performance1'],['nonconformity.html','ncWorkerKey']];
             let ok=false;
             for(let i=0;i<10&&!ok;i++){
               const results=await Promise.all(assets.map(async([f,m])=>{try{const r=await fetch(origin+'/hanyang-she-test/'+f+'?perf-release='+i,{cache:'no-store',signal:AbortSignal.timeout(10000)});return r.ok&&(await r.text()).includes(m);}catch{return false;}}));
