@@ -46,6 +46,30 @@ document.addEventListener("click",async e=>{
   location.href=routes[m];
  }catch(_){if(run===epoch)clear();}finally{if(run===epoch)busy=false;}
 });
+// Hint only one static document on actual navigation intent; never request business data.
+let hinted=false,prefetchLink=null;
+function hintNavigation(e){
+ if(hinted||!verified||document.hidden)return;
+ const conn=navigator.connection;
+ if(conn?.saveData||/^(slow-2g|2g|3g)$/.test(conn?.effectiveType||"")||
+    (navigator.deviceMemory>0&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=2)||
+    window.matchMedia?.("(pointer:coarse), (max-width:900px)")?.matches)return;
+ if(e.type==="pointerover"&&e.pointerType!=="mouse")return;
+ const workspace=e.target.closest?.("[data-ehs-workspace] button[data-ehs-module]");
+ const portal=e.target.closest?.("#shePortal [data-she-module]");
+ const b=workspace||portal?.querySelector("button");
+ const mod=workspace?.dataset.ehsModule||portal?.dataset.sheModule;
+ if(!b||b.disabled||!["safety","health","roster","education","performance","statistics"].includes(mod)||!allowed(verified,mod))return;
+ const path=portal&&mod==="safety"?"safety_menu.html?v=20261202-structure1":routes[mod];
+ const url=new URL(path,document.baseURI);
+ if(url.origin!==location.origin||!url.pathname.endsWith(".html"))return;
+ const link=document.createElement("link");
+ if(link.relList?.supports&&!link.relList.supports("prefetch"))return;
+ hinted=true;link.rel="prefetch";link.href=url.href;prefetchLink=link;document.head.append(link);
+}
+document.addEventListener("pointerover",hintNavigation,{passive:true});
+document.addEventListener("focusin",hintNavigation);
+document.addEventListener("she:session-reset",()=>{prefetchLink?.remove();prefetchLink=null;});
 window.SHEWorkspace=Object.freeze({apply,clear});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",paint,{once:true});else paint();
 })();

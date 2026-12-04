@@ -16,3 +16,7 @@
 .ehs-risk-workspace .ehs-workspace-link{width:auto;min-height:34px;padding:6px 9px;font-size:12px}
 .ehs-risk-workspace .ehs-workspace-link>svg{width:17px;height:17px}
 @media(max-width:650px){.ehs-workspace-nav .ehs-workspace-link{min-height:38px;padding:6px 8px;font-size:12px;gap:7px}.ehs-workspace-nav .ehs-workspace-link>svg{width:17px;height:17px}}
+
+/* Immediate press feedback; never imply a request completed. */
+.ehs-workspace-nav .ehs-workspace-link:not(:disabled):active{background:#d8e7f9;border-color:#83a9d5;color:#16286e}
+#shePortal .she-module:not(.is-disabled):active{background:#e9f1fc;border-color:#83a9d5;transition:none}
