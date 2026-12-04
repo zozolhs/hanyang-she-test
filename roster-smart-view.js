@@ -166,7 +166,7 @@ async function loadPerfHistory(uid){
  catch(e){if(serial!==perfSeq||openUid!==uid||rosterState.user?.id!==account)return;perfHistory={key,error:true};}
  if(openUid===uid)detail(uid);
 }
-function clearPerfHistory(){perfSeq++;perfHistory=null;}
+function clearPerfHistory(){perfSeq++;perfHistory=null;q("sheRosterDetail")?.querySelector?.(".she-roster-perf-history")?.remove();q("sheRosterDetail")?.querySelector?.(".she-smart-detail-head h3")?.classList.remove("she-perf-red");}
 document.addEventListener("she:session-reset",clearPerfHistory);
 document.addEventListener("she:permission-hint",()=>{clearPerfHistory();if(openUid&&rosterState.authorized){detail(openUid);void loadPerfHistory(openUid);}});
 

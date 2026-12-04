@@ -1,0 +1,36 @@
+name: Performance production release checks
+on:
+  push:
+    branches: [feature/20261204-performance, main]
+    paths: [.github/workflows/performance-release.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check production API denial and public asset deployment
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const origin='https://zozolhs.github.io';
+          const api='https://ahmqthuympannqsrszvv.supabase.co/functions/v1/';
+          let failed=0;
+          for(const [slug,action] of [['she-v24-performance','accident_list'],['she-v24-performance','worker_history'],['she-v24-performance','penalty_archive'],['she-v24-nonconformity-v2','list'],['she-v24-permission-v2','list']]){
+            const r=await fetch(api+slug,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action}),signal:AbortSignal.timeout(12000)});
+            const pass=[401,403].includes(r.status);console.log('API DENIAL',slug,action,r.status,pass?'PASS':'FAIL');if(!pass)failed++;
+          }
+          if(process.env.GITHUB_REF==='refs/heads/main'){
+            const assets=[['performance.html','performance.js?v=20261204-1'],['index.html','permission-v2-ui.js?v=20261204-performance1'],['roster.html','roster-smart-view.js?v=20261204-performance1'],['nonconformity.html','ncWorkerKey']];
+            let ok=false;
+            for(let i=0;i<10&&!ok;i++){
+              const results=await Promise.all(assets.map(async([f,m])=>{try{const r=await fetch(origin+'/hanyang-she-test/'+f+'?perf-release='+i,{cache:'no-store',signal:AbortSignal.timeout(10000)});return r.ok&&(await r.text()).includes(m);}catch{return false;}}));
+              ok=results.every(Boolean);console.log('ASSET DEPLOYMENT',results.filter(Boolean).length,results.length);
+              if(!ok)await new Promise(r=>setTimeout(r,5000));
+            }
+            if(!ok)failed++;
+          }
+          if(failed)process.exitCode=1;
+          NODE
