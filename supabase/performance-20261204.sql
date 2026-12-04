@@ -313,12 +313,12 @@ BEGIN
   SELECT * INTO c FROM public.she_v24_accidents WHERE id=(p_data->>'id')::uuid AND deleted_at IS NULL;
   IF NOT FOUND THEN RETURN jsonb_build_object('code',404);END IF;
   off=coalesce((p_data->>'offset')::integer,0);IF off<0 OR off>100000 THEN RETURN jsonb_build_object('code',400);END IF;
-  RETURN jsonb_build_object('code',200,'record',to_jsonb(c)-'request_id'-'created_by','actions',(SELECT coalesce(jsonb_agg(q),'[]'::jsonb) FROM(SELECT action_on,status,note,next_action,actor_name,created_at FROM public.she_v24_accident_actions WHERE accident_id=c.id ORDER BY created_at DESC,id LIMIT 31 OFFSET off)q),'writable',wr_a);
+  RETURN jsonb_build_object('code',200,'record',to_jsonb(c)-'request_id'-'created_by','actions',(SELECT coalesce(jsonb_agg(q),'[]'::jsonb) FROM(SELECT ac.action_on,ac.status,ac.note,ac.next_action,ac.actor_name,ac.created_at FROM public.she_v24_accident_actions ac WHERE ac.accident_id=c.id ORDER BY ac.created_at DESC,ac.id LIMIT 31 OFFSET off)q),'writable',wr_a);
  END IF;
  IF p_action='penalty_detail' THEN
   IF NOT can_p THEN RETURN jsonb_build_object('code',403);END IF;
   k=public.she_perf_text(p_data,'worker_key',180);
-  RETURN jsonb_build_object('code',200,'penalties',public.she_perf_penalty_rows(k,wr_p),'hold',(SELECT to_jsonb(hh)-'resolved_by' FROM public.she_v24_penalty_holds hh WHERE worker_key=k),'audit',(SELECT coalesce(jsonb_agg(q),'[]'::jsonb) FROM(SELECT event_type,note,actor_name,created_at FROM public.she_v24_penalty_audit WHERE worker_key=k ORDER BY created_at DESC LIMIT 50)q),'writable',wr_p);
+  RETURN jsonb_build_object('code',200,'penalties',public.she_perf_penalty_rows(k,wr_p),'hold',(SELECT to_jsonb(hh)-'resolved_by' FROM public.she_v24_penalty_holds hh WHERE worker_key=k),'audit',(SELECT coalesce(jsonb_agg(q),'[]'::jsonb) FROM(SELECT au.event_type,au.note,au.actor_name,au.created_at FROM public.she_v24_penalty_audit au WHERE au.worker_key=k ORDER BY au.created_at DESC LIMIT 50)q),'writable',wr_p);
  END IF;
  IF p_action IN ('accident_create','accident_action','accident_correct','accident_delete') THEN
   IF NOT wr_a THEN RETURN jsonb_build_object('code',403);END IF;
