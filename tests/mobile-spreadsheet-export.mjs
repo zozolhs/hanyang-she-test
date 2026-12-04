@@ -14,7 +14,7 @@ function test(name,fn){
   catch(e){console.error("FAIL",name,e.message);process.exitCode=1;}
 }
 const expected={
-  "index.html":[/onclick="downloadTemplateExcel\(\)"/],
+  "risk.html":[/onclick="downloadTemplateExcel\(\)"/],
   "roster.html":[/id="excelDownloadButton"/,/id="rosterImportReportDownload"/],
   "dashboard.html":[/id="eduExcelErrorBtn"/,/id="irisExcelErrorBtn"/,
     /id="exportBatchBtn"/,/id="exportReportBtn"/],
@@ -50,7 +50,7 @@ for(const [page,needles] of Object.entries(expected)){
 }
 test("Excel imports and upload controls are left visible on mobile",()=>{
   const roster=load("roster.html"),dashboard=load("dashboard.html");
-  const risk=load("index.html"),onepage=load("onepage-integrated.html");
+  const risk=load("risk.html"),onepage=load("onepage-integrated.html");
   for(const [html,part] of [
     [roster,'id="excelUpload"'],[dashboard,'id="eduExcelImportBtn"'],
     [dashboard,'id="irisExcelImportBtn"'],[risk,'id="excelFileInput"'],
@@ -61,7 +61,7 @@ test("Excel imports and upload controls are left visible on mobile",()=>{
   }
 });
 test("PDF, photo and unsaved backups remain available",()=>{
-  const risk=load("index.html"),onepage=load("onepage-integrated.html");
+  const risk=load("risk.html"),onepage=load("onepage-integrated.html");
   for(const [html,part] of [[onepage,'id="bPhotoPdf"'],[onepage,'id="bUnsavedBackup"'],
     [risk,'onclick="downloadCurrentModalImage()"']]){
     const tag=html.slice(html.lastIndexOf("<button",html.indexOf(part)),html.indexOf(">",html.indexOf(part))+1);
@@ -70,7 +70,7 @@ test("PDF, photo and unsaved backups remain available",()=>{
   }
 });
 test("Desktop export and server-saving functions remain implemented",()=>{
-  const roster=load("roster.html"),index=load("index.html"),
+  const roster=load("roster.html"),index=load("risk.html"),
     health=load("health_check.html"),onepage=load("onepage-integrated.html");
   assert.match(roster,/async function exportRosterExcel\(\)/);
   assert.match(index,/function downloadTemplateExcel\(\)/);

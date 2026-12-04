@@ -8,7 +8,7 @@ const helpers=get('let mobileDetailReturn=null;','const eduFields=');
 const hide=src.match(/function hideDetail\(returnToList=false\)\{[^\n]*\}/)[0];
 assert.match(src,/main\.addEventListener\("click",\(\)=>openPersonDetail\(rec\.uid\)\)/);
 assert.match(src,/if\(openUid&&rosterView\.byId\.has\(openUid\)\)detail\(openUid\)/);
-assert.match(html,/roster-smart-view\.js\?v=20261204-performance1/);
+assert.match(html,/roster-smart-view\.js\?v=20261204-response1/);
 for(const mobile of [true,false]){
  let jumps=0,returns=0,render=0;const raf=[];
  const side={hidden:true,scrollTop:99,scrollIntoView(o){assert.equal(o.block,'start');assert.equal(o.behavior,'instant');jumps++;}};

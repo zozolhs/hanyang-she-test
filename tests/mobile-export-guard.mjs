@@ -10,7 +10,7 @@ const source=read("mobile-export-guard.js");
 const auth=read("supabase/functions/she-v24-auth/index.ts");
 const migration=read("supabase/migrations/20261122_mobile_export_incident_guard.sql");
 const pages=[
-  ["index.html",["risk_template_excel"]],
+  ["risk.html",["risk_template_excel"]],
   ["roster.html",["roster_excel","roster_audit_csv"]],
   ["dashboard.html",["education_match_csv","iris_match_csv","education_batch_csv","education_report_csv"]],
   ["health_check.html",["health_excel"]],
@@ -113,7 +113,7 @@ for(const [page,keys] of pages){
  });
 }
 await test("Every application-owned Excel/CSV export function checks guard",()=>{
- assert.match(read("index.html"),/function downloadTemplateExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("risk_template_excel"\)\)/);
+ assert.match(read("risk.html"),/function downloadTemplateExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("risk_template_excel"\)\)/);
  assert.match(read("roster.html"),/async function exportRosterExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_excel"\)\)/);
  assert.match(read("roster.html"),/function downloadRosterImportReport\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_audit_csv"\)\)/);
  assert.match(read("health_check.html"),/async function downloadCompletedExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("health_excel"\)\)/);
@@ -125,7 +125,7 @@ await test("Every application-owned Excel/CSV export function checks guard",()=>
 });
 await test("Spreadsheet imports, existing approval and Excel PC exports are unchanged",()=>{
  assert.match(read("roster.html"),/async function importRosterExcel\(file\)/);
- assert.match(read("index.html"),/id="excelFileInput"/);
+ assert.match(read("risk.html"),/id="excelFileInput"/);
  assert.match(read("onepage-integrated.html"),/id="bImport"/);
  assert.match(auth,/case "register"/);
  assert.match(auth,/case "login"/);

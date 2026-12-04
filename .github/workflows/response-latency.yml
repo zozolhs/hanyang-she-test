@@ -10,6 +10,16 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Reproduce legacy failures on untouched production baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ehs-baseline" c7f074fa80ea2dcbd06e0220483ece809c4d8d80
+          cd "$RUNNER_TEMP/ehs-baseline"
+          for test in tests/security-regression.mjs tests/performance-regression.mjs tests/mobile-spreadsheet-export.mjs tests/mobile-export-guard.mjs tests/ux-education-roster-regression.mjs tests/ux-workflow-behavior.mjs; do
+            if node "$test" > "$RUNNER_TEMP/$(basename "$test").baseline" 2>&1; then echo "BASELINE PASS $test"; else echo "BASELINE FAIL $test"; fi
+            grep -E '^FAIL|^ReferenceError:|^Completed' "$RUNNER_TEMP/$(basename "$test").baseline" | cut -c1-220 || true
+          done
       - run: node qa/response-latency.mjs
       - if: always()
         run: node tests/security-regression.mjs
