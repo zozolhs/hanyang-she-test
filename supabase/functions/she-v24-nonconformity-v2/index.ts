@@ -164,7 +164,7 @@ async function action(a:Account,x:Record<string,unknown>){
   const record={trade:str(x.trade,100),company:str(x.company,100),location:str(x.location??"",200,false),work_name:str(x.work_name??"",200,false),team_leader:str(x.team_leader??"",100,false),violator:str(x.violator,100),detector:str(x.detector,100),detector_org:str(x.detector_org,20),category:str(x.category,50),content:str(x.content,5000),corrective_action:str(x.corrective_action??"",5000,false),work_stopped:x.work_stopped,penalty:str(x.penalty,10)};
   const workerKey=str(x.worker_key??"",180,false);
   const payload={...record,worker_key:workerKey};
-  if(record.penalty!=="none"&&!workerKey)fail(400,"패널티 대상 근로자를 연명부에서 선택하세요.");
+  // Old cached clients may omit the key; SQL accepts only an unambiguous exact name/company match.
   if(!["시공사","한양","생명지킴이"].includes(record.detector_org)||!categories.includes(record.category)||typeof record.work_stopped!=="boolean"||!["none","1OUT","2OUT"].includes(record.penalty))fail(400,"선택 항목을 확인하세요.");
   if(x.action==="update"){
    const id=uuid(x.id), revision=x.revision;

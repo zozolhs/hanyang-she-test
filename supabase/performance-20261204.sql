@@ -201,7 +201,7 @@ begin
  select * into rec from public.she_v24_nonconformities where request_id=p_request;
  if found then
   if rec.created_by<>p_actor then return jsonb_build_object('code',409); end if;
-  if (rec.trade,rec.company,rec.location,rec.work_name,rec.team_leader,rec.violator,rec.detector,rec.detector_org,rec.category,rec.content,rec.corrective_action,rec.work_stopped,rec.penalty,COALESCE(rec.worker_key,'')) is distinct from
+  if (rec.trade,rec.company,rec.location,rec.work_name,rec.team_leader,rec.violator,rec.detector,rec.detector_org,rec.category,rec.content,rec.corrective_action,rec.work_stopped,rec.penalty,CASE WHEN coalesce(p_data->>'worker_key','')='' THEN '' ELSE COALESCE(rec.worker_key,'') END) is distinct from
      (p_data->>'trade',p_data->>'company',p_data->>'location',p_data->>'work_name',p_data->>'team_leader',p_data->>'violator',p_data->>'detector',p_data->>'detector_org',p_data->>'category',p_data->>'content',p_data->>'corrective_action',(p_data->>'work_stopped')::boolean,p_data->>'penalty',COALESCE(p_data->>'worker_key','')) then return jsonb_build_object('code',409); end if;
   return jsonb_build_object('code',200,'id',rec.id,'management_no',rec.management_no,'duplicate',true);
  end if;
@@ -269,9 +269,9 @@ BEGIN
   term=lower(public.she_perf_text(p_data,'search',100,false));
   IF length(term)<2 THEN RETURN jsonb_build_object('code',200,'workers','[]'::jsonb); END IF;
   SELECT coalesce(jsonb_agg(to_jsonb(q)),'[]'::jsonb) INTO result FROM (
-   SELECT public.she_perf_worker_key(x) key,x->>'name' name,coalesce(x->>'workerNo','') worker_no,coalesce(x->>'company','') company,coalesce(x->>'process','') trade,btrim(coalesce(x->>'resignDate',''))<>'' resigned
-   FROM public.hanyang_safety_store s CROSS JOIN LATERAL jsonb_array_elements(s.items::jsonb) x
-   WHERE s.id='main_v1_roster_master' AND public.she_perf_worker_key(x) IS NOT NULL AND btrim(coalesce(x->>'name',''))<>'' AND strpos(lower(concat_ws(' ',x->>'name',x->>'workerNo',x->>'company')),term)>0
+   SELECT v.key,x->>'name' name,coalesce(x->>'workerNo','') worker_no,coalesce(x->>'company','') company,coalesce(x->>'process','') trade,btrim(coalesce(x->>'resignDate',''))<>'' resigned
+   FROM (SELECT x,public.she_perf_worker_key(x) key,count(*) over (partition by public.she_perf_worker_key(x)) duplicate_count FROM public.hanyang_safety_store s CROSS JOIN LATERAL jsonb_array_elements(s.items::jsonb) x WHERE s.id='main_v1_roster_master') v
+   WHERE v.key IS NOT NULL AND v.duplicate_count=1 AND btrim(coalesce(x->>'name',''))<>'' AND strpos(lower(concat_ws(' ',x->>'name',x->>'workerNo',x->>'company')),term)>0
    ORDER BY x->>'name',x->>'workerNo' LIMIT 50) q;
   RETURN jsonb_build_object('code',200,'workers',result);
  END IF;
@@ -296,13 +296,13 @@ BEGIN
       UNION ALL SELECT worker_key,worker_name,worker_no,company,designated_at FROM public.she_v24_penalty_holds WHERE active
     )n ORDER BY worker_key,dt DESC
    ), summary AS (
-    SELECT n.*,coalesce(h.active,false) held,max(p.issued_on) FILTER(WHERE p.level='1OUT' AND NOT p.source_cancelled) last1,
-     max(p.issued_on) FILTER(WHERE p.level='2OUT' AND NOT p.source_cancelled) last2,
-     bool_or(p.level='1OUT' AND NOT p.source_cancelled AND (public.she_perf_penalty_expiry(p) IS NULL OR public.she_perf_penalty_expiry(p)>today)) has1,
-     bool_or(p.level='2OUT' AND NOT p.source_cancelled AND p.issued_on+60>today) has2,
-     bool_or(NOT coalesce(h.active,false) AND public.she_perf_penalty_expiry(p)<=today) has_expired
-    FROM names n LEFT JOIN public.she_v24_penalties p ON p.worker_key=n.worker_key AND p.archived_at IS NULL LEFT JOIN public.she_v24_penalty_holds h ON h.worker_key=n.worker_key
-    WHERE strpos(lower(concat_ws(' ',n.worker_name,n.worker_no,n.company)),term)>0 GROUP BY n.worker_key,n.worker_name,n.worker_no,n.company,h.active
+    SELECT n.*,coalesce(ho.active,false) held,max(pe.issued_on) FILTER(WHERE pe.level='1OUT' AND NOT pe.source_cancelled) last1,
+     max(pe.issued_on) FILTER(WHERE pe.level='2OUT' AND NOT pe.source_cancelled) last2,
+     bool_or(pe.level='1OUT' AND NOT pe.source_cancelled AND (public.she_perf_penalty_expiry(pe) IS NULL OR public.she_perf_penalty_expiry(pe)>today)) has1,
+     bool_or(pe.level='2OUT' AND NOT pe.source_cancelled AND pe.issued_on+60>today) has2,
+     bool_or(NOT coalesce(ho.active,false) AND public.she_perf_penalty_expiry(pe)<=today) has_expired
+    FROM names n LEFT JOIN public.she_v24_penalties pe ON pe.worker_key=n.worker_key AND pe.archived_at IS NULL LEFT JOIN public.she_v24_penalty_holds ho ON ho.worker_key=n.worker_key
+    WHERE strpos(lower(concat_ws(' ',n.worker_name,n.worker_no,n.company)),term)>0 GROUP BY n.worker_key,n.worker_name,n.worker_no,n.company,ho.active
    )
    SELECT coalesce(jsonb_agg(to_jsonb(q)),'[]'::jsonb) INTO result FROM (SELECT * FROM summary WHERE filter IN ('','all') OR (filter='hold' AND held) OR (filter='1OUT' AND has1) OR (filter='2OUT' AND has2) OR (filter='expired' AND has_expired) ORDER BY held DESC,coalesce(last2,last1) DESC NULLS LAST,worker_key LIMIT 31 OFFSET off)q;
   END IF;
