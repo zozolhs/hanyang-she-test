@@ -25,17 +25,18 @@ for(const [filename,source] of [["roster.html",roster],["dashboard.html",educati
 }
 test("Both pages share one undoable CSS and UX asset set",()=>{
  for(const html of [roster,education]){
-  assert.match(html,/\.\/she-ux2026\.css\?v=20261122-ux1/);
+  assert.match(html,/\.\/she-ux2026\.css\?v=[\w-]+/);
  }
- assert.match(roster,/roster-smart-view\.js\?v=20261122-ux1/);
- assert.match(education,/education-workflow\.js\?v=20261122-ux1/);
+ assert.match(roster,/roster-smart-view\.js\?v=[\w-]+/);
+ assert.match(education,/education-workflow\.js\?v=[\w-]+/);
  assert.match(css,/body\.she-roster-smart \#sheSmartRoster/);
 });
-test("Original 27-field editor, autosave and XLSX import/export remain present",()=>{
+test("Current editor, autosave and XLSX import/export remain present; retired MSDS field absent",()=>{
  for(const key of ["workerNo","name","company","job","eduCommon","edu13ho",
- "edu38ho","edu4ho","edu35ho","eduClosed","eduMsds","eduCrane","notes"]){
+ "edu38ho","edu4ho","edu35ho","eduClosed","eduCrane","notes"]){
    assert.ok(roster.includes("key:'"+key+"'"),key);
  }
+ assert.ok(!roster.includes("key:\'eduMsds\'"),"retired roster MSDS field");
  assert.match(roster,/async function saveRoster\(manual = true\)/);
  assert.match(roster,/function markDirty\(\)/);
  assert.match(roster,/async function importRosterExcel\(file\)/);
@@ -66,26 +67,29 @@ test("Smart roster has worker detail, filters and original-view switch",()=>{
 test("Roster to education transfer is transient, minimal and bound to the account",()=>{
  const key="she_education_selected_workers_v1";
  assert.ok(smart.includes(key)&&edu.includes(key));
- assert.match(smart,/owner:rosterState\.user\.id,issued_at:Date\.now\(\),keys:/);
+ assert.match(smart,/owner:rosterState\.user\.id,issued_at:Date\.now\(\),kind:route,keys:/);
  assert.match(edu,/payload\.owner!==state\.user\?\.id/);
  assert.match(edu,/Date\.now\(\)-payload\.issued_at>5\*60\*1000/);
  assert.match(edu,/sessionStorage\.removeItem\(handoffKey\)/);
+ assert.match(edu,/sessionStorage\.removeItem\(irisHandoffKey\)/);
+ assert.match(smart,/kind:route,keys:\[\.\.\.new Set\(keys\)\]/);
  assert.match(edu,/state\.workerIndex\?\.has\(key\)/);
  assert.match(edu,/if\(!canEdit\(\)/);
 });
 test("Attendance confirmation and write controls require existing edit permissions",()=>{
  assert.match(edu,/function canEdit\(\)/);
- assert.match(edu,/SHESEC\?\.canWrite\(state\.user,"education"\)===true/);
+ assert.match(edu,/SHESEC\?\.canWrite\(state\.user,\(typeof scoped!=="undefined"&&scoped\)\|\|"education"\)===true/);
  assert.match(edu,/if\(canEdit\(\)\)/);
  assert.match(edu,/if\(!canEdit\(\)\|\|!state\.rosterReady\)return;/);
- assert.match(education,/window\.SHESEC\.canWrite\(state\.user,"education"\)/);
+ assert.match(education,/window\.SHESEC\.canWrite\(state\.user,scoped\|\|\'education\'\)/);
 });
-test("Education quick registration populates but does not auto-save",()=>{
- for(const id of ["sheEduPresetSelect","sheEduAutoSelect","sheEduPendingList",
+test("Retired quick registration is absent; current attendee selection never auto-saves",()=>{
+ for(const id of ["sheEduAutoSelect","sheEduPendingList",
    "sheEduIncomplete","sheEduRate","sheRosterHandoffHint"])
    assert.ok(education.includes('id="'+id+'"'),id);
- assert.match(edu,/if\(state\.editingId\)return/);
- assert.match(edu,/function applyPreset\(/);
+ assert.doesNotMatch(education,/id="sheEduPresetSelect"/);
+ assert.doesNotMatch(edu,/function applyPreset\(/);
+ assert.match(edu,/function suggestCourseAttendees\(/);
  assert.match(edu,/renderAttendeeOptions\(\)/);
  assert.doesNotMatch(edu,/\b(?:saveSchedule|markDirty)\(/);
 });

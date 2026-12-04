@@ -50,7 +50,7 @@ function rosterFixture(){
  const window={SHESEC:{canWrite:()=>true},matchMedia:()=>({matches:false})};
  const location={href:"roster.html"};
  const ctx={window,document,sessionStorage,rosterState,rosterView,location,
-  requestAnimationFrame:fn=>fn(),
+  matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn(),
   recordState:r=>r._status||{resigned:false,expired:false,soon:false,welding:false},
   parseEducation:v=>({completed:/8h/.test(v||""),expired:false,soon:false}),
   alert:m=>alerts.push(m),
@@ -75,7 +75,8 @@ await test("Selection handoff never includes worker name, only stable IDs",()=>{
  assert.equal(data.owner,"user-1");
  assert.deepEqual(Array.from(data.keys),["worker:1001"]);
  assert.equal(raw.includes("Test Worker"),false);
- assert.equal(r.location.href,"dashboard.html?from=roster");
+ assert.equal(data.kind,"education");
+ assert.equal(r.location.href,"dashboard.html?from=roster&register=education");
 });
 await test("Roster viewer without education edit permissions cannot handoff",()=>{
  const r=rosterFixture(),w=worker("u1","1001");
@@ -93,7 +94,7 @@ function educationFixture(){
  };
  const window={SHESEC:{canWrite:()=>true},confirm:()=>true};
  let opened=0,rendered=0;
- const ctx={window,document,sessionStorage,state,
+ const ctx={window,document,sessionStorage,state,URLSearchParams,location:{search:"?from=roster&register=education"},
   todayString:()=> "2026-11-22",
   strictDate:s=>new Date(s+"T00:00:00"),
   formatDate:d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),
@@ -101,27 +102,23 @@ function educationFixture(){
   educationState:v=>({completed:/8h/.test(v||""),dueDate:null}),
   workerEligible:w=>!w.resignDate,
   renderAttendeeOptions:()=>{rendered++},
-  openEventModal:()=>{opened++;state.draftAttendees=new Set()},
+  openEventModal:()=>{opened++;state.draftAttendees=new Set();document.getElementById("eventModal").hidden=false},
   notify:m=>notifications.push(m),alert:m=>alerts.push(m),
   requestAnimationFrame:fn=>fn(),
   console,Map,Set,Date,Math,String,Array,Number,JSON,Event:class Event{},
  };
  const ux=loadExports("education-workflow.js",
-   "applyPreset,findConflicts,preventConflicts,applyHandoff,suggestCourseAttendees,metrics",ctx);
+   "canEdit,findConflicts,preventConflicts,applyHandoff,suggestCourseAttendees,metrics",ctx);
  return {ux,state,document,sessionStorage,window,alerts,notifications,
    get opened(){return opened},get rendered(){return rendered}};
 }
-await test("Course preset fills only a new event and never saves automatically",()=>{
- const r=educationFixture(),get=id=>r.document.getElementById(id);
- r.ux.applyPreset("edu13ho");
- assert.equal(get("eventTitle").value,"특별안전교육 - 13호 운반");
- assert.equal(get("eventCategory").value,"special");
- assert.equal(get("eventCourse").value,"edu13ho");
- assert.equal(get("eventStart").value,"09:00");
- assert.equal(get("eventEnd").value,"11:00");
- r.state.editingId="existing";
- r.ux.applyPreset("eduCommon");
- assert.equal(get("eventCourse").value,"edu13ho");
+await test("Education viewer cannot select or transfer attendees",()=>{
+ const r=educationFixture();r.window.SHESEC.canWrite=()=>false;
+ r.document.getElementById("eventCourse").value="eduCommon";
+ r.state.workerIndex.set("worker:1001",worker("u1","1001",{eduCommon:""}));
+ r.ux.suggestCourseAttendees();assert.equal(r.state.draftAttendees.size,0);assert.equal(r.rendered,0);
+ r.sessionStorage.setItem("she_education_selected_workers_v1",JSON.stringify({owner:"user-1",issued_at:Date.now(),kind:"education",keys:["worker:1001"]}));
+ r.ux.applyHandoff();assert.equal(r.opened,0);assert.equal(r.sessionStorage.getItem("she_education_selected_workers_v1"),null);
 });
 await test("Schedule duplicate detection checks room, workers and course",()=>{
  const r=educationFixture(),get=id=>r.document.getElementById(id);
@@ -186,5 +183,7 @@ await test("Education untrained/expiring auto-selection excludes completed and r
  assert.deepEqual([...r.state.draftAttendees],["worker:1001"]);
  assert.equal(r.rendered,1);
 });
+await test("Expired handoff is rejected and consumed",()=>{const r=educationFixture();r.state.workerIndex.set("worker:1001",worker("u1","1001"));r.sessionStorage.setItem("she_education_selected_workers_v1",JSON.stringify({owner:"user-1",issued_at:Date.now()-6*60*1000,kind:"education",keys:["worker:1001"]}));r.ux.applyHandoff();assert.equal(r.opened,0);assert.equal(r.sessionStorage.getItem("she_education_selected_workers_v1"),null);});
+await test("Schedule-only editor cannot transfer iris registration",()=>{const r=rosterFixture();r.window.SHESEC.canWrite=(_u,scope)=>scope==="education_schedule";assert.equal(r.ux.allowedToTransfer("education"),true);assert.equal(r.ux.allowedToTransfer("iris"),false);r.ux.transfer("iris");assert.equal(r.sessionStorage.getItem("she_iris_selected_workers_v1"),null);});
 console.log(`Completed ${passed} isolated UX behavior tests.`);
 if(process.exitCode)process.exit(process.exitCode);

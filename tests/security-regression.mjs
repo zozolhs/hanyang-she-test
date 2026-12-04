@@ -21,7 +21,7 @@ function test(name, fn) {
 }
 const has = (source, text) => assert.ok(source.includes(text), `Expected to find: ${text}`);
 
-test("6-character password policy and 8-hour session are preserved", () => {
+test("6-character password policy and 8-hour absolute session limit are preserved", () => {
   has(auth, "length < 6"); has(auth, "SESSION_HOURS = 8");
 });
 test("Existing registration / login / approval / password actions remain", () => {
@@ -40,7 +40,7 @@ test("No JWT-only gate replaces the opaque V24 session", () => {
 test("Business API authenticates BEFORE parsing large upload/save bodies", () => {
   const requestHandler = store.slice(store.lastIndexOf("Deno.serve"));
   const before = requestHandler.indexOf("const a=await authenticate(req);");
-  const parse = requestHandler.indexOf("const raw=await req.text();");
+  const parse = requestHandler.indexOf("const raw=await readBounded(req,MAX_BODY_BYTES);");
   assert.ok(before>=0 && parse>=0 && before<parse);
 });
 test("Large Excel-backed saves keep the original 1.5 MB limit", () => {
