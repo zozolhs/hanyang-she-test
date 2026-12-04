@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./she-ux2026.css?v=20261123-lookup1">
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
   <script src="./ehs-deferred-libs.js?v=20261123-perf1"></script>
+  <script src="./ehs-adaptive-worker.js?v=20261204-adaptive1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net">
   <meta name="referrer" content="no-referrer">
@@ -3166,48 +3167,13 @@ body {background:#fff;}
     }
     // Parse large attendance files off the UI thread; preserve the exact SheetJS options.
     async function readAttendeeMatrix(buffer) {
-      function parseOnMain() {
+      const fallback=()=>{
         const workbook=XLSX.read(buffer,{type:'array'});
         const sheet=workbook.Sheets?.[workbook.SheetNames?.[0]];
         if(!sheet)throw Error('첫 번째 시트를 읽을 수 없습니다.');
         return XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:'',blankrows:false});
-      }
-      if(buffer.byteLength<300000 || typeof Worker==='undefined' || !window.URL?.createObjectURL)
-        return parseOnMain();
-      const code=`self.onmessage=function(event){
-        try {
-          importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-          const workbook=XLSX.read(event.data,{type:'array'});
-          const sheet=workbook.Sheets?.[workbook.SheetNames?.[0]];
-          if(!sheet)throw Error('첫 번째 시트를 읽을 수 없습니다.');
-          const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:'',blankrows:false});
-          self.postMessage({ok:true,matrix});
-        }catch(error){self.postMessage({ok:false,error:String(error?.message||error)});}
-      };`;
-      let worker,url,timer;
-      try {
-        url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-        worker=new Worker(url);
-        return await new Promise((resolve,reject)=>{
-          timer=setTimeout(()=>reject(new Error('엑셀 워커 응답 시간 초과')),25000);
-          worker.onmessage=e=>{
-            if(e.data?.ok && Array.isArray(e.data.matrix))resolve(e.data.matrix);
-            else reject(new Error(e.data?.error||'엑셀 워커 파싱 오류'));
-          };
-          worker.onerror=e=>reject(new Error(e.message||'엑셀 워커 실행 불가'));
-          worker.onmessageerror=()=>reject(new Error('엑셀 워커 결과 수신 실패'));
-          // Keep the original buffer intact for the existing synchronous fallback.
-          worker.postMessage(buffer);
-        });
-      }catch(error){
-        if(worker){worker.terminate();worker=null;}
-        console.warn('교육 엑셀 워커 사용 불가 — 기본 파서로 전환:',error?.message||error);
-        return parseOnMain();
-      }finally{
-        clearTimeout(timer);
-        worker?.terminate();
-        if(url)URL.revokeObjectURL(url);
-      }
+      };
+      return window.EHSAdaptiveWorker?window.EHSAdaptiveWorker.parse("attendee",buffer,fallback):fallback();
     }
     async function runAttendeeImport(file,kind) {
       if(!file||!requireAccess())return;
@@ -3222,6 +3188,7 @@ body {background:#fff;}
         await window.EHSLibs.ensure('xlsx');
         container.textContent='엑셀 명단 확인 중…';
         const buffer=await file.arrayBuffer();
+        if(!requireAccess())return;
         const matrix=await readAttendeeMatrix(buffer);
         await applyAttendeeMatrix(matrix,kind);
       }catch(error){

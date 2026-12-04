@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261203-3">
   <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
   <script src="./ehs-deferred-libs.js?v=20261123-perf1"></script>
+  <script src="./ehs-adaptive-worker.js?v=20261204-adaptive1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net">
   <meta name="referrer" content="no-referrer">
@@ -2524,38 +2525,8 @@ function downloadRosterImportReport() { if (window.SHEMobileExportGuard?.block("
 /* V14: 용량이 큰 엑셀의 압축 해제/파싱은 가능하면 웹 워커에서 수행한다.
  * 브라우저 정책·CDN 환경으로 워커 사용이 불가능하면 기존 본문 스레드 파싱으로 복구한다. */
 async function readRosterWorkbook(buffer) {
-  const options = {type:'array',cellDates:true,cellNF:true,cellText:true};
-  if (typeof Worker === 'undefined' || !window.URL?.createObjectURL || buffer.byteLength < 300000)
-    return XLSX.read(buffer, options);
-  const code = `self.onmessage = function(event) {
-    try {
-      importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-      const book = XLSX.read(event.data, {type:'array',cellDates:true,cellNF:true,cellText:true});
-      self.postMessage({ok:true,book});
-    } catch (error) { self.postMessage({ok:false,error:String(error?.message||error)}); }
-  };`;
-  let worker, url;
-  try {
-    url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-    worker = new Worker(url);
-    const result = await new Promise((resolve,reject) => {
-      const timer = setTimeout(() => reject(new Error('워커 응답 시간 초과')), 25000);
-      worker.onmessage = e => {
-        clearTimeout(timer);
-        if (e.data?.ok) resolve(e.data.book);
-        else reject(new Error(e.data?.error || '엑셀 워커 파싱 오류'));
-      };
-      worker.onerror = e => { clearTimeout(timer); reject(new Error(e.message || '엑셀 워커 실행 불가')); };
-      worker.postMessage(buffer);
-    });
-    return result;
-  } catch (e) {
-    console.warn('ROSTER 엑셀 워커 사용 불가 — 기본 파서로 전환:',e.message||e);
-    return XLSX.read(buffer, options);
-  } finally {
-    worker?.terminate();
-    if (url) URL.revokeObjectURL(url);
-  }
+ const fallback=()=>XLSX.read(buffer,{type:'array',cellDates:true,cellNF:true,cellText:true});
+ return window.EHSAdaptiveWorker?window.EHSAdaptiveWorker.parse("roster",buffer,fallback):fallback();
 }
 
 /* Partial import review: only incoming invalid fields are omitted. Never synthesize dates from stored history. */
@@ -2656,7 +2627,9 @@ async function importRosterExcel(file) {
     await window.EHSLibs.ensure('xlsx');
     status.textContent=`↻ ${file.name} 분석 중…`;
     const buffer=await file.arrayBuffer();
+    if(!requireRosterEdit())return;
     const book=await readRosterWorkbook(buffer);
+    if(!requireRosterEdit())return;
     const result=parseExcelWorkbook(book);
     const groups=buildRosterImportGroups(result.records);
     if(groups.length && !(await rosterImportReview(result.records,groups))){
