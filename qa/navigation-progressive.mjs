@@ -15,7 +15,7 @@ for(const config of [{mobile:true},{saveData:true},{effectiveType:'3g'},{ram:2},
 const nodes=new Map();let created=0;
 class N{constructor(){this.children=[];this.style={};this.attrs={};this.hidden=false;this.textContent='';this.classList={toggle(){}};created++;}append(...n){this.children.push(...n);}prepend(...n){this.children.unshift(...n);}replaceChildren(...n){this.children=[...n];}setAttribute(k,v){this.attrs[k]=v;}getAttribute(k){return this.attrs[k];}}
 const doc={createElement:()=>new N(),getElementById:id=>{if(!nodes.has(id))nodes.set(id,new N());return nodes.get(id);}};
-const src=stats.slice(0,stats.indexOf('for(const p of ["safe","edu"]){$("'));
+const src=stats.slice(0,stats.indexOf('for(const p of ["safe","edu"]){$(p+'));
 const api=new Function('document',src+';return {paint,selectTab,clear};})();')(doc);
 const n=id=>doc.getElementById(id),contents=node=>node.textContent+' '+node.children.map(contents).join(' ');
 const v={as_of:'2026-12-04',month:'2026-12',safety:{nonconformity:2,work_stopped:1,recurrence:1,companies:[{company:'A업체',nonconformity:2,work_stopped:1,recurrence:1},{company:'한양이엔지',nonconformity:4,work_stopped:0,recurrence:0}]},education:{five_scope:{target:5,complete:4},companies:[{company:'B업체',total:5,done:4},{company:'한양이엔지',total:4,done:4}]}};
