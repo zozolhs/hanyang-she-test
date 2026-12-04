@@ -15,7 +15,7 @@ BEGIN
  FROM jsonb_array_elements(r) WITH ORDINALITY AS t(x,ord) WHERE btrim(coalesce(x->>'name',''))<>''
  ), workers AS (SELECT DISTINCT ON(k) k,x FROM raw ORDER BY k,ord),
  active AS(SELECT * FROM workers WHERE btrim(coalesce(x->>'resignDate',''))=''),
- courses AS(SELECT k,field,coalesce(((regexp_match(btrim(coalesce(x->>field,'')), '(?:^|[[:space:]])([0-9]+(?:[.][0-9]+)?)[[:space:]]*h\\y','i'))[1])::numeric>=8,false) done
+ courses AS(SELECT k,field,coalesce(((regexp_match(btrim(coalesce(x->>field,'')), '(?:^|[[:space:]])([0-9]+(?:[.][0-9]+)?)[[:space:]]*h\y','i'))[1])::numeric>=8,false) done
  FROM active CROSS JOIN unnest(ARRAY['eduCommon','edu13ho','edu38ho','edu4ho','edu35ho','eduClosed','edu2ho','eduCrane']) field),
  complete AS(SELECT k,bool_and(done) FILTER(WHERE field IN ('eduCommon','edu13ho','edu38ho','edu4ho','edu35ho')) done FROM courses GROUP BY k),
  regular AS(SELECT DISTINCT key FROM jsonb_array_elements(CASE WHEN jsonb_typeof(ev)='array' THEN ev ELSE '[]'::jsonb END) e CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(e->'confirmedKeys')='array' THEN e->'confirmedKeys' ELSE '[]'::jsonb END) key WHERE coalesce(e->>'kind','education')='education' AND e->>'category'='regular' AND e->>'status'='completed' AND coalesce(e->>'confirmedAt','')<>'' AND left(e->>'date',7)=p_month)
