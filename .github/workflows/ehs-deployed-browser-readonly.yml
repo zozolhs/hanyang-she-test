@@ -1,0 +1,65 @@
+name: EHS deployed browser and gateway read-only smoke
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ehs-deployed-browser-readonly.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deployed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - name: Verify actual deployed pages and unauthorized gateways (no login or writes)
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from "node:module";
+          const {chromium}=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json")("playwright-core");
+          const site="https://zozolhs.github.io/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/",origin="https://zozolhs.github.io";
+          let failed=0,passed=0;
+          const mark=(label,ok,detail="")=>{console.log("LIVE_SMOKE",label,ok?"PASS":"FAIL",detail);if(ok)passed++;else failed++;};
+          const pages=[
+            ["index.html","#sheAuthOverlay"],["risk.html","#sheAuthOverlay"],
+            ["roster.html","#rosterAccessOverlay"],["dashboard.html","#eduAccessOverlay"],
+            ["dashboard.html?scope=education_schedule","#eduAccessOverlay"],["dashboard.html?scope=education_iris","#eduAccessOverlay"],
+            ["dashboard.html?scope=education_history","#eduAccessOverlay"],["dashboard.html?scope=education_regular","#eduAccessOverlay"],
+            ["dashboard.html?scope=education_reports","#eduAccessOverlay"],
+            ["health_check.html","#hcAccessOverlay"],["health_followup.html","#gate"],["health_menu.html","#gate"],
+            ["safety_menu.html","#gate"],["nonconformity.html","#denied"],["recurrence.html","#denied"],
+            ["community.html","#denied"],["notices.html","#access"],["site-standards.html","#access"],
+            ["statistics.html","#gate"],["performance.html","#gate"],["performance-detail.html","#gate"]
+          ];
+          const browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+          try{
+            for(const [mode,width,height] of [["desktop",1440,900],["mobile",390,844]]){
+              const ctx=await browser.newContext({viewport:{width,height},isMobile:mode==="mobile",hasTouch:mode==="mobile"});
+              const page=await ctx.newPage();
+              for(const [file,selector] of pages){
+                let jsErrors=0;const err=()=>jsErrors++;page.on("pageerror",err);
+                try{
+                  const resp=await page.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});
+                  await page.waitForFunction(sel=>{
+                    const gate=document.querySelector(sel)||document.getElementById("sheAuthOverlay");
+                    if(!gate||!window.SHESEC||window.SHESEC.profile)return false;
+                    const style=getComputedStyle(gate),r=gate.getBoundingClientRect();
+                    return !gate.hidden&&style.display!=="none"&&style.visibility!=="hidden"&&r.width>0&&r.height>0;
+                  },selector,{timeout:10000});
+                  const noSession=await page.evaluate(()=>!sessionStorage.getItem("she_v24_opaque_session_test")&&!window.SHESEC.profile);
+                  mark(mode+":"+file,!!resp?.ok()&&noSession&&jsErrors===0,"http="+resp?.status()+" jsErrors="+jsErrors);
+                }catch(e){mark(mode+":"+file,false,e.name+" jsErrors="+jsErrors);}
+                finally{page.off("pageerror",err);}
+              }
+              await ctx.close();
+            }
+          }finally{await browser.close();}
+          for(const [slug,action] of [["she-v24-auth","me"],["she-v24-data","list"],["she-v24-store","store_get"],["she-v24-extension","health_list"],["she-v24-extension-v2","education_scoped_read"],["she-v24-permission-v2","list"],["she-v24-nonconformity","list"],["she-v24-nonconformity-v2","list"],["she-v24-recurrence","list"],["she-v24-recurrence-v2","list"],["she-v24-performance","accident_list"],["she-v24-statistics","monthly"],["she-v24-community","list"],["she-v24-site-standards","list"],["she-v24-notices","list"]]){
+            try{const r=await fetch(base+slug,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({action,month:"2026-12",id:"main_v1_roster_master",scope:"education_schedule"}),signal:AbortSignal.timeout(12000)});mark(slug,[401,403].includes(r.status),String(r.status));}catch(e){mark(slug,false,e.name);}
+          }
+          for(const slug of ["she-v24-isolated-qa-20261203","she-v24-isolated-browser-load-20261203","she-v24-isolated-browser-retest-20261203","she-v24-final-permission-qa-20261203"]){
+            try{const r=await fetch(base+slug,{method:"POST",signal:AbortSignal.timeout(10000)});mark(slug,r.status===410,String(r.status));}catch(e){mark(slug,false,e.name);}
+          }
+          console.log("LIVE_TOTAL",passed,passed+failed);
+          if(failed)process.exitCode=1;
+          NODE
