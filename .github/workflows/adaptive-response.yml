@@ -14,6 +14,7 @@ jobs:
           fetch-depth: 0
       - run: git worktree add --detach "$RUNNER_TEMP/ehs-baseline" c7f074fa80ea2dcbd06e0220483ece809c4d8d80
       - run: node qa/adaptive-worker.mjs && node qa/navigation-progressive.mjs
+      - run: node qa/virtual-25.mjs
       - if: always()
         run: node qa/response-latency.mjs && node qa/education-response-parity.mjs "$RUNNER_TEMP/ehs-baseline"
       - if: always()
