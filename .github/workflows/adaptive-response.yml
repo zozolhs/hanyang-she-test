@@ -1,0 +1,30 @@
+name: EHS adaptive response verification
+on:
+  push:
+    branches: [fix/20261204-adaptive-response]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - run: git worktree add --detach "$RUNNER_TEMP/ehs-baseline" a83079079627201b66da085d3ee1e6193e35d445
+      - run: node qa/adaptive-worker.mjs
+      - if: always()
+        run: node qa/response-latency.mjs && node qa/education-response-parity.mjs "$RUNNER_TEMP/ehs-baseline"
+      - if: always()
+        run: node tests/security-regression.mjs && node tests/mobile-spreadsheet-export.mjs && node tests/mobile-export-guard.mjs
+      - if: always()
+        run: node qa/statistics.mjs && node qa/performance-module.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs && node qa/regular-education-link.mjs
+      - if: always()
+        run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1 xlsx@0.18.5
+      - if: always()
+        run: node qa/adaptive-worker-browser.mjs
+      - if: always()
+        run: node qa/optimization-regression.mjs
+      - if: always()
+        run: node qa/performance-browser.mjs
