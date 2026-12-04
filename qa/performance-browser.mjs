@@ -35,7 +35,15 @@ try{
  },{role,permissions});const page=await c.newPage();page.on('dialog',d=>void d.accept());return {c,page};
  }
  const {c,page}=await make();
- await page.goto(base+'performance.html');await page.locator('#rows button').first().waitFor({state:'visible'});
+ await page.goto(base+'performance.html');await page.locator('#accidentOpen').waitFor({state:'visible'});
+ assert.equal(await page.locator('#menuTitle').textContent(),'실적관리');assert.equal(await page.locator('#penaltyOpen').isEnabled(),true);
+ assert.equal(await page.locator('.portal-header').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+ assert.equal(await page.locator('.cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.evaluate(()=>window.__perfCalls.length),0);
+ await page.locator('.workspace-toggle').click();assert.equal(await page.locator('.workspace-disclosure').evaluate(e=>e.open),false);await page.locator('.workspace-toggle').click();
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+ await page.setViewportSize({width:1440,height:900});await page.locator('#accidentOpen').click();await page.waitForURL('**/performance-detail.html?tab=accident');await page.locator('#rows button').first().waitFor({state:'visible'});
+ assert.equal(await page.locator('#perfCrumb').textContent(),'사고관리');
  assert.equal(await page.locator('#pageTitle').textContent(),'사고관리');
  assert.equal(await page.locator('.panel').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
  assert.ok(await page.locator('.workspace').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length>=2));
@@ -51,7 +59,7 @@ try{
  assert.equal(await page.locator('input[name="violator"]').inputValue(),'검증 근로자');assert.equal(await page.locator('input[name="company"]').inputValue(),'검증 업체');assert.equal(await page.locator('input[name="trade"]').inputValue(),'배관');
  await page.locator('input[name="detector"]').fill('검증 담당');await page.locator('select[name="detector_org"]').selectOption('한양');await page.locator('select[name="category"]').selectOption('기타');await page.locator('textarea[name="content"]').fill('검증');await page.locator('#save').click();await page.waitForFunction(()=>window.__perfCalls.some(c=>c.action==='nc_create'&&c.data.worker_key==='worker:QA-1'&&c.data.penalty==='1OUT'));
  console.log('BROWSER nonconformity source selection PASS');await c.close();
- const viewer=await make('viewer_admin',{accident:true,accident_write:false});await viewer.page.goto(base+'performance.html');await viewer.page.locator('#rows button').first().waitFor();assert.equal(await viewer.page.locator('#penaltyTab').isVisible(),false);assert.equal(await viewer.page.locator('#create').isVisible(),false);await viewer.page.locator('#rows button').first().click();await viewer.page.getByText('검증용 사고 경위').waitFor();assert.equal(await viewer.page.locator('#detail form').count(),0);await viewer.c.close();
- const denied=await make('viewer_admin',{});await denied.page.goto(base+'performance.html');await denied.page.locator('#gate').waitFor({state:'visible'});assert.equal(await denied.page.locator('#app').isVisible(),false);await denied.c.close();console.log('BROWSER independent viewer/denied module gates PASS');
+ const viewer=await make('viewer_admin',{accident:true,accident_write:false});await viewer.page.goto(base+'performance.html');await viewer.page.locator('#accidentOpen').waitFor();assert.equal(await viewer.page.locator('#penaltyOpen').isDisabled(),true);await viewer.page.locator('#accidentOpen').click();await viewer.page.locator('#rows button').first().waitFor();assert.equal(await viewer.page.locator('#penaltyTab').isVisible(),false);assert.equal(await viewer.page.locator('#create').isVisible(),false);await viewer.page.locator('#rows button').first().click();await viewer.page.getByText('검증용 사고 경위').waitFor();assert.equal(await viewer.page.locator('#detail form').count(),0);await viewer.c.close();
+ const denied=await make('viewer_admin',{});await denied.page.goto(base+'performance.html');await denied.page.locator('#gate').waitFor({state:'visible'});assert.equal(await denied.page.locator('#menu').isVisible(),false);await denied.page.goto(base+'performance-detail.html?tab=penalty');await denied.page.locator('#gate').waitFor({state:'visible'});assert.equal(await denied.page.locator('#app').isVisible(),false);await denied.c.close();console.log('BROWSER independent viewer/denied module gates PASS');
 }catch(e){console.error(e);failed=true;}finally{await browser.close();server.close();}
 if(failed)process.exitCode=1;
