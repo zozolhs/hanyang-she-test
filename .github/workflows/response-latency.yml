@@ -21,6 +21,7 @@ jobs:
             grep -E '^FAIL|^ReferenceError:|^Completed' "$RUNNER_TEMP/$(basename "$test").baseline" | cut -c1-220 || true
           done
       - run: node qa/response-latency.mjs
+      - run: node qa/education-response-parity.mjs "$RUNNER_TEMP/ehs-baseline"
       - if: always()
         run: node tests/security-regression.mjs
       - if: always()
