@@ -286,7 +286,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
-<script src="./permission-v2-ui.js?v=20261204-performance1"></script><link rel="stylesheet" href="./permission-v2-ui.css?v=20261203-permission-final"><style>
+<script src="./permission-v2-ui.js?v=20261204-performance1"></script><link rel="stylesheet" href="./permission-v2-ui.css?v=20261204-performance1"><style>
 .she-gate-mobile-switch{display:none}
 @media(max-width:900px),(pointer:coarse){
 #sheAuthOverlay{padding:16px;overflow:auto;align-items:center}
@@ -870,6 +870,7 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
   const c=document.querySelector(`[data-she-module="${mod}"]`);
   if(c){const preview=previewModules.has(mod),yes=['community','library'].includes(mod)?state.authorized:preview||mod==='admin'?canControlUsers():mod==='safety'?canSafetyView():hasAccess(mod);
     c.classList.toggle('is-disabled',!yes);c.setAttribute('aria-disabled',String(!yes));
+    if(mod==='performance'){const b=c.querySelector('button');if(b){b.disabled=!yes;b.setAttribute('aria-label',yes?'실적 열기':'실적 접속 권한 없음');}}
      if(preview||mod==='community'){const b=c.querySelector('button'),status=c.querySelector('.she-preview-status');if(b){b.disabled=!yes;b.setAttribute('aria-label',c.querySelector('.she-module-label').textContent+(yes?(['community','library'].includes(mod)?' 열기':' 개발 화면 열기'):' 준비중'));}if(status){status.hidden=['community','library'].includes(mod)&&yes;status.textContent=yes?(['community','library'].includes(mod)?'':'최고관리자 개발 전용'):'준비중';}}}
  }
  const edit=$('toggleEditModeBtn');if(edit)edit.style.display=canEditSafety()?'inline-flex':'none';
