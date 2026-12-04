@@ -1,0 +1,16 @@
+name: Performance corporate design regression
+on:
+  push:
+    branches: [fix/20261204-performance-design, main]
+    paths: [performance.html, performance-detail.html, performance-menu.js, performance.js, performance.css, qa/performance-browser.mjs, qa/performance-module.mjs, .github/workflows/performance-design.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node qa/performance-module.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs && node qa/regular-education-link.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - run: node qa/performance-browser.mjs
