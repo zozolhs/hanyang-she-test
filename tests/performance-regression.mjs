@@ -37,14 +37,18 @@ const fetch=async(_url,opts)=>{
       items:row.items.map(x=>({name:x.name})),redacted_for_education:true}:row});
   }
   if(input.action==="store_get_batch"){
-    return json({rows:input.ids.map(id=>rows.get(id)).filter(Boolean)});
+    const selected=input.ids.map(id=>rows.get(id)).filter(Boolean);
+    const same=selected.filter(row=>input.if_versions?.[row.id]===row.updated_at);
+    return json({rows:selected.filter(row=>!same.includes(row)),not_modified:same.map(({id,updated_at})=>({id,updated_at}))});
   }
   if(input.action==="store_education_roster"){
-    if(input.if_updated_at===educationVersion)
-      return json({not_modified:true,updated_at:educationVersion});
-    return json({workers:[{name:"test"}],updated_at:educationVersion});
+    const view=persona.permissions.roster?"full":"education_redacted";
+    if(input.if_updated_at===educationVersion&&input.if_view===view)
+      return json({not_modified:true,updated_at:educationVersion,view});
+    return json({workers:[{name:"test"}],updated_at:educationVersion,view});
   }
   if(input.action==="store_put"){
+    if(input.id.startsWith("main_v10_"))return json({error:"risk must use atomic batch"},409);
     const current=rows.get(input.id);
     assert.equal(input.expected_updated_at,current.updated_at,"CAS expected version retained");
     const updated={...current,items:input.items||current.items,updated_at:"2026-11-21T09:00:02.000Z"};
@@ -59,8 +63,8 @@ const sessionStorage={
   setItem:(key,value)=>state.set(key,value),
   removeItem:key=>state.delete(key),
 };
-const window={};
-const context=vm.createContext({window,sessionStorage,fetch,document:{dispatchEvent(){}},
+const window={addEventListener(){}};
+const context=vm.createContext({window,sessionStorage,fetch,document:{dispatchEvent(){},addEventListener(){},hidden:false},location:{pathname:"/hanyang-she-test/index.html",search:"",href:"https://example.test/hanyang-she-test/index.html"},URL,URLSearchParams,Event,AbortController,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
   CustomEvent:class CustomEvent{constructor(name,init){this.name=name;this.detail=init?.detail;}},console,Map,Set,Date,Promise});
 vm.runInContext(bridge,context,{filename:"she-v24-index.js"});
 const she=window.SHESEC;
@@ -104,16 +108,24 @@ await test("Education roster polls return lightweight not_modified response",asy
  assert.equal(second.not_modified,true);
  assert.equal(requests[1].body.if_updated_at,ISO);
 });
+await test("Repeated risk batch uses revision markers and preserves rows",async()=>{
+ requests=[];
+ const ids=["main_v10_chunk_0","main_v10_chunk_1"];
+ const result=await she.client.from("hanyang_safety_store").select("id,items").in("id",ids).then(x=>x);
+ assert.equal(requests.length,1);
+ assert.equal(requests[0].body.if_versions[ids[0]],ISO);
+ assert.deepEqual(Array.from(result.data,x=>x.items[0].id),["a","b"]);
+});
 await test("Successful write updates cache and preserves old CAS workflow",async()=>{
  requests=[];
  const updated=await she.client.from("hanyang_safety_store")
-   .update({items:[{id:"changed"}]})
-   .eq("id","main_v10_chunk_0").eq("updated_at",ISO)
+   .update({items:[{name:"changed"}]})
+   .eq("id","main_v1_roster_master").eq("updated_at",ISO)
    .select("id,items,updated_at").then(x=>x);
  assert.equal(updated.error,null);
- assert.equal(updated.data[0].items[0].id,"changed");
- const latest=await she.client.from("hanyang_safety_store").select("*").eq("id","main_v10_chunk_0").maybeSingle();
- assert.equal(latest.data.items[0].id,"changed");
+ assert.equal(updated.data[0].items[0].name,"changed");
+ const latest=await she.client.from("hanyang_safety_store").select("*").eq("id","main_v1_roster_master").maybeSingle();
+ assert.equal(latest.data.items[0].name,"changed");
  const conditional=requests.filter(x=>x.action==="store_get").at(-1);
  assert.equal(conditional.body.if_updated_at,"2026-11-21T09:00:02.000Z");
 });
@@ -144,7 +156,8 @@ await test("Server batch permissions and per-row authorization remain mandatory"
  assert.ok(storeSource.includes('input.if_updated_at===revision.updated_at'));
 });
 await test("Education unchanged-response skip and staggered refresh preserved",async()=>{
- assert.ok(dashboard.includes("not_modified && state.rosterReady"));
+ assert.ok(dashboard.includes("if (not_modified) {"));
+ assert.ok(dashboard.includes("if(response.not_modified){if(!state.ready||response.updated_at!==state.scheduleTimestamp)return false;"));
  assert.ok(dashboard.includes("response.data.updated_at === state.scheduleTimestamp"));
  assert.ok(dashboard.includes("Math.random() * 15000"));
 });
