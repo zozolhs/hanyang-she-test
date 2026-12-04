@@ -7,7 +7,7 @@ const guard=fs.readFileSync('mobile-roster-privacy.js','utf8');
 assert.match(src,/heading==="기본 정보"&&label==="연락처"&&copyablePhone\(value\)/);
 assert.match(css,/\.roster-phone-copy-tools \{ display:none!important; \}/);
 assert.match(guard,/if\(enabled\(\)\)e.preventDefault\(\)/);
-const code=src.slice(src.indexOf('function copyablePhone('),src.indexOf('function detail(uid)'));
+const code=src.slice(src.indexOf('function copyablePhone('),src.indexOf('let perfHistory=null'));
 function env({mobile=true,authorized=true,ready=true,uid='a',phone='010-1234-5678',api='success',legacy=true}={}){
  const writes=[],listeners=new Set();
  const button={disabled:false,isConnected:true},feedback={textContent:''};

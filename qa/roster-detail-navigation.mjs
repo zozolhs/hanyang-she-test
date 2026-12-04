@@ -8,11 +8,11 @@ const helpers=get('let mobileDetailReturn=null;','const eduFields=');
 const hide=src.match(/function hideDetail\(returnToList=false\)\{[^\n]*\}/)[0];
 assert.match(src,/main\.addEventListener\("click",\(\)=>openPersonDetail\(rec\.uid\)\)/);
 assert.match(src,/if\(openUid&&rosterView\.byId\.has\(openUid\)\)detail\(openUid\)/);
-assert.match(html,/roster-smart-view\.js\?v=20261203-phone1/);
+assert.match(html,/roster-smart-view\.js\?v=20261204-performance1/);
 for(const mobile of [true,false]){
  let jumps=0,returns=0,render=0;const raf=[];
  const side={hidden:true,scrollTop:99,scrollIntoView(o){assert.equal(o.block,'start');assert.equal(o.behavior,'instant');jumps++;}};
- const ctx={document:{documentElement:{classList:{contains:()=>mobile}}},matchMedia:()=>({matches:mobile}),window:{scrollX:0,scrollY:345,scrollTo(o){assert.equal(o.top,345);returns++;}},q:()=>side,requestAnimationFrame:f=>raf.push(f),side};
+ const ctx={document:{documentElement:{classList:{contains:()=>mobile}}},matchMedia:()=>({matches:mobile}),window:{scrollX:0,scrollY:345,scrollTo(o){assert.equal(o.top,345);returns++;}},q:()=>side,requestAnimationFrame:f=>raf.push(f),side,loadPerfHistory:()=>{},clearPerfHistory:()=>{}};
  vm.createContext(ctx);
  vm.runInContext('let openUid=null;function detail(uid){openUid=uid;side.hidden=false;}'+helpers+hide+';globalThis.api={openPersonDetail,hideDetail,detail}',ctx);
  ctx.api.openPersonDetail('a');while(raf.length)raf.shift()();

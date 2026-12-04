@@ -33,6 +33,7 @@ function openPersonDetail(uid){
  detail(uid);
  const side=q("sheRosterDetail");
  if(mobile&&!side.hidden&&openUid===uid)requestAnimationFrame(()=>jumpMobileDetail(side,uid));
+ if(openUid===uid)void loadPerfHistory(uid);
 }
 const eduFields=[
  ["eduCommon","공통교육"],["edu13ho","13호(운반)"],["edu38ho","38호(화재)"],
@@ -87,7 +88,7 @@ function matches(rec,term,company){
  if(quick==="incomplete"&&(st.resigned||must.every(k=>parseEducation(rec[k]).completed)))return false;
  return true;
 }
-function hideDetail(returnToList=false){const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
+function hideDetail(returnToList=false){clearPerfHistory();const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
 // Only a verified, currently visible roster phone field can be copied by this button.
 function copyablePhone(value){
  const phone=String(value??"").trim();
@@ -130,6 +131,45 @@ async function copyRosterPhone(uid,button,feedback){
  }catch(_){}
  finally{if(button.isConnected){button.disabled=false;if(stillAllowed())feedback.textContent=ok?"복사 완료":"복사 실패 · 다시 시도";}}
 }
+let perfHistory=null,perfSeq=0;
+function perfWorkerKey(rec){const no=String(rec.workerNo||"").trim();return no?"worker:"+no:rec.uid?"uid:"+rec.uid:"";}
+function perfPermissions(){const p=window.SHESEC?.profile||rosterState.user;return {accident:window.SHESEC?.permit(p,"accident")===true,penalty:window.SHESEC?.permit(p,"penalty")===true};}
+function paintPerfHistory(side,rec,title){
+ const allowed=perfPermissions(),key=perfWorkerKey(rec);
+ if(!key||!allowed.accident&&!allowed.penalty)return;
+ const wrapper=node("div","she-roster-perf-history");wrapper.dataset.workerKey=key;
+ const record=perfHistory?.key===key?perfHistory:null;
+ if(!record||record.loading){wrapper.append(node("p","she-perf-note","사고 · 패널티 이력 조회 중"));side.append(wrapper);return;}
+ if(record.error){wrapper.append(node("p","she-perf-note","이력 조회 실패"));const retry=node("button","she-smart-action","다시 조회");retry.type="button";retry.onclick=()=>void loadPerfHistory(rec.uid);wrapper.append(retry);side.append(wrapper);return;}
+ const r=record.data;
+ if(allowed.accident&&r.accident_allowed){
+  const section=node("section","she-smart-detail-section she-perf-section");section.append(node("h4","she-smart-detail-title","사고이력"));
+  for(const a of r.accidents||[]){const row=node("div","she-perf-row");row.append(node("strong","",a.occurred_on),node("p","",a.circumstance));section.append(row);}
+  if(!(r.accidents||[]).length)section.append(node("p","she-perf-note","사고이력 없음"));wrapper.append(section);
+ }
+ if(allowed.penalty&&r.penalty_allowed){
+  title.classList.toggle("she-perf-red",r.held===true);
+  const section=node("section","she-smart-detail-section she-perf-section");section.append(node("h4","she-smart-detail-title","패널티 이력"));
+  if(r.held)section.append(node("p","she-perf-red","지속관리 대상 · 관리자 조치 전까지 빨간색 유지"));
+  for(const p of r.penalties||[]){const cls=p.held&&p.level==="2OUT"?"she-perf-red":p.expired||p.source_cancelled?"she-perf-gray":p.level==="1OUT"?"she-perf-red":"she-perf-orange";const row=node("div","she-perf-row "+(p.expired?"she-perf-retired":""));row.append(node("strong",cls,p.level+" · "+p.issued_on),node("p",cls,p.source_cancelled?"원본 취소 · "+p.reason:p.reason));
+   if(p.can_archive){const remove=node("button","she-smart-action","삭제");remove.type="button";remove.onclick=async()=>{if(remove.disabled||!window.SHESEC?.canWrite(window.SHESEC.profile||rosterState.user,"penalty")||!confirm("60일 경과 이력을 목록에서 삭제하시겠습니까?"))return;remove.disabled=true;try{await window.SHESEC.performance("penalty_archive",{id:p.id});if(openUid===rec.uid)void loadPerfHistory(rec.uid);}catch(e){alert(e.message||"삭제 실패");remove.disabled=false;}};row.append(remove);}
+   section.append(row);}
+  if(!(r.penalties||[]).length)section.append(node("p","she-perf-note","패널티 이력 없음"));wrapper.append(section);
+ }
+ side.append(wrapper);
+}
+async function loadPerfHistory(uid){
+ const rec=rosterView.byId.get(uid),allowed=perfPermissions();if(!rec||openUid!==uid||!rosterState.authorized||!allowed.accident&&!allowed.penalty||!window.SHESEC?.performance)return;
+ const key=perfWorkerKey(rec),serial=++perfSeq,account=rosterState.user?.id;if(!key)return;
+ perfHistory={key,loading:true};detail(uid);
+ try{const data=await window.SHESEC.performance("worker_history",{worker_key:key});if(serial!==perfSeq||openUid!==uid||rosterState.user?.id!==account||!rosterState.authorized)return;perfHistory={key,data};}
+ catch(e){if(serial!==perfSeq||openUid!==uid||rosterState.user?.id!==account)return;perfHistory={key,error:true};}
+ if(openUid===uid)detail(uid);
+}
+function clearPerfHistory(){perfSeq++;perfHistory=null;}
+document.addEventListener("she:session-reset",clearPerfHistory);
+document.addEventListener("she:permission-hint",()=>{clearPerfHistory();if(openUid&&rosterState.authorized){detail(openUid);void loadPerfHistory(openUid);}});
+
 function detail(uid){
  if(!rosterState.authorized)return;
  const rec=rosterView.byId.get(uid);if(!rec)return;
@@ -183,6 +223,7 @@ function detail(uid){
   sectionsGrid.append(section);
  }
  side.append(sectionsGrid);
+ paintPerfHistory(side,rec,title);
  if(window.SHESEC?.canWrite(rosterState.user,"roster")){
   const edit=node("button","she-smart-action primary","전체 표에서 수정");
   edit.type="button";edit.addEventListener("click",()=>{
