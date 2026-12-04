@@ -446,6 +446,7 @@ function reset(){
 function permitted(p,mod,write=false){
   if(!p||p.status!=="approved"||(p.maintenance&&p.role!=="super_admin"))
     return false;
+  if(mod==="statistics")return !write;
   if(p.role==="super_admin")return true;
   if(mod==="admin"||mod==="users_admin")return false;
   // The portal login guard remains valid even without module access.

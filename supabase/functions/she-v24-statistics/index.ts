@@ -133,7 +133,7 @@ async function authenticate(req:Request):Promise<Account>{
 
 
 async function action(a:Account,x:Record<string,unknown>){
- if(a.role!=="super_admin"||a.status!=="approved")throw new ApiError(403,"최고관리자 전용입니다.");
+ if(a.status!=="approved")throw new ApiError(403,"승인된 계정만 이용할 수 있습니다.");
  if(x.action!=="monthly"||typeof x.month!=="string"||!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(x.month))throw new ApiError(400,"조회 월을 확인하세요.");
  const {data,error}=await db.rpc("she_v24_statistics",{p_actor:a.id,p_month:x.month});
  if(error||!data)throw new ApiError(503,"통계 조회 실패");
