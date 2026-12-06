@@ -20,5 +20,9 @@ const nodes={sheAdminAccessRows:{rows:[],replaceChildren(){this.rows=[]},insertR
 const fake=[{display_name:'QA offline',department:'QA',online:false,last_access_at:'2026-12-05T10:00:00Z'},{display_name:'QA new',department:'QA',online:false,last_access_at:null},{display_name:'QA online',department:'QA',online:true,last_access_at:'2026-12-06T23:00:00Z'}];
 const paint=page.slice(page.indexOf('function formatAdminLastAccess('),page.indexOf('async function refreshAdminAccess()'));
 const fn=new Function('$','adminAccessRows','adminAccessVisible',paint+';return paintAdminAccess;')(id=>nodes[id],fake,()=>true);
-fn();assert.equal(nodes.sheAdminAccessRows.rows[0][3].textContent,'2026-12-05 19:00');assert.equal(nodes.sheAdminAccessRows.rows[1][3].textContent,'기록 없음');nodes.sheAdminOfflineOnly.checked=true;fn();assert.equal(nodes.sheAdminAccessRows.rows.length,2);
+fn();assert.equal(nodes.sheAdminAccessRows.rows[0][3].textContent,'2026-12-05 19:00');assert.equal(nodes.sheAdminAccessRows.rows[1][3].textContent,'기록 없음');assert.equal(nodes.sheAdminAccessRows.rows[2][3].textContent,'—');nodes.sheAdminOfflineOnly.checked=true;fn();assert.equal(nodes.sheAdminAccessRows.rows.length,2);
 console.log('PASS previous offline timestamps render and cache version is current');
+
+// No additional periodic requests or realtime subscriptions for recent-access display.
+assert.equal((page.match(/\brefreshAdminAccess\(\)/g)||[]).length,3);
+console.log('PASS online timestamp hidden; on-demand refresh only');
