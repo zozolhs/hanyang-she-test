@@ -570,6 +570,13 @@ async function connectedUsers(){
   const result=await request("auth","presence_users");
   return Array.isArray(result.connected)?result.connected:[];
 }
+async function adminAccessSnapshot(){
+  if(profile?.role!=="super_admin"||!token)throw failure("최고관리자 권한이 필요합니다.",403);
+  const result=await request("auth","presence_users",{include_last_access:true});
+  if(profile?.role!=="super_admin"||!token)throw failure("최고관리자 권한이 필요합니다.",403);
+  if(!Array.isArray(result.access))throw failure("최근 접속 조회 기능을 확인할 수 없습니다.",503);
+  return result.access;
+}
 async function changePassword(old_password,new_password){
   await refresh(true);
   const result=await request("auth","change_password",{old_password,new_password});
@@ -1153,7 +1160,7 @@ window.SHESEC=Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:(scope,version,view)=>extensionRequest("education_scoped_roster",{scope,...(version&&view?{if_updated_at:version,if_view:view}:{})}),
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
-  }),refresh,guard,login,register,logout,users,connectedUsers,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
+  }),refresh,guard,login,register,logout,users,connectedUsers,adminAccessSnapshot,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
   saveSafetySnapshot:(...args)=>protectWrite(()=>saveSafetySnapshot(...args)),

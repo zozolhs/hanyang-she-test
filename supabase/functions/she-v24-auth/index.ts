@@ -551,6 +551,12 @@ Deno.serve(async (req: Request) => {
       }
       case "presence_users": {
         await requireAccount(req,true);
+        if(body.include_last_access===true){
+          const {data,error}=await db.rpc("she_v24_admin_access_snapshot");
+          if(error)throw new ApiError(503,"최근 접속 상태 확인 실패");
+          const rows=data||[];
+          result={connected:rows.filter((r:{online:boolean})=>r.online===true).map((r:{account_id:string})=>r.account_id),access:rows.map((r:{account_id:string,display_name:string,department:string,online:boolean,last_access_at:string|null})=>({account_id:r.account_id,display_name:r.display_name,department:r.department,online:r.online===true,last_access_at:r.last_access_at}))};break;
+        }
         const {data,error}=await db.rpc("she_v24_connected_accounts");
         if(error)throw new ApiError(503,"접속 상태 확인 실패");
         result={connected:(data||[]).map((r:{account_id:string})=>r.account_id)};break;
