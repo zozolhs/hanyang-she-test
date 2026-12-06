@@ -55,3 +55,6 @@ verify_jwt = false
 
 [functions.she-v24-store]
 verify_jwt = false
+
+[functions.she-v24-law]
+verify_jwt = false

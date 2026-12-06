@@ -82,3 +82,6 @@ jobs:
         run: node tests/mobile-c-lunch.mjs
       - name: Verify admin-only recent access display
         run: node tests/admin-access-snapshot.mjs
+
+      - name: Verify law PDF range and access contract
+        run: node tests/law-view.mjs
