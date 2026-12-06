@@ -77,3 +77,6 @@ jobs:
         run: node tests/ux-education-roster-regression.mjs
       - name: Verify education conflict checks, handoff, templates, and roster statuses in isolated mocks
         run: node tests/ux-workflow-behavior.mjs
+
+      - name: Verify lunch exclusion and mobile C-style contract
+        run: node tests/mobile-c-lunch.mjs
