@@ -1,0 +1,25 @@
+name: National law read-only live API verification
+on:
+  push:
+    branches: [qa/national-law-live-20261207]
+    paths: [.github/workflows/national-law-live-qa.yml]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify official law search and detail without exposing secret
+        run: |
+          node --input-type=module <<'NODE'
+          const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          u.searchParams.set("audience","ehs-national-law-read-only-20261207");
+          const id=await fetch(u,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+          if(!id.ok)throw Error("OIDC failure");
+          const {value}=await id.json();
+          const r=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-final-permission-qa-20261203",{method:"POST",headers:{Authorization:"Bearer "+value},signal:AbortSignal.timeout(45000)});
+          console.log("QA_HTTP",r.status);
+          if(!r.ok){process.exitCode=1;}else{const result=await r.json();console.log(JSON.stringify(result));if(!result.ok)process.exitCode=1;}
+          NODE
