@@ -1,0 +1,40 @@
+export function runTests(api){
+ const {demoState,parseMessage,enroll,weekWindow,changeEvent,gate,seatCount}=api;
+ const now="2026-12-07T09:00:00+09:00";let seq=0;
+ const opts=id=>({now,uidFactory:()=>"beta-"+(++seq),messageId:id});
+ const req=(body="가상인원 850315",venue="홈푸드",date="12월 14일")=>parseMessage(date+" "+venue+" 특별교육 신청합니다\n업체: 가상업체\n"+body,now);
+ let count=0;function check(name,condition){if(!condition)throw Error(name);count++;return name;}
+ check("week opening",weekWindow(now).from==="2026-12-14");
+ check("before monday opening",weekWindow("2026-12-07T08:59:59+09:00").from==="2026-12-07");
+ check("year rollover",weekWindow("2026-12-28T09:00:00+09:00").to==="2027-01-10");
+ check("valid message",req().ok);
+ check("invalid date",!req("가상인원 850315","홈푸드","12월 32일").ok);
+ check("invalid birth",!req("가상인원 19850230").ok);
+ check("unknown extra line",!req("가상인원 850315\n임의의 내용").ok);
+ const state=demoState();
+ let a=enroll(state,req(),opts("a"));
+ check("existing worker number match",a.ok&&a.state.events[0].attendeeKeys[0]==="worker:DEMO-001");
+ check("no original mutation",seatCount(state.events[0])===0);
+ check("duplicate",enroll(a.state,req(),opts("b")).code==="duplicate");
+ check("repeat webhook",enroll(a.state,req(),opts("a")).code==="repeat");
+ let b=enroll(a.state,req("가상신규 19910101"),opts("c"));
+ check("no worker number UID",b.ok&&b.newWorkers===1&&b.state.roster[1].workerNo===""&&b.state.roster[1].registrationStatus==="pending");
+ check("six digit ambiguous new",enroll(state,req("가상신규 010101"),opts("d")).code==="century");
+ check("future closed",enroll(state,req("가상인원 850315","홈푸드","12월 21일"),opts("e")).code==="closed");
+ let close=changeEvent(state,"demo-0",{forceClosed:true});
+ check("forced close",close.ok&&enroll(close.state,req(),opts("f")).code==="closed");
+ let ex=changeEvent(state,"demo-0",{date:"2026-12-21",exception:{from:now,until:"2026-12-07T18:00:00+09:00",company:"가상업체"}});
+ check("special opening",ex.ok&&enroll(ex.state,req("가상인원 850315","홈푸드","12월 21일"),opts("g")).ok);
+ check("exception other company blocked",!gate(ex.state.events[0],"타업체",now,state.settings));
+ check("exception expiry",!gate(ex.state.events[0],"가상업체","2026-12-07T18:00:00+09:00",state.settings));
+ const full={...state,events:state.events.map((e,i)=>i?e:{...e,attendeeKeys:Array.from({length:180},(_,n)=>"uid:dummy"+n)})};
+ let f=enroll(full,req(),opts("h"));
+ check("full alternatives",f.code==="full"&&f.alternatives.length===2&&seatCount(full.events[0])===180);
+ check("capacity cannot shrink below current",!changeEvent(full,"demo-0",{capacity:179}).ok);
+ check("instructor editable",changeEvent(state,"demo-0",{instructor:"가상강사"}).state.events[0].instructor==="가상강사");
+ check("ambiguous venue",enroll(state,req("가상인원 850315",""),opts("i")).code==="ambiguous_event");
+ check("disabled",enroll({...state,settings:{...state.settings,enabled:false}},req(),opts("j")).code==="disabled");
+ check("unapproved company",enroll(state,parseMessage("12월 14일 홈푸드 특별교육 신청합니다\n업체: 미승인\n가상인원 850315",now),opts("k")).code==="company");
+ check("identity mismatch",enroll(state,req("가상인원 19910101 근로번호:DEMO-001"),opts("l")).code==="identity");
+ return count;
+}
