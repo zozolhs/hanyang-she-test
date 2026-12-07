@@ -85,3 +85,6 @@ jobs:
 
       - name: Verify law PDF range and access contract
         run: node tests/law-view.mjs
+
+      - name: Verify national law API contract
+        run: node tests/national-law.mjs

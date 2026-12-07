@@ -58,3 +58,6 @@ verify_jwt = false
 
 [functions.she-v24-law]
 verify_jwt = false
+
+[functions.she-v24-national-law]
+verify_jwt = false
