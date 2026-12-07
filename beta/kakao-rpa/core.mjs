@@ -52,13 +52,14 @@ export function parseMessage(message,now){
  return {ok:true,date,category:types[0][1],location:venues[0]||"",company,people};
 }
 const workerKey=w=>trim(w.workerNo)?"worker:"+trim(w.workerNo):trim(w.uid||w._uid||w.id)?"uid:"+trim(w.uid||w._uid||w.id):"";
-const active=w=>!trim(w.resignDate);
+const active=w=>!trim(w.resignDate)||(Number.isFinite(dateMs(trim(w.resignDate)))&&Number.isFinite(dateMs(trim(w.rehireDate)))&&trim(w.rehireDate)>=trim(w.resignDate));
 const matches=(w,p,now)=>compact(w.name)===compact(p.name)&&compact(w.company)===compact(p.company)&&birthValue(w.birth,now)?.possible.some(x=>p.birth.possible.includes(x));
 export function identify(p,roster,now,uidFactory){
  const found=p.workerNo?roster.filter(w=>trim(w.workerNo)===p.workerNo):roster.filter(w=>matches(w,p,now));
  if(found.length>1)return fail("ambiguous","동일 정보 인원이 여러 명입니다. 관리자 확인이 필요합니다.");
  if(found.length===1){const w=found[0];if(!matches(w,p,now)||!active(w)||!workerKey(w))return fail("identity","기존 인원 정보 불일치·퇴사·식별키 누락: 관리자 확인 필요");return {ok:true,key:workerKey(w),worker:w,newWorker:false};}
  if(p.workerNo)return fail("identity","근로번호가 연명부에 없습니다. 관리자 확인 필요");
+ if(roster.some(w=>compact(w.name)===compact(p.name)&&birthValue(w.birth,now)?.possible.some(x=>p.birth.possible.includes(x))))return fail("identity","타 업체 기존 인원: 재입사 신청 또는 관리자 확인 필요");
  if(p.birth.possible.length!==1)return fail("century","신규 인원의 생년월일은 8자리로 입력하세요.");
  const uid=uidFactory();if(!uid||roster.some(w=>workerKey(w)==="uid:"+uid))return fail("uid","임시 식별키 충돌");
  const w={uid,workerNo:"",name:p.name,birth:p.birth.possible[0],company:p.company,registrationStatus:"pending"};

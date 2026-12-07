@@ -13,7 +13,12 @@
 업체: 가상업체
 공종: 배관
 직종: 용접</textarea></label><button id="applyRosterText">가상 텍스트 신청 처리</button><label>엑셀 셀 붙여넣기 (첫 행은 항목명, 탭 구분)<textarea id="rosterMatrix" rows="4">성명	생년월일	업체	공종
-가상추가인원	1990-05-01	가상업체	덕트</textarea></label><button id="applyRosterMatrix">가상 엑셀 행 처리</button><p>현재 실제 엑셀 파일 첨부·카카오톡 파일 수신은 미연결입니다.</p><pre id="rosterRequestResult" aria-live="polite"></pre></section><section class="panel"><h2>임시 UID 정식 근로번호 전환 / 확인서 입력 미리보기</h2><p>가상 관리자 기능입니다. 실제 근로자 정보는 입력하지 마세요. Word 원본은 변경하지 않습니다.</p><div class="fields"><label>등록 대기 인원<select id="pendingWorker"></select></label><label>정식 근로번호<input id="assignedNumber" maxlength="40" placeholder="DEMO-002"></label></div><div class="actions"><button id="promoteWorker">가상 근로번호 확정</button><button id="previewRows" class="secondary">선택 교육 확인서 입력 미리보기</button></div><pre id="identityResult" aria-live="polite"></pre></section><section class="panel"><h2>가상 연명부</h2><div class="table-wrap"><table><thead><tr><th>성명</th><th>업체</th><th>생년월일</th><th>공종</th><th>직종</th><th>식별 상태</th></tr></thead><tbody id="roster"></tbody></table></div></section><footer>운영 데이터 반영 금지 · 카카오 공식 봇 권한 및 서버 트랜잭션 검증 후 별도 운영 승인</footer></main><script>/* Isolated beta core. Pure functions; no production access, no network. */
+가상추가인원	1990-05-01	가상업체	덕트</textarea></label><button id="applyRosterMatrix">가상 엑셀 행 처리</button><p>현재 실제 엑셀 파일 첨부·카카오톡 파일 수신은 미연결입니다.</p><pre id="rosterRequestResult" aria-live="polite"></pre></section><section class="panel"><h2>퇴사 / 재입사 신청 BETA</h2><p>가상 업체와 인원만 사용. 타 업체 재입사는 근로번호와 관리자 확인 필요.</p><label>신청 업체 (검증된 가상 업체)<select id="employmentCompany"><option>가상업체</option><option>가상신규업체</option></select></label><label class="check"><input type="checkbox" id="employmentApproved"> 타 업체 재입사 가상 관리자 승인</label><label>카카오톡 신청<textarea id="employmentText" rows="7">□ 퇴사 신청
+• 성명 : 가상인원
+• 생년월일 : 850315
+• 업체명 : 가상업체
+• 퇴사일자 : 2026-12-06</textarea></label><button id="employmentTextApply">가상 신청 처리</button><label>엑셀 셀 붙여넣기<textarea id="employmentMatrix" rows="4">성명	생년월일	업체	퇴사일자
+가상인원	850315	가상업체	2026-12-06</textarea></label><button id="employmentMatrixApply">가상 엑셀 신청 처리</button><pre id="employmentResult" aria-live="polite"></pre></section><section class="panel"><h2>임시 UID 정식 근로번호 전환 / 확인서 입력 미리보기</h2><p>가상 관리자 기능입니다. 실제 근로자 정보는 입력하지 마세요. Word 원본은 변경하지 않습니다.</p><div class="fields"><label>등록 대기 인원<select id="pendingWorker"></select></label><label>정식 근로번호<input id="assignedNumber" maxlength="40" placeholder="DEMO-002"></label></div><div class="actions"><button id="promoteWorker">가상 근로번호 확정</button><button id="previewRows" class="secondary">선택 교육 확인서 입력 미리보기</button></div><pre id="identityResult" aria-live="polite"></pre></section><section class="panel"><h2>가상 연명부</h2><div class="table-wrap"><table><thead><tr><th>성명</th><th>업체</th><th>생년월일</th><th>공종</th><th>직종</th><th>퇴사일</th><th>재입사일</th><th>식별 상태</th></tr></thead><tbody id="roster"></tbody></table></div></section><footer>운영 데이터 반영 금지 · 카카오 공식 봇 권한 및 서버 트랜잭션 검증 후 별도 운영 승인</footer></main><script>/* Isolated beta core. Pure functions; no production access, no network. */
 const CAPACITY=Object.freeze({"홈푸드":180,"용접교육장":130,"어반그로브몰":50});
 const DAY=86400000;
 const iso=d=>new Date(d).toISOString().slice(0,10);
@@ -67,13 +72,14 @@ function parseMessage(message,now){
  return {ok:true,date,category:types[0][1],location:venues[0]||"",company,people};
 }
 const workerKey=w=>trim(w.workerNo)?"worker:"+trim(w.workerNo):trim(w.uid||w._uid||w.id)?"uid:"+trim(w.uid||w._uid||w.id):"";
-const active=w=>!trim(w.resignDate);
+const active=w=>!trim(w.resignDate)||(Number.isFinite(dateMs(trim(w.resignDate)))&&Number.isFinite(dateMs(trim(w.rehireDate)))&&trim(w.rehireDate)>=trim(w.resignDate));
 const matches=(w,p,now)=>compact(w.name)===compact(p.name)&&compact(w.company)===compact(p.company)&&birthValue(w.birth,now)?.possible.some(x=>p.birth.possible.includes(x));
 function identify(p,roster,now,uidFactory){
  const found=p.workerNo?roster.filter(w=>trim(w.workerNo)===p.workerNo):roster.filter(w=>matches(w,p,now));
  if(found.length>1)return fail("ambiguous","동일 정보 인원이 여러 명입니다. 관리자 확인이 필요합니다.");
  if(found.length===1){const w=found[0];if(!matches(w,p,now)||!active(w)||!workerKey(w))return fail("identity","기존 인원 정보 불일치·퇴사·식별키 누락: 관리자 확인 필요");return {ok:true,key:workerKey(w),worker:w,newWorker:false};}
  if(p.workerNo)return fail("identity","근로번호가 연명부에 없습니다. 관리자 확인 필요");
+ if(roster.some(w=>compact(w.name)===compact(p.name)&&birthValue(w.birth,now)?.possible.some(x=>p.birth.possible.includes(x))))return fail("identity","타 업체 기존 인원: 재입사 신청 또는 관리자 확인 필요");
  if(p.birth.possible.length!==1)return fail("century","신규 인원의 생년월일은 8자리로 입력하세요.");
  const uid=uidFactory();if(!uid||roster.some(w=>workerKey(w)==="uid:"+uid))return fail("uid","임시 식별키 충돌");
  const w={uid,workerNo:"",name:p.name,birth:p.birth.possible[0],company:p.company,registrationStatus:"pending"};
@@ -259,8 +265,101 @@ function applyRosterRequest(state,request,{now,messageId,uidFactory,identify,ver
 }
 
 return {parseRosterText,parseRosterMatrix,applyRosterRequest};})();
+const {parseEmploymentText,parseEmploymentMatrix,applyEmployment}=(()=>{
+// Synthetic beta only. No production access.
+const clean=x=>String(x??"").normalize("NFC").trim(), compact=x=>clean(x).replace(/\s/g,"");
+const fail=(code,message,row)=>({ok:false,code,message,row});
+const alias={"성명":"name","이름":"name","생년월일":"birth","업체":"company","업체명":"company","근로번호":"workerNo","근로자번호":"workerNo","퇴사일":"resignDate","퇴사일자":"resignDate","퇴직일자":"resignDate","재입사":"rehireDate","재입사일":"rehireDate","재입사일자":"rehireDate","공종":"process","직종":"job"};
+function date(x){
+ const m=clean(x).match(/^(\d{4})[./-]?(\d{2})[./-]?(\d{2})$/);if(!m)return "";
+ const s=m.slice(1).join("-"),d=new Date(s+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s?s:"";
+}
+function births(x){const s=clean(x).replace(/[./-]/g,"");return (/^\d{6}$/.test(s)?["19"+s,"20"+s]:/^\d{8}$/.test(s)?[s]:[]).map(date).filter(Boolean);}
+function validate(mode,rows,now){
+ if(!rows.length||rows.length>50)return fail("count","1~50명씩 신청하세요.");
+ const t=Date.parse(now);if(!Number.isFinite(t))return fail("clock","기준 시각 오류");
+ const today=new Date(t+32400000).toISOString().slice(0,10),people=[];
+ for(const [i,r] of rows.entries()){
+  const p=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,clean(v)])),row=i+1;
+  const allowed=["name","birth","company","workerNo",mode==="rehire"?"rehireDate":"resignDate",...(mode==="rehire"?["process","job"]:[])];
+  if(Object.keys(p).some(k=>!allowed.includes(k)))return fail("field","신청 유형에 맞지 않는 항목",row);
+  p.births=births(p.birth).filter(b=>b<=today);p.day=date(mode==="rehire"?p.rehireDate:p.resignDate);
+  if(!p.name||p.name.length>60||!p.company||p.company.length>80||!p.births.length)return fail("identity","성명·업체·생년월일 확인",row);
+  if(p.workerNo&&!/^\d{8}$/.test(p.workerNo))return fail("number","근로번호는 8자리 숫자",row);
+  if(!p.day||p.day>today)return fail("date","당일 또는 과거의 유효한 날짜만 허용",row);
+  if((p.process||"").length>80||(p.job||"").length>80)return fail("length","공종·직종 확인",row);
+  people.push(p);
+ }
+ return {ok:true,mode,people};
+}
+function parseEmploymentText(raw,now){
+ if(typeof raw!=="string"||raw.length>16000)return fail("format","신청문 길이 오류");
+ const lines=raw.replace(/\r/g,"").split("\n").map(clean),m=(lines.shift()||"").match(/^(?:□\s*)?(?:@한양EHS\s*)?(?:근로자 )?(퇴사(?:자)?|재입사) (?:등록 )?신청(?:합니다)?[.!]?$/);
+ if(!m)return fail("header","퇴사 신청 또는 재입사 신청 제목 사용");
+ const rows=[];let r={};const push=()=>{if(Object.keys(r).length){rows.push(r);r={};}};
+ for(const line of lines){if(!line)continue;if(/^---+$/.test(line)){push();continue;}
+  const m=line.replace(/^[•·]\s*/,"").match(/^([^:：]+)[:：]\s*(.*)$/),key=m&&Object.hasOwn(alias,clean(m[1]))?alias[clean(m[1])]:null;
+  if(!key||Object.hasOwn(r,key))return fail("field","미지원 또는 중복 항목");r[key]=m[2];
+ }
+ push();return validate(m[1]==="재입사"?"rehire":"resign",rows,now);
+}
+function parseEmploymentMatrix(matrix,now){
+ if(!Array.isArray(matrix)||matrix.length<2||matrix.length>100||matrix.some(r=>!Array.isArray(r)||r.length>20))return fail("matrix","엑셀 행·열 오류");
+ const h=matrix[0].map(x=>typeof x==="string"&&Object.hasOwn(alias,clean(x))?alias[clean(x)]:null);
+ if(h.some(x=>!x)||new Set(h).size!==h.length||h.includes("resignDate")===h.includes("rehireDate"))return fail("headers","퇴사일자 또는 재입사일자 중 하나만 사용");
+ const rows=[];
+ for(const [i,r] of matrix.slice(1).entries()){
+  if(r.every(x=>x==null||x===""))continue;
+  if(r.length>h.length||r.some(x=>x!=null&&typeof x!=="string"))return fail("cell","문자열 표시값 확인 필요",i+2);
+  rows.push(Object.fromEntries(h.map((k,j)=>[k,r[j]??""])));
+ }
+ return validate(h.includes("rehireDate")?"rehire":"resign",rows,now);
+}
+function applyEmployment(state,request,{messageId,verifiedCompany,adminApproved=false}){
+ if(!request.ok)return request;
+ if(!state.settings.enabled)return fail("disabled","자동 접수 중지");
+ if(typeof messageId!=="string"||!messageId||messageId.length>128)return fail("id","메시지 식별번호 오류");
+ if(state.receipts.includes(messageId))return fail("repeat","이미 처리된 메시지");
+ if(!verifiedCompany||!state.approvedCompanies.some(c=>compact(c)===compact(verifiedCompany)))return fail("company","승인 업체 검증 필요");
+ const roster=state.roster.slice(),seen=new Set(),results=[],history=[...(state.employmentHistory||[])];
+ for(const [i,p] of request.people.entries()){
+  const row=i+1,rehire=request.mode==="rehire";
+  if(compact(p.company)!==compact(verifiedCompany))return fail("company","신청 업체 불일치",row);
+  const match=w=>compact(w.name)===compact(p.name)&&births(w.birth).some(b=>p.births.includes(b));
+  const found=roster.filter(w=>p.workerNo?clean(w.workerNo)===p.workerNo:match(w));
+  if(found.length!==1||!match(found[0]))return fail("identity","기존 인원 없음·복수 일치·정보 불일치",row);
+  const w=found[0],key=clean(w.workerNo)?"worker:"+clean(w.workerNo):clean(w.uid||w._uid||w.id)?"uid:"+clean(w.uid||w._uid||w.id):"";
+  if(!key||seen.has(key))return fail("duplicate","식별키 누락 또는 신청 내 중복",row);seen.add(key);
+  const old=date(w.resignDate),re=date(w.rehireDate),inactive=!!old&&(!re||re<old);
+  if((w.resignDate&&!old)||(w.rehireDate&&!re))return fail("date","기존 입퇴사 날짜 오류",row);
+  const transfer=compact(w.company)!==compact(p.company);
+  if(rehire){
+   if(!inactive)return fail("active","퇴사 상태인 기존 인원만 재입사 가능",row);
+   if(p.day<=old)return fail("date","재입사일은 퇴사일 이후",row);
+   if(transfer&&(!p.workerNo||!adminApproved))return fail("review","타 업체 재입사는 근로번호 확인 및 관리자 승인 필요",row);
+   const next={...w,company:p.company,rehireDate:p.day};
+   for(const k of ["process","job"])if(p[k])next[k]=p[k];else if(transfer)next[k]="";
+   roster[roster.indexOf(w)]=next;
+   history.push({key,action:"rehire",fromCompany:w.company,toCompany:p.company,previousResignDate:old,previousRehireDate:re,day:p.day,messageId});
+   results.push({name:w.name,status:"재입사 반영",from:w.company,to:p.company});
+  }else{
+   if(transfer)return fail("company","현재 소속 업체만 퇴사 신청 가능",row);
+   if(re&&p.day<=re)return fail("date","재입사일 이전·당일 퇴사 보류",row);
+   if(inactive&&old!==p.day)return fail("conflict","기존 퇴사일 변경은 관리자 확인",row);
+   if(date(w.samsungStartDate)&&p.day<date(w.samsungStartDate))return fail("date","입사일 이전 퇴사",row);
+   roster[roster.indexOf(w)]={...w,resignDate:p.day};
+   if(old!==p.day)history.push({key,action:"resign",company:w.company,previousResignDate:old,day:p.day,messageId});
+   const upcoming=state.events.filter(e=>e.status==="scheduled"&&e.date>=p.day&&(e.attendeeKeys||[]).includes(key)).length;
+   results.push({name:w.name,status:old===p.day?"기존 퇴사일 유지":"퇴사일 반영",upcoming});
+  }
+ }
+ return {ok:true,state:{...state,roster,employmentHistory:history,receipts:[...state.receipts,messageId]},results,message:"가상 신청 처리 완료"};
+}
+
+return {parseEmploymentText,parseEmploymentMatrix,applyEmployment};})();
 const $=id=>document.getElementById(id);
-let state=demoState(), seq=0;
+let state=employmentDemo(), seq=0;
+function employmentDemo(){const s=demoState();s.approvedCompanies.push("가상신규업체");s.roster[0]={...s.roster[0],workerNo:"12345678"};return s;}
 const now=()=>$("clock").value+":00+09:00";
 function el(tag,content){const n=document.createElement(tag);n.textContent=content;return n;}
 function render(){
@@ -268,7 +367,7 @@ function render(){
   const w=weekWindow(now(),state.settings.openHour);
   $("window").textContent=state.settings.enabled?"정기 접수 범위: "+w.from+" ~ "+w.to:"자동 접수 중지";
   $("events").replaceChildren(...state.events.map(e=>{const box=el("article","");box.className="event";box.append(el("strong",e.location),el("p",e.date+" / "+e.title),el("p",seatCount(e)+" / "+capacity(e)+"명"),el("p",gate(e,"가상업체",now(),state.settings)?"접수 가능":"접수 마감 또는 기간 외"),el("p","강사: "+(e.instructor||"미지정")));return box;}));
-  $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.process||'—',w.job||'—',w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
+  $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.process||'—',w.job||'—',w.resignDate||'—',w.rehireDate||'—',w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
    renderPending();
  }catch{$("window").textContent="기준 시각을 확인하세요.";}
 }
@@ -291,7 +390,7 @@ $("receive").addEventListener("click",()=>{
  $("result").textContent=[result.message,result.ok?"등록: "+result.registered+"명 / 신규 UID: "+result.newWorkers+"명 / 잔여: "+result.remaining+"석":"처리 코드: "+result.code,result.window?"접수 범위: "+result.window.from+" ~ "+result.window.to:"",result.alternatives?.length?"대체 교육장: "+result.alternatives.map(x=>x.location+" "+x.remaining+"석").join(", "):""].filter(Boolean).join("\n");
  }catch{$("result").textContent="처리 실패. 입력값을 확인하세요.";}
 });
-$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("rosterRequestResult").textContent="";$("identityResult").textContent="";$("assignedNumber").value="";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
+$("reset").addEventListener("click",()=>{state=employmentDemo();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("employmentResult").textContent="";$("employmentApproved").checked=false;$("rosterRequestResult").textContent="";$("identityResult").textContent="";$("assignedNumber").value="";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
 function renderPending(){
  const select=$("pendingWorker"),prior=select.value;
  select.replaceChildren(...state.roster.filter(w=>!w.workerNo&&w.registrationStatus==="pending").map(w=>{const option=el("option",w.name+" / "+w.birth+" / "+w.company);option.value=w.uid;return option;}));
@@ -318,6 +417,18 @@ function handleRosterRequest(mode){
 }
 $("applyRosterText").addEventListener("click",()=>handleRosterRequest("text"));
 $("applyRosterMatrix").addEventListener("click",()=>handleRosterRequest("matrix"));
+
+function handleEmployment(mode){
+ try{
+  const req=mode==="matrix"?parseEmploymentMatrix($("employmentMatrix").value.replace(/\r/g,"").trimEnd().split("\n").map(x=>x.split("\t")),now()):parseEmploymentText($("employmentText").value,now());
+  const result=applyEmployment(state,req,{messageId:"employment-"+(++seq),verifiedCompany:$("employmentCompany").value,adminApproved:$("employmentApproved").checked});
+  $("employmentApproved").checked=false;
+  if(result.ok){state=result.state;render();}
+  $("employmentResult").textContent=[result.message,result.row?"확인 행: "+result.row:"",...(result.results||[]).map(x=>x.name+" · "+x.status+(x.from?" · "+x.from+" → "+x.to:"")+(x.upcoming?" · 예정 교육 "+x.upcoming+"건 확인 필요":""))].filter(Boolean).join("\n");
+ }catch{$("employmentResult").textContent="가상 처리 오류";}
+}
+$("employmentTextApply").addEventListener("click",()=>handleEmployment("text"));
+$("employmentMatrixApply").addEventListener("click",()=>handleEmployment("matrix"));
 
 setup();
 </script></body></html>
