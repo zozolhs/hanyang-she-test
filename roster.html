@@ -1368,7 +1368,7 @@ function createRow(record) {
   }
   // 기존 입력 필드를 그대로 사용하면서 모바일에서만 상세 항목을 펼칩니다.
   const headers = Array.from(document.querySelectorAll('#dataTable thead th'));
-  Array.from(row.cells).forEach((td,i) => { td.dataset.mobileLabel = headers[i]?.querySelector('.roster-date-sort')?.getAttribute('aria-label')?.replace(/ (?:날짜 )?오름차순 정렬$/,'') || headers[i]?.textContent.trim() || '선택'; });
+  Array.from(row.cells).forEach((td,i) => { td.dataset.mobileLabel = headers[i]?.querySelector('.roster-date-sort')?.firstChild?.textContent.trim() || headers[i]?.textContent.trim() || '선택'; });
   row._firstEducationDateCell.dataset.mobileLabel = '최초교육일자';
   row.dataset.mobileOpen = 'false';
   const mobileToggle = document.createElement('button');
