@@ -7,3 +7,5 @@ import './identity-tests.mjs';
 import './roster-request-tests.mjs';
 
 import './employment-tests.mjs';
+
+import './ingress-tests.mjs';
