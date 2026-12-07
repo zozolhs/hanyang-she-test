@@ -16,5 +16,5 @@ const parsed=parse([{name:'26.11.16(월) 8차',rows:[['공통교육 신규 인�
 const result=plan(parsed,records);assert.equal(result.changes.length,1);assert.equal(result.changes[0].uid,'a');assert.equal(result.changes[0].batch,'8차');assert.equal(result.excluded.length,6);assert.equal(JSON.stringify(records),before);
 assert.equal(plan(parse([{name:'7차',rows:[['교육 취소'],header,a]}]),records).changes.length,0);
 assert.equal(plan(parse([{name:'7차',rows:[header,a,row('가상A','910101','업체A','01012345678')]}]),records).changes.length,0);
-assert.ok(/NO<\/th>\s*<th[^>]*>차수<\/th>/.test(html));
+assert.ok(/NO<\/th>\s*<th[^>]*>\s*<button[^>]*id="sortEducationBatch"[^>]*>차수 [\s\S]*?<\/button><\/th>/.test(html));
 console.log('Roster batch validation PASS');

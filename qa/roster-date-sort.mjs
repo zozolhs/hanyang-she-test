@@ -14,6 +14,12 @@ function verifySort(sort){
  check(ids(sort(rows,"eduCommon",1,byIndex)),"adcbe");
  check(ids(sort(rows,"eduCommon",-1,byIndex)),"cadbe");
  check(ids(sort([rows[3],rows[0]],"eduCommon",1,byIndex)),"ad");
+ const batches=[{uid:"x",educationBatch:"10차"},{uid:"y",educationBatch:"2차"},{uid:"z",educationBatch:""},{uid:"w",educationBatch:"1차"},{uid:"q",educationBatch:"2차"},{uid:"v",educationBatch:"홍채 7차"}];
+ const batchIndex=new Map(batches.map((x,i)=>[x.uid,i]));
+ check(ids(sort(batches,"educationBatch",1,batchIndex)),"wyqxzv");
+ check(ids(sort(batches,"educationBatch",-1,batchIndex)),"xyqwzv");
+ check(ids(batches),"xyzwqv");
+ check(ids(sort([batches[4],batches[1]],"educationBatch",1,batchIndex)),"yq");
  check(ids(rows),"abcde");
  const many=Array.from({length:6000},(_,i)=>({uid:String(i),samsungStartDate:"2026-12-"+String(28-i%28).padStart(2,"0")}));
  const map=new Map(many.map((r,i)=>[r.uid,i]));const sorted=sort(many,"samsungStartDate",1,map);
@@ -21,4 +27,4 @@ function verifySort(sort){
  return n;
 }
 console.log('Roster date sort PASS',verifySort(context.sort));
-for(const marker of ['sortEduCommon','sortSamsungStart','aria-sort','rosterView.filtered = rosterView.dateSortKey ? rosterDateSort','target.dataset.field===rosterView.dateSortKey'])if(!html.includes(marker))throw Error(marker);
+for(const marker of ['sortEducationBatch','sortEduCommon','sortSamsungStart','aria-sort','rosterView.filtered = rosterView.dateSortKey ? rosterDateSort','target.dataset.field===rosterView.dateSortKey'])if(!html.includes(marker))throw Error(marker);
