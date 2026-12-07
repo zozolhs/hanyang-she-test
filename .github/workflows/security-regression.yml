@@ -88,3 +88,6 @@ jobs:
 
       - name: Verify national law API contract
         run: node tests/national-law.mjs
+
+      - name: Verify local image compression contract
+        run: node tests/library-compression.mjs
