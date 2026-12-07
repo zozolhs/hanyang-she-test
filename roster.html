@@ -421,8 +421,9 @@
         }
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
     .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
+    #dataTable tbody .roster-first-education-date{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center;font-weight:600;}
     </style>
-<link rel="stylesheet" href="./mobile-roster.css?v=20261121a" media="screen">
+<link rel="stylesheet" href="./mobile-roster.css?v=20261207-firstedu1" media="screen">
 
 <style id="rosterCompactToolbar20261201">
 .top-header-bar .page-title{display:flex;align-items:center;gap:9px;color:#16286e}
@@ -791,6 +792,7 @@ body {background:#fff;padding:0!important;}
                 <tr>
                     <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
                     <th width="60">NO</th>
+                    <th width="140" title="공통교육의 날짜를 자동 표시합니다">최초교육일자</th>
                     <th width="160">근로번호 (8자리)</th>
                     <th width="130">성명</th>
                     <th width="80">성별</th>
@@ -1310,6 +1312,16 @@ function applyRosterEducationTypeColor(element, value) {
   if (['입문','수료','보수'].includes(type)) element.dataset.educationType = type;
   else delete element.dataset.educationType;
 }
+function firstEducationDate(raw){
+ const match=String(raw??"").trim().match(/\b(\d{4}-\d{2}-\d{2})\b/);
+ return match&&strictDate(match[1])?match[1]:"";
+}
+function patchFirstEducationDate(row,record){
+ const cell=row?._firstEducationDateCell;
+ if(!cell)return;
+ const next=firstEducationDate(record?.eduCommon);
+ if(cell.textContent!==next)cell.textContent=next;
+}
 function createRow(record) {
   const data = record;
   const row = document.createElement('tr');
@@ -1330,6 +1342,9 @@ function createRow(record) {
   checkHit.appendChild(checkbox);
   checkCell.appendChild(checkHit);
   row.insertCell().textContent = String((rosterView.byIndex.get(data.uid) ?? 0) + 1);
+  row._firstEducationDateCell = row.insertCell();
+  row._firstEducationDateCell.className = 'roster-first-education-date';
+  patchFirstEducationDate(row,data);
   for (const f of FIELD_DEFS) {
     const td = row.insertCell();
     const input = document.createElement('input');
@@ -1367,7 +1382,7 @@ function createRow(record) {
     mobileToggle.textContent = expanded ? '접기' : '상세 보기';
     mobileToggle.setAttribute('aria-expanded', String(expanded));
   });
-  row.cells[3].appendChild(mobileToggle);
+  row._rosterInputs.name.closest('td').appendChild(mobileToggle);
   applyOccupationRulesToRow(row);
   return row;
 }
@@ -1493,6 +1508,7 @@ function patchRosterRow(row, record) {
     // Reused rows must never retain the previous worker's education type color.
     if (field.key === 'educationType') applyRosterEducationTypeColor(input, nextValue);
   }
+  patchFirstEducationDate(row,record);
   patchRosterHealthCell(row,record);
   if (rulesChanged) applyOccupationRulesToRow(row);
 }
@@ -2720,6 +2736,7 @@ function bindTableEvents() {
       invalidateRecordCache(rec.uid);
       markDirty();
     }
+    if (key === 'eduCommon') patchFirstEducationDate(target.closest('tr'),rec);
     if (target.classList.contains('edu-input')) updateInputColor(target);
     if (key === 'educationType') applyRosterEducationTypeColor(target, value);
     if (key === 'resignDate') {
@@ -2750,6 +2767,7 @@ function bindTableEvents() {
       invalidateRecordCache(rec.uid);
       markDirty();
     }
+    if (target.dataset.field === 'eduCommon' && rec) patchFirstEducationDate(row,rec);
     if (target.dataset.field === 'educationType') applyRosterEducationTypeColor(target, target.value);
     if (['company','process','job'].includes(target.dataset.field)) updateFilterDropdowns();
     if (target.dataset.field === 'resignDate' && row) {
@@ -2783,6 +2801,7 @@ function bindTableEvents() {
       invalidateRecordCache(rec.uid);
       markDirty();
     }
+    if (rec && input.dataset.field === 'eduCommon') patchFirstEducationDate(input.closest('tr'),rec);
   });
   $('excelUpload').addEventListener('change',event => importRosterExcel(event.target.files?.[0]));
   $('searchInput').addEventListener('input',debounceRosterSearch);

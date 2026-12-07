@@ -1,0 +1,17 @@
+name: Roster first education date
+on:
+  push:
+    paths: ['roster.html','mobile-roster.css','qa/roster-first-education-date.mjs','.github/workflows/roster-first-education-date.yml']
+  pull_request:
+    paths: ['roster.html','mobile-roster.css','qa/roster-first-education-date.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-first-education-date.mjs
