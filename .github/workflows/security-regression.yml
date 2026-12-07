@@ -94,3 +94,6 @@ jobs:
 
       - name: Verify law module cards and active workspace navigation
         run: node tests/law-workspace-navigation.mjs
+
+      - name: Verify mobile portal personalized greeting
+        run: node tests/mobile-portal-greeting.mjs

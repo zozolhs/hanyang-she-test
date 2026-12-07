@@ -55,3 +55,10 @@ header.top .brand::before,.hc-logo-badge::before{float:left;margin-right:9px}
 @media(max-width:350px){#shePortal .she-module .she-module-label{font-size:12px!important}#shePortal .she-modules{gap:5px!important}}
 @media(prefers-reduced-motion:reduce){#shePortal .she-module,#menu .module{transition:none!important}}
 }
+
+/* Personal greeting only in the mobile portal, after verified profile is available. */
+@media screen and (max-width:767px){
+#shePortal .she-mobile-greeting:not([hidden]){display:inline!important;overflow-wrap:anywhere;word-break:keep-all}
+#shePortal .she-mobile-greeting:not([hidden])+.she-portal-default-title{display:none!important}
+#shePortal .she-mobile-greeting[hidden]{display:none!important}
+}

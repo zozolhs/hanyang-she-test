@@ -1,0 +1,16 @@
+import fs from "node:fs";import assert from "node:assert/strict";
+const html=fs.readFileSync("index.html","utf8"),css=fs.readFileSync("ehs-mobile-c.css","utf8");
+const el={textContent:"",hidden:true},state={authorized:false,current:null};
+const fn=new Function("$","state",html.slice(html.indexOf("function paintMobileGreeting()"),html.indexOf("function reconcileHeader()"))+";return paintMobileGreeting;")(()=>el,state);
+fn();assert.equal(el.hidden,true);assert.equal(el.textContent,"");
+state.authorized=true;state.current={name:" 테스트 사용자 "};fn();assert.equal(el.textContent,"반갑습니다, 테스트 사용자님");assert.equal(el.hidden,false);
+state.current={name:"<b>이름</b>"};fn();assert.equal(el.textContent,"반갑습니다, <b>이름</b>님");
+state.current={name:" "};fn();assert.equal(el.hidden,true);
+state.current={name:"새 계정"};fn();assert.equal(el.textContent,"반갑습니다, 새 계정님");
+state.authorized=false;fn();assert.equal(el.textContent,"");assert.equal(el.hidden,true);
+assert.match(html,/function reconcileHeader\(\)\{\s*const u=state.current;\s*paintMobileGreeting\(\);/);
+assert.match(html,/function showMaintenance\(\)\{[\s\S]*?state.authorized=false;\s*paintMobileGreeting\(\);/);
+assert.match(html,/id="sheMobileGreeting" class="she-mobile-greeting" hidden/);
+assert.match(css,/@media screen and \(max-width:767px\)\{\s*#shePortal \.she-mobile-greeting:not\(\[hidden\]\)/);
+assert.match(css,/\.she-mobile-greeting:not\(\[hidden\]\)\+\.she-portal-default-title/);
+console.log("PASS verified profile greeting, session clearing, fallback and mobile-only visibility");
