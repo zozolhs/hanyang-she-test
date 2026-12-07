@@ -26,7 +26,7 @@ grep -q 'PORTAL_EXIT_CONFIRM.equals(message)' src/kr/co/hanyang/ehs/MainActivity
 grep -q 'return super.onJsConfirm(v,url,message,result)' src/kr/co/hanyang/ehs/MainActivity.java
 echo 'Native exit routing compiled: PASS'
 mkdir -p dist
-cp "$out/aligned.apk" "$out/private/HanyangEHS-1.0.2-unsigned.apk"
+cp "$out/aligned.apk" "$out/private/HanyangEHS-1.0.3-unsigned.apk"
 cp "$bt/lib/apksigner.jar" "$out/private/apksigner.jar"
-(cd "$out/private" && sha256sum HanyangEHS-1.0.2-unsigned.apk apksigner.jar > SHA256.txt && zip -q "$out/private.zip" HanyangEHS-1.0.2-unsigned.apk apksigner.jar SHA256.txt)
+(cd "$out/private" && sha256sum HanyangEHS-1.0.3-unsigned.apk apksigner.jar > SHA256.txt && zip -q "$out/private.zip" HanyangEHS-1.0.3-unsigned.apk apksigner.jar SHA256.txt)
 openssl cms -encrypt -binary -aes-256-cbc -in "$out/private.zip" -outform DER -out dist/HanyangEHS-private.cms delivery.crt

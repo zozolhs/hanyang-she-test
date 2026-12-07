@@ -10,5 +10,5 @@
 - FLAG_SECURE applies to the entire MainActivity from creation, before WebView display; screenshot/recording protections are linked by Android. No external navigation or server policy changes.
 - CI generates an aligned unsigned APK and packages it with SDK apksigner for offline signing using the existing v1.0.0 release key. Do not generate a replacement signing identity. Replace the delivery public certificate for future build sessions.
 
-## v1.0.2
+## v1.0.3
 - Native Android exit dialog for the exact trusted portal exit confirmation. Confirm closes/removes the app task instead of navigating web history; cancel retains the existing portal behavior. Other web confirmations remain unchanged. FLAG_SECURE and server/export/navigation policies remain unchanged.
