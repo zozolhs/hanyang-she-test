@@ -60,5 +60,4 @@ header.top .brand::before,.hc-logo-badge::before{float:left;margin-right:9px}
 @media screen and (max-width:767px){
 #shePortal .she-mobile-greeting:not([hidden]){display:inline!important;overflow-wrap:anywhere;word-break:keep-all}
 #shePortal .she-mobile-greeting:not([hidden])+.she-portal-default-title{display:none!important}
-#shePortal .she-mobile-greeting[hidden]{display:none!important}
 }

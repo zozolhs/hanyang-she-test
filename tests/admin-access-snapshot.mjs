@@ -15,7 +15,7 @@ const format=new Function(page.slice(start,end)+';return formatAdminLastAccess;'
 assert.equal(format('2026-12-06T23:05:00Z'),'2026-12-07 08:05');assert.equal(format(null),'기록 없음');
 console.log('PASS admin access snapshot role gates, legacy compatibility, KST, and maintenance control');
 
-assert.match(page,/she-v24-index\.js\?v=20261207-admin-access2/);
+assert.match(page,/she-v24-index\.js\?v=20261207-announcements/);
 const nodes={sheAdminAccessRows:{rows:[],replaceChildren(){this.rows=[]},insertRow(){const cells=[];this.rows.push(cells);return {insertCell(){const c={style:{},textContent:''};cells.push(c);return c}}}},sheAdminOfflineOnly:{checked:false},sheAdminAccessStatus:{textContent:''}};
 const fake=[{display_name:'QA offline',department:'QA',online:false,last_access_at:'2026-12-05T10:00:00Z'},{display_name:'QA new',department:'QA',online:false,last_access_at:null},{display_name:'QA online',department:'QA',online:true,last_access_at:'2026-12-06T23:00:00Z'}];
 const paint=page.slice(page.indexOf('function formatAdminLastAccess('),page.indexOf('async function refreshAdminAccess()'));
