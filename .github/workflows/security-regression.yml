@@ -97,3 +97,6 @@ jobs:
 
       - name: Verify mobile portal personalized greeting
         run: node tests/mobile-portal-greeting.mjs
+
+      - name: Verify community announcements and optional session notification
+        run: node tests/community-announcements.mjs

@@ -72,7 +72,27 @@ function persistActivity(){
   const key=activityKey();if(key&&Number(readLocal(key))<lastActivity)writeLocal(key,lastActivity);
   lastPersist=lastActivity;
 }
+let announcementPending=null,announcementBanner=null,announcementSeen=new Set();
+function clearAnnouncement(){announcementPending=null;announcementSeen.clear();announcementBanner?.remove();announcementBanner=null;}
+function showAnnouncement(){
+ if(!announcementPending||document.hidden||!document.body||!token||ending||forcedEnd||profile?.status!=="approved")return;
+ const id=announcementPending;announcementPending=null;if(announcementSeen.has(id))return;
+ announcementSeen.add(id);if(announcementSeen.size>64)announcementSeen.delete(announcementSeen.values().next().value);
+ announcementBanner?.remove();
+ const box=document.createElement("section");box.setAttribute("role","status");box.setAttribute("aria-live","polite");
+ Object.assign(box.style,{position:"fixed",bottom:"max(16px, env(safe-area-inset-bottom))",right:"12px",left:"auto",width:"min(360px, calc(100vw - 24px))",padding:"16px",border:"1px solid #b6cce7",borderRadius:"14px",background:"#fff",color:"#16286e",boxShadow:"0 6px 24px #16286e33",zIndex:"2147483000",fontFamily:"inherit",fontSize:"14px",boxSizing:"border-box"});
+ const title=document.createElement("strong");title.textContent="새 공지사항이 등록되었습니다.";title.style.display="block";
+ const desc=document.createElement("p");desc.textContent="커뮤니티 공지사항에서 확인하세요.";desc.style.margin="8px 0 12px";
+ const link=document.createElement("a");link.textContent="공지사항 보기";link.href="community.html?board=announcements&v=20261207-announcements";Object.assign(link.style,{color:"#0755c8",fontWeight:"700",marginRight:"18px",textDecoration:"underline"});
+ const close=document.createElement("button");close.type="button";close.textContent="닫기";Object.assign(close.style,{border:"1px solid #cbd5e1",background:"#fff",color:"#16286e",padding:"7px 12px",borderRadius:"8px"});close.onclick=()=>{box.remove();if(announcementBanner===box)announcementBanner=null;};
+ box.append(title,desc,link,close);document.body.append(box);announcementBanner=box;
+}
+function queueAnnouncement(payload){
+ if(payload?.kind!=="community_announcement"||typeof payload.id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.id)||announcementSeen.has(payload.id))return;
+ announcementPending=payload.id;showAnnouncement();
+}
 function stopPresence(){
+  clearAnnouncement();
   stopRealtime();rtSuspended=false;rtFailures=0;rtHintPending=false;rtEverProved=false;
   clearTimeout(deadlineTimer);clearTimeout(beatTimer);clearTimeout(sessionCheckTimer);
   sessionCheckTimer=null;sessionCheckPending=false;lastSessionCheck=0;serverEnded=false;
@@ -289,6 +309,7 @@ async function startRealtime(){
         const p=msg.payload;
         if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;prove();}
         else if(p?.event==="session_revoked"&&p.payload?.kind==="session_revoked")void checkRealtimeHint(epoch);
+        else if(p?.event==="community_announcement"&&rtProof)queueAnnouncement(p.payload);
         else if(p?.event==="permission_changed"&&p.payload?.kind==="permission_changed"){queuePermissionHint();if(!rtSyncProof&&!scopeJoinRef)joinScope();}
       }
     };
@@ -337,7 +358,7 @@ window.addEventListener("storage",e=>{
   if(e.newValue==="0"&&token){forcedEnd=true;expireIdle();return;}
   latestActivity();checkDeadline();
 });
-document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();void startRealtime();flushSyncKeys();}scheduleSessionCheck(!document.hidden);}});
+document.addEventListener("visibilitychange",()=>{if(token&&sessionId){if(!document.hidden){checkDeadline();void sendPresence();void startRealtime();flushSyncKeys();showAnnouncement();}scheduleSessionCheck(!document.hidden);}});
 window.addEventListener("pagehide",()=>{rtSuspended=true;stopRealtime();});
 window.addEventListener("pageshow",()=>{rtSuspended=false;if(token&&sessionId){checkDeadline();void sendPresence();scheduleSessionCheck(true);void startRealtime();}});
 
