@@ -1,0 +1,17 @@
+name: Roster batch import regression
+on:
+  push:
+    paths: ['roster.html','mobile-roster.css','qa/roster-batch-import.mjs','.github/workflows/roster-batch-import.yml']
+  pull_request:
+    paths: ['roster.html','mobile-roster.css','qa/roster-batch-import.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-batch-import.mjs

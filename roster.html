@@ -237,7 +237,7 @@
             text-align: center;
             font-size: 13px;
             white-space: nowrap;
-            min-width: 4210px;
+            min-width: 4300px;
         }
 
         th, td {
@@ -422,7 +422,7 @@
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
     .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
     </style>
-<link rel="stylesheet" href="./mobile-roster.css?v=20261121a" media="screen">
+<link rel="stylesheet" href="./mobile-roster.css?v=20261207-batch1" media="screen">
 
 <style id="rosterCompactToolbar20261201">
 .top-header-bar .page-title{display:flex;align-items:center;gap:9px;color:#16286e}
@@ -614,6 +614,8 @@ body {background:#fff;padding:0!important;}
         </label>
         <button type="button" class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📤 엑셀 업로드</button>
         <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
+        <button type="button" class="btn btn-success" onclick="document.getElementById('rosterBatchUpload').click()">차수 엑셀 업로드</button>
+        <input type="file" id="rosterBatchUpload" style="display:none;" accept=".xlsx,.xls">
     </div>
     <section id="sheSmartRoster" class="she-ux-panel" aria-label="근로자 스마트 조회">
       <div class="she-ux-top">
@@ -791,6 +793,7 @@ body {background:#fff;padding:0!important;}
                 <tr>
                     <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
                     <th width="60">NO</th>
+                    <th width="90">차수</th>
                     <th width="160">근로번호 (8자리)</th>
                     <th width="130">성명</th>
                     <th width="80">성별</th>
@@ -857,6 +860,7 @@ const ROSTER_CONFIG = Object.freeze({
 });
 
 const FIELD_DEFS = [
+  { key:'educationBatch', label:'차수', placeholder:'예: 8차' },
   { key:'workerNo', label:'근로번호 (8자리)', placeholder:'근로번호 8자리' },
   { key:'name', label:'성명', placeholder:'성명' },
   { key:'gender', label:'성별', placeholder:'남/여' },
@@ -1055,7 +1059,7 @@ function canEditRoster() {
 function applyRosterWritePermissions() {
   const allowed=canEditRoster();
   document.querySelectorAll('#tableBody input[data-field]').forEach(input=>{input.readOnly=!allowed;});
-  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"]').forEach(button=>{
+  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"],[onclick*="rosterBatchUpload"]').forEach(button=>{
     button.disabled=!allowed;
     button.title=allowed?'':'ROSTER 열람 전용: 수정 권한 없음';
   });
@@ -1341,6 +1345,7 @@ function createRow(record) {
     input.readOnly = !canEditRoster();
     input.autocomplete = 'off';
     if (f.key === 'workerNo') input.maxLength = 32;
+    if(f.key==='educationBatch'){input.maxLength=5;input.title='차수 직접 지정 (예: 8 또는 8차)';td.classList.add('roster-batch-cell');}
     if (f.key === 'notes') input.title = '특이사항 기록';
     td.appendChild(input);
     row._rosterInputs[f.key] = input;
@@ -1367,7 +1372,7 @@ function createRow(record) {
     mobileToggle.textContent = expanded ? '접기' : '상세 보기';
     mobileToggle.setAttribute('aria-expanded', String(expanded));
   });
-  row.cells[3].appendChild(mobileToggle);
+  row._rosterInputs.name.closest('td').appendChild(mobileToggle);
   applyOccupationRulesToRow(row);
   return row;
 }
@@ -1561,6 +1566,7 @@ function validateRecordsForSave(items) {
   const eduValid=new Map(),dateValid=new Map();
   for (let index=0; index<items.length; index++) {
     const row = items[index];
+    if(rosterBatchValue(row.educationBatch)===null)throw new Error((index+1)+'번째 행의 차수 형식 오류');
     for (const key of EDU_KEYS) {
       const val = String(row[key] || '').trim();
       if (!val) continue;
@@ -2706,6 +2712,138 @@ async function importRosterExcel(file) {
   } finally { rosterState.importing=false; $('excelUpload').value=''; }
 }
 
+
+function rosterBatchText(value) {
+  return String(value??'').normalize('NFKC').trim();
+}
+function rosterBatchValue(value) {
+  const raw=rosterBatchText(value);
+  if(!raw)return '';
+  const m=raw.match(/^([1-9]\d{0,3})\s*차?$/);
+  return m?m[1]+'차':null;
+}
+function rosterBatchName(value) {
+  return rosterBatchText(value).replace(/[\s\u200B-\u200D\uFEFF]/g,'').toLowerCase();
+}
+function rosterBatchCompany(value) {
+  return rosterBatchName(value).replace(/(?:\(주\)|㈜|주식회사|\(유\)|유한회사)/g,'');
+}
+function rosterBatchBirth(value) {
+  let d;
+  if(value instanceof Date&&!Number.isNaN(value.getTime())) d=String(value.getFullYear())+String(value.getMonth()+1).padStart(2,'0')+String(value.getDate()).padStart(2,'0');
+  else {
+    const raw=rosterBatchText(value);
+    if(!/^[\d.\s/-]+$/.test(raw))return '';
+    d=raw.replace(/\D/g,'');
+    if(typeof value==='number'&&d.length===5)d=d.padStart(6,'0');
+  }
+  if(d.length===8&&/^(19|20)/.test(d))d=d.slice(2);
+  if(!/^\d{6}$/.test(d))return '';
+  const y=2000+Number(d.slice(0,2)),m=Number(d.slice(2,4)),day=Number(d.slice(4)),dt=new Date(Date.UTC(y,m-1,day));
+  return dt.getUTCMonth()===m-1&&dt.getUTCDate()===day?d:'';
+}
+function rosterBatchPhone(value) {
+  let d=rosterBatchText(value).replace(/[\s()-]/g,'');
+  if(/^10\d{8}$/.test(d))d='0'+d;
+  return /^010\d{8}$/.test(d)?d:'';
+}
+function rosterBatchPerson(row) {
+  const name=rosterBatchName(row.name),birth=rosterBatchBirth(row.birth),company=rosterBatchCompany(row.company),phone=rosterBatchPhone(row.phone);
+  return {name,birth,company,phone,key:name&&birth?name+'|'+birth:'',phoneKey:name&&phone?name+'|'+phone:''};
+}
+function parseRosterBatchSheets(sheets) {
+  const rows=[];
+  const risky=/취소|미참|불참|혈압|혈취|교육\s*[x×]|교육\s*예정|재입사|조퇴|홍채\s*만|교육\s*미실시|보류|재교육|미이수/i;
+  const sectionRisk=/홍채|카드발급|재입사|취소|혈취|혈압|미참|불참|예정|보류|재교육/;
+  for(const sheet of sheets) {
+    const title=rosterBatchText(sheet.name),matches=[...title.matchAll(/(\d{1,4})\s*차/g)];
+    const batch=matches.length===1?rosterBatchValue(matches[0][1]):null;
+    let section=sectionRisk.test(title),header=false;
+    for(let i=0;i<sheet.rows.length;i++){
+      const r=sheet.rows[i]||[],c=j=>rosterBatchText(r[j]);
+      const isHeader=/^(성명|이름)$/.test(rosterBatchName(r[3]))&&/생년월일/.test(c(5))&&/업체/.test(c(11))&&/연락처|전화번호|휴대폰/.test(c(12));
+      if(isHeader){header=true;continue;}
+      if(!c(3)&&!c(5)){
+        const label=r.slice(0,12).map(rosterBatchText).join(' ');
+        if(/신규\s*인원|공통교육/.test(label)&&!sectionRisk.test(label))section=false;
+        else if(sectionRisk.test(label))section=true;
+        continue;
+      }
+      if(!header||!c(3)||/^(성명|이름|합계|총인원)$/.test(rosterBatchName(r[3])))continue;
+      const person=rosterBatchPerson({name:r[3],birth:r[5],company:r[11],phone:r[12]});
+      if(!person.key&&!person.phoneKey)continue;
+      const remark=[c(1),c(2),c(8)].join(' ');
+      rows.push({...person,batch,blocked:section||risky.test(remark)||!person.key||!person.company||!person.phone,location:title+' '+(i+1)+'행'});
+    }
+  }
+  return rows;
+}
+function planRosterBatch(rows,records) {
+  const group=new Map(),phoneBirths=new Map(),rosterByKey=new Map(),rosterByPhone=new Map();
+  const add=(m,k,v)=>{if(!k)return;if(!m.has(k))m.set(k,[]);m.get(k).push(v);};
+  for(const r of rows){add(group,r.key,r);add(phoneBirths,r.phoneKey,r);}
+  for(const rec of records){const p=rosterBatchPerson(rec);add(rosterByKey,p.key,{rec,...p});add(rosterByPhone,p.phoneKey,{rec,...p});}
+  const changes=[],excluded=[],same=[];
+  const reject=(entries,reason)=>excluded.push({name:entries[0].name,locations:entries.map(x=>x.location).join(' / '),reason});
+  for(const [key,entries] of group){
+    const values=new Set(entries.map(x=>x.batch));
+    if(values.size!==1||values.has(null)){reject(entries,values.size>1?'복수 차수 또는 차수 없는 시트 중복':'차수 없음');continue;}
+    if(entries.some(r=>r.blocked)){reject(entries,'취소·홍채·재입사 또는 신원정보 확인 필요');continue;}
+    if(entries.some(r=>(phoneBirths.get(r.phoneKey)||[]).some(x=>x.key!==key))){reject(entries,'성명·연락처 동일, 생년월일 충돌');continue;}
+    if(new Set(entries.map(r=>r.company+'|'+r.phone)).size!==1){reject(entries,'업체 또는 연락처 충돌');continue;}
+    const source=entries[0],hits=rosterByKey.get(key)||[];
+    if(hits.length!==1){reject(entries,hits.length?'연명부 중복 인원':'연명부 일치 인원 없음');continue;}
+    const hit=hits[0],rec=hit.rec;
+    if(hit.company!==source.company||hit.phone!==source.phone||(rosterByPhone.get(source.phoneKey)||[]).some(x=>x.key!==key)){reject(entries,'업체·연락처 또는 생년월일 불일치');continue;}
+    if(!rec.uid){reject(entries,'고유 식별자 없음');continue;}
+    const old=rosterBatchText(rec.educationBatch);
+    if(old===source.batch){same.push(rec.uid);continue;}
+    if(old){reject(entries,'기존 차수와 충돌');continue;}
+    changes.push({uid:rec.uid,batch:source.batch,name:rec.name,location:source.location});
+  }
+  for(const row of rows)if(!row.key)reject([row],'생년월일 확인 필요');
+  return {changes,excluded,same};
+}
+
+
+async function importRosterBatchExcel(file) {
+  if(!file||!requireRosterEdit())return;
+  if(rosterState.importing||rosterState.saving||rosterState.dirty||rosterState.autosavePaused){alert('기존 저장을 완료하거나 저장 충돌을 해결한 후 차수를 업로드하세요.');return;}
+  rosterState.importing=true;
+  const revision=rosterState.revision,stamp=rosterState.serverTimestamp;
+  try{
+    await window.EHSLibs.ensure('xlsx');
+    const book=await readRosterWorkbook(await file.arrayBuffer());
+    if(!requireRosterEdit())return;
+    if(rosterState.revision!==revision||rosterState.serverTimestamp!==stamp)throw Error('연명부가 변경되었습니다. 다시 업로드하세요.');
+    const sheets=book.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:'',blankrows:true})}));
+    const rows=parseRosterBatchSheets(sheets);
+    if(!rows.length)throw Error('신규 취합현황의 성명·생년월일·업체명·연락처 열을 확인하지 못했습니다.');
+    const plan=planRosterBatch(rows,rosterView.records);
+    const dialog=rosterImportDialog('교육차수 업로드 검토');
+    rosterImportText(dialog,'p','반영 가능 '+plan.changes.length+'명 / 동일 차수 유지 '+plan.same.length+'명 / 보류 '+plan.excluded.length+'건');
+    rosterImportText(dialog,'p','성명·생년월일·업체명·연락처가 모두 일치하는 기존 인원 중 차수 공란만 입력합니다. 다른 연명부 값은 변경하지 않습니다.');
+    const list=document.createElement('div');list.style.cssText='max-height:48vh;overflow:auto;white-space:pre-wrap;border:1px solid #dbeafe;padding:10px';
+    list.textContent=plan.excluded.map(x=>x.name+' · '+x.reason+' · '+x.locations).join('\n')||'보류 인원 없음';dialog.append(list);
+    const footer=document.createElement('div');footer.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:12px';
+    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='닫기';
+    const apply=document.createElement('button');apply.type='button';apply.className='btn btn-success';apply.textContent='확정 '+plan.changes.length+'명 반영';apply.disabled=!plan.changes.length;
+    footer.append(cancel,apply);dialog.append(footer);
+    const approved=await new Promise(resolve=>{
+      cancel.addEventListener('click',()=>dialog.close('cancel'));apply.addEventListener('click',()=>dialog.close('apply'));
+      dialog.addEventListener('close',()=>{const ok=dialog.returnValue==='apply';dialog.remove();resolve(ok);},{once:true});dialog.showModal();
+    });
+    if(!approved)return;
+    if(!requireRosterEdit()||rosterState.saving||rosterState.dirty||rosterState.autosavePaused||rosterState.revision!==revision||rosterState.serverTimestamp!==stamp)throw Error('연명부 상태가 변경되었습니다. 다시 시도하세요.');
+    for(const change of plan.changes){const rec=rosterView.byId.get(change.uid);if(!rec||rosterBatchText(rec.educationBatch))throw Error('차수 변경 충돌: 다시 업로드하세요.');}
+    for(const change of plan.changes){const rec=rosterView.byId.get(change.uid);rec.educationBatch=change.batch;invalidateRecordCache(rec.uid);}
+    markDirty();filterTable(false);
+    const saved=await saveRoster(true);
+    alert(saved?'교육차수 '+plan.changes.length+'명 저장 완료. 보류 '+plan.excluded.length+'건은 변경하지 않았습니다.':'서버 저장 실패: 변경사항은 현재 화면에만 있습니다. 저장 상태를 확인하세요.');
+  }catch(error){alert('교육차수 업로드 실패: '+(error.message||String(error)));}
+  finally{rosterState.importing=false;$('rosterBatchUpload').value='';}
+}
+
 function bindTableEvents() {
   const tbody = $('tableBody');
   tbody.addEventListener('input', event => {
@@ -2714,6 +2852,7 @@ function bindTableEvents() {
     const rec = rosterView.byId.get(target.closest('tr')?.dataset.uid);
     if (!rec) return;
     const key = target.dataset.field;
+    if(key==='educationBatch')return; // save only after validating completed manual input
     const value = target.value;
     if (rec[key] !== value) {
       rec[key] = value;
@@ -2745,6 +2884,11 @@ function bindTableEvents() {
     }
     if (!target.matches('input[data-field]') || !canEditRoster()) return;
     const rec = rosterView.byId.get(row?.dataset.uid);
+    if(target.dataset.field==='educationBatch'){
+      const batch=rosterBatchValue(target.value);
+      if(batch===null){alert('차수는 1~9999 또는 1차 형식으로 입력하세요.');target.value=rec?.educationBatch||'';return;}
+      target.value=batch;
+    }
     if (rec && rec[target.dataset.field] !== target.value) {
       rec[target.dataset.field] = target.value;
       invalidateRecordCache(rec.uid);
@@ -2772,6 +2916,7 @@ function bindTableEvents() {
     const input = event.target;
     if (!input.matches('input[data-field]')) return;
     const rec = rosterView.byId.get(input.closest('tr')?.dataset.uid);
+    if(input.dataset.field==='educationBatch')return;
     if (input.classList.contains('edu-input')) validateEduInput(input);
     if (['resignDate','rehireDate','samsungStartDate'].includes(input.dataset.field)) {
       const value = input.value.trim();
@@ -2785,6 +2930,7 @@ function bindTableEvents() {
     }
   });
   $('excelUpload').addEventListener('change',event => importRosterExcel(event.target.files?.[0]));
+  $('rosterBatchUpload').addEventListener('change',event=>importRosterBatchExcel(event.target.files?.[0]));
   $('searchInput').addEventListener('input',debounceRosterSearch);
   $('sortEduCommon').addEventListener('click',()=>toggleRosterDateSort('eduCommon'));
   $('sortSamsungStart').addEventListener('click',()=>toggleRosterDateSort('samsungStartDate'));
