@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html?v=20261202-response3","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","performance":"performance.html","statistics":"statistics.html","community":"ehs-preview.html?module=community","library":"ehs-preview.html?module=library&v=20261202-libraryopen","admin":"index.html?view=admin"});
+const routes=Object.freeze({"home":"index.html","safety":"safety_menu.html?v=20261202-response3","health":"health_menu.html","roster":"roster.html","education":"dashboard.html","performance":"performance.html","statistics":"statistics.html","community":"ehs-preview.html?module=community","library":"ehs-preview.html?module=library&v=20261207-lawhub","admin":"index.html?view=admin"});
 let verified=null,epoch=0,busy=false;
 const allowed=(p,m)=>!!p&&((m==="home"||m==="community"||m==="library")?window.SHESEC?.permit(p,"safety_view")===true:window.SHESEC?.permit(p,m==="safety"?"safety_menu":m==="health"?"health_menu":m==="education"?"education_menu":m)===true);
 function paint(){
@@ -27,8 +27,8 @@ function paint(){
    const k=b.dataset.ehsModule;if(k==="admin"){const label=b.querySelector(".ehs-workspace-label");if(label)label.textContent="설정";}const ok=allowed(verified,k),active=k===current||(current==="risk"&&k==="safety");
    b.classList.toggle("side-current",active);
    if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
-   b.disabled=!ok||k===current;b.setAttribute("aria-disabled",String(b.disabled));b.dataset.ehsPermitted=String(ok);
-   b.title=!ok?"접속 권한 없음":k===current?"현재 업무 화면":"업무 화면 이동";
+   b.disabled=!ok;b.setAttribute("aria-disabled",String(b.disabled));b.dataset.ehsPermitted=String(ok);
+   b.title=!ok?"접속 권한 없음":active?"현재 업무 모듈 첫 화면으로 이동":"업무 화면 이동";
   });
  });
 }

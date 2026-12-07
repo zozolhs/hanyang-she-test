@@ -12,20 +12,23 @@ const modules={
  penalty:{title:"패널티관리",description:"패널티 현황 및 관리 이력",parent:"performance"},
  standards:{title:"현장기준",description:"현장 안전·보건 기준 자료",parent:"library"},
  notices:{title:"공지사항",description:"현장 및 EHS 공지 자료",parent:"library"},
- law:{title:"산업안전보건법",description:"산업안전보건 관련 법령 자료",parent:"library"}
+ law:{title:"산업안전보건법",description:"만화형 법령 자료와 국가법령정보센터 공식 검색",parent:"library",children:["law_pdf","national_law"]},
+ law_pdf:{title:"산업안전보건법",description:"2027 만화로 보는 산업안전보건기준에 관한 규칙 · PDF 연속 열람 및 조문 검색",parent:"law"},
+ national_law:{title:"국가법령정보 검색",description:"법제처 공식 법령 검색 · 조문 열람 · 시행일 확인",parent:"law"}
 };
+icons.law_pdf=icons.standards;icons.national_law=icons.law;
 const key=new URLSearchParams(location.search).get("module");
 const entry=Object.prototype.hasOwnProperty.call(modules,key)?modules[key]:null;
-const communityEntry=["community","suggestions","communication"].includes(key);const libraryEntry=["library","standards","notices","law"].includes(key);const openEntry=communityEntry||libraryEntry;
-const route=k=>k==="law"?"law.html?v=20261207-law-national1":k==="standards"?"site-standards.html?v=20261202-mobile2":k==="notices"?"notices.html?v=20261207-compress1":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
+const communityEntry=["community","suggestions","communication"].includes(key);const libraryEntry=["library","standards","notices","law","law_pdf","national_law"].includes(key);const openEntry=communityEntry||libraryEntry;
+const route=k=>k==="law"?"ehs-preview.html?module=law&v=20261207-lawhub":k==="law_pdf"?"law.html?v=20261207-lawhub":k==="national_law"?"national-law.html?v=20261207-lawhub":k==="standards"?"site-standards.html?v=20261202-mobile2":k==="notices"?"notices.html?v=20261207-compress1":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
 const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
 let generation=0,pending=null,authorized=false;
 function lock(message){window.SHEWorkspace?.clear();generation++;authorized=false;$("app").hidden=true;$("cards").replaceChildren();$("accessMessage").textContent=message;$("access").hidden=false;}
 function render(){
  $("previewEyebrow").textContent=communityEntry?"HANYANG EHS · 커뮤니티":libraryEntry?"HANYANG EHS · 자료실":"HANYANG EHS · 최고관리자 개발 전용";$("previewNote").textContent=openEntry?"승인된 계정은 모두 열람할 수 있습니다.":"개발 기간에는 최고관리자만 접근할 수 있습니다. 일반 계정의 권한 부여와 접속 개방은 별도 확정 후 적용합니다.";$("location").textContent=entry.title;$("title").textContent=entry.title;$("description").textContent=entry.description;$("symbol").innerHTML=svg(key);document.title="한양EHS | "+entry.title;
  if(entry.parent){$("parent").textContent=modules[entry.parent].title;$("parent").href=route(entry.parent);$("parent").hidden=false;$("separator").hidden=false;}
- $("cards").replaceChildren();$("heading").textContent=entry.children?"업무 기능":"개발 상태";$("placeholder").hidden=!!entry.children;
- for(const k of entry.children||[]){const m=modules[k],a=document.createElement("a");a.className="card";a.href=route(k);a.innerHTML=svg(k);const h=document.createElement("h3");h.textContent=m.title;const p=document.createElement("p");p.textContent=m.description;const label=document.createElement("span");label.className="open";label.textContent=["standards","notices","law"].includes(k)?"업무 화면 열기 →":key==="community"?"게시판 열기 →":"개발 화면 열기 →";a.append(h,p,label);$("cards").append(a);}
+ $("cards").replaceChildren();$("cards").classList.toggle("law-module-cards",key==="law");$("heading").textContent=key==="law"?"법령 자료 및 검색":entry.children?"업무 기능":"개발 상태";$("placeholder").hidden=!!entry.children;
+ for(const k of entry.children||[]){const m=modules[k],a=document.createElement("a");a.className="card";a.href=route(k);a.innerHTML=svg(k);const h=document.createElement("h3");h.textContent=m.title;const p=document.createElement("p");p.textContent=m.description;const label=document.createElement("span");label.className="open";label.textContent=["standards","notices","law","law_pdf","national_law"].includes(k)?"업무 화면 열기 →":key==="community"?"게시판 열기 →":"개발 화면 열기 →";a.append(h,p,label);$("cards").append(a);}
  $("communityWorkspace").hidden=!openEntry;$("access").hidden=true;$("app").hidden=false;
 }
 async function verify(){
@@ -36,7 +39,7 @@ async function verify(){
   const result=await window.SHESEC.guard(openEntry?"safety_view":"admin",true);
   if(n!==generation)return false;
   if(!result?.ok||(!openEntry&&result.profile?.role!=="super_admin")||result.profile?.status!=="approved"){lock(result?.reason==="maintenance"?"현재 서버 점검 중입니다.":(openEntry?"승인된 계정만 접속할 수 있습니다.":"준비중인 모듈입니다. 최고관리자만 접속할 수 있습니다."));return false;}
-  if(libraryEntry)document.querySelector("[data-ehs-workspace]").dataset.ehsWorkspace="library";window.SHEWorkspace?.apply(result.profile);if(!authorized){authorized=true;if(["suggestions","communication","notices","standards","law"].includes(key)){location.replace(route(key));return true;}render();}return true;
+  if(libraryEntry){document.querySelector("[data-ehs-workspace]").dataset.ehsWorkspace="library";const footer=document.querySelector(".sidebar-footer small");if(footer)footer.textContent="LIBRARY";$("communityWorkspace").setAttribute("aria-label","자료실 업무 메뉴");}window.SHEWorkspace?.apply(result.profile);if(!authorized){authorized=true;if(["suggestions","communication","notices","standards","law_pdf","national_law"].includes(key)){location.replace(route(key));return true;}render();}return true;
  }catch(_){if(n===generation)lock("인증에 실패했습니다. EHS 메인에서 다시 접속해 주세요.");return false;}})();
  pending=task;try{return await task;}finally{if(pending===task)pending=null;}
 }

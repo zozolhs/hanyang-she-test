@@ -91,3 +91,6 @@ jobs:
 
       - name: Verify local image compression contract
         run: node tests/library-compression.mjs
+
+      - name: Verify law module cards and active workspace navigation
+        run: node tests/law-workspace-navigation.mjs
