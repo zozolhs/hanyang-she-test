@@ -16,5 +16,5 @@ function verify(first,patch){
 }
 console.log('First education date PASS',verify(ctx.api.firstEducationDate,ctx.api.patchFirstEducationDate));
 for(const marker of ['row._firstEducationDateCell = row.insertCell()','patchFirstEducationDate(row,data)','patchFirstEducationDate(row,record)','patchFirstEducationDate(target.closest(\'tr\'),rec)','row._rosterInputs.name.closest(\'td\').appendChild(mobileToggle)'])if(!html.includes(marker))throw Error(marker);
-if(!/NO<\/th>\s*<th[^>]*>최초교육일자<\/th>\s*<th[^>]*>근로번호/.test(html))throw Error('header placement');
+if(!/NO<\/th>\s*<th[^>]*>\s*<button[^>]*id="sortFirstEducation"[^>]*>최초교육일자 [\s\S]*?<\/button><\/th>\s*<th[^>]*>근로번호/.test(html))throw Error('header placement');
 if(!css.includes('td:nth-child(5)::before')||!css.includes('td.roster-first-education-date'))throw Error('mobile layout');
