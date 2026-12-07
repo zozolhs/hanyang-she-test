@@ -17,7 +17,7 @@ const modules={
 const key=new URLSearchParams(location.search).get("module");
 const entry=Object.prototype.hasOwnProperty.call(modules,key)?modules[key]:null;
 const communityEntry=["community","suggestions","communication"].includes(key);const libraryEntry=["library","standards","notices","law"].includes(key);const openEntry=communityEntry||libraryEntry;
-const route=k=>k==="law"?"law.html?v=20261207-law-scroll2":k==="standards"?"site-standards.html?v=20261202-mobile2":k==="notices"?"notices.html?v=20261202-libraryopen":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
+const route=k=>k==="law"?"law.html?v=20261207-law-opt3":k==="standards"?"site-standards.html?v=20261202-mobile2":k==="notices"?"notices.html?v=20261202-libraryopen":["suggestions","communication"].includes(k)?"community.html?board="+encodeURIComponent(k):"ehs-preview.html?module="+encodeURIComponent(k);
 const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
 let generation=0,pending=null,authorized=false;
 function lock(message){window.SHEWorkspace?.clear();generation++;authorized=false;$("app").hidden=true;$("cards").replaceChildren();$("accessMessage").textContent=message;$("access").hidden=false;}
