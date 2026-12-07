@@ -7,7 +7,7 @@
 업체: 가상업체
 가상인원 850315
 가상신규 1991.01.01</textarea></label><div class="actions"><button id="receive">가상 신청 실행</button><button id="reset" class="secondary">가상 데이터 초기화</button></div><pre id="result" aria-live="polite">아직 접수하지 않았습니다.</pre></section>
-<section class="panel"><h2>가상 연명부</h2><div class="table-wrap"><table><thead><tr><th>성명</th><th>업체</th><th>생년월일</th><th>식별 상태</th></tr></thead><tbody id="roster"></tbody></table></div></section><footer>운영 데이터 반영 금지 · 카카오 공식 봇 권한 및 서버 트랜잭션 검증 후 별도 운영 승인</footer></main><script>/* Isolated beta core. Pure functions; no production access, no network. */
+<section class="panel"><h2>임시 UID 정식 근로번호 전환 / 확인서 입력 미리보기</h2><p>가상 관리자 기능입니다. 실제 근로자 정보는 입력하지 마세요. Word 원본은 변경하지 않습니다.</p><div class="fields"><label>등록 대기 인원<select id="pendingWorker"></select></label><label>정식 근로번호<input id="assignedNumber" maxlength="40" placeholder="DEMO-002"></label></div><div class="actions"><button id="promoteWorker">가상 근로번호 확정</button><button id="previewRows" class="secondary">선택 교육 확인서 입력 미리보기</button></div><pre id="identityResult" aria-live="polite"></pre></section><section class="panel"><h2>가상 연명부</h2><div class="table-wrap"><table><thead><tr><th>성명</th><th>업체</th><th>생년월일</th><th>식별 상태</th></tr></thead><tbody id="roster"></tbody></table></div></section><footer>운영 데이터 반영 금지 · 카카오 공식 봇 권한 및 서버 트랜잭션 검증 후 별도 운영 승인</footer></main><script>/* Isolated beta core. Pure functions; no production access, no network. */
 const CAPACITY=Object.freeze({"홈푸드":180,"용접교육장":130,"어반그로브몰":50});
 const DAY=86400000;
 const iso=d=>new Date(d).toISOString().slice(0,10);
@@ -120,6 +120,58 @@ function demoState(){
  return {settings:{enabled:true,openHour:9},approvedCompanies:["가상업체"],events,roster:[{workerNo:"DEMO-001",name:"가상인원",birth:"1985-03-15",company:"가상업체"}],receipts:[]};
 }
 
+/* Synthetic beta only. Never writes production records or edits Word templates. */
+function promoteTemporaryWorker(state,uid,workerNo){
+ const fail=(code,message)=>({ok:false,code,message});
+ const norm=x=>String(x??"").normalize("NFC").trim();
+ const key=w=>norm(w.workerNo)?"worker:"+norm(w.workerNo):"uid:"+norm(w.uid||w._uid||w.id);
+ const oldKey="uid:"+norm(uid),newKey="worker:"+norm(workerNo);
+ if(!norm(uid)||!/^[A-Za-z0-9-]{1,40}$/.test(norm(workerNo)))return fail("invalid","임시 UID와 정식 근로번호를 확인하세요.");
+ const sources=state.roster.filter(w=>key(w)===oldKey&&w.registrationStatus==="pending"&&!norm(w.resignDate));
+ if(sources.length!==1)return fail("source","등록 대기 중인 임시 근로자를 한 명만 선택하세요.");
+ const source=sources[0],targets=state.roster.filter(w=>key(w)===newKey);
+ if(targets.length>1)return fail("collision","정식 근로번호가 중복되었습니다.");
+ const target=targets[0];
+ const identity=w=>[norm(w.name).replace(/\s/g,""),norm(w.birth),norm(w.company).replace(/\s/g,"")].join("|");
+ if(target&&(norm(target.resignDate)||identity(target)!==identity(source)))return fail("collision","정식 근로번호의 인적사항이 일치하지 않습니다.");
+ const related=state.events.filter(e=>(e.attendeeKeys||[]).includes(oldKey)||(e.attendeeKeys||[]).includes(newKey));
+ for(const e of related){
+  if(e.attendeeKeys.includes(oldKey)&&e.attendeeKeys.includes(newKey))return fail("duplicate","동일 일정에 두 식별키가 있어 관리자 확인이 필요합니다.");
+ }
+ if(target)for(const a of related)for(const b of related){
+  if(a.id===b.id||a.status==="cancelled"||b.status==="cancelled"||a.date!==b.date)continue;
+  if(a.attendeeKeys.includes(oldKey)&&b.attendeeKeys.includes(newKey)&&((a.category===b.category&&a.courseKey===b.courseKey)||(a.startTime<b.endTime&&b.startTime<a.endTime)))return fail("conflict","병합 시 교육 중복 또는 시간 충돌이 발생합니다.");
+ }
+ const replace=list=>list.map(k=>k===oldKey?newKey:k);
+ const registered={...(target||source),workerNo:norm(workerNo),registrationStatus:"registered"};
+ const roster=state.roster.filter(w=>w!==source&&w!==target).concat(registered);
+ const events=state.events.map(e=>{
+  const copy={...e};
+  for(const f of ["attendeeKeys","confirmedKeys","cancelledKeys","absentKeys"])if(Array.isArray(e[f]))copy[f]=replace(e[f]);
+  return copy;
+ });
+ return {ok:true,state:{...state,roster,events},worker:registered,affected:related.filter(e=>e.attendeeKeys.includes(oldKey)).length};
+}
+function confirmationRows(state,eventId){
+ const fail=(code,message)=>({ok:false,code,message});
+ const event=state.events.find(e=>e.id===eventId);
+ if(!event||event.kind!=="education")return fail("event","교육 일정을 확인하세요.");
+ if(event.category==="regular")return {ok:true,mode:"blank",rows:[],message:"정기교육 원본 양식은 공란 유지"};
+ if(event.category!=="special")return fail("category","특별교육만 자동 입력 대상입니다.");
+ const keys=event.attendeeKeys||[],rows=[];
+ if(new Set(keys).size!==keys.length)return fail("duplicate","수강자 키가 중복되었습니다.");
+ for(const k of keys){
+  const found=state.roster.filter(w=>(w.workerNo?"worker:"+w.workerNo:"uid:"+(w.uid||w._uid||w.id))===k);
+  if(found.length!==1)return fail("identity","수강자 식별 정보가 누락되었거나 중복되었습니다.");
+  const w=found[0];
+  if(!String(w.name||"").trim()||!/^\d{4}-\d{2}-\d{2}$/.test(w.birth||""))return fail("identity","성명 또는 생년월일을 확인하세요.");
+  const d=new Date(w.birth+"T00:00:00Z");
+  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==w.birth)return fail("identity","생년월일이 올바르지 않습니다.");
+  rows.push({name:w.name,birth:w.birth});
+ }
+ return {ok:true,mode:"special",rows,message:"특별교육 성명·생년월일 입력용 미리보기"};
+}
+
 const $=id=>document.getElementById(id);
 let state=demoState(), seq=0;
 const now=()=>$("clock").value+":00+09:00";
@@ -130,6 +182,7 @@ function render(){
   $("window").textContent=state.settings.enabled?"정기 접수 범위: "+w.from+" ~ "+w.to:"자동 접수 중지";
   $("events").replaceChildren(...state.events.map(e=>{const box=el("article","");box.className="event";box.append(el("strong",e.location),el("p",e.date+" / "+e.title),el("p",seatCount(e)+" / "+capacity(e)+"명"),el("p",gate(e,"가상업체",now(),state.settings)?"접수 가능":"접수 마감 또는 기간 외"),el("p","강사: "+(e.instructor||"미지정")));return box;}));
   $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
+   renderPending();
  }catch{$("window").textContent="기준 시각을 확인하세요.";}
 }
 function editLoad(){
@@ -151,6 +204,22 @@ $("receive").addEventListener("click",()=>{
  $("result").textContent=[result.message,result.ok?"등록: "+result.registered+"명 / 신규 UID: "+result.newWorkers+"명 / 잔여: "+result.remaining+"석":"처리 코드: "+result.code,result.window?"접수 범위: "+result.window.from+" ~ "+result.window.to:"",result.alternatives?.length?"대체 교육장: "+result.alternatives.map(x=>x.location+" "+x.remaining+"석").join(", "):""].filter(Boolean).join("\n");
  }catch{$("result").textContent="처리 실패. 입력값을 확인하세요.";}
 });
-$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
+$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("identityResult").textContent="";$("assignedNumber").value="";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
+function renderPending(){
+ const select=$("pendingWorker"),prior=select.value;
+ select.replaceChildren(...state.roster.filter(w=>!w.workerNo&&w.registrationStatus==="pending").map(w=>{const option=el("option",w.name+" / "+w.birth+" / "+w.company);option.value=w.uid;return option;}));
+ if([...select.options].some(o=>o.value===prior))select.value=prior;
+ $("promoteWorker").disabled=!select.options.length;
+}
+$("promoteWorker").addEventListener("click",()=>{
+ const result=promoteTemporaryWorker(state,$("pendingWorker").value,$("assignedNumber").value);
+ if(result.ok){state=result.state;render();$("assignedNumber").value="";}
+ $("identityResult").textContent=result.ok?"가상 근로번호 확정 · "+result.affected+"개 교육 일정 이력 유지":result.message;
+});
+$("previewRows").addEventListener("click",()=>{
+ const result=confirmationRows(state,$("event").value);
+ $("identityResult").textContent=result.ok?[result.message,...result.rows.map((w,i)=>(i+1)+". "+w.name+" / "+w.birth)].join("\n"):result.message;
+});
+
 setup();
 </script></body></html>
