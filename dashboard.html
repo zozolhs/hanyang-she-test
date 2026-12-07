@@ -587,6 +587,11 @@ body {background:#fff;}
             </select>
           </div>
           <div class="field">
+            <label for="eventEducationBatch">차수 (선택)</label>
+            <input id="eventEducationBatch" type="text" inputmode="numeric" maxlength="5" pattern="[1-9][0-9]{0,3}차?" placeholder="예: 8차" autocomplete="off">
+            <span class="field-hint">수동 지정 · 연명부 자동 연동 없음</span>
+          </div>
+          <div class="field">
             <label for="eventStatus">진행 상태</label>
             <select id="eventStatus">
               <option value="scheduled">예정</option>
@@ -1078,6 +1083,12 @@ body {background:#fff;}
       return `edu-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,11)}`;
     }
     function asString(value) { return value == null ? '' : String(value); }
+    function normalizeEducationBatch(value) {
+      const text=String(value??'').normalize('NFKC').trim();
+      if(!text)return '';
+      const match=text.match(/^([1-9]\d{0,3})\s*차?$/);
+      return match?match[1]+'차':'';
+    }
     function normalizeEvent(source) {
       const event = source && typeof source === 'object' ? source : {};
       const status = asString(event.status || 'scheduled');
@@ -1090,6 +1101,7 @@ body {background:#fff;}
       return {
         id: asString(event.id || event.uid || makeId()),
         title: asString(event.title || event.name || '').trim(),
+        educationBatch:normalizeEducationBatch(event.educationBatch),
         category: CATEGORIES[category] ? category : 'other',
         status: STATUSES[status] ? status : 'scheduled',
         date: asString(event.date || event.educationDate || ''),
@@ -1300,6 +1312,7 @@ body {background:#fff;}
       const handoffHint=document.getElementById("sheRosterHandoffHint");
       if(handoffHint)handoffHint.hidden=true;
       $('eventTitle').value = data.title;
+      $('eventEducationBatch').value = data.educationBatch || '';
       $('eventCategory').value = data.category;
       $('eventStatus').value = data.status;
       $('eventDate').value = data.date || todayString();
@@ -1347,6 +1360,7 @@ body {background:#fff;}
       const item = normalizeEvent({
         id: current?.id || makeId(),
         title: $('eventTitle').value.trim(),
+        educationBatch:normalizeEducationBatch($('eventEducationBatch').value),
         category: $('eventCategory').value,
         status: $('eventStatus').value,
         date: $('eventDate').value,
@@ -2029,6 +2043,7 @@ body {background:#fff;}
 
       return {
         id:String(e.id||e.uid||makeId()),kind,title:String(e.title||e.name||(kind==='iris'?'홍채등록':'')).trim(),
+        educationBatch:kind==='education'?normalizeEducationBatch(e.educationBatch):'',
         category:CATEGORIES[e.category] ? e.category : 'other',
         status: kind==='iris' ? (e.irisProgress==='completed'?'completed': e.irisProgress==='cancelled'?'cancelled':'scheduled')
           : (STATUSES[status] ? status : 'scheduled'),
@@ -2305,7 +2320,7 @@ body {background:#fff;}
           : '현재 등록 '+total+'명 (외부 참석자 포함)';
       }
       $('eventModalTitle').textContent=locked?data.status==='completed'?'교육완료 확정 이력 조회':'교육 일정 조회 (열람 전용)':original?'교육 일정 및 수강자 수정':'교육 일정 등록';
-      for(const [id,key] of Object.entries({eventTitle:'title',eventCategory:'category',eventStatus:'status',eventDate:'date',eventStart:'startTime',eventEnd:'endTime',eventHours:'hours',eventLocation:'location',eventInstructor:'instructor',eventCourse:'courseKey',eventNotes:'notes'}))$(id).value=String(data[key]??'');
+      for(const [id,key] of Object.entries({eventTitle:'title',eventEducationBatch:'educationBatch',eventCategory:'category',eventStatus:'status',eventDate:'date',eventStart:'startTime',eventEnd:'endTime',eventHours:'hours',eventLocation:'location',eventInstructor:'instructor',eventCourse:'courseKey',eventNotes:'notes'}))$(id).value=String(data[key]??'');
       if(![...$('eventStatus').options].some(option=>option.value==='completed'))$('eventStatus').add(new Option('교육완료 확정','completed')); // 중복 옵션 생성 방지
       for(const option of [...$('eventStatus').options])if(option.value==='completed'&&!locked)option.remove();
       $('guestAttendees').value=data.guests.join('\n');$('attendeeSearch').value='';
@@ -2348,6 +2363,7 @@ body {background:#fff;}
       const guest=$('guestAttendees').value.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean);
       const item=normalizeEvent({
         ...(current||{}),id:current?.id||makeId(),kind:'education',title:$('eventTitle').value.trim(),
+        educationBatch:normalizeEducationBatch($('eventEducationBatch').value),
         category:$('eventCategory').value,status:$('eventStatus').value,date:$('eventDate').value,
         startTime:$('eventStart').value,endTime:$('eventEnd').value,hours:Number($('eventHours').value),
         location:$('eventLocation').value.trim(),instructor:$('eventInstructor').value.trim(),
@@ -2366,6 +2382,7 @@ body {background:#fff;}
       if(!old||old.kind!=='education'||old.status!=='completed')return;
       openEventModal();state.draftAttendees=new Set(old.attendeeKeys);
       $('eventTitle').value=old.title;$('eventCategory').value=old.category;
+      $('eventEducationBatch').value=''; // 새 일정의 차수는 직접 지정
       $('eventHours').value=String(old.hours);$('eventEnd').value=educationEndFromDuration($('eventStart').value,old.hours)||$('eventEnd').value;$('eventCourse').value=old.courseKey;syncRegularCourse('open');
       $('eventLocation').value=old.location;$('eventInstructor').value=old.instructor;
       $('eventNotes').value=old.notes;$('guestAttendees').value=old.guests.join('\n');

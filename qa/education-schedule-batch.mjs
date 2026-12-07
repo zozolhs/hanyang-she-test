@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const s=fs.readFileSync('dashboard.html','utf8');
+const start=s.indexOf('    function normalizeEducationBatch('),end=s.indexOf('    function normalizeEvent(',start);
+assert.ok(start>=0&&end>start);
+const ctx=vm.createContext({});vm.runInContext(s.slice(start,end)+';globalThis.normalize=normalizeEducationBatch',ctx);
+for(const [input,expected] of [['8','8차'],['8차','8차'],['１차','1차'],['',''],['0차',''],['홍채 7차',''],['10000차','']])assert.equal(ctx.normalize(input),expected);
+assert.ok(s.includes('id="eventEducationBatch"'));
+assert.ok(s.includes("eventEducationBatch:'educationBatch'"));
+assert.ok(s.includes("educationBatch:normalizeEducationBatch($('eventEducationBatch').value)"));
+assert.ok(s.includes("educationBatch:kind==='education'?normalizeEducationBatch(e.educationBatch):''"));
+assert.ok(s.includes("$('eventEducationBatch').value='';"));
+console.log('Education schedule manual batch PASS');
