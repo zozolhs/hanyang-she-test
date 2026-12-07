@@ -1,0 +1,34 @@
+import {CAPACITY,demoState,parseMessage,enroll,weekWindow,changeEvent,gate,seatCount,capacity} from "./core.mjs";
+const $=id=>document.getElementById(id);
+let state=demoState(), seq=0;
+const now=()=>$("clock").value+":00+09:00";
+function el(tag,content){const n=document.createElement(tag);n.textContent=content;return n;}
+function render(){
+ try{
+  const w=weekWindow(now(),state.settings.openHour);
+  $("window").textContent=state.settings.enabled?"정기 접수 범위: "+w.from+" ~ "+w.to:"자동 접수 중지";
+  $("events").replaceChildren(...state.events.map(e=>{const box=el("article","");box.className="event";box.append(el("strong",e.location),el("p",e.date+" / "+e.title),el("p",seatCount(e)+" / "+capacity(e)+"명"),el("p",gate(e,"가상업체",now(),state.settings)?"접수 가능":"접수 마감 또는 기간 외"),el("p","강사: "+(e.instructor||"미지정")));return box;}));
+  $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
+ }catch{$("window").textContent="기준 시각을 확인하세요.";}
+}
+function editLoad(){
+ const e=state.events.find(x=>x.id===$("event").value);if(!e)return;
+ $("date").value=e.date;$("instructor").value=e.instructor;$("capacity").value=capacity(e);$("capacity").max=CAPACITY[e.location];$("forceClosed").checked=!!e.forceClosed;$("special").checked=!!e.exception;$("until").value=e.exception?new Date(Date.parse(e.exception.until)+9*3600000).toISOString().slice(0,16):$("clock").value.slice(0,10)+"T18:00";$("company").value=e.exception?.company??"가상업체";
+}
+function setup(){ $("event").replaceChildren(...state.events.map(e=>{const opt=el("option",e.location);opt.value=e.id;return opt;}));editLoad();render();}
+$("event").addEventListener("change",editLoad);
+$("clock").addEventListener("change",render);
+$("hour").addEventListener("change",()=>{state.settings={...state.settings,openHour:Number($("hour").value)};render();});
+$("enabled").addEventListener("change",()=>{state.settings={...state.settings,enabled:$("enabled").checked};render();});
+$("save").addEventListener("click",()=>{
+ const result=changeEvent(state,$("event").value,{date:$("date").value,instructor:$("instructor").value,capacity:Number($("capacity").value),forceClosed:$("forceClosed").checked,exception:$("special").checked?{from:now(),until:$("until").value+":00+09:00",company:$("company").value.trim()}:null});
+ if(result.ok){state=result.state;render();}$("editResult").textContent=result.ok?"가상 일정 수정 완료":result.message;
+});
+$("receive").addEventListener("click",()=>{
+ try{const parsed=parseMessage($("message").value,now()),result=enroll(state,parsed,{now:now(),uidFactory:()=>crypto.randomUUID(),messageId:"demo-"+(++seq)});
+ if(result.ok){state=result.state;render();}
+ $("result").textContent=[result.message,result.ok?"등록: "+result.registered+"명 / 신규 UID: "+result.newWorkers+"명 / 잔여: "+result.remaining+"석":"처리 코드: "+result.code,result.window?"접수 범위: "+result.window.from+" ~ "+result.window.to:"",result.alternatives?.length?"대체 교육장: "+result.alternatives.map(x=>x.location+" "+x.remaining+"석").join(", "):""].filter(Boolean).join("\n");
+ }catch{$("result").textContent="처리 실패. 입력값을 확인하세요.";}
+});
+$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
+setup();

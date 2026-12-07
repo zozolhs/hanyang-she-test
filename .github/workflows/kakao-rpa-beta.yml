@@ -1,0 +1,16 @@
+name: Kakao RPA isolated beta
+on:
+  push:
+    branches: ['beta/kakao-rpa']
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node beta/kakao-rpa/run-tests.mjs
+      - run: node --check beta/kakao-rpa/ui.mjs
