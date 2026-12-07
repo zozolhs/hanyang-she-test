@@ -1,5 +1,6 @@
-import {CAPACITY,demoState,parseMessage,enroll,weekWindow,changeEvent,gate,seatCount,capacity} from "./core.mjs";
+import {identify,CAPACITY,demoState,parseMessage,enroll,weekWindow,changeEvent,gate,seatCount,capacity} from "./core.mjs";
 import {promoteTemporaryWorker,confirmationRows} from "./identity.mjs";
+import {parseRosterText,parseRosterMatrix,applyRosterRequest} from "./roster-request.mjs";
 const $=id=>document.getElementById(id);
 let state=demoState(), seq=0;
 const now=()=>$("clock").value+":00+09:00";
@@ -9,7 +10,7 @@ function render(){
   const w=weekWindow(now(),state.settings.openHour);
   $("window").textContent=state.settings.enabled?"정기 접수 범위: "+w.from+" ~ "+w.to:"자동 접수 중지";
   $("events").replaceChildren(...state.events.map(e=>{const box=el("article","");box.className="event";box.append(el("strong",e.location),el("p",e.date+" / "+e.title),el("p",seatCount(e)+" / "+capacity(e)+"명"),el("p",gate(e,"가상업체",now(),state.settings)?"접수 가능":"접수 마감 또는 기간 외"),el("p","강사: "+(e.instructor||"미지정")));return box;}));
-  $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
+  $("roster").replaceChildren(...state.roster.map(w=>{const row=el("tr","");for(const v of [w.name,w.company,w.birth,w.process||'—',w.job||'—',w.workerNo?"기존 근로번호":"임시 UID / 등록 확인 대기"])row.append(el("td",v));return row;}));
    renderPending();
  }catch{$("window").textContent="기준 시각을 확인하세요.";}
 }
@@ -32,7 +33,7 @@ $("receive").addEventListener("click",()=>{
  $("result").textContent=[result.message,result.ok?"등록: "+result.registered+"명 / 신규 UID: "+result.newWorkers+"명 / 잔여: "+result.remaining+"석":"처리 코드: "+result.code,result.window?"접수 범위: "+result.window.from+" ~ "+result.window.to:"",result.alternatives?.length?"대체 교육장: "+result.alternatives.map(x=>x.location+" "+x.remaining+"석").join(", "):""].filter(Boolean).join("\n");
  }catch{$("result").textContent="처리 실패. 입력값을 확인하세요.";}
 });
-$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("identityResult").textContent="";$("assignedNumber").value="";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
+$("reset").addEventListener("click",()=>{state=demoState();seq=0;$("hour").value="9";$("enabled").checked=true;$("clock").value="2026-12-07T09:00";$("rosterRequestResult").textContent="";$("identityResult").textContent="";$("assignedNumber").value="";$("editResult").textContent="";$("result").textContent="가상 데이터 초기화 완료";setup();});
 function renderPending(){
  const select=$("pendingWorker"),prior=select.value;
  select.replaceChildren(...state.roster.filter(w=>!w.workerNo&&w.registrationStatus==="pending").map(w=>{const option=el("option",w.name+" / "+w.birth+" / "+w.company);option.value=w.uid;return option;}));
@@ -48,5 +49,16 @@ $("previewRows").addEventListener("click",()=>{
  const result=confirmationRows(state,$("event").value);
  $("identityResult").textContent=result.ok?[result.message,...result.rows.map((w,i)=>(i+1)+". "+w.name+" / "+w.birth)].join("\n"):result.message;
 });
+
+function handleRosterRequest(mode){
+ try{
+  const req=mode==="matrix"?parseRosterMatrix($("rosterMatrix").value.replace(/\r/g,"").trimEnd().split("\n").map(x=>x.split("\t")),now()):parseRosterText($("rosterText").value,now());
+  const result=applyRosterRequest(state,req,{now:now(),messageId:"roster-"+(++seq),uidFactory:()=>crypto.randomUUID(),identify,verifiedCompany:"가상업체"});
+  if(result.ok){state=result.state;render();}
+  $("rosterRequestResult").textContent=[result.message,result.row?"확인 행: "+result.row:"",...(result.results||[]).map(x=>x.name+" · "+x.status)].filter(Boolean).join("\n");
+ }catch{$("rosterRequestResult").textContent="가상 신청 처리 실패";}
+}
+$("applyRosterText").addEventListener("click",()=>handleRosterRequest("text"));
+$("applyRosterMatrix").addEventListener("click",()=>handleRosterRequest("matrix"));
 
 setup();
