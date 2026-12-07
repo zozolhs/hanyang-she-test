@@ -1,0 +1,56 @@
+name: Community announcement isolated live verification
+on:
+  push:
+    branches: [qa/community-announcements-20261207]
+    paths: [.github/workflows/community-announcements-live-qa.yml]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - name: Verify live permission and private recipient banner
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRequire} from "node:module";
+          const {chromium}=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json")("playwright-core");
+          const site="https://zozolhs.github.io/hanyang-she-test/",base="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-",origin="https://zozolhs.github.io";
+          let browser,failed=0,fixture,postId;
+          const mark=(name,ok)=>{console.log("QA",name,ok?"PASS":"FAIL");if(!ok)failed++;};
+          async function control(action,extra={}){const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);u.searchParams.set("audience","ehs-community-announcements-qa-20261207");const ir=await fetch(u,{headers:{Authorization:"Bearer "+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});if(!ir.ok)throw Error("OIDC");const {value}=await ir.json();const r=await fetch(base+"final-permission-qa-20261203",{method:"POST",headers:{Authorization:"Bearer "+value,"Content-Type":"application/json"},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error("control "+r.status);return r.json();}
+          async function api(token,body){const r=await fetch(base+"community",{method:"POST",headers:{Authorization:"Bearer "+token,Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({board:"announcements",...body}),signal:AbortSignal.timeout(15000)});return {status:r.status,data:await r.json()};}
+          async function open(role,file){const ctx=await browser.newContext({viewport:role==="worker"?{width:390,height:844}:{width:1280,height:900},isMobile:false});const page=await ctx.newPage();await page.addInitScript(token=>{sessionStorage.setItem("she_v24_opaque_session_test",token);},fixture[role]);await page.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});await page.waitForFunction(role=>window.SHESEC?.profile?.role===role,role,{timeout:20000});return page;}
+          try{
+            fixture=await control("setup");
+            browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+            const worker=await open("worker","index.html?qa=announcements");
+            await worker.waitForFunction(()=>window.SHESEC?.realtimeReady===true,{},{timeout:20000});
+            mark("worker_existing_realtime_ready",true);
+            mark("mobile_verified_greeting",await worker.locator("#sheMobileGreeting").isVisible()&&(await worker.locator("#sheMobileGreeting").textContent()).includes("반갑습니다"));
+            const viewer=await open("viewer_admin","community.html?board=announcements&qa=announcements");
+            await viewer.waitForFunction(()=>document.getElementById("app")?.hidden===false,{},{timeout:15000});
+            mark("viewer_read_only_ui",!await viewer.locator("#write").isVisible());
+            const sender=await open("admin","community.html?board=announcements&qa=announcements");
+            await sender.locator("#write").waitFor({state:"visible",timeout:15000});
+            await sender.locator("#write").click();
+            mark("admin_editor_checkbox_unchecked",await sender.locator("#notifyNotice").isVisible()&&!await sender.locator("#notifyNotice").isChecked());
+            const d={category:"공지사항",title:"[자동검증 임시] EHS 공지 QA",body:"자동검증 전용이며 즉시 삭제되는 게시글입니다.",notify:false};
+            const c=await api(fixture.admin,{action:"create",...d});
+            postId=c.data?.id;mark("admin_create_without_alert",c.status===200&&c.data?.notification==="not_requested"&&!!postId);
+            if(!postId)throw Error("create");
+            for(const role of ["viewer_admin","worker"]){
+              const detail=await api(fixture[role],{action:"detail",id:postId,count_view:false});mark(role+"_detail_read",detail.status===200&&detail.data?.post?.id===postId&&detail.data?.post?.can_edit===false&&detail.data?.post?.can_delete===false);
+              for(const op of ["create","edit","delete","comment","manage"]){const denied=await api(fixture[role],{action:op,...d,id:postId,version:1,confirm_delete:true});mark(role+"_"+op+"_denied",denied.status===403);}
+            }
+            await new Promise(r=>setTimeout(r,1500));mark("unchecked_no_banner",await worker.getByText("새 공지사항이 등록되었습니다.",{exact:true}).count()===0);
+            const notice=await control("notify",{id:postId});mark("restricted_real_broadcast",notice.sent===true&&notice.recipients>=1);
+            try{await worker.getByText("새 공지사항이 등록되었습니다.",{exact:true}).waitFor({state:"visible",timeout:15000});mark("worker_receives_real_banner",true);mark("banner_link",await worker.getByRole("link",{name:"공지사항 보기",exact:true}).getAttribute("href")==="community.html?board=announcements&v=20261207-announcements");}catch{mark("worker_receives_real_banner",false);}
+            const del=await api(fixture.admin,{action:"delete",id:postId,version:1,confirm_delete:true});mark("admin_delete_own",del.status===200);
+          }catch(e){console.log("QA_STAGE_FAILURE",e.name);failed++;}
+          finally{if(browser)await browser.close();try{const c=await control("cleanup");mark("temporary_records_removed",c.ok===true);}catch{mark("temporary_records_removed",false);}}
+          if(failed)process.exitCode=1;
+          NODE
