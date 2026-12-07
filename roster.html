@@ -420,6 +420,7 @@
           .btn { padding:8px 10px; font-size:12px; }
         }
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
+    .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
     </style>
 <link rel="stylesheet" href="./mobile-roster.css?v=20261121a" media="screen">
 
@@ -803,7 +804,7 @@ body {background:#fff;padding:0!important;}
                     <th width="110">교육구분</th>
                     <th width="140">퇴사일자</th>
                     <th width="140">재입사</th>
-                    <th class="highlight-col" width="150">공통교육</th>
+                    <th class="highlight-col" width="150" id="sortEduCommonHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommon" aria-label="공통교육 날짜 오름차순 정렬">공통교육 <span aria-hidden="true">↕</span></button></th>
                     <th class="highlight-col" width="150">13호(운반)</th>
                     <th class="highlight-col" width="150">38호(화재)</th>
                     <th class="highlight-col" width="150">4호(인화)</th>
@@ -812,7 +813,7 @@ body {background:#fff;padding:0!important;}
                     <th class="highlight-col" width="150">2호(용접)</th>
                     <th class="highlight-col" width="140">크레인</th>
                     <th width="140">정기교육</th>
-                    <th width="140">물산입사일</th>
+                    <th width="140" id="sortSamsungStartHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortSamsungStart" aria-label="물산입사일 오름차순 정렬">물산입사일 <span aria-hidden="true">↕</span></button></th>
                     <th width="150" id="rosterHealthHeader" hidden>보건관리 상태</th>
                     <th width="120">직변</th>
                     <th width="200">비고</th>
@@ -1285,7 +1286,7 @@ const rosterView = {
   filtered: [], selected: new Set(), selectedFilteredCount:0, page: 0, pageSize: 25,
   searchTimer: null, editFilterTimer:null, lastDay: '', todayDate:null, lastFilterMs: 0, lastRenderMs: 0,
   filterEpoch: 0, lastFilterEpoch: -1, lastFilterSignature: '', lastSearchQuery: '',
-  lastPageSignature: '',
+  lastPageSignature: '', dateSortKey:'', dateSortDirection:1,
 };
 function invalidateRecordCache(uid) {
   rosterView.cache.delete(uid);
@@ -1810,6 +1811,29 @@ function matchesEducationHours(value, hours) {
 /* V14: 먼저 빠른 텍스트 비교를 하고, 필요한 경우에만 교육 상태/날짜를 계산한다.
  * 검색어를 연속으로 입력할 때는 직전 결과만 대상으로 좁혀 검사한다.
  * 필터 변경 또는 데이터 변경 시에는 자동으로 전체 데이터를 다시 검사한다. */
+function rosterDateSort(records,key,direction,byIndex){
+ const dateKey=record=>{
+  const raw=String(record[key]??"").trim();
+  const date=key==="eduCommon"?raw.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1]:raw;
+  return strictDate(date)?.getTime()??null;
+ };
+ return records.map(record=>({record,date:dateKey(record),index:byIndex.get(record.uid)??0}))
+ .sort((a,b)=>a.date===null?(b.date===null?a.index-b.index:1):b.date===null?-1:((a.date-b.date)*direction||a.index-b.index))
+ .map(x=>x.record);
+}
+function toggleRosterDateSort(key){
+  if(rosterView.dateSortKey!==key){rosterView.dateSortKey=key;rosterView.dateSortDirection=1;}
+  else if(rosterView.dateSortDirection===1)rosterView.dateSortDirection=-1;
+  else {rosterView.dateSortKey='';rosterView.dateSortDirection=1;}
+  for(const [field,id,label] of [['eduCommon','sortEduCommon','공통교육'],['samsungStartDate','sortSamsungStart','물산입사일']]){
+    const button=$(id),on=rosterView.dateSortKey===field,asc=rosterView.dateSortDirection===1;
+    button.querySelector('span').textContent=on?(asc?'▲':'▼'):'↕';
+    button.setAttribute('aria-pressed',String(on));
+    button.setAttribute('aria-label',label+(on?(asc?' 내림차순 정렬':' 기본 정렬 복원'):' 오름차순 정렬'));
+    button.closest('th').setAttribute('aria-sort',on?(asc?'ascending':'descending'):'none');
+  }
+  filterTable();
+}
 function filterTable(resetPage = true) {
   const began = performance.now();
   todayCacheInvalidation();
@@ -1823,7 +1847,7 @@ function filterTable(resetPage = true) {
   const selectedHour = Number(filterHourValue) || 0;
   const eduFilters = Array.from(document.querySelectorAll('.edu-filter:checked'))
     .map(el => CLASS_TO_EDU[el.value]).filter(Boolean);
-  const signature = [company, job, process, resign, due, selectedHour, ...eduFilters].join('\u0002');
+  const signature = [company, job, process, resign, due, selectedHour, rosterView.dateSortKey, rosterView.dateSortDirection, ...eduFilters].join('\u0002');
   const progressive = Boolean(query && rosterView.lastSearchQuery &&
     query.startsWith(rosterView.lastSearchQuery) &&
     signature === rosterView.lastFilterSignature &&
@@ -1872,7 +1896,7 @@ function filterTable(resetPage = true) {
     const dateField = due === 'month1' || due === 'month2' ? 'earliestUpcomingDue' : 'earliestDue';
     matches.sort((a,b) => recordState(a)[dateField] - recordState(b)[dateField]);
   }
-  rosterView.filtered = matches;
+  rosterView.filtered = rosterView.dateSortKey ? rosterDateSort(matches,rosterView.dateSortKey,rosterView.dateSortDirection,rosterView.byIndex) : matches;
   rosterView.selectedFilteredCount = matches.reduce((count, rec) => count + Number(rosterView.selected.has(rec.uid)), 0);
   rosterView.lastSearchQuery = query;
   rosterView.lastFilterSignature = signature;
@@ -2735,7 +2759,7 @@ function bindTableEvents() {
     const hasActiveFilter = Boolean($('searchInput').value.trim() ||
       ['filterCompany','filterJob','filterProcess','filterResign','filterDueDate','filterEducationHours'].some(id => $(id).value) ||
       document.querySelector('.edu-filter:checked'));
-    if (hasActiveFilter || ['company','job','process'].includes(target.dataset.field)) {
+    if (hasActiveFilter || target.dataset.field===rosterView.dateSortKey || ['company','job','process'].includes(target.dataset.field)) {
       clearTimeout(rosterView.editFilterTimer);
       rosterView.editFilterTimer = setTimeout(() => filterTable(false), 140);
     }
@@ -2762,6 +2786,8 @@ function bindTableEvents() {
   });
   $('excelUpload').addEventListener('change',event => importRosterExcel(event.target.files?.[0]));
   $('searchInput').addEventListener('input',debounceRosterSearch);
+  $('sortEduCommon').addEventListener('click',()=>toggleRosterDateSort('eduCommon'));
+  $('sortSamsungStart').addEventListener('click',()=>toggleRosterDateSort('samsungStartDate'));
   $('rosterPagePrev').addEventListener('click',() => rosterChangePage(-1));
   $('rosterPageNext').addEventListener('click',() => rosterChangePage(1));
   $('rosterPageSize').addEventListener('change',event => rosterSetPageSize(event.target.value));

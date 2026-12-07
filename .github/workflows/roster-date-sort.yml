@@ -1,0 +1,17 @@
+name: Roster date sorting
+on:
+  push:
+    paths: ['roster.html','qa/roster-date-sort.mjs','.github/workflows/roster-date-sort.yml']
+  pull_request:
+    paths: ['roster.html','qa/roster-date-sort.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-date-sort.mjs
