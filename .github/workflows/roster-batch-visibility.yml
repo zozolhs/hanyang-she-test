@@ -1,0 +1,17 @@
+name: Roster batch visibility
+on:
+  push:
+    paths: ['roster.html','qa/roster-batch-visibility.mjs','.github/workflows/roster-batch-visibility.yml']
+  pull_request:
+    paths: ['roster.html','qa/roster-batch-visibility.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-batch-visibility.mjs

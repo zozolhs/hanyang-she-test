@@ -614,8 +614,8 @@ body {background:#fff;padding:0!important;}
         </label>
         <button type="button" class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📤 엑셀 업로드</button>
         <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
-        <button type="button" class="btn btn-success" onclick="document.getElementById('rosterBatchUpload').click()">차수 엑셀 업로드</button>
-        <input type="file" id="rosterBatchUpload" style="display:none;" accept=".xlsx,.xls">
+        <button type="button" class="btn btn-success" id="rosterBatchUploadButton" hidden disabled style="display:none" onclick="if(canUploadRosterBatch())document.getElementById('rosterBatchUpload').click()">차수 엑셀 업로드</button>
+        <input type="file" id="rosterBatchUpload" style="display:none;" disabled accept=".xlsx,.xls">
     </div>
     <section id="sheSmartRoster" class="she-ux-panel" aria-label="근로자 스마트 조회">
       <div class="she-ux-top">
@@ -976,6 +976,8 @@ document.addEventListener('she:session-reset',clearRosterHealth);
 function displayAccess(title, detail, isMaintenance = false) {
   window.SHEWorkspace?.clear();
   rosterState.authorized = false;
+  rosterState.isSuper = false;
+  applyRosterBatchPermission();
   clearRosterHealth();
   document.documentElement.classList.add('roster-locked');
   $('rosterAccessOverlay').removeAttribute('data-ehs-entry-pending');
@@ -1036,8 +1038,8 @@ async function verifyRosterAccess(force = false) {
       rosterState.user = result.profile;
       window.SHEWorkspace?.apply(result.profile);
       rosterState.authorized = true;
-      applyRosterWritePermissions();
       rosterState.isSuper = result.profile.role === 'super_admin';
+      applyRosterWritePermissions();
       rosterState.lastVerifiedAt = Date.now();
       $('rosterAuthBadge').textContent = rosterState.isSuper ? '🛡️ 최고관리자' :
         `📋 ROSTER 관리자 · ${result.profile.name}`;
@@ -1056,13 +1058,23 @@ async function verifyRosterAccess(force = false) {
 function canEditRoster() {
   return rosterState.authorized && window.SHESEC.canWrite(rosterState.user,"roster");
 }
+function canUploadRosterBatch() {
+  return Boolean(canEditRoster() && rosterState.user?.role === "super_admin");
+}
+function applyRosterBatchPermission() {
+  const allowed=canUploadRosterBatch();
+  const button=$('rosterBatchUploadButton'),file=$('rosterBatchUpload');
+  if(button){button.hidden=!allowed;button.disabled=!allowed;button.style.display=allowed?'':'none';}
+  if(file){file.disabled=!allowed;if(!allowed)file.value='';}
+}
 function applyRosterWritePermissions() {
   const allowed=canEditRoster();
   document.querySelectorAll('#tableBody input[data-field]').forEach(input=>{input.readOnly=!allowed;});
-  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"],[onclick*="rosterBatchUpload"]').forEach(button=>{
+  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"]').forEach(button=>{
     button.disabled=!allowed;
     button.title=allowed?'':'ROSTER 열람 전용: 수정 권한 없음';
   });
+  applyRosterBatchPermission();
 }
 function requireRosterEdit() {
   if(!requireAccess())return false;
@@ -2807,14 +2819,15 @@ function planRosterBatch(rows,records) {
 
 
 async function importRosterBatchExcel(file) {
-  if(!file||!requireRosterEdit())return;
+  if(!file||!requireRosterEdit()||!canUploadRosterBatch())return;
+  if(!(await verifyRosterAccess(true))||!canUploadRosterBatch())return;
   if(rosterState.importing||rosterState.saving||rosterState.dirty||rosterState.autosavePaused){alert('기존 저장을 완료하거나 저장 충돌을 해결한 후 차수를 업로드하세요.');return;}
   rosterState.importing=true;
   const revision=rosterState.revision,stamp=rosterState.serverTimestamp;
   try{
     await window.EHSLibs.ensure('xlsx');
     const book=await readRosterWorkbook(await file.arrayBuffer());
-    if(!requireRosterEdit())return;
+    if(!requireRosterEdit()||!canUploadRosterBatch())return;
     if(rosterState.revision!==revision||rosterState.serverTimestamp!==stamp)throw Error('연명부가 변경되었습니다. 다시 업로드하세요.');
     const sheets=book.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:'',blankrows:true})}));
     const rows=parseRosterBatchSheets(sheets);
@@ -2834,6 +2847,7 @@ async function importRosterBatchExcel(file) {
       dialog.addEventListener('close',()=>{const ok=dialog.returnValue==='apply';dialog.remove();resolve(ok);},{once:true});dialog.showModal();
     });
     if(!approved)return;
+    if(!(await verifyRosterAccess(true))||!canUploadRosterBatch())throw Error('최고관리자만 차수 엑셀 업로드를 할 수 있습니다.');
     if(!requireRosterEdit()||rosterState.saving||rosterState.dirty||rosterState.autosavePaused||rosterState.revision!==revision||rosterState.serverTimestamp!==stamp)throw Error('연명부 상태가 변경되었습니다. 다시 시도하세요.');
     for(const change of plan.changes){const rec=rosterView.byId.get(change.uid);if(!rec||rosterBatchText(rec.educationBatch))throw Error('차수 변경 충돌: 다시 업로드하세요.');}
     for(const change of plan.changes){const rec=rosterView.byId.get(change.uid);rec.educationBatch=change.batch;invalidateRecordCache(rec.uid);}
