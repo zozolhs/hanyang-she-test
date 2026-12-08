@@ -1,0 +1,17 @@
+name: Roster rehire regression
+on:
+  push:
+    paths: ['roster.html','roster-smart-view.js','qa/roster-rehire.mjs','.github/workflows/roster-rehire.yml']
+  pull_request:
+    paths: ['roster.html','roster-smart-view.js','qa/roster-rehire.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-rehire.mjs

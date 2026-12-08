@@ -1276,6 +1276,7 @@ function normalizeRecord(record) {
   }
   // Keep already stored historical MSDS values inert for recovery; never import or edit them.
   if(Object.hasOwn(source,'eduMsds')) output.eduMsds=source.eduMsds;
+  if(Array.isArray(source.employmentHistory))output.employmentHistory=source.employmentHistory.map(entry=>({...entry}));
   const id = source.uid || source._uid || source.id;
   output.uid = typeof id === 'string' && id.length < 100 ? id : makeUid();
   return output;
@@ -1332,7 +1333,7 @@ function createRow(record) {
   row.dataset.uid = data.uid;
   // De-emphasize the entire row whenever a resignation date is entered.
   // The row remains fully editable; visual state never changes server data.
-  row.classList.toggle('she-roster-resigned',Boolean(String(data.resignDate || '').trim()));
+  row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(data));
   const checkCell = row.insertCell();
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
@@ -1455,9 +1456,7 @@ function recordState(record) {
       }
     }
   }
-  const resignedDate = strictDate(record.resignDate);
-  const rehireDate = strictDate(record.rehireDate);
-  const resigned = Boolean(resignedDate && (!rehireDate || rehireDate < resignedDate));
+  const resigned = rosterCurrentlyResigned(record);
   const cached = {
     search: recordSearchText(record),
     resigned, expired, soon, month1, month2, earliestDue, earliestUpcomingDue, welding
@@ -1469,7 +1468,7 @@ function recordState(record) {
 function patchRosterRow(row, record) {
   // Rows are recycled during pagination/search, so reset the resignation style
   // for each current worker, not only when constructing a fresh table row.
-  row.classList.toggle('she-roster-resigned',Boolean(String(record.resignDate || '').trim()));
+  row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(record));
   const readOnly=!canEditRoster();
   if(row._rosterInputs)Object.values(row._rosterInputs).forEach(input=>{if(input.readOnly!==readOnly)input.readOnly=readOnly;});
   const changedWorker = row.dataset.uid !== record.uid;
@@ -2430,13 +2429,35 @@ function latestRosterEducation(key,present,incoming) {
   const a=parse(present),b=parse(incoming);
   return Boolean(a&&b&&b.hours<=8&&((b.date===a.date&&b.hours>a.hours)||(b.date>a.date&&b.hours>=a.hours)));
 }
+function rosterCurrentlyResigned(record) {
+  const resign=String(record.resignDate||'').trim(),rehire=String(record.rehireDate||'').trim();
+  return Boolean(resign&&(!strictDate(resign)||!strictDate(rehire)||rehire<=resign||rehire>getTodayDate()));
+}
+function rosterRehirePlan(existing,incoming,duplicate,today) {
+  const next=String(incoming.rehireDate||'').trim(),prior=String(existing.rehireDate||'').trim(),resign=String(existing.resignDate||'').trim();
+  if(!next||next===prior)return null;
+  const reject=reason=>({reason});
+  if(duplicate)return reject('동일 인원의 업로드 행이 여러 개 있어 재입사 보류');
+  const a=rosterIdentity(existing),b=rosterIdentity(incoming);
+  if(!a.numberKey||!a.personKey||a.numberKey!==b.numberKey||a.personKey!==b.personKey||!rosterBatchBirth(existing.birth)||!rosterBatchBirth(incoming.birth))
+    return reject('근로번호·성명·생년월일 모두 일치해야 합니다.');
+  if(!strictDate(resign)||(prior&&(!strictDate(prior)||prior>=resign)))return reject('현재 퇴사 상태 또는 기존 날짜 확인 필요');
+  if(!strictDate(next)||next<=resign||next>today||(prior&&next<=prior))return reject('재입사일은 퇴사일 이후, 현재 날짜 이하여야 합니다.');
+  if(incoming.resignDate&&String(incoming.resignDate).trim()!==resign)return reject('기존 퇴사일과 엑셀 퇴사일이 다릅니다.');
+  const company=String(incoming.company||'').trim(),process=String(incoming.process||'').trim(),job=String(incoming.job||'').trim();
+  if(!company)return reject('재입사 업체명 필수');
+  const moved=rosterBatchCompany(company)!==rosterBatchCompany(existing.company);
+  return {previous:{company:existing.company||'',process:existing.process||'',job:existing.job||'',resignDate:resign,rehireDate:prior},next:{company:moved?company:existing.company,process:process||(moved?'':existing.process),job:job||(moved?'':existing.job),rehireDate:next}};
+}
 function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
   const combined=currentRecords.map(normalizeRecord);
   const stats={sourceRows:uploadedRecords.length,added:0,matched:0,inFileDuplicates:0,
-    completedRows:0,unchangedRows:0,filledCells:0,updatedEducation:0,unchangedCells:0,conflicts:0,
+    completedRows:0,unchangedRows:0,filledCells:0,updatedEducation:0,updatedRehire:0,unchangedCells:0,conflicts:0,
     ambiguous:0,skipped:0,zeroExcluded:Number(options.zeroIgnored)||0,existingDuplicates:0};
-  const entries=[];
-  const indexNo=new Map(),indexPerson=new Map(),seenUpload=new Set();
+  const entries=[],rehireChanges=[];
+  const indexNo=new Map(),indexPerson=new Map(),seenUpload=new Set(),uploadCounts=new Map();
+  for(const row of uploadedRecords){const id=rosterIdentity(row);for(const key of [id.numberKey,id.personKey])if(key)uploadCounts.set(key,(uploadCounts.get(key)||0)+1);}
+  const today=options.today||getTodayDate();
   const addIndex=(map,key,index)=>{
     if(!key) return;
     if(!map.has(key)) map.set(key,new Set());
@@ -2501,6 +2522,7 @@ function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
       continue;
     }
     if(matchIndex<0) {
+      if(record.rehireDate){stats.skipped++;stats.conflicts++;entries.push({kind:'재입사 보류',where:source,worker:label,note:'기존 동일 인원 확인 불가 · 신규 행 생성하지 않음'});continue;}
       const newIndex=combined.length;
       combined.push(record);
       indexRecord(record,newIndex);
@@ -2509,6 +2531,16 @@ function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
     }
     stats.matched++;
     const existing=combined[matchIndex];
+    const rehire=rosterRehirePlan(existing,record,(uploadCounts.get(identity.numberKey)||0)>1||(uploadCounts.get(identity.personKey)||0)>1,today);
+    if(rehire){
+      if(rehire.reason){stats.conflicts++;stats.skipped++;entries.push({kind:'재입사 보류',where:source,worker:label,note:rehire.reason});continue;}
+      rehireChanges.push({worker:label,where:source,...rehire});
+      existing.employmentHistory=[...(existing.employmentHistory||[]),{type:'rehire',previous:rehire.previous,next:rehire.next}];
+      Object.assign(existing,rehire.next);
+      stats.updatedRehire++;stats.completedRows++;
+      entries.push({kind:'재입사 반영',where:source,worker:label,note:`업체 ${rehire.previous.company||'공란'} → ${existing.company}, 공종 ${rehire.previous.process||'공란'} → ${existing.process||'공란'}, 직종 ${rehire.previous.job||'공란'} → ${existing.job||'공란'}, 재입사 ${existing.rehireDate} · 기존 교육 및 차수 유지`});
+      continue;
+    }
     let filled=0,changed=0;
     for(const field of FIELD_DEFS) {
       const key=field.key;
@@ -2535,11 +2567,11 @@ function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
     // 빈 근로번호/생년월일을 보완한 경우 뒤의 업로드 행도 동일인을 찾아야 한다.
     if(changed) indexRecord(existing,matchIndex);
   }
-  return {records:combined,stats,entries,changed:stats.added>0 || stats.filledCells>0 || stats.updatedEducation>0};
+  return {records:combined,stats,entries,rehireChanges,changed:stats.added>0 || stats.filledCells>0 || stats.updatedEducation>0 || stats.updatedRehire>0};
 }
 function rosterAuditSummary(report,applied) {
   const s=report.stats;
-  return `${applied?'적용':'미적용'} · 인식 ${s.sourceRows}행 · 신규 ${s.added}명 · 기존 일치 ${s.matched}행 · 빈칸 보완 ${s.filledCells}개 · 교육 갱신 ${s.updatedEducation}건 · 파일 내 중복 ${s.inFileDuplicates}행 · 충돌 ${s.conflicts}건 · 확인 필요 ${s.skipped}행 · 교육 0시간 제외 ${s.zeroExcluded}건${s.reviewRows!==undefined?` · 원본 ${s.originalRows}행 · 오류값 제외 검토 ${s.partialRows}행 · 사용자 제외 ${s.excludedRows}행`:''}`;
+  return `${applied?'적용':'미적용'} · 인식 ${s.sourceRows}행 · 신규 ${s.added}명 · 기존 일치 ${s.matched}행 · 빈칸 보완 ${s.filledCells}개 · 교육 갱신 ${s.updatedEducation}건 · 재입사 ${s.updatedRehire||0}명 · 파일 내 중복 ${s.inFileDuplicates}행 · 충돌 ${s.conflicts}건 · 확인 필요 ${s.skipped}행 · 교육 0시간 제외 ${s.zeroExcluded}건${s.reviewRows!==undefined?` · 원본 ${s.originalRows}행 · 오류값 제외 검토 ${s.partialRows}행 · 사용자 제외 ${s.excludedRows}행`:''}`;
 }
 function showRosterImportReport(report,applied) {
   lastRosterImportReport={...report,applied,at:new Date().toISOString()};
@@ -2690,6 +2722,7 @@ async function importRosterExcel(file) {
     }
     const excluded=new Set(groups.filter(g=>g.choice==='exclude').map(g=>g.key));
     const selected=result.records.filter((record,index)=>!excluded.has(rosterImportGroupKey(record,index)));
+    const importRevision=rosterState.revision,importStamp=rosterState.serverTimestamp;
     const current=collectRows();
     const merged=mergeRosterImport(current,selected,{zeroIgnored:result.zeroIgnored,mode});
     Object.assign(merged.stats,{originalRows:result.records.length,
@@ -2702,12 +2735,20 @@ async function importRosterExcel(file) {
     const s=merged.stats;
     const needsReview=s.conflicts+s.ambiguous+s.skipped+s.existingDuplicates>0;
     let applied=true;
-    if((needsReview || mode==='latest') && merged.changed) {
+    if(merged.rehireChanges.length){
+      const dialog=rosterImportDialog('재입사 및 소속 변경 확인');
+      rosterImportText(dialog,'p','재입사 '+merged.rehireChanges.length+'명. 기존 퇴사일·교육·차수 유지. 타 업체의 공종/직종 미기재 시 공란으로 처리합니다.');
+      const detail=document.createElement('pre');detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;font:inherit;padding:12px;background:#f1f5f9';
+      detail.textContent=merged.rehireChanges.map(c=>c.worker+' · '+c.where+'\n업체: '+(c.previous.company||'공란')+' → '+c.next.company+' / 공종: '+(c.previous.process||'공란')+' → '+(c.next.process||'공란')+' / 직종: '+(c.previous.job||'공란')+' → '+(c.next.job||'공란')+'\n퇴사: '+c.previous.resignDate+' / 재입사: '+c.next.rehireDate).join('\n\n');dialog.append(detail);
+      applied=await new Promise(resolve=>{let approved=false;rosterImportButton(dialog,'전체 취소',false,()=>dialog.close());rosterImportButton(dialog,'재입사 변경 승인',true,()=>{approved=true;dialog.close()});dialog.addEventListener('close',()=>{dialog.remove();resolve(approved)},{once:true});dialog.showModal()});
+    }
+    if(applied && (needsReview || mode==='latest') && merged.changed) {
       applied=confirm(`${rosterAuditSummary(merged,true)}\n\n${mode==='latest'?'최신 교육일자이며 누적시간이 감소하지 않는 교육값만 교체합니다. 시간은 합산하지 않습니다. 기본정보 충돌 및 동일일·과거·시간감소 기록은 보류합니다.':'기존 값이 다른 항목은 덮어쓰지 않고 보고서에 남깁니다.'}\n신규 인원·빈칸 보완 및 허용된 교육 갱신을 적용할까요?\n\n[취소] 원본 명부 변경 없이 보고서만 표시`);
     }
     let headline='업로드 반영 취소 · 기존 명부 유지';
     let saved=false;
     if(applied && merged.changed) {
+      if(!requireRosterEdit()||rosterState.saving||rosterState.autosavePaused||rosterState.revision!==importRevision||rosterState.serverTimestamp!==importStamp)throw Error('연명부 상태가 변경되었습니다. 다시 업로드하세요.');
       validateRecordsForSave(merged.records);
       renderRows(merged.records);
       markDirty();
@@ -2880,9 +2921,9 @@ function bindTableEvents() {
     }
     if (target.classList.contains('edu-input')) updateInputColor(target);
     if (key === 'educationType') applyRosterEducationTypeColor(target, value);
-    if (key === 'resignDate') {
+    if (key === 'resignDate' || key === 'rehireDate') {
       const row = target.closest('tr');
-      if (row) row.classList.toggle('she-roster-resigned',Boolean(String(value).trim()));
+      if (row) row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(rec));
     }
     if (key === 'job' || key === 'eduClosed') applyOccupationRulesToRow(target.closest('tr'));
   });
@@ -2915,8 +2956,8 @@ function bindTableEvents() {
     }
     if (target.dataset.field === 'educationType') applyRosterEducationTypeColor(target, target.value);
     if (['company','process','job'].includes(target.dataset.field)) updateFilterDropdowns();
-    if (target.dataset.field === 'resignDate' && row) {
-      row.classList.toggle('she-roster-resigned',Boolean(String(target.value).trim()));
+    if (['resignDate','rehireDate'].includes(target.dataset.field) && row && rec) {
+      row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(rec));
     }
     // 검색/조건 필터가 켜져 있거나 판정 필드가 바뀐 경우만 결과를 갱신.
     const hasActiveFilter = Boolean($('searchInput').value.trim() ||
@@ -3031,7 +3072,7 @@ window.addEventListener('beforeunload',event => {
 });
 
 </script>
-<script src="./roster-smart-view.js?v=20261204-response1"></script>
+<script src="./roster-smart-view.js?v=20261208-rehire1"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>

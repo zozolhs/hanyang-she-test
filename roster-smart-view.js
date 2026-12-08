@@ -175,7 +175,7 @@ function detail(uid){
  const rec=rosterView.byId.get(uid);if(!rec)return;
  openUid=uid;
  const side=q("sheRosterDetail");
- side.classList.toggle("she-roster-resigned",Boolean(String(rec.resignDate||"").trim()));
+ side.classList.toggle("she-roster-resigned",recordState(rec).resigned);
  side.replaceChildren();
  const head=node("div","she-smart-detail-head");
  const title=node("h3","",rec.name||"성명 미입력");
@@ -284,7 +284,7 @@ function smartSelectable(rec){return Boolean(rec&&!recordState(rec).resigned);}
 function pruneSmartSelection(){for(const uid of selected){if(!smartSelectable(rosterView.byId.get(uid)))selected.delete(uid);}}
 function smartPersonCard(rec){
   const item=node("article","she-smart-person");
-  if(String(rec.resignDate||"").trim()) item.classList.add("she-roster-resigned");
+  if(recordState(rec).resigned) item.classList.add("she-roster-resigned");
   const [tag,kind]=status(rec);
   if(allowedToTransfer()){
    const checkbox=node("input","she-smart-check");
