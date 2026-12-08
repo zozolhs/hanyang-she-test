@@ -16,6 +16,26 @@ for(const mode of ['protect','latest']){
  assert.equal(merge([base],[{...incoming,rehireDate:''}],{mode}).records[0].company,base.company);
  const blank=merge([base],[{...incoming,job:'',process:''}],{mode}).records[0];assert.equal(blank.job,'');assert.equal(blank.process,'');
 }
+const second={...base,uid:'b',workerNo:'12345679',name:'가상인원2',birth:'900102'};
+const secondIncoming={...incoming,workerNo:'12345679',name:'가상인원2',birth:'900102'};
+const newWorker={uid:'c',workerNo:'12345680',name:'신규인원',birth:'900103',company:'신규업체'};
+for(const mode of ['protect','latest']){
+ const current=[base,second],upload=[incoming,secondIncoming,newWorker];
+ const plan=merge(current,upload,{mode});
+ assert.equal(plan.rehireChanges.length,2);assert.equal(plan.rehireChanges[0].order,0);assert.equal(plan.rehireChanges[1].order,1);
+ for(const approved of [[],[0],[1],[0,1]]){
+   const result=merge(current,upload,{mode,approvedRehireOrders:new Set(approved)});
+   assert.equal(result.stats.updatedRehire,approved.length);assert.equal(result.stats.excludedRehire,2-approved.length);
+   assert.equal(result.records.length,3);assert.equal(result.stats.added,1);
+   for(let i=0;i<2;i++){
+     const r=result.records[i];
+     assert.equal(r.company,approved.includes(i)?'신규업체':'기존업체');
+     assert.equal(r.rehireDate,approved.includes(i)?'2026-12-08':'');
+     assert.equal(r.employmentHistory?.length||0,approved.includes(i)?1:0);
+     assert.equal(r.eduCommon,base.eduCommon);
+   }
+ }
+}
 assert.equal(base.company,'기존업체');assert.equal(resigned(base),true);
-assert.ok(html.includes("'재입사 변경 승인'"));assert.ok(html.includes('rosterState.revision!==importRevision'));
+assert.ok(html.includes("'전체 선택'"));assert.ok(html.includes("'전체 해제'"));assert.ok(html.includes('approvedRehireOrders:approval'));assert.ok(html.includes('rosterState.revision!==importRevision'));
 console.log('Roster rehire regression PASS');
