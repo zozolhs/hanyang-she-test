@@ -277,6 +277,10 @@
             #dataTable td[data-roster-field="workerNo"] input[data-field="workerNo"]{min-width:88px;padding-left:4px;padding-right:4px;font-variant-numeric:tabular-nums}
             #dataTable th.roster-phone-column,#dataTable td[data-roster-field="phone"]{min-width:136px;padding-left:5px;padding-right:5px}
             #dataTable td[data-roster-field="phone"] input[data-field="phone"]{min-width:122px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
+            #dataTable th.roster-process-column,#dataTable td[data-roster-field="process"]{min-width:84px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="process"] input[data-field="process"]{min-width:72px;padding-left:5px;padding-right:5px}
+            #dataTable th.roster-phone-model-column,#dataTable td[data-roster-field="phoneModel"]{min-width:70px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="phoneModel"] input[data-field="phoneModel"]{min-width:58px;padding-left:5px;padding-right:5px}
             #dataTable th.roster-notes-column,#dataTable td[data-roster-field="notes"]{min-width:112px;padding-left:5px;padding-right:5px}
             #dataTable td[data-roster-field="notes"] input[data-field="notes"]{min-width:98px;padding-left:5px;padding-right:5px}
             #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
@@ -814,14 +818,14 @@ body {background:#fff;padding:0!important;}
                     <th width="80">성별</th>
                     <th width="90">혈액형</th>
                     <th width="110">교육구분</th>
-                    <th width="180">공종</th>
+                    <th width="86" class="roster-process-column">공종</th>
                     <th width="180">업체명</th>
                     <th width="150">직종</th>
                     <th width="90" id="sortEducationBatchHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEducationBatch" aria-label="차수 오름차순 정렬">차수 <span aria-hidden="true">↕</span></button></th>
                     <th width="140" class="roster-date-column">교육시작일</th>
                     <th width="140" id="sortSamsungStartHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortSamsungStart" aria-label="홍채등록일 오름차순 정렬">홍채등록일 <span aria-hidden="true">↕</span></button></th><th width="150" id="rosterHealthHeader" hidden>보건관리 상태</th>
                     <th width="140" class="roster-phone-column">연락처</th>
-                    <th width="150">기종</th>
+                    <th width="72" class="roster-phone-model-column">기종</th>
                     <th width="150" id="sortEduCommonSupervisorHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommonSupervisor" aria-label="관리감독자 공통 오름차순 정렬">관리감독자 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
                     <th width="150" id="sortEduCommonHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommon" aria-label="기타부서 공통 오름차순 정렬">기타부서 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
                     <th width="136" class="highlight-col roster-date-column">운반</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
@@ -885,14 +889,14 @@ const FIELD_DEFS = [
   {key:"gender",label:"성별",width:80,placeholder:"성별"},
   {key:"blood",label:"혈액형",width:90,placeholder:"혈액형"},
   {key:"educationType",label:"교육구분",width:110,placeholder:"교육구분"},
-  {key:"process",label:"공종",width:180,placeholder:"공종"},
+  {key:"process",label:"공종",width:86,placeholder:"공종"},
   {key:"company",label:"업체명",width:180,placeholder:"업체명"},
   {key:"job",label:"직종",width:150,placeholder:"직종"},
   {key:"educationBatch",label:"차수",width:90,placeholder:"예: 8차"},
   {key:"educationStartDate",label:"교육시작일",width:140,placeholder:"YYYY-MM-DD"},
   {key:"samsungStartDate",label:"홍채등록일",width:140,placeholder:"YYYY-MM-DD"},
   {key:"phone",label:"연락처",width:140,placeholder:"연락처"},
-  {key:"phoneModel",label:"기종",width:150,placeholder:"기종"},
+  {key:"phoneModel",label:"기종",width:72,placeholder:"기종"},
   {key:"eduCommonSupervisor",label:"관리감독자 공통",width:150,placeholder:"YYYY-MM-DD 8h",css:"col-common-super edu-input"},
   {key:"eduCommonOther",label:"기타부서 공통",width:150,placeholder:"YYYY-MM-DD 8h",css:"col-common-other edu-input"},
   {key:"edu13ho",label:"운반",width:125,placeholder:"YYYY-MM-DD 8h",css:"col-13ho edu-input"},

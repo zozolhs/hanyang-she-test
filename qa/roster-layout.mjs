@@ -97,3 +97,11 @@ assert.match(html,/input\[data-field="notes"\]\{min-width:98px;padding-left:5px;
 assert.match(html,/if \(f.key === 'notes'\) input.title = '특이사항 기록';/);
 assert.ok(98-10-2>=6*13);
 console.log('Notes field minimum space for six Korean characters; no length limit added PASS');
+
+assert.match(html,/<th width="86" class="roster-process-column">공종<\/th>/);
+assert.match(html,/<th width="72" class="roster-phone-model-column">기종<\/th>/);
+assert.match(html,/input\[data-field="process"\]\{min-width:72px;padding-left:5px;padding-right:5px\}/);
+assert.match(html,/input\[data-field="phoneModel"\]\{min-width:58px;padding-left:5px;padding-right:5px\}/);
+assert.ok(72-10-2>=4*13);
+assert.ok(58-10-2>=3*13);
+console.log('Compact process and phone model columns retain minimum text space PASS');
