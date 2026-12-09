@@ -65,7 +65,7 @@ console.log('Calendar batch palette, per-account persistence validation and grou
 assert.doesNotMatch(html,/id="calendarBatchSelect"/);
 const form=html.match(/<form id="eventForm">([\s\S]*?)<\/form>/)[1];
 assert.match(form,/id="eventEducationBatch"[\s\S]*?id="eventBatchColor"/);
-assert.match(html,/saveCalendarBatchPreference\(item.educationBatch\)/);
+assert.match(html,/saveCalendarBatchPreference\(calendarEventGroupKey\(item\)\)/);
 console.log('Batch color control inside registration form and guarded commit PASS');
 
 const groupCode=html.slice(html.indexOf('function calendarColorInk('),html.indexOf('function renderCalendar() {',html.indexOf('function calendarColorInk(')));
@@ -79,3 +79,13 @@ assert.equal(api.calendarGroupTracks(dates,map,{mode:'selected',batches:['4차']
 assert.equal(api.calendarGroupTracks(dates,map,{mode:'off',batches:[]}).flat().filter(Boolean).length,0);
 assert.equal(api.calendarColorInk('#ffffff'),'#000000');assert.equal(api.calendarColorInk('#000000'),'#ffffff');
 console.log('Calendar group lanes, gaps, cancellations, week boundaries, selected batches and contrast PASS');
+
+const regularMap=new Map([['0',[{category:'regular',regularDetail:'supervisor',educationBatch:'3차'}, {category:'regular',regularDetail:'worker'}, {category:'special',educationBatch:'3차'}]],['1',[{category:'regular',regularDetail:'supervisor'},{category:'regular',regularDetail:'worker'},{category:'special',educationBatch:'3차'}]],['2',[{category:'regular',educationBatch:'3차'},{category:'regular',regularDetail:'worker',status:'cancelled'}]]]);
+const regTracks=api.calendarGroupTracks(dates,regularMap,{mode:'all',batches:[]});
+assert.deepEqual(Array.from(regTracks[0].filter(Boolean),x=>x.batch).sort(),['3차','regular:supervisor','regular:worker']);
+assert.equal(regTracks[2].filter(Boolean).length,0);
+assert.equal(api.calendarGroupTracks(dates,regularMap,{mode:'selected',batches:['regular:worker']})[0].filter(Boolean)[0].batch,'regular:worker');
+assert.equal(cal.calendarBatchColor('regular:supervisor',{}),'#7c3aed');
+assert.equal(cal.calendarBatchColor('regular:worker',{}),'#0d9488');
+assert.match(html,/regularDetail:isRegular\?regularDetail:''/);
+console.log('Regular audience grouping, independent colors and legacy unassigned separation PASS');
