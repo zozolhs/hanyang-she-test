@@ -89,3 +89,16 @@ assert.equal(cal.calendarBatchColor('regular:supervisor',{}),'#7c3aed');
 assert.equal(cal.calendarBatchColor('regular:worker',{}),'#0d9488');
 assert.match(html,/regularDetail:isRegular\?regularDetail:''/);
 console.log('Regular audience grouping, independent colors and legacy unassigned separation PASS');
+
+const irisCode=html.slice(html.indexOf('function irisScheduleLabel('),html.indexOf('function statusAtTime(e,snapshot=null)'));
+const ic=vm.createContext({STATUS_IRIS:{scheduled:'예정',ongoing:'진행 중',cancelled:'취소',completed:'완료'}});vm.runInContext(irisCode+';globalThis.api={irisScheduleLabel,irisScheduleProgress,irisScheduleProgressLabel}',ic);
+assert.equal(ic.api.irisScheduleLabel({attendeeKeys:[]}),'홍채일정 (0명)');
+assert.equal(ic.api.irisScheduleLabel({attendeeKeys:['a','b','a']}),'홍채일정 (2명)');
+assert.equal(ic.api.irisScheduleProgress(null),'scheduled');
+assert.equal(ic.api.irisScheduleProgress({irisProgress:'cancelled'}),'cancelled');
+assert.equal(ic.api.irisScheduleProgress({irisProgress:'ongoing'}),'ongoing');
+assert.equal(ic.api.irisScheduleProgressLabel({irisProgress:'ongoing'}),'예정');
+assert.doesNotMatch(html,/id="irisLocation"/);
+assert.match(html,/id="irisProgress" value="예정" readonly/);
+assert.match(html,/location:original\?\.location\|\|'',irisGuide:/);
+console.log('Iris count label, scheduled-only registration and legacy preservation PASS');
