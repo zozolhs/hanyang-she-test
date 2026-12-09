@@ -26,6 +26,17 @@ const roster=await read("roster-smart-view.js"),memo=between(roster,"let smartMe
 const m=new Function("rosterView","recordState","parseEducation","must","todayCacheInvalidation",memo+"\nreturn getSmartMemo");
 let evaluations=0;const rv={filterEpoch:0,lastDay:"2026-12-03"},records=[{uid:"1",name:"QA",company:"A",edu:"8h"},{uid:"2",name:"QB",company:"B",edu:"2h"}],f=m(rv,r=>{evaluations++;return {resigned:false,expired:false,soon:false}},v=>({completed:v==="8h"}),["edu"],()=>{});
 const first=f(records);f(records);check("roster_memo_reuse",evaluations===2&&first.counts.active===2&&first.counts.incomplete===1);records[1].edu="8h";rv.filterEpoch++;const second=f(records);check("roster_memo_edit_invalidation",evaluations===4&&second.counts.incomplete===0);rv.lastDay="2026-12-04";f(records);check("roster_memo_day_invalidation",evaluations===6);
+const smartCount=new Function("smartSelectable",between(roster,"function smartSelectionState(","function syncSmartChecks(")+"\nreturn smartSelectionState")(rec=>Boolean(rec&&!rec.resigned));
+for(const n of [0,1,24,150,5285,10000]){
+ const records=Array.from({length:n},(_,i)=>({uid:String(i),resigned:i%7===0}));
+ for(const step of [1,2,7,150,10001]){
+  const selection=new Set(records.filter((_,i)=>i%step===0).map(x=>x.uid));selection.add("missing");
+  const eligible=records.filter(rec=>!rec.resigned),total=eligible.length,count=eligible.reduce((k,rec)=>k+Number(selection.has(rec.uid)),0);
+  const expected={total,count,checked:total>0&&count===total,partial:count>0&&count<total};
+  check("smart_selection_parity_"+n+"_"+step,JSON.stringify(smartCount(selection,records))===JSON.stringify(expected));
+ }
+}
+check("smart_company_snapshot",roster.includes("const company=companyInput.value;\n const result=all.filter(rec=>matches(rec,term,company));"));
 const dashboard=await read("dashboard.html");check("scoped_read_version",dashboard.includes("educationScoped.read(scoped,state.ready?state.scheduleTimestamp:null)"));check("scoped_roster_view_version",dashboard.includes("educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null,cached?state.roster:null)"));check("scoped_revision_guard",dashboard.includes("if(!state.authorized||state.dirty||state.revision!==revision||state.scheduleTimestamp!==base)return false;"));
 const old=await read("index.html");check("forced_postlogin_check_preserved",old.includes("if(!await checkAccess(true)&&!state.maintenance"));
 let browser;
