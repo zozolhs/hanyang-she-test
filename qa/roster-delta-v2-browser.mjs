@@ -73,6 +73,26 @@ try{
  assert.equal(state.items.at(-1).notes,'가상 변경');
  await p.evaluate(target=>{rosterView.selected.add(target);deleteSelectedRows();},uid);await p.waitForFunction(()=>!rosterState.dirty&&!rosterState.saving&&rosterView.records.length===9999);
  assert.equal(state.items.length,9999);assert.ok(!state.items.some(r=>r.uid===uid));await sync(q,9999,uid,false);
+
+ // Synthetic repeated interaction / retained-heap probe, with a warm-up and forced GC.
+ for(const [label,page,context] of [['desktop',p,x.c],['mobile',q,y.c]]){
+  const client=await context.newCDPSession(page);
+  await page.evaluate(()=>document.getElementById('sheSmartMode').click());
+  const runFilter=async(term,count)=>{
+   const start=performance.now();
+   await page.locator('#sheSmartSearch').fill(term);
+   await page.waitForFunction(({count})=>document.getElementById('sheSmartSummary').textContent.startsWith('조회 '+count.toLocaleString('ko-KR')+'명 /'),{count},{timeout:10000});
+   return performance.now()-start;
+  };
+  const sample=async()=>{await client.send('HeapProfiler.collectGarbage');const heap=await client.send('Runtime.getHeapUsage');const dom=await client.send('Memory.getDOMCounters');return {heap:heap.usedSize,nodes:dom.nodes,listeners:dom.jsEventListeners};};
+  for(let i=0;i<5;i++){await runFilter('가상근로자1234',1);await runFilter('',9999);}
+  const before=await sample(),times=[];
+  for(let i=0;i<30;i++){times.push(await runFilter('가상근로자1234',1),await runFilter('',9999));}
+  const after=await sample();
+  const sorted=times.slice().sort((a,b)=>a-b);
+  console.log('EXT_BROWSER',JSON.stringify({label,cycles:30,before,after,p95Ms:sorted[Math.ceil(sorted.length*.95)-1],maxMs:Math.max(...sorted),productionRequests:0}));
+  await client.detach();
+ }
  viewer=true;await p.evaluate(()=>verifyRosterAccess(true));assert.equal(await p.evaluate(()=>canEditRoster()),false);
  const writes=calls.filter(c=>c.action==='roster_delta_commit');assert.ok(writes.length>=4);assert.ok(writes.every(c=>c.bytes<10000));assert.ok(!calls.some(c=>c.action==='store_put'));
  console.log('PASS actual desktop/mobile Chromium roster UI with real client bridge: 9999→10000→9999, cross-tab event sync, failed save retained, viewer denied; synthetic transport only');
