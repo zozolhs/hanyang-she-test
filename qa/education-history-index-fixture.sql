@@ -40,3 +40,53 @@ insert into public.hanyang_safety_store(id,items) values ('main_v1_edu_schedule'
  {"id":"iris","kind":"iris","status":"completed","attendeeKeys":["worker:1"]},
  {"id":"legacy","kind":"education","date":"2026-12-08","courseKey":"eduCommon","status":"completed","hours":8,"attendeeKeys":["worker:1"],"confirmedKeys":["worker:1"]}
  ]');
+
+CREATE OR REPLACE FUNCTION public.she_v24_preserve_confirmed_attendance_details()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE protected jsonb; k text; found_count integer; permitted_delete text;
+BEGIN
+ IF jsonb_typeof(OLD.items) IS DISTINCT FROM 'array' THEN RETURN NEW; END IF;
+ SELECT coalesce(jsonb_object_agg(e->>'id',e),'{}'::jsonb) INTO protected
+ FROM jsonb_array_elements(OLD.items) e
+ WHERE e->>'status'='completed' AND coalesce(e->>'kind','education')<>'iris' AND coalesce(e->>'id','')<>'';
+ IF protected='{}'::jsonb THEN RETURN NEW; END IF;
+ IF jsonb_typeof(NEW.items) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION '확정된 교육 이력 보존'; END IF;
+ permitted_delete:=current_setting('she.completed_education_delete',true);
+ FOR k IN SELECT jsonb_object_keys(protected) LOOP
+  SELECT count(*) INTO found_count FROM jsonb_array_elements(NEW.items) e WHERE e->>'id'=k;
+  IF found_count=0 AND permitted_delete=k THEN CONTINUE; END IF;
+  IF found_count<>1 THEN RAISE EXCEPTION '확정된 교육 이력 삭제 또는 중복 불가'; END IF;
+ END LOOP;
+ SELECT coalesce(jsonb_agg(coalesce(protected->(e->>'id'),e) ORDER BY ord),'[]'::jsonb) INTO NEW.items
+ FROM jsonb_array_elements(NEW.items) WITH ORDINALITY AS x(e,ord);
+ RETURN NEW;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.qa_original_education_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE protected jsonb; k text; found_count integer; permitted_delete text;
+BEGIN
+ IF jsonb_typeof(OLD.items) IS DISTINCT FROM 'array' THEN RETURN NEW; END IF;
+ SELECT coalesce(jsonb_object_agg(e->>'id',e),'{}'::jsonb) INTO protected
+ FROM jsonb_array_elements(OLD.items) e
+ WHERE e->>'status'='completed' AND coalesce(e->>'kind','education')<>'iris' AND coalesce(e->>'id','')<>'';
+ IF protected='{}'::jsonb THEN RETURN NEW; END IF;
+ IF jsonb_typeof(NEW.items) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION '확정된 교육 이력 보존'; END IF;
+ permitted_delete:=current_setting('she.completed_education_delete',true);
+ FOR k IN SELECT jsonb_object_keys(protected) LOOP
+  SELECT count(*) INTO found_count FROM jsonb_array_elements(NEW.items) e WHERE e->>'id'=k;
+  IF found_count=0 AND permitted_delete=k THEN CONTINUE; END IF;
+  IF found_count<>1 THEN RAISE EXCEPTION '확정된 교육 이력 삭제 또는 중복 불가'; END IF;
+ END LOOP;
+ SELECT coalesce(jsonb_agg(coalesce(protected->(e->>'id'),e) ORDER BY ord),'[]'::jsonb) INTO NEW.items
+ FROM jsonb_array_elements(NEW.items) WITH ORDINALITY AS x(e,ord);
+ RETURN NEW;
+END $function$;
+
+create trigger she_v24_keep_attendance_details before update of items on public.hanyang_safety_store for each row when(old.id='main_v1_edu_schedule') execute function public.she_v24_preserve_confirmed_attendance_details();
