@@ -259,7 +259,8 @@ function render(){
   companyInput.value=companies.includes(prev)?prev:"";
  }
  const term=q("sheSmartSearch").value.normalize("NFKC").toLowerCase().trim();
- const result=all.filter(rec=>matches(rec,term,companyInput.value));
+ const company=companyInput.value;
+ const result=all.filter(rec=>matches(rec,term,company));
  currentResults=result;
 
  const root=q("sheSmartList"),previousScroll=root.scrollTop,previousCount=renderedCount;
@@ -352,8 +353,8 @@ function toggleSmartResults(selection,records,checked){
  for(const rec of records){if(checked&&smartSelectable(rec))selection.add(rec.uid);else selection.delete(rec.uid);}
 }
 function smartSelectionState(selection,records){
- const eligible=records.filter(smartSelectable);
- const total=eligible.length,count=eligible.reduce((n,rec)=>n+Number(selection.has(rec.uid)),0);
+ let total=0,count=0;
+ for(const rec of records){if(smartSelectable(rec)){total++;if(selection.has(rec.uid))count++;}}
  return {total,count,checked:total>0&&count===total,partial:count>0&&count<total};
 }
 function syncSmartChecks(){
