@@ -34,6 +34,11 @@ async function make(label,width){
   const respond=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
   if(action==='me'||action==='session_check'||action==='presence')return respond({account:{id:'qa-'+label,login_id:'qa-'+label,name:'가상 담당자',status:'approved',role:viewer&&label==='a'?'viewer_admin':'super_admin',permissions:{roster:true}}});
   if(action==='health_flags')return respond({flags:[]});
+  if(action==='store_education_roster')return respond({workers:[],updated_at:version,view:'education'});
+  if(action==='store_get'&&input.id==='main_v1_edu_schedule'){
+    const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
+    return respond({row:{id:input.id,items,documents:[{reports:[]}],users:[],updated_at:version}});
+  }
   if(action==='store_get'){
     if(input.if_updated_at===state.updated_at)return respond({not_modified:true,id,updated_at:state.updated_at,view:'full',roster_delta_v2:true});
     const old=history.get(input.if_updated_at);
@@ -91,5 +96,31 @@ try{
  const writes=calls.filter(c=>c.action==='roster_delta_commit');assert.ok(writes.length>=4);assert.ok(writes.every(c=>c.bytes<10000));assert.ok(!calls.some(c=>c.action==='store_put'));
  console.log('PASS actual desktop/mobile Chromium roster UI with real client bridge: 9999→10000→9999, cross-tab event sync, failed save retained, viewer denied; synthetic transport only');
  console.log('ROSTER_BROWSER',JSON.stringify({writes:writes.length,maxWriteBytes:Math.max(...writes.map(c=>c.bytes)),productionRequests:0}));
+ viewer=false;
+ // Exercise the real calendar DOM on both desktop and mobile, using the same isolated transport.
+ for(const context of [x.c,y.c]){
+   const cal=await context.newPage();cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
+   await cal.goto(base+'dashboard.html',{waitUntil:'domcontentloaded'});
+   await cal.waitForFunction(()=>state.ready&&state.authorized,{},{timeout:30000});
+   await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
+   const cell=cal.locator('.cal-cell[aria-label="2026-12-09 일정 9건"]');
+   assert.equal(await cell.locator('.cal-event').count(),7);
+   assert.equal(await cell.locator('.cal-group').count(),4);
+   assert.equal(await cell.locator('.cal-more').textContent(),'+ 2건 더 보기');
+   assert.deepEqual(await cal.locator('#eventCategory option').evaluateAll(nodes=>nodes.map(n=>n.value)),['special','regular','other']);
+   const h=await cell.evaluate(e=>parseFloat(getComputedStyle(e).minHeight));
+   assert.equal(h,cal.viewportSize().width<=767?150:208);
+   assert.ok(await cell.locator('.cal-date').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+   await cal.locator('#calendarBatchSelect').selectOption('1차');
+   await cal.locator('#calendarBatchColor').evaluate(e=>{e.value='#123456';e.dispatchEvent(new Event('change',{bubbles:true}));});
+   assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
+   await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
+   assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
+   await cell.locator('.cal-more').click();
+   assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
+   await cal.close();
+ }
+ console.log('PASS real desktop/mobile education calendar: seven events, four group sections, persistent color, three choices and full agenda');
  await x.c.close();await y.c.close();
 }finally{await b.close();server.close();}
