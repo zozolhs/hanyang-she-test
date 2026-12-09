@@ -383,15 +383,9 @@ body {background:#fff;}
 #app #calendarGrid .cal-event.has-batch.cancelled{background:#e2e8f0;color:#64748b}
 #eventForm .event-batch-color-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc}
 #eventForm .event-batch-color-row label{font-size:13px;font-weight:800;color:#334155}
-#eventForm #eventBatchColor{width:46px;min-width:46px;height:36px;padding:2px;cursor:pointer;flex:none}
-#eventForm #eventBatchColorReset{min-height:36px}
-#eventForm #eventBatchColor:disabled{cursor:not-allowed;opacity:.5}
-#eventForm .event-batch-palette{display:grid;grid-template-columns:repeat(6,minmax(28px,1fr));gap:6px;width:100%;margin-top:2px}
-#eventForm .event-batch-swatch{position:relative;height:32px;min-width:0;border:2px solid #fff;border-radius:6px;background:var(--preset);box-shadow:0 0 0 1px #94a3b8;cursor:pointer}
-#eventForm .event-batch-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #17233b}
-#eventForm .event-batch-swatch[aria-pressed="true"]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:var(--preset-ink);font-weight:900;font-size:18px}
-#eventForm .event-batch-swatch:focus-visible{outline:2px solid #1d4ed8;outline-offset:3px}
-#eventForm .event-batch-swatch:disabled{opacity:.45;cursor:not-allowed}
+#eventForm #eventBatchColorPreview{display:inline-block;width:30px;height:30px;border:1px solid #94a3b8;border-radius:5px;flex:none;pointer-events:none}
+#eventForm #eventBatchPalette{min-width:100px;max-width:100%;flex:1 1 120px}
+#eventForm #eventBatchColorReset,#eventForm #eventBatchRgb{min-height:36px}
 #app .calendar-display-settings{margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;padding:9px 12px;background:#f8fafc;color:#334155}
 #app .calendar-display-settings summary{cursor:pointer;font-size:15px;font-weight:800}
 #app .calendar-display-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
@@ -407,7 +401,7 @@ body {background:#fff;}
 #app #calendarGrid .cal-batch-track.join-right{border-top-right-radius:0;border-bottom-right-radius:0}
 #app #calendarGrid .cal-batch-track.join-right::after{content:'';position:absolute;left:100%;top:0;width:calc(var(--group-join) + 2px);height:100%;background:var(--batch-color);pointer-events:none;z-index:1}
 #app #calendarGrid .cal-batch-track:focus-visible{outline:2px solid #17233b;outline-offset:1px;z-index:2}
-@media(max-width:767px){#eventForm .event-batch-swatch{height:40px}#app #calendarGrid .cal-cell{--group-join:5px;--group-inset:6px}}
+@media(max-width:767px){#app #calendarGrid .cal-cell{--group-join:5px;--group-inset:6px}}
 #app #calendarGrid .cal-more{border:0;text-align:left;background:transparent;cursor:pointer;color:#1d4ed8;padding:2px 0}
 #app #calendarGrid .cal-holiday-label,#app #calendarGrid .cal-more{font-size:13px;font-weight:800;line-height:1.4}
 #app #calendarHolidayNote{font-size:13px}
@@ -720,12 +714,13 @@ body {background:#fff;}
               <option value="worker">근로자</option>
             </select>
             <div class="event-batch-color-row">
-              <label id="eventBatchColorLabel" for="eventBatchColor">차수 색상</label>
-              <input id="eventBatchColor" type="color" value="#2563eb" aria-label="차수 색상" disabled>
+              <label id="eventBatchColorLabel" for="eventBatchPalette">차수 색상</label>
+              <input id="eventBatchColor" type="hidden" value="#2563eb" disabled>
+              <span id="eventBatchColorPreview" aria-hidden="true"></span>
+              <select id="eventBatchPalette" aria-label="차수 기본 색상" disabled></select>
               <button id="eventBatchRgb" class="btn btn-outline btn-sm" type="button" disabled>RGB 사용자 지정</button>
               <button id="eventBatchColorReset" class="btn btn-outline btn-sm" type="button" disabled>기본색</button>
-              <span class="field-hint" style="flex-basis:100%">기본 색상 선택 · RGB 직접 지정도 가능</span>
-              <div id="eventBatchPalette" class="event-batch-palette" role="group" aria-label="차수 기본 색상 팔레트"></div>
+              <span class="field-hint" style="flex-basis:100%">기본 색상 12종 선택 · 직접 조절은 RGB 사용자 지정 버튼 이용</span>
             </div>
             <div class="event-batch-color-row">
               <label for="eventTextColor">일정 글자색</label>
@@ -2430,10 +2425,10 @@ body {background:#fff;}
     ];
     function updateBatchPresetSelection(){
       const picker=$('eventBatchColor');
-      for(const b of $('eventBatchPalette').children){
-        b.disabled=picker.disabled;
-        b.setAttribute('aria-pressed',String(b.dataset.color===picker.value.toLowerCase()));
-      }
+      const select=$('eventBatchPalette'),color=picker.value.toLowerCase();
+      select.disabled=picker.disabled;
+      select.value=CALENDAR_BATCH_PRESETS.some(([,v])=>v===color)?color:'custom';
+      $('eventBatchColorPreview').style.backgroundColor=color;
     }
     function selectedCalendarGroupKey(){
       const detail=normalizeRegularDetail($('eventRegularDetail').value);
@@ -2459,15 +2454,11 @@ body {background:#fff;}
     function bindCalendarBatchSettings(){
       const input=$('eventEducationBatch'),picker=$('eventBatchColor'),reset=$('eventBatchColorReset');
       const palette=$('eventBatchPalette');
-      for(const [label,color] of CALENDAR_BATCH_PRESETS){
-        const b=document.createElement('button');b.type='button';b.className='event-batch-swatch';b.dataset.color=color;
-        b.title=label+' '+color;b.setAttribute('aria-label',label+' '+color);b.setAttribute('aria-pressed','false');b.disabled=true;
-        b.style.setProperty('--preset',color);b.style.setProperty('--preset-ink',calendarColorInk(color));palette.appendChild(b);
-      }
-      palette.addEventListener('click',e=>{
-        const b=e.target.closest('button[data-color]');
-        if(!b||b.disabled||picker.disabled||!canEditEducation())return;
-        picker.value=b.dataset.color;picker.dispatchEvent(new Event('change',{bubbles:true}));
+      palette.replaceChildren(...CALENDAR_BATCH_PRESETS.map(([label,color])=>new Option(label+' · '+color.toUpperCase(),color)));
+      const custom=new Option('사용자 지정 색상','custom');custom.disabled=true;palette.add(custom);
+      palette.addEventListener('change',()=>{
+        if(palette.disabled||picker.disabled||!canEditEducation()||!CALENDAR_BATCH_PRESETS.some(([,v])=>v===palette.value))return;
+        picker.value=palette.value;picker.dispatchEvent(new Event('change',{bubbles:true}));
       });
       const syncGroup=()=>{if(selectedCalendarGroupKey()!==picker.dataset.batch)syncCalendarBatchSettings();};
       input.addEventListener('input',syncGroup);$('eventRegularDetail').addEventListener('change',syncGroup);
