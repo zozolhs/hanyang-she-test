@@ -459,8 +459,8 @@ body {background:#fff;}
 #app .calendar-text-settings label{font-weight:800;color:#1e293b}
 #app .calendar-text-settings .field-hint{flex-basis:100%}
 #app #calendarGrid .cal-event:not(.completed):not(.cancelled){color:var(--calendar-event-ink,#17233b)}
-#app #calendarGrid .cal-event.completed{color:var(--calendar-event-ink,#166534)}
-#app #calendarGrid .cal-event.cancelled{color:var(--calendar-event-ink,#64748b)}
+#app #calendarGrid .cal-event.completed,#app #calendarGrid .cal-event.has-batch.completed{color:var(--calendar-event-ink,#166534)}
+#app #calendarGrid .cal-event.cancelled,#app #calendarGrid .cal-event.has-batch.cancelled{color:var(--calendar-event-ink,#64748b)}
 #app #calendarGrid .cal-batch-track{color:var(--calendar-group-ink,var(--batch-ink))}
 #calendarRgbDialog{width:min(440px,calc(100vw - 32px));max-height:90vh;overflow:auto;padding:20px;border:1px solid #94a3b8;border-radius:14px;box-shadow:0 12px 40px #0004;background:#fff;color:#17233b;box-sizing:border-box}
 #calendarRgbDialog::backdrop{background:#0f172a88}
