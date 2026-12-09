@@ -1,0 +1,44 @@
+name: Roster v2 isolated PostgreSQL regression
+on:
+  push:
+    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/functions/she-v24-store/index.ts','she-v24-index.js','qa/roster-delta-v2*','.github/workflows/roster-delta-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: rosterqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-delta-v2.mjs
+      - name: PostgreSQL actual CAS + history + v2 SQL tests
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
+      - name: Existing platform contracts
+        run: |
+          node tests/security-regression.mjs
+          node tests/performance-regression.mjs
+          node tests/ux-education-roster-regression.mjs
+          node tests/ux-workflow-behavior.mjs
+          node qa/roster-layout.mjs
