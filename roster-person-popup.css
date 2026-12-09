@@ -1,0 +1,22 @@
+#dataTable .roster-person-number{appearance:none;border:0;background:transparent;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;padding:6px 2px;min-width:28px;cursor:pointer;border-radius:4px;white-space:nowrap}
+#dataTable .roster-person-number:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+#rosterPersonPopup{box-sizing:border-box;width:min(1320px,calc(100% - 32px));max-width:none;max-height:90vh;margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:16px;background:#f8fafc;color:#17233b;overflow:auto;box-shadow:0 24px 80px #0005;white-space:normal}
+#rosterPersonPopup::backdrop{background:rgba(15,23,42,.62)}
+.roster-popup-head{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#16286e;color:white;padding:18px 22px;position:sticky;top:0;z-index:2}
+.roster-popup-head h2{font-size:23px;margin:4px 0}.roster-popup-head p{color:#dbeafe;font-size:13px;overflow-wrap:anywhere}
+.roster-popup-close{border:1px solid #dbeafe;border-radius:8px;color:white;background:transparent;padding:7px 14px;cursor:pointer;font-weight:700;white-space:nowrap}
+.roster-popup-body{padding:16px;display:grid;gap:12px}.roster-popup-section{background:white;border:1px solid #dce5ef;border-radius:10px;padding:13px;min-width:0;overflow-wrap:anywhere}
+.roster-popup-section h3{font-size:15px;color:#16286e;margin:0 0 10px}
+.roster-popup-basic{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.roster-popup-basic div,.roster-popup-edu div{padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;min-width:0;overflow-wrap:anywhere}
+.roster-popup-basic dt,.roster-popup-edu dt{font-size:12px;color:#64748b;margin-bottom:5px}.roster-popup-basic dd,.roster-popup-edu dd{font-size:14px;font-weight:700;margin:0}
+.roster-popup-edu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.roster-popup-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.roster-popup-history-wrap{overflow:auto;max-height:360px}
+#rosterPersonPopup table{width:100%;min-width:0;border-collapse:collapse;text-align:left;white-space:normal;font-size:13px}
+#rosterPersonPopup th,#rosterPersonPopup td{padding:7px 8px;border:1px solid #dce5ef;vertical-align:top}
+#rosterPersonPopup th{position:static;background:#e7eef8;color:#16286e}
+.roster-popup-history-line{padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.roster-popup-note{font-size:12px;color:#64748b;line-height:1.5}
+.roster-popup-good{color:#166534}.roster-popup-warning{color:#9a3412}.roster-popup-danger{color:#b91c1c}
+@media(max-width:767px){#rosterPersonPopup{width:calc(100% - 14px);max-height:94vh}.roster-popup-head{padding:12px}.roster-popup-body{padding:9px}.roster-popup-basic,.roster-popup-edu{grid-template-columns:repeat(2,minmax(0,1fr))}.roster-popup-history-grid{grid-template-columns:1fr}#rosterPersonPopup table{min-width:470px}}

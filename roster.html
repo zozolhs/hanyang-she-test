@@ -14,6 +14,7 @@
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net">
   <meta name="referrer" content="no-referrer">
     <title>한양이엔지 EHS 플랫폼 | ROSTER 근로자 연명부 관리</title>
+    <link rel="stylesheet" href="./roster-person-popup.css?v=20261209-1">
     <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
@@ -1018,6 +1019,7 @@ document.addEventListener('she:session-reset',clearRosterHealth);
 function displayAccess(title, detail, isMaintenance = false) {
   window.SHEWorkspace?.clear();
   rosterState.authorized = false;
+  window.closeRosterPersonPopup?.();
   rosterState.isSuper = false;
   clearRosterHealth();
   document.documentElement.classList.add('roster-locked');
@@ -1076,6 +1078,7 @@ async function verifyRosterAccess(force = false) {
           result.reason === 'maintenance');
         return false;
       }
+      if(rosterState.user?.id&&rosterState.user.id!==result.profile.id)window.closeRosterPersonPopup?.();
       rosterState.user = result.profile;
       window.SHEWorkspace?.apply(result.profile);
       rosterState.authorized = true;
@@ -1435,7 +1438,10 @@ function createRow(record) {
   checkHit.className = "roster-check-hit";
   checkHit.appendChild(checkbox);
   checkCell.appendChild(checkHit);
-  row.insertCell().textContent = String((rosterView.byIndex.get(data.uid) ?? 0) + 1);
+  const numberCell=row.insertCell(),numberButton=document.createElement('button');
+  numberButton.type='button';numberButton.className='roster-person-number';numberButton.title='근로자 상세정보 보기';
+  numberButton.textContent=String((rosterView.byIndex.get(data.uid)??0)+1);numberButton.setAttribute('aria-label',(data.name||'근로자')+' 상세정보 보기');
+  numberCell.append(numberButton);row._rosterNumberButton=numberButton;
   for (const f of FIELD_DEFS) {
     const td = row.insertCell();td.dataset.rosterField=f.key;
     if(['educationStartDate','samsungStartDate','eduRegular','rehireDate','resignDate'].includes(f.key))td.classList.add('roster-date-column');
@@ -1582,13 +1588,13 @@ function patchRosterRow(row, record) {
     if (changedWorker) check.setAttribute('aria-label', `선택: ${record.name || record.workerNo || '신규 인원'}`);
   }
   const number = String((rosterView.byIndex.get(record.uid) ?? 0) + 1);
-  if (row.cells[1].textContent !== number) row.cells[1].textContent = number;
+  if(row._rosterNumberButton){row._rosterNumberButton.textContent=number;row._rosterNumberButton.setAttribute('aria-label',(record.name||'근로자')+' 상세정보 보기');}
   let rulesChanged = changedWorker;
   for (const field of FIELD_DEFS) {
     const input = row._rosterInputs[field.key];
     if (!input) continue;
     const nextValue = field.key==='phone'?formatRosterPhone(record.phone):(record[field.key] || '');
-    if(field.key==='phone'&&!changedWorker&&document.activeElement===input&&canEditRoster())continue;
+    if(['phone','resignDate','rehireDate'].includes(field.key)&&!changedWorker&&document.activeElement===input&&canEditRoster())continue;
     if (changedWorker) {
       input.classList.remove('roster-invalid');
       delete input.dataset.beforeFocus;
@@ -1881,7 +1887,7 @@ function deleteSelectedRows() {
 function updateRowNumbers() {
   document.querySelectorAll('#tableBody tr').forEach(row => {
     const index = rosterView.byIndex.get(row.dataset.uid);
-    if (index !== undefined) row.cells[1].textContent = String(index + 1);
+    if (index !== undefined && row._rosterNumberButton) row._rosterNumberButton.textContent = String(index + 1);
   });
 }
 function populateSelect(selectId, values) {
@@ -2605,6 +2611,73 @@ function rosterCurrentlyResigned(record) {
   const resign=String(record.resignDate||'').trim(),rehire=String(record.rehireDate||'').trim();
   return Boolean(resign&&(!strictDate(resign)||!strictDate(rehire)||rehire<=resign||rehire>getTodayDate()));
 }
+// A confirmed manual employment change is appended, never inferred from an incomplete input.
+function rosterEmploymentSnapshot(r){
+  return {company:String(r.company||''),process:String(r.process||''),job:String(r.job||''),resignDate:String(r.resignDate||'').trim(),rehireDate:String(r.rehireDate||'').trim()};
+}
+function rosterManualEmploymentPlan(record,key,value,today=getTodayDate()){
+  if(!['resignDate','rehireDate'].includes(key))return {reason:'지원하지 않는 이력 항목'};
+  const previous=rosterEmploymentSnapshot(record),date=String(value??'').trim(),old=previous[key];
+  if(old===date)return null;
+  if(date&&(!strictDate(date)||date>today))return {reason:'유효한 현재 날짜 이하의 일자를 입력하세요.'};
+  const next={...previous,[key]:date};
+  let type='correction';
+  if(key==='rehireDate'&&date){
+    if(!strictDate(previous.resignDate)||date<=previous.resignDate)return {reason:'재입사일은 기존 퇴사일 이후여야 합니다.'};
+    if(!previous.rehireDate||previous.rehireDate<=previous.resignDate){
+      const plan=rosterRehirePlan(record,{...record,rehireDate:date},false,today);
+      if(!plan||plan.reason)return {reason:plan?.reason||'재입사 조건을 확인하세요.'};
+      type='rehire';
+    }
+  }
+  if(key==='resignDate'&&date){
+    if(previous.rehireDate&&strictDate(previous.rehireDate)&&date===previous.rehireDate)return {reason:'퇴사일과 재입사일은 같은 날로 등록할 수 없습니다.'};
+    if(!previous.resignDate||(strictDate(previous.rehireDate)&&previous.rehireDate>previous.resignDate&&date>previous.rehireDate))type='resign';
+  }
+  if(type==='correction'&&key==='resignDate'&&date&&previous.rehireDate&&previous.rehireDate>previous.resignDate&&date>previous.rehireDate)type='resign';
+  return {type,source:'manual',field:key,recordedOn:today,previous,next};
+}
+function rosterEmploymentTimeline(record){
+  const rows=[],seen=new Set();
+  function add(kind,date,snapshot,detail=''){
+    if(!date||!strictDate(date))return;
+    const key=[kind,date,detail].join('|');if(seen.has(key))return;seen.add(key);
+    rows.push({kind,date,company:String(snapshot?.company||''),process:String(snapshot?.process||''),job:String(snapshot?.job||''),detail});
+  }
+  for(const entry of record.employmentHistory||[]){
+    const a=entry?.previous||{},b=entry?.next||{};
+    if(entry?.type==='rehire'){
+      add('퇴사',a.resignDate,a);add('재입사',a.rehireDate,a);add('재입사',b.rehireDate,b);
+    }else if(entry?.type==='resign'){
+      add('퇴사',a.resignDate,a);add('재입사',a.rehireDate,a);add('퇴사',b.resignDate,b);
+    }else if(entry?.type==='correction'){
+      const kind=entry.field==='resignDate'?'퇴사':'재입사';
+      add(kind,a[entry.field],a);
+      if(b[entry.field])add(kind,b[entry.field],b);
+      add(kind+' 정정',entry.recordedOn,b,(a[entry.field]||'공란')+' → '+(b[entry.field]||'공란'));
+    }
+  }
+  add('퇴사',record.resignDate,record);add('재입사',record.rehireDate,record);
+  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind,'ko'));
+}
+function commitRosterEmploymentInput(input,rec){
+  if(!rec||!canEditRoster())return;
+  const key=input.dataset.field,plan=rosterManualEmploymentPlan(rec,key,input.value);
+  if(!plan){input.value=rec[key]||'';return;}
+  if(plan.reason){alert(plan.reason);input.value=rec[key]||'';return;}
+  if(plan.type==='rehire'){
+    const id=rosterIdentity(rec);
+    if(rosterView.records.some(other=>other.uid!==rec.uid&&((id.numberKey&&rosterIdentity(other).numberKey===id.numberKey)||(id.personKey&&rosterIdentity(other).personKey===id.personKey)))){
+      alert('동일 근로자 식별정보가 중복되어 재입사를 보류합니다.');input.value=rec[key]||'';return;
+    }
+  }
+  const label=key==='resignDate'?'퇴사':'재입사';
+  if(!confirm((rec.name||'근로자')+' '+label+' '+(plan.type==='correction'?'일자 정정':'이력 등록')+'\n'+(plan.previous[key]||'공란')+' → '+(plan.next[key]||'공란')+'\n기존 이력을 보존하고 변경하시겠습니까?')){input.value=rec[key]||'';return;}
+  rec.employmentHistory=[...(rec.employmentHistory||[]),plan];
+  rec[key]=plan.next[key];input.value=rec[key];
+  invalidateRecordCache(rec.uid);markDirty();
+  input.closest('tr')?.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(rec));
+}
 function rosterRehirePlan(existing,incoming,duplicate,today) {
   const next=String(incoming.rehireDate||'').trim(),prior=String(existing.rehireDate||'').trim(),resign=String(existing.resignDate||'').trim();
   if(!next||next===prior)return null;
@@ -3023,6 +3096,10 @@ function rosterBatchBirth(value) {
 }
 function bindTableEvents() {
   const tbody = $('tableBody');
+  tbody.addEventListener('click',event=>{
+    const btn=event.target.closest?.('.roster-person-number');
+    if(btn&&requireAccess())window.openRosterPersonPopup?.(btn.closest('tr')?.dataset.uid);
+  });
   tbody.addEventListener('input', event => {
     const target = event.target;
     if(target.matches('input[data-edu-part]')&&canEditRoster()){
@@ -3033,7 +3110,7 @@ function bindTableEvents() {
     const rec = rosterView.byId.get(target.closest('tr')?.dataset.uid);
     if (!rec) return;
     const key = target.dataset.field;
-    if(key==='educationBatch')return; // save only after validating completed manual input
+    if(['educationBatch','resignDate','rehireDate'].includes(key))return; // commit only validated completed input
     const value = key==='phone'?rosterPhoneEditValue(target.value,rec.phone):target.value;
     if (rec[key] !== value) {
       rec[key] = value;
@@ -3066,6 +3143,7 @@ function bindTableEvents() {
     }
     if (!target.matches('input[data-field]') || !canEditRoster()) return;
     const rec = rosterView.byId.get(row?.dataset.uid);
+    if(['resignDate','rehireDate'].includes(target.dataset.field)){commitRosterEmploymentInput(target,rec);}
     if(target.dataset.field==='educationBatch'){
       const batch=rosterBatchValue(target.value);
       if(batch===null){alert('차수는 1~9999 또는 1차 형식으로 입력하세요.');target.value=rec?.educationBatch||'';return;}
@@ -3102,6 +3180,7 @@ function bindTableEvents() {
     if (!input.matches('input[data-field]')) return;
     const rec = rosterView.byId.get(input.closest('tr')?.dataset.uid);
     if(input.dataset.field==='educationBatch')return;
+    if(['resignDate','rehireDate'].includes(input.dataset.field)){commitRosterEmploymentInput(input,rec);return;}
     if(input.dataset.field==='phone'){
       if(rec&&canEditRoster()){
         const value=rosterPhoneEditValue(input.value,rec.phone);
@@ -3207,6 +3286,7 @@ window.addEventListener('beforeunload',event => {
 
 </script>
 <script src="./roster-smart-view.js?v=20261209-layout1"></script>
+<script src="./roster-person-popup.js?v=20261209-1"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>
