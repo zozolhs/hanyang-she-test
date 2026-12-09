@@ -35,7 +35,7 @@ async function make(label,width){
   const respond=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
   if(action==='me'||action==='session_check'||action==='presence')return respond({account:{id:'qa-'+label,login_id:'qa-'+label,name:'가상 담당자',status:'approved',role:viewer&&label==='a'?'viewer_admin':'super_admin',permissions:{roster:true}}});
   if(action==='health_flags')return respond({flags:[]});
-  if(action==='store_education_roster')return respond({workers:[],updated_at:version,view:'education'});
+  if(action==='store_education_roster')return respond({workers:[{uid:'iris-qa',workerNo:'888888',name:'가상 홍채 대상자',company:'가상업체',job:'배관공',irisEligible:true,eduCommon:'2026-11-01 8h',edu13ho:'2026-11-01 8h',edu38ho:'2026-11-01 8h',edu4ho:'2026-11-01 8h',edu35ho:'2026-11-01 8h'}],updated_at:version,view:'education'});
   if(action==='store_get'&&input.id==='main_v1_edu_schedule'){
     if(scheduleRows.has(label))return respond({row:scheduleRows.get(label)});
     const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,location:'가상 교육장',educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
@@ -198,6 +198,25 @@ try{
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"]').count(),1);
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:worker"]').count(),0);
    console.log('PASS regular detail registration, persistence, separate grouping and readable calendar');
+   // New iris registrations, with zero or one participant, without any location/status choice.
+   assert.equal(await cell.locator('.cal-event').filter({hasText:'홍채일정 (0명)'}).count(),1);
+   for(const [date,count] of [['2026-12-17',0],['2026-12-18',1]]){
+     await cal.locator('#addIrisCalendarBtn').click();
+     assert.equal(await cal.locator('#irisLocation').count(),0);
+     assert.equal(await cal.locator('#irisProgress').inputValue(),'예정');
+     assert.equal(await cal.locator('#irisProgress').getAttribute('readonly'),'');
+     await cal.locator('#irisDate').fill(date);
+     if(count)await cal.locator('#irisAttendees input[type="checkbox"]').first().check();
+     await cal.locator('#irisForm button[type="submit"]').click();
+     await cal.waitForFunction(({date,count})=>!state.dirty&&!state.saving&&state.events.some(e=>e.kind==='iris'&&e.date===date&&e.attendeeKeys.length===count&&e.irisProgress==='scheduled'&&e.location===''),{date,count});
+     const irisCell=cal.locator('.cal-cell[aria-label="'+date+' 일정 1건"]');
+     assert.equal(await irisCell.locator('.cal-event').textContent(),'홍채일정 ('+count+'명)');
+   }
+   await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
+   assert.equal(await cal.locator('.cal-cell[aria-label="2026-12-18 일정 1건"] .cal-event').textContent(),'홍채일정 (1명)');
+   assert.equal(await cal.evaluate(()=>state.events.find(e=>e.id==='cal-6').location),'가상 교육장');
+   console.log('PASS iris registration without location, zero/one participant count, reload and legacy location preservation');
    await cell.locator('.cal-more').click();
    assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
    await cal.close();
