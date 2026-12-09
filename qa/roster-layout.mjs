@@ -105,3 +105,11 @@ assert.match(html,/input\[data-field="phoneModel"\]\{min-width:58px;padding-left
 assert.ok(72-10-2>=4*13);
 assert.ok(58-10-2>=3*13);
 console.log('Compact process and phone model columns retain minimum text space PASS');
+
+assert.match(html,/<th width="100" class="roster-company-column">업체명<\/th>/);
+assert.match(html,/<th width="140" class="roster-job-column">직종<\/th>/);
+assert.match(html,/input\[data-field="company"\]\{min-width:84px;padding-left:5px;padding-right:5px\}/);
+assert.match(html,/input\[data-field="job"\]\{min-width:124px;padding-left:5px;padding-right:5px\}/);
+assert.ok(84-10-2>=5*13);
+assert.ok(124-10-2>=8*13);
+console.log('Compact company and job columns retain minimum Korean text space PASS');
