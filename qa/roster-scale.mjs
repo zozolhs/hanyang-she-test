@@ -58,3 +58,56 @@ const copyOld=bench(()=>ob.selectColumns(row,'id,items,documents,updated_at'));
 const copyNew=bench(()=>({updated_at:row.updated_at}));
 console.log(JSON.stringify({worker_count:workers.length,state_old_ms:statesOld.ms,state_new_ms:statesNew.ms,patch_old_ms:patchOld.ms,patch_new_ms:patchNew.ms,patch_old_heap_delta:patchOld.heap_delta_bytes,patch_new_heap_delta:patchNew.heap_delta_bytes,unchanged_copy_old_ms:copyOld.ms,unchanged_copy_new_ms:copyNew.ms,unchanged_copy_old_heap_delta:copyOld.heap_delta_bytes,unchanged_copy_new_heap_delta:copyNew.heap_delta_bytes,synthetic_full_payload_bytes:Buffer.byteLength(JSON.stringify(next)),current_server_request_limit:1500000},null,2));
 console.log('10,000 synthetic roster state/date parity, patch and structural fallback parity, conditional view and version safety PASS');
+
+// Real client writeOne, StoreQuery and conditional fetch functions, on an isolated
+// versioned in-memory server. No network or production credentials are used.
+function client(src,initial){
+ let server=structuredClone(initial),version=0,requests=[],forceError=false,clientToken='synthetic-session';
+ const error=(message,status)=>Object.assign(new Error(message),{status});
+ const c=vm.createContext({Date,Map,Set,token:clientToken,sessionEpoch:1,fullRows:new Map(),versions:new Map(),pendingRows:new Map(),educationRosterCache:null,failure:error,protectWrite:f=>f(),request:async(kind,action,body)=>{
+   requests.push(action);
+   if(action==='store_get'){
+     if(body.if_updated_at===server.updated_at)return {not_modified:true,updated_at:server.updated_at,view:'full'};
+     return {row:structuredClone(server)};
+   }
+   if(forceError)throw error('mock failed write',503);
+   if(body.expected_updated_at!==server.updated_at)throw error('version conflict',409);
+   if(Buffer.byteLength(JSON.stringify({action,...body}))>1500000)throw error('existing request limit',413);
+   let items;
+   if(action==='store_patch'){
+     assert.equal(body.item_count,server.items.length);
+     items=structuredClone(server.items);
+     for(const ch of body.changes){assert.equal(items[ch.index].uid,ch.key);items[ch.index]=structuredClone(ch.item);}
+   }else if(action==='store_put'){items=structuredClone(body.items);}
+   else throw error('unexpected request',400);
+   server={...server,items,documents:structuredClone(body.documents),users:structuredClone(body.users),updated_at:new Date(Date.parse(v)+1000*(++version)).toISOString()};
+   return {updated_at:server.updated_at};
+ }});
+ vm.runInContext(part(src,'function deltaKey(id)','function channel()')+';globalThis.api={query:(mode,payload)=>new StoreQuery(mode,"hanyang_safety_store",payload)}',c);
+ return {q:c.api.query,server:()=>server,requests,fail:()=>{forceError=true;},unfail:()=>{forceError=false;},external:()=>{server={...server,updated_at:new Date(Date.parse(v)+1000*(++version)).toISOString()};}};
+}
+const small={...row,items:workers.slice(0,100)};
+for(const [src,initial] of [[oldB,small],[newB,small]]){
+ const cl=client(src,initial);
+ const get=()=>cl.q('select').select('id,items,documents,updated_at').eq('id',id).maybeSingle();
+ const first=(await get()).data;
+ const save=(items,expected)=>cl.q('update',{items,documents:initial.documents}).eq('id',id).eq('updated_at',expected).select('updated_at,documents');
+ const edited=first.items.map((x,i)=>i===50?{...x,notes:'새 기록',edu13ho:'2026-12-09 8h'}:x);
+ let result=await save(edited,first.updated_at);
+ assert.equal(result.error,null);assert.equal(canon(cl.server().items),canon(edited));assert.equal(cl.requests.at(-1),'store_patch');
+ const after=result.data[0].updated_at;
+ result=await save(edited.slice(1),after);assert.equal(result.error,null);assert.equal(cl.server().items.length,99);assert.equal(cl.requests.at(-1),'store_put');assert.equal(cl.server().items[0].uid,edited[1].uid);
+ const afterDelete=result.data[0].updated_at;
+ cl.fail();const requestCount=cl.requests.length;result=await save(edited,afterDelete);assert.equal(result.error.status,503);assert.equal(cl.server().items.length,99);assert.equal(cl.requests.length,requestCount+1);cl.unfail();
+ cl.external();result=await save(edited,afterDelete);assert.equal(result.error,null);assert.equal(result.data.length,0);assert.equal(cl.server().items.length,99);
+ const latest=(await get()).data;
+ result=await save([...latest.items,{...workers[0],uid:'new-synthetic'}],latest.updated_at);assert.equal(result.error,null);assert.equal(cl.server().items.length,100);
+}
+const large=client(newB,row);
+const full=(await large.q('select').select('*').eq('id',id).maybeSingle()).data;
+let saved=await large.q('update',{items:next.items,documents:row.documents}).eq('id',id).eq('updated_at',full.updated_at).select('updated_at,documents');
+assert.equal(saved.error,null);assert.equal(large.requests.at(-1),'store_patch');assert.equal(large.server().items[9999].edu13ho,'2026-12-09 8h');
+const committed=saved.data[0].updated_at;
+saved=await large.q('update',{items:next.items.slice(1),documents:row.documents}).eq('id',id).eq('updated_at',committed).select('updated_at,documents');
+assert.equal(saved.error.status,413);assert.equal(large.server().items.length,10000);assert.equal(large.server().updated_at,committed);
+console.log('Actual client write code with mock server: edit, delete, add, CAS conflict, error no-retry, 10k single patch PASS; known 10k structural full-write 413 reproduced (unresolved server limit)');
