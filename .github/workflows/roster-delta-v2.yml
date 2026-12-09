@@ -1,7 +1,7 @@
 name: Roster v2 isolated PostgreSQL regression
 on:
   push:
-    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','she-v24-index.js','qa/roster-delta-v2*','.github/workflows/roster-delta-v2.yml']
+    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','she-v24-index.js','qa/roster-delta-v2*','.github/workflows/roster-delta-v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,14 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-fixture.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
+      - name: Risk, statistics and 25 simultaneous database clients
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
+          python3 qa/scale-db-concurrency.py
       - name: Existing platform contracts
         run: |
           node tests/security-regression.mjs
