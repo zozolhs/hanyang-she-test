@@ -24,12 +24,29 @@ do $$begin if exists(select 1 from she_edu_history_v1.attendance a join before_c
 update public.hanyang_safety_store set items=jsonb_set(jsonb_set(items,'{1,status}','"completed"'),'{1,attendeeOutcomes}','{"worker:1":"attended"}') where id='main_v1_edu_schedule';
 do $$begin if (select count(*) from she_edu_history_v1.attendance)<>7 then raise exception 'completion';end if;end $$;
 update public.hanyang_safety_store set items=items where id='main_v1_edu_schedule';
+-- Existing guard must preserve a completed event even when the incoming JSON changes it.
+update public.hanyang_safety_store set items=jsonb_set(items,'{0,title}','"tampered"') where id='main_v1_edu_schedule';
+do $$begin
+ if (select items->0->>'title' from public.hanyang_safety_store where id='main_v1_edu_schedule')<>'공통교육' then raise exception 'completed data overwritten';end if;
+ begin
+  update public.hanyang_safety_store set items=items-1 where id='main_v1_edu_schedule';
+  raise exception 'unguarded delete';
+ exception when raise_exception then if sqlerrm<>'확정된 교육 이력 삭제 또는 중복 불가' then raise;end if;end;
+ begin
+  update public.hanyang_safety_store set items=items||jsonb_build_array(items->0) where id='main_v1_edu_schedule';
+  raise exception 'unguarded duplicate';
+ exception when raise_exception then if sqlerrm<>'확정된 교육 이력 삭제 또는 중복 불가' then raise;end if;end;
+end $$;
 begin;
+select set_config('she.completed_education_delete','e2',true);
 update public.hanyang_safety_store set items=items-1 where id='main_v1_edu_schedule';
 do $$begin if exists(select 1 from she_edu_history_v1.events where event_id='e2') then raise exception 'delete';end if;end $$;
 rollback;
 do $$begin if not exists(select 1 from she_edu_history_v1.events where event_id='e2') then raise exception 'rollback';end if;end $$;
+begin;
+select set_config('she.completed_education_delete','e2',true);
 update public.hanyang_safety_store set items=items-1 where id='main_v1_edu_schedule';
+commit;
 do $$begin if exists(select 1 from she_edu_history_v1.attendance where event_id='e2') then raise exception 'cascade';end if;end $$;
 reset role;
 insert into public.she_settings values(true);
@@ -67,3 +84,18 @@ do $$begin
  if exists(select 1 from she_edu_history_v1.events where event_id='qa-scheduled-extra') then raise exception 'scheduled event indexed';end if;
 end $$;
 \echo PASS 1,000,000 derived attendance rows and indexed worker lookup; large scheduled-only delta
+
+-- Compare actual previous BEFORE guard against optimized guard plus new AFTER index.
+create table qa_old_guard(items jsonb);
+create table qa_new_guard(items jsonb);
+create trigger old_guard before update on qa_old_guard for each row execute function public.qa_original_education_guard();
+create trigger new_guard before update on qa_new_guard for each row execute function public.she_v24_preserve_confirmed_attendance_details();
+create trigger new_index after update on qa_new_guard for each row execute function she_edu_history_v1.source_changed();
+insert into qa_old_guard select jsonb_agg(x) from public.hanyang_safety_store s cross join lateral jsonb_array_elements(s.items) with ordinality z(x,ord) where s.id='qa_scale_source' and ord<=100;
+insert into qa_new_guard select items from qa_old_guard;
+\echo OLD_GUARD_100K
+explain (analyze,buffers) update qa_old_guard set items=items||'[{"id":"scheduled-extra","status":"scheduled"}]'::jsonb;
+\echo NEW_GUARD_AND_INDEX_100K
+explain (analyze,buffers) update qa_new_guard set items=items||'[{"id":"scheduled-extra","status":"scheduled"}]'::jsonb;
+do $$begin if (select items from qa_old_guard) is distinct from (select items from qa_new_guard) then raise exception 'guard parity';end if;end $$;
+\echo PASS original and optimized confirmed guard exact JSON equality at 100,000 attendance entries
