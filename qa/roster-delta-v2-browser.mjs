@@ -41,6 +41,19 @@ async function make(label,width){
     const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,location:'가상 교육장',educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
     return respond({row:{id:input.id,items,documents:[{reports:[]}],users:[],updated_at:version}});
   }
+  if(action==='store_patch'&&input.id==='main_v1_edu_schedule'){
+    const old=scheduleRows.get(label);
+    if(!old||old.updated_at!==input.expected_updated_at)return respond({error:'version conflict'},409);
+    if(input.item_count!==old.items.length||!Array.isArray(input.changes))return respond({error:'invalid patch'},400);
+    const items=old.items.slice(),seen=new Set();
+    for(const change of input.changes){
+      if(seen.has(change.index)||items[change.index]?.id!==change.key||change.item?.id!==change.key)return respond({error:'invalid patch key'},400);
+      seen.add(change.index);items[change.index]=change.item;
+    }
+    const updated_at=new Date(Date.parse(version)+1000*(++seq)).toISOString();
+    scheduleRows.set(label,{id:input.id,items,documents:input.documents,users:input.users,updated_at});
+    return respond({status:'ok',updated_at});
+  }
   if(action==='store_put'&&input.id==='main_v1_edu_schedule'){
     const updated_at=new Date(Date.parse(version)+1000*(++seq)).toISOString();
     scheduleRows.set(label,{id:input.id,items:input.items,documents:input.documents,users:input.users,updated_at});
