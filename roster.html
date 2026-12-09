@@ -1166,7 +1166,7 @@ function commitRosterEducationPart(target){
   if(!rec||!p||!canEditRoster()||(key==='eduCrane'&&isWelderJob(rec.job)))return;
   const date=p.date.value.trim(),h=p.hours.value.trim().replace(/\s*h$/i,''),hours=Number(h);
   if(h&&hours===0){paintRosterEducationParts(input,true);return;}
-  if((date||h)&&(!strictDate(date)||!h||!Number.isFinite(hours)||hours<=0||hours>8)){
+  if((date||h)&&(!strictDate(date)||!/^\d+(?:\.\d+)?$/.test(h)||!Number.isFinite(hours)||hours<=0||hours>8)){
     for(const el of [p.date,p.hours])el.classList.add('roster-invalid');
     setSaveStatus('교육일자와 0 초과 8 이하 시간을 모두 입력해야 반영됩니다.','error');return;
   }
@@ -1175,7 +1175,7 @@ function commitRosterEducationPart(target){
   updateInputColor(input);paintRosterEducationParts(input,true);applyOccupationRulesToRow(row);
 }
 function updateInputColor(input) {
-  if (!input || !input.classList.contains('edu-input')) return;
+  if (!input || input.dataset.eduPart || !input.classList.contains('edu-input')) return;
   const parsed = parseEducation(input.value);
   input.classList.remove('status-completed','status-under','status-expired');
   if (input.value.trim()) input.classList.add(parsed.completed ? 'status-completed' : parsed.expired ? 'status-expired' : 'status-under');
@@ -2054,14 +2054,14 @@ function applyRosterExportEducationColor(cell, value) {
 }
 function formatRosterDownloadSheet(sheet,numberOfWorkers){
   ROSTER_EXCEL_WIDTHS.forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
-  sheet.getRow(1).height=Math.max(sheet.getRow(1).height||0,26);
-  sheet.views=[{state:'frozen',ySplit:1,activeCell:'D2',showGridLines:true}];
+  sheet.getRow(1).height=32;
+  sheet.views=[{state:'frozen',ySplit:1,activeCell:'C2',showGridLines:true}];
   sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(2,numberOfWorkers+1),column:ROSTER_EXPORT_KEYS.length}};
-  // One range / three rules, not a per-cell 5,000 x 8 styling loop.
   ROSTER_EXPORT_KEYS.forEach((key,i)=>{
     if(!key.endsWith(':date'))return;
     const d=excelColLabel(i),h=excelColLabel(i+1),end=Math.max(numberOfWorkers+1,2);
-    sheet.addConditionalFormatting({ref:d+'2:'+h+end,rules:rosterExcelConditionalRules('
+    sheet.addConditionalFormatting({ref:d+'2:'+h+end,rules:rosterExcelConditionalRules('$'+d+'2','$'+h+'2')});
+  });
 }
 async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("roster_excel")) return;
   if(!requireAccess()) return;
@@ -2069,11 +2069,12 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
   button.disabled=true;
   button.textContent='↻ 엑셀 도구 불러오는 중…';
   const exportAccount=rosterState.user?.id;
+  const exportRows=rosterExportRecords(rosterView.records,rosterView.selected).map(normalizeRecord);
   try {
     await window.EHSLibs.ensure('exceljs');
     if(!requireAccess()||rosterState.user?.id!==exportAccount)return;
     button.textContent='↻ 엑셀 양식 작성 중…';
-    const matrix=makeRosterExportMatrix(rosterExportRecords(collectRows(),rosterView.selected));
+    const matrix=makeRosterExportMatrix(exportRows);
     const workbook=new ExcelJS.Workbook();
     const sheet=workbook.addWorksheet('연명부');
     const educationTypeIndex=ROSTER_EXPORT_KEYS.indexOf('educationType');
@@ -2145,9 +2146,7 @@ const ROSTER_IMPORT_ALIASES = Object.freeze({
   eduRegular:['정기안전교육','정기교육','정기안전보건교육'],
   newcomerEduDate:['신규자교육일자한양교육일자','신규자교육일자','한양교육일자','신규교육일자','신규자교육일','신규채용자교육일자']
 });
-const ROSTER_IMPORT_EDU = Object.freeze([
-  'eduCommon','edu13ho','edu38ho','edu4ho','edu35ho','eduClosed','edu2ho','eduCrane'
-]);
+const ROSTER_IMPORT_EDU = Object.freeze(['eduCommon',...ROSTER_DISPLAY_EDU_KEYS]);
 const ROSTER_IMPORT_DATE_KEYS = Object.freeze([
   'resignDate','rehireDate','samsungStartDate','newcomerEduDate','educationStartDate','eduRegular'
 ]);
@@ -2397,7 +2396,11 @@ function parseExcelWorkbook(book) {
         if (key === 'eduCrane' && isWelderJob(obj.job)) continue;
         const col=mapping[key];
         if(col===undefined) continue;
-        const specific=excelInputDate(get(eduDateCols[key]),getCell(eduDateCols[key]));
+        const rawDate=get(eduDateCols[key]),rawHours=get(col);
+        const specific=excelInputDate(rawDate,getCell(eduDateCols[key]));
+        if(String(rawDate??'').trim()&&!specific&&String(rawHours??'').trim()&&!/^0+(?:\.0+)?\s*h?$/i.test(String(rawHours).trim())){
+          issues.push(sheetName+' '+(r+1)+'행 '+ROSTER_IMPORT_ALIASES[key][0]+': 교육일자 형식 확인 필요');continue;
+        }
         obj[key]=readEducationImport(get(col),getCell(col),specific,baseDate,issues,
           `${sheetName} ${r+1}행 ${ROSTER_IMPORT_ALIASES[key][0]}`,zeroStats);
       }
@@ -2425,12 +2428,17 @@ function parseExcelWorkbook(book) {
     }
     details.push(`${sheetName}: ${sheetCount}명 / ${cfg.fieldCount}개 제목 인식`);
   }
-  const batches=new Map();
-  for(const r of records){const id=rosterIdentity(r),key=id.numberKey||id.personKey;if(!key)continue;if(!batches.has(key))batches.set(key,[]);batches.get(key).push(r);}
-  for(const group of batches.values()){
-    const values=new Set(group.map(r=>r.educationBatch).filter(Boolean));
-    if(values.size>1||group.some(r=>r.__batchConflict))for(const r of group){r.educationBatch='';if(!r.__batchConflict)r.__importIssues.push('동일 인원의 차수 충돌 · 차수 미반영');r.__batchConflict=true;}
+  // Use both identity keys for conflict exclusion. This does not merge or update identities.
+  const byKey=new Map(),keysFor=r=>{const id=rosterIdentity(r);return [id.numberKey,id.personKey].filter(Boolean);};
+  for(const r of records)for(const key of keysFor(r)){if(!byKey.has(key))byKey.set(key,[]);byKey.get(key).push(r);}
+  const blocked=new Set(records.filter(r=>r.__batchConflict));
+  for(const group of byKey.values())if(new Set(group.map(r=>r.educationBatch).filter(Boolean)).size>1)for(const r of group)blocked.add(r);
+  const pending=[...blocked],visitedKeys=new Set();
+  for(let i=0;i<pending.length;i++)for(const key of keysFor(pending[i])){
+    if(visitedKeys.has(key))continue;visitedKeys.add(key);
+    for(const r of byKey.get(key)||[])if(!blocked.has(r)){blocked.add(r);pending.push(r);}
   }
+  for(const r of blocked){r.educationBatch='';if(!r.__batchConflict)r.__importIssues.push('동일 인원의 차수 충돌 · 차수 미반영');r.__batchConflict=true;}
   if(!records.length) throw new Error('제목행은 확인했지만 근로자 데이터가 없습니다.');
   return {records,details,zeroIgnored:zeroStats.ignored};
 }

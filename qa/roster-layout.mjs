@@ -12,3 +12,25 @@ assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='process')===a.FIELD_DEFS.findIndex(
 assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='eduClosed')===a.FIELD_DEFS.findIndex(x=>x.key==='eduCrane')+1);
 assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='employeeId')===a.FIELD_DEFS.findIndex(x=>x.key==='notes')+1);
 console.log('New roster layout, common-role projection and export values PASS');
+assert.equal((html.match(/<\/html>/g)||[]).length,1);
+for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+ if(!/\bsrc=/.test(m[1])&&m[2].trim()&&!/type=["']application\/json/.test(m[1]))new vm.Script(m[2]);
+}
+const fakeXlsx={utils:{sheet_to_json:s=>s.matrix},SSF:{parse_date_code:()=>null}};
+const parserCtx=vm.createContext({window:{crypto:{randomUUID:()=>Math.random().toString()},XLSX:fakeXlsx},XLSX:fakeXlsx,isWelderJob:job=>job==='용접공',getTodayDate:()=> '2026-12-09'});
+vm.runInContext(part('const FIELD_DEFS =','const CLASS_TO_EDU')+part('function strictDate(s) {','function addCalendarMonths')+part('function rosterCommonKey','function readServerRecords')+part('const ROSTER_IMPORT_ALIASES','/* 중복 방지:')+part('function normalizedRosterNumber','function rosterAuditSummary')+part('function rosterBatchText','function bindTableEvents')+';globalThis.api={parseExcelWorkbook,mergeRosterImport}',parserCtx);
+const p=parserCtx.api;
+const header=['근로번호','이름','생년월일','업체명','직종','차수','교육시작일','관리감독자 공통','(h)','기타부서 공통','(h)','MSDS','(h)','운반','(h)','밀폐','(h)','정기안전교육'];
+const b1=['00123456','가상A','900101','A','관리감독자 (협력사)','8차','2026-12-01','2026-12-02',8,'','','2026-12-03',2,'2026-12-04',4,'2026-12-05',3,'2026-12-06'];
+const b2=['00123457','가상B','900102','B','배관공','9차','2026-12-01','','','2026-12-02',6,'2026-12-03',1,'2026-12-04',8,'2026-12-05',2,'2026-12-06'];
+const parsed=p.parseExcelWorkbook({SheetNames:['8차'],Sheets:{'8차':{matrix:[header,b1,b2]}}});
+assert.equal(parsed.records.length,2);const [r1,r2]=parsed.records;
+assert.equal(r1.workerNo,'00123456');assert.equal(r1.eduCommonSupervisor,'2026-12-02 8h');assert.equal(r1.eduCommon,'2026-12-02 8h');assert.equal(r1.eduCommonOther,'');assert.equal(r1.eduMsds,'2026-12-03 2h');assert.equal(r1.eduClosed,'2026-12-05 3h');assert.equal(r1.eduRegular,'2026-12-06');assert.equal(r1.educationBatch,'8차');
+assert.equal(r2.eduCommonOther,'2026-12-02 6h');assert.equal(r2.educationBatch,'');assert.ok(r2.__batchConflict);
+const repeat=p.parseExcelWorkbook({SheetNames:['연명부'],Sheets:{'연명부':{matrix:a.makeRosterExportMatrix([r1,r2])}}});
+assert.equal(repeat.records[0].eduCommonSupervisor,r1.eduCommonSupervisor);assert.equal(repeat.records[1].eduMsds,r2.eduMsds);assert.equal(repeat.records[0].eduClosed,r1.eduClosed);assert.equal(repeat.records[0].educationBatch,'8차');
+const old=p.parseExcelWorkbook({SheetNames:['7차'],Sheets:{'7차':{matrix:[['근로번호','이름','생년월일','직종','공통','DATE'],['00123458','가상C','900103','관리감독자(협력사)',4,'2026-12-01']]}}});
+assert.equal(old.records[0].eduCommonSupervisor,'2026-12-01 4h');
+const merged=p.mergeRosterImport([r1],[{...r1,educationBatch:'9차',eduCommonSupervisor:'2026-12-08 8h',eduCommon:'2026-12-08 8h'}],{mode:'latest'});
+assert.equal(merged.records[0].educationBatch,'8차');assert.equal(merged.records[0].eduCommonSupervisor,'2026-12-08 8h');
+console.log('Full inline syntax and synthetic split-column Excel round trip PASS');
