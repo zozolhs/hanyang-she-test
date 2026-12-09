@@ -1,0 +1,33 @@
+name: Education history index isolated regression
+on:
+  push:
+    paths: ['supabase/education-history-index-20261210.sql','qa/education-history-index*','.github/workflows/education-history-index.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: historyqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f qa/education-history-index-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f supabase/education-history-index-20261210.sql
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f qa/education-history-index-test.sql
+          python3 qa/education-history-index-concurrency.py
