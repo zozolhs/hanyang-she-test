@@ -1037,7 +1037,7 @@ body {background:#fff;}
     }
     function applyScopedLayout(p){
       const nav=document.getElementById('eduScopeNav');
-      const items=[...(window.SHESEC.permit(p,'education')?[['','통합 교육관리']]:[]),...Object.entries(EDU_SCOPES).filter(([k])=>window.SHESEC.permit(p,k))];
+      const items=[...(window.SHESEC.permit(p,'education')?[['','통합 교육관리']]:[]),...([['education_schedule','교육일정'],['education_iris','홍채일정']].filter(([k])=>window.SHESEC.permit(p,k)))];
       const signature=JSON.stringify(items);if(nav.dataset.signature!==signature){nav.replaceChildren();nav.dataset.signature=signature;
       for(const [k,label] of items){const b=document.createElement('button');b.type='button';b.className='btn btn-outline';b.textContent=label;b.setAttribute('aria-pressed',String((scoped||'')===k));b.onclick=()=>{if(state.dirty||state.saving){notify('저장되지 않은 변경사항을 먼저 저장하세요.');return;}const u=new URL(location.href);if(k)u.searchParams.set('scope',k);else u.searchParams.delete('scope');location.href=u.href;};nav.append(b);}}
       if(!scoped)return;
