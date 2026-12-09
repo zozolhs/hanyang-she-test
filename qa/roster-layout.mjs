@@ -71,4 +71,23 @@ console.log('Supplier form: O/X, ignored rehire/PPE, batch variants, qualificati
 
 assert.equal((html.match(/class="highlight-col roster-hours-column">\(h\)<\/th>/g)||[]).length,10);assert.match(html,/td\.classList\.add\('roster-date-column'\)/);assert.match(html,/hc\.classList\.add\('roster-hours-column'\)/);assert.match(html,/min-width:112px;padding-left:5px;padding-right:5px/);assert.match(html,/min-width:46px;padding-left:3px;padding-right:3px/);console.log('Full roster date/hour minimum widths and mobile breakpoint PASS');
 
-assert.match(html,/<th width="180" class="roster-worker-no-column">근로번호<\/th>/);assert.match(html,/#dataTable td\[data-roster-field="workerNo"\] input\[data-field="workerNo"\]\{min-width:136px/);assert.match(html,/if \(f.key === 'workerNo'\) input.maxLength = 32;/);console.log('Worker number column minimum width and unchanged input length PASS');
+assert.match(html,/<th width="110" class="roster-worker-no-column">근로번호<\/th>/);assert.match(html,/#dataTable td\[data-roster-field="workerNo"\] input\[data-field="workerNo"\]\{min-width:88px/);assert.match(html,/if \(f.key === 'workerNo'\) input.maxLength = 32;/);console.log('Worker number column minimum width and unchanged input length PASS');
+
+assert.match(html,/<th width="140" class="roster-phone-column">연락처<\/th>/);
+assert.match(html,/input\[data-field="phone"\]\{min-width:122px/);
+vm.runInContext('globalThis.phoneApi={formatRosterPhone,rosterPhoneEditValue,isSameRosterField}',parserCtx);
+const ph=parserCtx.phoneApi;
+assert.equal(ph.formatRosterPhone('01011111234'),'010-1111-1234');
+assert.equal(ph.formatRosterPhone('010-1111-1234'),'010-1111-1234');
+assert.equal(ph.formatRosterPhone('02-123-4567'),'02-123-4567');
+assert.equal(ph.formatRosterPhone(''),'');
+assert.equal(ph.rosterPhoneEditValue('010-1111-1234','01011111234'),'01011111234');
+assert.equal(ph.rosterPhoneEditValue('01011111234','010-1111-1234'),'010-1111-1234');
+assert.equal(ph.rosterPhoneEditValue('010-2222-3333','01011111234'),'01022223333');
+assert.equal(ph.rosterPhoneEditValue('','01011111234'),'');
+assert.ok(ph.isSameRosterField('phone','01011111234','010-1111-1234'));
+assert.ok(!ph.isSameRosterField('phone','01011111234','01011111235'));
+assert.match(html,/f.key==='phone'\?formatRosterPhone\(data.phone\)/);
+assert.match(html,/field.key==='phone'\?formatRosterPhone\(record.phone\)/);
+assert.match(html,/input.value=formatRosterPhone\(rec.phone\)/);
+console.log('Compact worker number width and display-only mobile number formatting PASS');

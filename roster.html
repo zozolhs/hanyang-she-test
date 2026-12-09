@@ -273,8 +273,10 @@
 
         /* Prevent date/hour text clipping in the desktop full roster, without changing mobile cards. */
         @media screen and (min-width:768px) {
-            #dataTable th.roster-worker-no-column,#dataTable td[data-roster-field="workerNo"]{min-width:160px;padding-left:6px;padding-right:6px}
-            #dataTable td[data-roster-field="workerNo"] input[data-field="workerNo"]{min-width:136px;padding-left:6px;padding-right:6px;font-variant-numeric:tabular-nums}
+            #dataTable th.roster-worker-no-column,#dataTable td[data-roster-field="workerNo"]{min-width:104px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="workerNo"] input[data-field="workerNo"]{min-width:88px;padding-left:4px;padding-right:4px;font-variant-numeric:tabular-nums}
+            #dataTable th.roster-phone-column,#dataTable td[data-roster-field="phone"]{min-width:136px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="phone"] input[data-field="phone"]{min-width:122px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
             #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
             #dataTable th.roster-hours-column,#dataTable td.roster-hours-column{min-width:58px;padding-left:4px;padding-right:4px}
             #dataTable td.roster-date-column input[type="text"]:not([hidden]){min-width:112px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
@@ -804,7 +806,7 @@ body {background:#fff;padding:0!important;}
                 <tr>
                     <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
                     <th width="60">NO</th>
-                    <th width="180" class="roster-worker-no-column">근로번호</th>
+                    <th width="110" class="roster-worker-no-column">근로번호</th>
                     <th width="130">이름</th>
                     <th width="130">생년월일</th>
                     <th width="80">성별</th>
@@ -816,7 +818,7 @@ body {background:#fff;padding:0!important;}
                     <th width="90" id="sortEducationBatchHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEducationBatch" aria-label="차수 오름차순 정렬">차수 <span aria-hidden="true">↕</span></button></th>
                     <th width="140" class="roster-date-column">교육시작일</th>
                     <th width="140" id="sortSamsungStartHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortSamsungStart" aria-label="홍채등록일 오름차순 정렬">홍채등록일 <span aria-hidden="true">↕</span></button></th><th width="150" id="rosterHealthHeader" hidden>보건관리 상태</th>
-                    <th width="160">연락처</th>
+                    <th width="140" class="roster-phone-column">연락처</th>
                     <th width="150">기종</th>
                     <th width="150" id="sortEduCommonSupervisorHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommonSupervisor" aria-label="관리감독자 공통 오름차순 정렬">관리감독자 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
                     <th width="150" id="sortEduCommonHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommon" aria-label="기타부서 공통 오름차순 정렬">기타부서 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
@@ -875,7 +877,7 @@ const ROSTER_CONFIG = Object.freeze({
 });
 
 const FIELD_DEFS = [
-  {key:"workerNo",label:"근로번호",width:180,placeholder:"근로번호"},
+  {key:"workerNo",label:"근로번호",width:110,placeholder:"근로번호"},
   {key:"name",label:"이름",width:130,placeholder:"이름"},
   {key:"birth",label:"생년월일",width:130,placeholder:"생년월일"},
   {key:"gender",label:"성별",width:80,placeholder:"성별"},
@@ -887,7 +889,7 @@ const FIELD_DEFS = [
   {key:"educationBatch",label:"차수",width:90,placeholder:"예: 8차"},
   {key:"educationStartDate",label:"교육시작일",width:140,placeholder:"YYYY-MM-DD"},
   {key:"samsungStartDate",label:"홍채등록일",width:140,placeholder:"YYYY-MM-DD"},
-  {key:"phone",label:"연락처",width:160,placeholder:"연락처"},
+  {key:"phone",label:"연락처",width:140,placeholder:"연락처"},
   {key:"phoneModel",label:"기종",width:150,placeholder:"기종"},
   {key:"eduCommonSupervisor",label:"관리감독자 공통",width:150,placeholder:"YYYY-MM-DD 8h",css:"col-common-super edu-input"},
   {key:"eduCommonOther",label:"기타부서 공통",width:150,placeholder:"YYYY-MM-DD 8h",css:"col-common-other edu-input"},
@@ -1381,7 +1383,8 @@ function invalidateRecordCache(uid) {
 function recordSearchText(rec) {
   const cached = rosterView.searchIndex.get(rec.uid);
   if (cached !== undefined) return cached;
-  const text = FIELD_DEFS.map(field => rec[field.key] || '').join('\u0001').normalize('NFKC').toLowerCase();
+  const phoneDisplay=formatRosterPhone(rec.phone);
+  const text = [...FIELD_DEFS.map(field => rec[field.key] || ''),phoneDisplay,phoneDisplay.replace(/-/g,'')].join('\u0001').normalize('NFKC').toLowerCase();
   rosterView.searchIndex.set(rec.uid, text);
   return text;
 }
@@ -1423,7 +1426,8 @@ function createRow(record) {
     input.dataset.field = f.key;
     input.className = f.css || '';
     input.placeholder = f.placeholder || '';
-    input.value = data[f.key] || '';
+    input.value = f.key==='phone'?formatRosterPhone(data.phone):(data[f.key] || '');
+    if(f.key==='phone')input.inputMode='tel';
     input.readOnly = !canEditRoster();
     input.autocomplete = 'off';
     if (f.key === 'workerNo') input.maxLength = 32;
@@ -1565,7 +1569,8 @@ function patchRosterRow(row, record) {
   for (const field of FIELD_DEFS) {
     const input = row._rosterInputs[field.key];
     if (!input) continue;
-    const nextValue = record[field.key] || '';
+    const nextValue = field.key==='phone'?formatRosterPhone(record.phone):(record[field.key] || '');
+    if(field.key==='phone'&&!changedWorker&&document.activeElement===input&&canEditRoster())continue;
     if (changedWorker) {
       input.classList.remove('roster-invalid');
       delete input.dataset.beforeFocus;
@@ -2548,7 +2553,19 @@ function rosterIdentity(record) {
 function rosterLabel(record) {
   return `${String(record.name||'성명 미기재').trim()} / ${String(record.workerNo||'근로번호 없음').trim()}`;
 }
+// Format domestic 11-digit mobile numbers only; preserve other phone values.
+function formatRosterPhone(value){
+  const raw=String(value??'');
+  const m=raw.trim().match(/^(01[016789])-?(\d{4})-?(\d{4})$/);
+  return m?m[1]+'-'+m[2]+'-'+m[3]:raw;
+}
+function rosterPhoneEditValue(value,previous){
+  const raw=String(value??''),formatted=formatRosterPhone(raw);
+  if(formatted===formatRosterPhone(previous))return String(previous??'');
+  return /^01[016789]-\d{4}-\d{4}$/.test(formatted)?formatted.replace(/-/g,''):raw;
+}
 function isSameRosterField(key,one,two) {
+  if(key==='phone')return formatRosterPhone(one).trim()===formatRosterPhone(two).trim();
   if(key==='workerNo') return normalizedRosterNumber(one)===normalizedRosterNumber(two);
   if(key==='name') return normalizedRosterName(one)===normalizedRosterName(two);
   if(key==='birth') {
@@ -2999,7 +3016,7 @@ function bindTableEvents() {
     if (!rec) return;
     const key = target.dataset.field;
     if(key==='educationBatch')return; // save only after validating completed manual input
-    const value = target.value;
+    const value = key==='phone'?rosterPhoneEditValue(target.value,rec.phone):target.value;
     if (rec[key] !== value) {
       rec[key] = value;
       invalidateRecordCache(rec.uid);
@@ -3036,8 +3053,10 @@ function bindTableEvents() {
       if(batch===null){alert('차수는 1~9999 또는 1차 형식으로 입력하세요.');target.value=rec?.educationBatch||'';return;}
       target.value=batch;
     }
-    if (rec && rec[target.dataset.field] !== target.value) {
-      rec[target.dataset.field] = target.value;
+    const storedValue=target.dataset.field==='phone'?rosterPhoneEditValue(target.value,rec?.phone):target.value;
+    if(target.dataset.field==='phone')target.value=formatRosterPhone(storedValue);
+    if (rec && rec[target.dataset.field] !== storedValue) {
+      rec[target.dataset.field] = storedValue;
       invalidateRecordCache(rec.uid);
       markDirty();
     }
@@ -3065,6 +3084,14 @@ function bindTableEvents() {
     if (!input.matches('input[data-field]')) return;
     const rec = rosterView.byId.get(input.closest('tr')?.dataset.uid);
     if(input.dataset.field==='educationBatch')return;
+    if(input.dataset.field==='phone'){
+      if(rec&&canEditRoster()){
+        const value=rosterPhoneEditValue(input.value,rec.phone);
+        if(rec.phone!==value){rec.phone=value;invalidateRecordCache(rec.uid);markDirty();}
+        input.value=formatRosterPhone(rec.phone);
+      }
+      return;
+    }
     if (input.classList.contains('edu-input')) validateEduInput(input);
     if (['resignDate','rehireDate','samsungStartDate','educationStartDate','eduRegular'].includes(input.dataset.field)) {
       const value = input.value.trim();
