@@ -704,7 +704,14 @@ function buildStorePatch(old,next){
   const patch={id:next.id,expected_updated_at:next.expected_updated_at,documents,users:next.users,
     item_count:next.items.length,changes};
   // Structural edits and large changes retain the established full-save path.
-  if(changes.length&&JSON.stringify(patch).length>=JSON.stringify(next).length*0.7)return null;
+  if(changes.length){
+    const patchLength=JSON.stringify(patch).length;
+    // Every validated item is an object, requiring at least "{}" plus a
+    // separator. This is a conservative lower bound, not a size estimate.
+    // Only skip full serialization if the original 70% decision is certain.
+    const minimumNextLength=next.items.length*3-1;
+    if(patchLength>=minimumNextLength*0.7&&patchLength>=JSON.stringify(next).length*0.7)return null;
+  }
   return patch;
 }
 function selectColumns(row,cols){
@@ -774,6 +781,12 @@ async function findRows(filter,columns,single=false){
   if(typeof id==="string"){
     try{
       const row=await fetchRow(id);
+      // This opt-in is only used by automatic roster reconciliation. fetchRow
+      // has already revalidated the session, permission, view and revision.
+      // Never expose a cached full snapshot to an education-only view.
+      if(single&&id==="main_v1_roster_master"&&row?.redacted_for_education!==true&&
+         typeof filter.ifUnchanged==="string"&&row?.updated_at===filter.ifUnchanged)
+        return {data:{updated_at:row.updated_at},error:null};
       return {data:single?selectColumns(row,columns):[selectColumns(row,columns)],error:null};
     }catch(e){
       if(e.status===404)return {data:single?null:[],error:null};
@@ -1017,6 +1030,7 @@ class StoreQuery {
     return this;}
   is(k,v){if(k==="updated_at"&&v===null)this.conditions.expected=null;return this;}
   in(k,v){if(k==="id")this.conditions.id=v;return this;}
+  ifUnchanged(version){if(this.mode==="select"&&typeof version==="string")this.conditions.ifUnchanged=version;return this;}
   maybeSingle(){this.isSingle=true;return this.execute();}
   single(){this.isSingle=true;return this.execute();}
   async execute(){

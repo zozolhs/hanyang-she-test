@@ -1,7 +1,7 @@
 name: Roster layout regression
 on:
   push:
-    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','qa/roster-export-xlsx.mjs','supabase/roster-common-role-20261209.sql','tests/mobile-export-guard.mjs','.github/workflows/roster-layout.yml']
+    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','qa/roster-scale.mjs','she-v24-index.js','qa/roster-export-xlsx.mjs','supabase/roster-common-role-20261209.sql','tests/mobile-export-guard.mjs','.github/workflows/roster-layout.yml']
   pull_request:
     paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','qa/roster-export-xlsx.mjs','supabase/roster-common-role-20261209.sql','tests/mobile-export-guard.mjs']
 permissions:
@@ -11,10 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node qa/roster-layout.mjs
+      - name: 10,000-worker exact parity and memory/CPU benchmark
+        run: node --expose-gc qa/roster-scale.mjs
       - run: node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-date-sort.mjs && node qa/roster-rehire.mjs
       - run: node qa/mobile-roster-privacy.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs
       - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/mobile-spreadsheet-export.mjs && node tests/mobile-export-guard.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs

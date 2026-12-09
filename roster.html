@@ -18,7 +18,7 @@
     <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261209-roster-sync"></script>
+  <script src="./she-v24-index.js?v=20261209-roster-scale"></script>
     <!-- XLSX/ExcelJS load on first import/export; regular roster viewing is lightweight. -->
     <style>
         :root {
@@ -1526,6 +1526,16 @@ function todayCacheInvalidation() {
     document.querySelectorAll('#tableBody .edu-input').forEach(updateInputColor);
   }
 }
+// Month bounds are identical for every worker on a given calendar day.
+// Keep only one small cache entry; recalculate on date change.
+let rosterEducationWindow=null;
+function rosterEducationBounds(today){
+  const stamp=today?.getTime()??null;
+  if(!rosterEducationWindow||rosterEducationWindow.stamp!==stamp){
+    rosterEducationWindow={stamp,oneMonthEnd:today?addCalendarMonths(today,1).getTime():null,twoMonthsEnd:today?addCalendarMonths(today,2).getTime():null};
+  }
+  return rosterEducationWindow;
+}
 function recordState(record) {
   if (!rosterView.todayDate) todayCacheInvalidation();
   const existing = rosterView.cache.get(record.uid);
@@ -1534,8 +1544,7 @@ function recordState(record) {
   let expired = false, soon = false, earliestDue = Number.MAX_SAFE_INTEGER;
   let month1 = false, month2 = false, earliestUpcomingDue = Number.MAX_SAFE_INTEGER;
   const today = rosterView.todayDate || strictDate(getTodayDate());
-  const oneMonthEnd = today ? addCalendarMonths(today,1).getTime() : null;
-  const twoMonthsEnd = today ? addCalendarMonths(today,2).getTime() : null;
+  const {oneMonthEnd,twoMonthsEnd}=rosterEducationBounds(today);
   for (const key of CORE_EDU_KEYS) {
     if (welding && key === 'eduCrane') continue;
     const edu = parseEducation(record[key]);
@@ -1557,7 +1566,7 @@ function recordState(record) {
   }
   const resigned = rosterCurrentlyResigned(record);
   const cached = {
-    search: recordSearchText(record),
+    get search(){return recordSearchText(record);},
     resigned, expired, soon, month1, month2, earliestDue, earliestUpcomingDue, welding
   };
   rosterView.cache.set(record.uid, cached);
@@ -1729,8 +1738,11 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   const revision=rosterState.revision,base=rosterState.serverTimestamp;
   if (!accessAlreadyVerified && !(await verifyRosterAccess(true))) return false;
   if (!automatic) setSaveStatus('서버 연명부 불러오는 중…');
-  const { data, error } = await rosterState.client.from(ROSTER_CONFIG.table)
-    .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow).maybeSingle();
+  const query=rosterState.client.from(ROSTER_CONFIG.table)
+    .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow);
+  // Compatibility: old bridge versions still perform the original full copy.
+  if(automatic&&typeof base==='string'&&typeof query.ifUnchanged==='function')query.ifUnchanged(base);
+  const { data, error } = await query.maybeSingle();
   if (error) throw error;
   // A local edit can start while a server read is in flight. Never apply it then.
   if (automatic&&(!rosterAutoSyncSafe()||rosterState.revision!==revision||rosterState.serverTimestamp!==base)) return false;
@@ -1933,20 +1945,23 @@ function populateSelect(selectId, values) {
   select._lastSignature = signature;
 }
 function updateFilterDropdowns() {
-  const company = new Set(), job = new Set(), process = new Set();
+  const company = new Set(), job = new Set(), process = new Set(), batches = new Set();
+  // One pass; do not allocate a second roster-sized array for batch options.
   for (const rec of rosterView.records) {
     if (rec.company) company.add(rec.company.trim());
     if (rec.job) job.add(rec.job.trim());
     if (rec.process) process.add(rec.process.trim());
+    const batch=rosterBatchValue(rec.educationBatch);if(batch)batches.add(batch);
   }
   populateSelect('filterCompany', company);
   populateSelect('filterJob', job);
   populateSelect('filterProcess', process);
-  populateRosterBatchFilter();
+  populateRosterBatchFilter(batches);
 }
-function populateRosterBatchFilter(){
+function populateRosterBatchFilter(batches){
   const select=$('filterBatch'),previous=select.value;
-  const values=[...new Set(rosterView.records.map(r=>rosterBatchValue(r.educationBatch)).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+  if(!batches){batches=new Set();for(const rec of rosterView.records){const v=rosterBatchValue(rec.educationBatch);if(v)batches.add(v);}}
+  const values=[...batches].sort((a,b)=>parseInt(a)-parseInt(b));
   const signature=JSON.stringify(values);if(select._lastSignature===signature)return;
   select.replaceChildren(new Option('전체 차수',''),...values.map(v=>new Option(v,v)),new Option('미등록','__empty'));
   if(previous==='__empty'||values.includes(previous))select.value=previous;
