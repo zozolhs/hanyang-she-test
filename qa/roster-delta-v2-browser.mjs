@@ -118,10 +118,11 @@ try{
    assert.deepEqual(await cal.locator('#eventCategory option').evaluateAll(nodes=>nodes.map(n=>n.value)),['special','regular','other']);
    const h=await cell.evaluate(e=>parseFloat(getComputedStyle(e).minHeight));
    assert.equal(h,cal.viewportSize().width<=767?150:208);
-   assert.ok(await cell.locator('.cal-date').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+   assert.ok(await cell.locator('.cal-date').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=23));
    assert.equal(await cal.locator('#calendarBatchSelect').count(),0);
    await cal.locator('#addFromCalendarBtn').click();
    assert.equal(await cal.locator('#eventBatchColor').isDisabled(),true);
+   await cal.locator('#eventCategory').selectOption('special');
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
@@ -133,6 +134,7 @@ try{
    await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#abcdef';e.dispatchEvent(new Event('change',{bubbles:true}));});
    await cal.locator('#closeEventBtn').click();
    await cal.locator('#addFromCalendarBtn').click();
+   await cal.locator('#eventCategory').selectOption('special');
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),originalColor);
    await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#123456';e.dispatchEvent(new Event('change',{bubbles:true}));});
@@ -162,6 +164,40 @@ try{
    await cal.evaluate(()=>openEventModal('cal-0'));
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
    await cal.locator('#closeEventBtn').click();
+   // Save each audience on consecutive dates through the real registration flow.
+   for(const detail of ['supervisor','worker']){
+     for(const date of ['2026-12-14','2026-12-15']){
+       const title='검증 정기 '+detail+' '+date;
+       await cal.locator('#addFromCalendarBtn').click();
+       await cal.locator('#eventCategory').selectOption('regular');
+       assert.equal(await cal.locator('#eventEducationBatch').isVisible(),false);
+       assert.equal(await cal.locator('#eventRegularDetail').isVisible(),true);
+       assert.equal(await cal.locator('#eventBatchFieldLabel').textContent(),'상세구분');
+       await cal.locator('#eventRegularDetail').selectOption(detail);
+       assert.equal(await cal.locator('#eventBatchColor').inputValue(),detail==='supervisor'?'#7c3aed':'#0d9488');
+       await cal.locator('#eventTitle').fill(title);
+       await cal.locator('#eventDate').fill(date);
+       await cal.locator('#eventHours').fill('1');
+       await cal.locator('#eventStart').fill(detail==='supervisor'?'09:00':'14:00');
+       await cal.locator('#eventEnd').fill(detail==='supervisor'?'10:00':'15:00');
+       await cal.locator('#submitEventBtn').click();
+       await cal.waitForFunction(title=>!state.dirty&&!state.saving&&state.events.some(e=>e.title===title),title);
+     }
+   }
+   await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
+   await cal.locator('#calendarDisplaySettings summary').click();
+   await cal.locator('#calendarGroupMode').selectOption('all');
+   const regularDay=cal.locator('.cal-cell[aria-label="2026-12-14 일정 2건"]');
+   assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"].join-right').count(),1);
+   assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:worker"].join-right').count(),1);
+   assert.equal(await regularDay.locator('.cal-event').count(),2);
+   assert.ok(await regularDay.locator('.cal-event').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+   await cal.locator('#calendarGroupMode').selectOption('selected');
+   await cal.locator('#calendarGroupChoices input[value="regular:supervisor"]').check();
+   assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"]').count(),1);
+   assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:worker"]').count(),0);
+   console.log('PASS regular detail registration, persistence, separate grouping and readable calendar');
    await cell.locator('.cal-more').click();
    assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
    await cal.close();
