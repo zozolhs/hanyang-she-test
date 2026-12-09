@@ -124,6 +124,11 @@ try{
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
+   assert.equal(await cal.locator('#eventBatchPalette button').count(),12);
+   await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').click();
+   assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#dc2626');
+   assert.equal(await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').getAttribute('aria-pressed'),'true');
+
    await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#abcdef';e.dispatchEvent(new Event('change',{bubbles:true}));});
    await cal.locator('#closeEventBtn').click();
    await cal.locator('#addFromCalendarBtn').click();
@@ -143,6 +148,16 @@ try{
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
+   await cal.locator('#calendarDisplaySettings summary').click();
+   await cal.locator('#calendarGroupMode').selectOption('selected');
+   await cal.locator('#calendarGroupChoices input[value="1차"]').check();
+   assert.equal(await cell.locator('.cal-batch-track[data-batch="1차"]').count(),1);
+   assert.equal(await cell.locator('.cal-batch-track.join-right').count(),1);
+   const next=cal.locator('.cal-cell[aria-label="2026-12-10 일정 1건"]');
+   assert.equal(await next.locator('.cal-batch-track.join-left').count(),1);
+   assert.equal(await cell.locator('.cal-event').count(),7);
+   await cal.locator('#calendarGroupMode').selectOption('off');
+   assert.equal(await cal.locator('.cal-batch-track').count(),0);
    await cal.evaluate(()=>openEventModal('cal-0'));
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
    await cal.locator('#closeEventBtn').click();
