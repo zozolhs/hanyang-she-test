@@ -277,6 +277,8 @@
             #dataTable td[data-roster-field="workerNo"] input[data-field="workerNo"]{min-width:88px;padding-left:4px;padding-right:4px;font-variant-numeric:tabular-nums}
             #dataTable th.roster-phone-column,#dataTable td[data-roster-field="phone"]{min-width:136px;padding-left:5px;padding-right:5px}
             #dataTable td[data-roster-field="phone"] input[data-field="phone"]{min-width:122px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
+            #dataTable th.roster-notes-column,#dataTable td[data-roster-field="notes"]{min-width:112px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="notes"] input[data-field="notes"]{min-width:98px;padding-left:5px;padding-right:5px}
             #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
             #dataTable th.roster-hours-column,#dataTable td.roster-hours-column{min-width:58px;padding-left:4px;padding-right:4px}
             #dataTable td.roster-date-column input[type="text"]:not([hidden]){min-width:112px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
@@ -835,7 +837,7 @@ body {background:#fff;padding:0!important;}
                     <th width="140" class="roster-date-column">퇴사일자</th>
                     <th width="205">건설업경력 1년미만 여부</th>
                     <th width="220">자격현황(교육예정포함)</th>
-                    <th width="200">비고</th>
+                    <th width="116" class="roster-notes-column">비고</th>
                     <th width="120">직변</th>
                 </tr>
             </thead>
@@ -906,7 +908,7 @@ const FIELD_DEFS = [
   {key:"resignDate",label:"퇴사일자",width:140,placeholder:"YYYY-MM-DD"},
   {key:"experienceUnder1",label:"건설업경력 1년미만 여부",width:205,placeholder:"건설업경력 1년미만 여부"},
   {key:"qualificationStatus",label:"자격현황(교육예정포함)",width:220,placeholder:"자격현황(교육예정포함)"},
-  {key:"notes",label:"비고",width:200,placeholder:"비고"},
+  {key:"notes",label:"비고",width:116,placeholder:"비고"},
   {key:"employeeId",label:"직변",width:120,placeholder:"직변"}
 ];
 const ROSTER_DISPLAY_EDU_KEYS = ["eduCommonSupervisor","eduCommonOther","edu13ho","edu38ho","eduMsds","edu4ho","edu35ho","edu2ho","eduCrane","eduClosed"];

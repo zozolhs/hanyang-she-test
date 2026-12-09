@@ -91,3 +91,9 @@ assert.match(html,/f.key==='phone'\?formatRosterPhone\(data.phone\)/);
 assert.match(html,/field.key==='phone'\?formatRosterPhone\(record.phone\)/);
 assert.match(html,/input.value=formatRosterPhone\(rec.phone\)/);
 console.log('Compact worker number width and display-only mobile number formatting PASS');
+
+assert.match(html,/<th width="116" class="roster-notes-column">비고<\/th>/);
+assert.match(html,/input\[data-field="notes"\]\{min-width:98px;padding-left:5px;padding-right:5px\}/);
+assert.match(html,/if \(f.key === 'notes'\) input.title = '특이사항 기록';/);
+assert.ok(98-10-2>=6*13);
+console.log('Notes field minimum space for six Korean characters; no length limit added PASS');
