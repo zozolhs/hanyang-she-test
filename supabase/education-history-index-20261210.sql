@@ -76,13 +76,16 @@ begin
          when s in ('absent','cancelled','postponed') then 0 else null end,
     nullif(e->'attendeeDetails'->k->>'reason',''),nullif(e->'attendeeDetails'->k->>'note','')
   from (
-   select k,case when e->'attendeeOutcomes'->>k in ('attended','partial','absent','cancelled','postponed') then e->'attendeeOutcomes'->>k
-                 when jsonb_typeof(e->'confirmedKeys')='array' and e->'confirmedKeys' ? k then 'attended' else 'unknown' end s
+   select keys.k,case when e->'attendeeOutcomes'->>k in ('attended','partial','absent','cancelled','postponed') then e->'attendeeOutcomes'->>k
+                 when confirmed.k is not null then 'attended' else 'unknown' end s
    from (
     select distinct v as k
     from jsonb_array_elements_text(case when jsonb_typeof(e->'attendeeKeys')='array' then e->'attendeeKeys' else '[]'::jsonb end) v
     where v like 'worker:%' or v like 'uid:%'
    ) keys
+   left join (
+    select distinct v as k from jsonb_array_elements_text(case when jsonb_typeof(e->'confirmedKeys')='array' then e->'confirmedKeys' else '[]'::jsonb end) v
+   ) confirmed using(k)
   ) rows;
  end loop;
 end $$;
