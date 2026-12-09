@@ -34,3 +34,5 @@ assert.equal(legacy.records[0].eduCommonSupervisor,'2026-12-01 4h');
 const merged=p.mergeRosterImport([r1],[{...r1,educationBatch:'9차',eduCommonSupervisor:'2026-12-08 8h',eduCommon:'2026-12-08 8h'}],{mode:'latest'});
 assert.equal(merged.records[0].educationBatch,'8차');assert.equal(merged.records[0].eduCommonSupervisor,'2026-12-08 8h');
 console.log('Full inline syntax and synthetic split-column Excel round trip PASS');
+
+const mobileCss=fs.readFileSync('mobile-roster.css','utf8');assert.ok(mobileCss.includes('td[data-roster-field="workerNo"]'));assert.ok(mobileCss.includes('td[data-roster-field="name"]'));assert.ok(html.includes('td.dataset.rosterField=f.key'));console.log('Mobile identity cell mapping PASS');

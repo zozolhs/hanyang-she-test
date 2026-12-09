@@ -31,15 +31,15 @@ test("Both pages share one undoable CSS and UX asset set",()=>{
  assert.match(education,/education-workflow\.js\?v=[\w-]+/);
  assert.match(css,/body\.she-roster-smart \#sheSmartRoster/);
 });
-test("Current editor, autosave and XLSX import/export remain present; retired MSDS field absent",()=>{
- for(const key of ["workerNo","name","company","job","eduCommon","edu13ho",
+test("Current editor, autosave and XLSX import/export remain present; revised common and MSDS fields",()=>{
+ for(const key of ["workerNo","name","company","job","eduCommonSupervisor","eduCommonOther","eduMsds","edu13ho",
  "edu38ho","edu4ho","edu35ho","eduClosed","eduCrane","notes"]){
-   assert.ok(roster.includes("key:'"+key+"'"),key);
+   assert.ok(roster.includes('key:"'+key+'"'),key);
  }
- assert.ok(!roster.includes("key:\'eduMsds\'"),"retired roster MSDS field");
+ assert.match(roster,/function syncRosterCommon\(record\)/);
  assert.match(roster,/async function saveRoster\(manual = true\)/);
  assert.match(roster,/function markDirty\(\)/);
- assert.match(roster,/async function importRosterExcel\(file\)/);
+ assert.match(roster,/async function importRosterExcel\(file, mode='protect'\)/);
  assert.match(roster,/async function exportRosterExcel\(\)/);
  assert.match(roster,/function filterTable\(/);
 });

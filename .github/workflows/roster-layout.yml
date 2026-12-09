@@ -15,3 +15,6 @@ jobs:
         with:
           node-version: '22'
       - run: node qa/roster-layout.mjs
+      - run: node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-date-sort.mjs && node qa/roster-rehire.mjs
+      - run: node qa/mobile-roster-privacy.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs
+      - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/mobile-spreadsheet-export.mjs && node tests/mobile-export-guard.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs

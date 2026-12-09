@@ -422,7 +422,7 @@
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
     .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
     </style>
-<link rel="stylesheet" href="./mobile-roster.css?v=20261207-batch1" media="screen">
+<link rel="stylesheet" href="./mobile-roster.css?v=20261209-layout1" media="screen">
 
 <style id="rosterCompactToolbar20261201">
 .top-header-bar .page-title{display:flex;align-items:center;gap:9px;color:#16286e}
@@ -1395,7 +1395,7 @@ function createRow(record) {
   checkCell.appendChild(checkHit);
   row.insertCell().textContent = String((rosterView.byIndex.get(data.uid) ?? 0) + 1);
   for (const f of FIELD_DEFS) {
-    const td = row.insertCell();
+    const td = row.insertCell();td.dataset.rosterField=f.key;
     const input = document.createElement('input');
     input.type = 'text';
     input.dataset.field = f.key;

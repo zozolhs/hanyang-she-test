@@ -70,7 +70,7 @@ test("Business write rules retain version/concurrency control", () => {
   has(store, "she_v24_onepage_cas");
 });
 test("Excel import and export libraries and workflows remain reachable", () => {
-  has(roster, "async function importRosterExcel(file)");
+  has(roster, "async function importRosterExcel(file, mode='protect')");
   has(roster, "function exportRosterExcel()");
   has(roster, "window.XLSX");
   has(roster, "EHSLibs.ensure('exceljs')"); has(roster, "new ExcelJS.Workbook()"); has(load("ehs-deferred-libs.js"), "global:'ExcelJS'");
