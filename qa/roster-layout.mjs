@@ -68,3 +68,5 @@ const dateRehire=p.parseExcelWorkbook({SheetNames:['명단'],Sheets:{명단:{mat
 assert.equal(dateRehire.records[0].rehireDate,'2026-12-01');assert.equal(dateRehire.records[0].__importIssues.length,0);
 const noBatch=p.parseExcelWorkbook(supplierBook([supplierRow('가상H','960715','','O')],'명단'));assert.equal(noBatch.records[0].educationBatch,'');
 console.log('Supplier form: O/X, ignored rehire/PPE, batch variants, qualification, date rehire and existing protection PASS');
+
+assert.equal((html.match(/class="highlight-col roster-hours-column">\(h\)<\/th>/g)||[]).length,10);assert.match(html,/td\.classList\.add\('roster-date-column'\)/);assert.match(html,/hc\.classList\.add\('roster-hours-column'\)/);assert.match(html,/min-width:112px;padding-left:5px;padding-right:5px/);assert.match(html,/min-width:46px;padding-left:3px;padding-right:3px/);console.log('Full roster date/hour minimum widths and mobile breakpoint PASS');

@@ -271,6 +271,14 @@
             background: #fff;
         }
 
+        /* Prevent date/hour text clipping in the desktop full roster, without changing mobile cards. */
+        @media screen and (min-width:768px) {
+            #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
+            #dataTable th.roster-hours-column,#dataTable td.roster-hours-column{min-width:58px;padding-left:4px;padding-right:4px}
+            #dataTable td.roster-date-column input[type="text"]:not([hidden]){min-width:112px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
+            #dataTable td.roster-hours-column input[data-edu-part="hours"]{min-width:46px;padding-left:3px;padding-right:3px;font-variant-numeric:tabular-nums}
+        }
+
         /* 간편조회: 검색/업체 필터와 목록/상세 패널의 열 경계를 일치시킨다. */
         @media (min-width: 901px) {
             #sheSmartRoster .she-smart-controls,
@@ -804,23 +812,23 @@ body {background:#fff;padding:0!important;}
                     <th width="180">업체명</th>
                     <th width="150">직종</th>
                     <th width="90" id="sortEducationBatchHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEducationBatch" aria-label="차수 오름차순 정렬">차수 <span aria-hidden="true">↕</span></button></th>
-                    <th width="140">교육시작일</th>
-                    <th width="140" id="sortSamsungStartHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortSamsungStart" aria-label="홍채등록일 오름차순 정렬">홍채등록일 <span aria-hidden="true">↕</span></button></th><th width="150" id="rosterHealthHeader" hidden>보건관리 상태</th>
+                    <th width="140" class="roster-date-column">교육시작일</th>
+                    <th width="140" id="sortSamsungStartHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortSamsungStart" aria-label="홍채등록일 오름차순 정렬">홍채등록일 <span aria-hidden="true">↕</span></button></th><th width="150" id="rosterHealthHeader" hidden>보건관리 상태</th>
                     <th width="160">연락처</th>
                     <th width="150">기종</th>
-                    <th width="150" id="sortEduCommonSupervisorHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommonSupervisor" aria-label="관리감독자 공통 오름차순 정렬">관리감독자 공통 <span aria-hidden="true">↕</span></button></th><th width="55" class="highlight-col">(h)</th>
-                    <th width="150" id="sortEduCommonHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommon" aria-label="기타부서 공통 오름차순 정렬">기타부서 공통 <span aria-hidden="true">↕</span></button></th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">운반</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">화재</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">MSDS</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">인화성</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">허가</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">용접</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">크레인</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="125" class="highlight-col">밀폐</th><th width="55" class="highlight-col">(h)</th>
-                    <th width="140">정기안전교육</th>
-                    <th width="140">재입사일자</th>
-                    <th width="140">퇴사일자</th>
+                    <th width="150" id="sortEduCommonSupervisorHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommonSupervisor" aria-label="관리감독자 공통 오름차순 정렬">관리감독자 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="150" id="sortEduCommonHead" class="roster-date-column" aria-sort="none"><button type="button" class="roster-date-sort" id="sortEduCommon" aria-label="기타부서 공통 오름차순 정렬">기타부서 공통 <span aria-hidden="true">↕</span></button></th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">운반</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">화재</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">MSDS</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">인화성</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">허가</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">용접</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">크레인</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="136" class="highlight-col roster-date-column">밀폐</th><th width="58" class="highlight-col roster-hours-column">(h)</th>
+                    <th width="140" class="roster-date-column">정기안전교육</th>
+                    <th width="140" class="roster-date-column">재입사일자</th>
+                    <th width="140" class="roster-date-column">퇴사일자</th>
                     <th width="205">건설업경력 1년미만 여부</th>
                     <th width="220">자격현황(교육예정포함)</th>
                     <th width="200">비고</th>
@@ -1163,7 +1171,8 @@ function appendRosterEducationParts(row,td,input,field){
   }
   hours.inputMode='decimal';date.maxLength=10;hours.maxLength=6;
   input.type='hidden';input.hidden=true;input.style.display='none';td.append(date);
-  const hc=row.insertCell();hc.append(hours);
+  td.classList.add('roster-date-column');
+  const hc=row.insertCell();hc.classList.add('roster-hours-column');hc.append(hours);
   input._rosterParts={date,hours,hc};paintRosterEducationParts(input,true);restoreRosterEducationDraft(input,row.dataset.uid,field.key);
 }
 function commitRosterEducationPart(target){
@@ -1406,6 +1415,7 @@ function createRow(record) {
   row.insertCell().textContent = String((rosterView.byIndex.get(data.uid) ?? 0) + 1);
   for (const f of FIELD_DEFS) {
     const td = row.insertCell();td.dataset.rosterField=f.key;
+    if(['educationStartDate','samsungStartDate','eduRegular','rehireDate','resignDate'].includes(f.key))td.classList.add('roster-date-column');
     const input = document.createElement('input');
     input.type = 'text';
     input.dataset.field = f.key;
