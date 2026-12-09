@@ -812,8 +812,7 @@ body {background:#fff;}
         <div class="form-grid">
           <div class="field"><label for="irisDate">홍채등록 날짜 *</label><input id="irisDate" type="date" required></div>
           <div class="field"><label for="irisWeekday">요일 (자동)</label><input id="irisWeekday" readonly></div>
-          <div class="field"><label for="irisLocation">장소 *</label><input id="irisLocation" maxlength="120" required></div>
-          <div class="field"><label for="irisProgress">진행상태</label><select id="irisProgress"><option value="scheduled">예정</option><option value="ongoing">진행 중</option><option value="cancelled">취소</option></select></div>
+          <div class="field"><label for="irisProgress">진행상태</label><input id="irisProgress" value="예정" readonly aria-describedby="irisProgressHint"><span id="irisProgressHint" class="field-hint">실제 참석 확인 후 완료 확정</span></div>
           <div class="field"><label for="irisGuide">인솔자</label><input id="irisGuide" maxlength="100" placeholder="인솔 담당자"></div>
           <div class="field full"><label for="irisSearch">홍채 대상자 (필수 5종 이수 · 물산입사일 미입력)</label><div class="participant-tools"><input id="irisSearch" type="search" placeholder="성명 · 근로번호 · 업체명"><span class="auth-badge" id="irisSelectedCount">선택 0명</span></div><div class="participant-list" id="irisAttendees"></div>
             <div class="import-panel"><div class="participant-tools">
@@ -2210,8 +2209,18 @@ body {background:#fff;}
         updatedBy:String(r.updatedBy||''),updatedAt:String(r.updatedAt||''),createdAt:String(r.createdAt||'')
       }));
     }
+    function irisScheduleLabel(e){
+      return '홍채일정 ('+new Set(Array.isArray(e.attendeeKeys)?e.attendeeKeys:[]).size.toLocaleString('ko-KR')+'명)';
+    }
+    function irisScheduleProgress(original){
+      // Preserve legacy cancellation and ongoing state on edits; new rows are always scheduled.
+      return ['scheduled','ongoing','cancelled'].includes(original?.irisProgress)?original.irisProgress:'scheduled';
+    }
+    function irisScheduleProgressLabel(e){
+      return e?.irisProgress==='ongoing'?'예정':STATUS_IRIS[e?.irisProgress]||'예정';
+    }
     function statusAtTime(e,snapshot=null) {
-      if (e.kind==='iris') return STATUS_IRIS[e.irisProgress]||'예정';
+      if (e.kind==='iris') return irisScheduleProgressLabel(e);
       if (e.status==='completed') return e.confirmedAt?'교육완료 확정':'기존 완료 이력';
       if (e.status==='cancelled') return '취소';
       const now = snapshot||kstClock();
@@ -2242,9 +2251,9 @@ body {background:#fff;}
       if(!view.length) frag.appendChild(el('div','empty-state','표시할 일정이 없습니다. 교육 등록 또는 전체 일정을 이용하세요.'));
       for(const e of view) {
         const card=el('article','schedule-item'),info=el('div','schedule-info'),actions=el('div','schedule-item-actions');
-        info.appendChild(el('h4','',`${e.kind==='iris'?'홍채등록':CATEGORIES[e.category]} | ${e.title}`));
+        info.appendChild(el('h4','',e.kind==='iris'?irisScheduleLabel(e):`${CATEGORIES[e.category]} | ${e.title}`));
         info.appendChild(el('p','',e.kind==='iris'
-          ? `${e.date} (${['일','월','화','수','목','금','토'][strictDate(e.date)?.getDay()??0]}) | ${e.location||'장소 미정'} | 인솔자: ${e.irisGuide||'미입력'}`
+          ? `${e.date} (${['일','월','화','수','목','금','토'][strictDate(e.date)?.getDay()??0]})${e.location?' | '+e.location:''} | 인솔자: ${e.irisGuide||'미입력'}`
           : `${e.date} ${e.startTime}~${e.endTime} (${e.hours}h) | ${e.location||'장소 미정'}`));
         const active = e.status==='completed'&&e.kind==='education'?actualAttendanceKeys(e):(e.confirmedKeys || e.attendeeKeys);
         const count=e.kind==='iris'? e.attendeeKeys.length : active.length + e.guests.length;
@@ -2305,7 +2314,7 @@ body {background:#fff;}
         top.appendChild(el('strong','day-agenda-meta',e.startTime + ' ~ ' + e.endTime + (e.kind==='iris'?'':' · '+e.hours+'시간')));
         top.appendChild(el('span','cal-badge ' + eventBadge(e),statusAtTime(e)));
         card.appendChild(top);
-        card.appendChild(el('h3','',((e.kind==='iris'?'홍채등록':(CATEGORIES[e.category]||'교육')) + ' | ' + e.title)));
+        card.appendChild(el('h3','',e.kind==='iris'?irisScheduleLabel(e):(CATEGORIES[e.category]||'교육')+' | '+e.title));
         const active = e.status==='completed'&&e.kind==='education'?actualAttendanceKeys(e):(e.confirmedKeys || e.attendeeKeys || []);
         const count = e.kind==='iris' ? (e.attendeeKeys||[]).length : active.length + (e.guests||[]).length;
         const addDetail = (label,value) => {
@@ -2314,7 +2323,7 @@ body {background:#fff;}
           p.appendChild(document.createTextNode(String(value)));
           card.appendChild(p);
         };
-        addDetail('장소',e.location || '장소 미정');
+        if(e.kind!=='iris'||e.location)addDetail('장소',e.location || '장소 미정');
         addDetail(e.kind==='iris'?'인솔자':'강사',e.kind==='iris'?(e.irisGuide||'미입력'):(e.instructor||'미입력'));
         addDetail(e.kind==='iris'?'홍채등록 대상':'수강 등록',count+'명');
         if (e.courseKey && e.kind!=='iris') addDetail('교육 항목',COURSE_LABELS[e.courseKey] || e.courseKey);
@@ -2538,16 +2547,16 @@ body {background:#fff;}
         }
         applyCalendarHoliday(cell,dateButton,day,key);
         for(const [groupKey,groupEvents] of calendarEventGroups(events)){
-          const group=el('div','cal-group'),label=groupKey==='iris'?'홍채등록':CATEGORIES[groupKey];
+          const group=el('div','cal-group'),label=groupKey==='iris'?'홍채일정':CATEGORIES[groupKey];
           group.appendChild(el('div','cal-group-label',label));
           for(const e of groupEvents){
             const batch=calendarEventGroupKey(e),detailLabel=batch?calendarGroupShortLabel(batch):'';
-            const b=el('button','cal-event',(e.kind==='iris'?'홍채':e.startTime)+(detailLabel?' · '+detailLabel:'')+' '+e.title);
+            const b=el('button','cal-event',e.kind==='iris'?irisScheduleLabel(e):e.startTime+(detailLabel?' · '+detailLabel:'')+' '+e.title);
             b.type='button';
             if(e.kind==='iris'&&e.irisProgress==='completed'||e.status==='completed')b.classList.add('completed');
             if(e.status==='cancelled')b.classList.add('cancelled');
             if(batch){b.classList.add('has-batch');b.style.setProperty('--batch-color',calendarBatchColor(batch,batchColors));}
-            b.title=[detailLabel,e.title,statusAtTime(e)].filter(Boolean).join(' · ');
+            b.title=[detailLabel,e.kind==='iris'?irisScheduleLabel(e):e.title,statusAtTime(e)].filter(Boolean).join(' · ');
             b.setAttribute('aria-label',b.title);
             b.addEventListener('click',()=>openDayAgenda(key));group.appendChild(b);
           }
@@ -2975,8 +2984,7 @@ body {background:#fff;}
       state.irisDraft=new Set(original?.attendeeKeys||[]);
       $('irisModalTitle').textContent=original?'홍채등록 일정 수정':'홍채등록 일정 등록';
       $('irisDate').value=original?.date||initialDate;
-      $('irisLocation').value=original?.location||'';
-      $('irisProgress').value=['scheduled','ongoing','cancelled'].includes(original?.irisProgress)?original.irisProgress:'scheduled';
+      $('irisProgress').value=irisScheduleProgressLabel(original);
       $('irisGuide').value=original?.irisGuide||'';
       $('irisNotes').value=original?.notes||'';
       $('irisSearch').value='';$('deleteIrisBtn').hidden=!original||!canEditEducation();
@@ -3019,15 +3027,14 @@ body {background:#fff;}
       e.preventDefault();if(!requireEditEducation())return;
       const date=$('irisDate').value;
       if(!strictDate(date))return alert('홍채등록 날짜를 입력하세요.');
-      if(!$('irisLocation').value.trim())return alert('홍채등록 장소를 입력하세요.');
       const original=state.events.find(x=>x.id===state.irisId);
       const attendees=[...state.irisDraft].filter(key=>state.workerIndex.has(key)&&workerEligible(state.workerIndex.get(key),'','iris'));
-      const progress=$('irisProgress').value;
+      const progress=irisScheduleProgress(original);
       if(original?.status==='completed'||!['scheduled','ongoing','cancelled'].includes(progress))return alert('완료 확정은 전용 버튼에서 진행하세요.');
       const item=normalizeEvent({
         ...(original||{}),id:original?.id||makeId(),kind:'iris',title:'홍채등록',date,
         irisProgress:progress,status:progress==='completed'?'completed':progress==='cancelled'?'cancelled':'scheduled',
-        location:$('irisLocation').value.trim(),irisGuide:$('irisGuide').value.trim(),
+        location:original?.location||'',irisGuide:$('irisGuide').value.trim(),
         attendeeKeys:attendees,notes:$('irisNotes').value.trim(),courseKey:'',guests:[],startTime:'09:00',endTime:'13:00',hours:0
       });
       if(original)state.events=state.events.map(x=>x.id===original.id?item:x);else state.events.push(item);
@@ -3041,7 +3048,7 @@ body {background:#fff;}
     }
     function validateEvent(e) {
       if(e.kind==='iris') {
-        if(!strictDate(e.date)||!e.location.trim())throw Error('홍채등록 날짜와 장소를 입력하세요.');
+        if(!strictDate(e.date))throw Error('홍채등록 날짜를 입력하세요.');
         if(!STATUS_IRIS[e.irisProgress])throw Error('홍채등록 진행상태가 올바르지 않습니다.');
         return true;
       }
