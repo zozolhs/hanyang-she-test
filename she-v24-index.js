@@ -728,7 +728,107 @@ function rememberRow(row){
   fullRows.set(row.id,row);versions.set(row.id,row.updated_at);
   return row;
 }
+ // Roster delta v2: UID operations, not array positions. Negotiate capability
+// on a freshly authorized full-view read; legacy clients and servers stay compatible.
+const rosterDeltaV2Rows=new WeakSet();
+function markRosterDeltaV2(row,res){
+  if(row&&row.id==="main_v1_roster_master"){
+    if(row.redacted_for_education!==true&&res?.roster_delta_v2===true)rosterDeltaV2Rows.add(row);
+    else rosterDeltaV2Rows.delete(row);
+  }
+  return row;
+}
+function rosterUidMap(items){
+  if(!Array.isArray(items)||items.length>10000)return null;
+  const map=new Map();
+  for(const item of items){
+    const uid=item?.uid;
+    if(!item||typeof item!=="object"||Array.isArray(item)||typeof uid!=="string"||!uid||uid.length>100||map.has(uid))return null;
+    map.set(uid,item);
+  }
+  return map;
+}
+function buildRosterDeltaV2(old,next){
+  if(!old||old.updated_at!==next.expected_updated_at||old.redacted_for_education===true||next.id!=="main_v1_roster_master"||
+     !Array.isArray(next.documents)||!Array.isArray(next.users))return null;
+  const before=rosterUidMap(old.items),after=rosterUidMap(next.items);
+  if(!before||!after)return null;
+  const ops=[];
+  for(const [uid,item] of before){
+    if(!after.has(uid))ops.push({kind:"delete",uid});
+    else if(!equalJson(item,after.get(uid)))ops.push({kind:"replace",uid,item:after.get(uid)});
+  }
+  for(const [uid,item] of after)if(!before.has(uid))ops.push({kind:"add",uid,item});
+  const natural=[...before.keys()].filter(uid=>after.has(uid)).concat([...after.keys()].filter(uid=>!before.has(uid)));
+  const target=[...after.keys()];
+  let documents=next.documents;
+  if(!ops.length&&equalJson(old.users,next.users)&&Array.isArray(old.documents)&&old.documents.length&&documents.length&&
+    old.documents[0]?.__schema==="hanyang_roster_v1"&&documents[0]?.__schema==="hanyang_roster_v1"){
+    const clean=docs=>docs.map((d,i)=>{if(i)return d;const copy={...d};delete copy.updatedAt;delete copy.updatedBy;return copy;});
+    if(equalJson(clean(old.documents),clean(documents)))documents=old.documents;
+  }
+  return {id:next.id,expected_updated_at:next.expected_updated_at,documents,users:next.users,
+    item_count:next.items.length,ops,...(equalJson(natural,target)?{}:{order:target})};
+}
+function applyRosterDeltaV2(base,d,id){
+  if(id!=="main_v1_roster_master"||!base||base.redacted_for_education===true||d?.id!==id||d.protocol!==2||
+    d.base_updated_at!==base.updated_at||typeof d.updated_at!=="string"||!Number.isFinite(Date.parse(d.updated_at))||
+    Date.parse(d.updated_at)<Date.parse(base.updated_at)||d.updated_at===base.updated_at||
+    d.base_count!==base.items?.length||!Number.isInteger(d.item_count)||d.item_count<0||d.item_count>10000||
+    !Array.isArray(d.ops)||d.ops.length>20000)return null;
+  const map=rosterUidMap(base.items),seen=new Set();
+  if(!map)return null;
+  for(const op of d.ops){
+    const uid=op?.uid;
+    if(typeof uid!=="string"||!uid||uid.length>100||seen.has(uid))return null;
+    seen.add(uid);
+    if(op.kind==="delete"){if(!map.has(uid)||Object.hasOwn(op,"item"))return null;map.delete(uid);}
+    else if(op.kind==="add"||op.kind==="replace"){
+      if((op.kind==="add")===map.has(uid)||!op.item||typeof op.item!=="object"||Array.isArray(op.item)||op.item.uid!==uid)return null;
+      map.set(uid,op.item);
+    }else return null;
+  }
+  if(map.size!==d.item_count)return null;
+  let items=[...map.values()];
+  if(Object.hasOwn(d,"order")){
+    if(!Array.isArray(d.order)||d.order.length!==map.size||new Set(d.order).size!==map.size||d.order.some(uid=>!map.has(uid)))return null;
+    items=d.order.map(uid=>map.get(uid));
+  }
+  if(Object.hasOwn(d,"documents")&&!Array.isArray(d.documents)||Object.hasOwn(d,"users")&&!Array.isArray(d.users))return null;
+  return {...base,items,documents:d.documents??base.documents,users:d.users??base.users,updated_at:d.updated_at};
+}
+function rosterRequestBytes(action,data){return new TextEncoder().encode(JSON.stringify({action,...data})).length;}
+function rosterDeltaParts(ops){
+  const parts=[];let current=[],bytes=0;
+  for(const op of ops){
+    const size=new TextEncoder().encode(JSON.stringify(op)).length+2;
+    if(size>850000)throw failure("개별 근로자 데이터가 저장 크기 제한을 초과했습니다.",413);
+    if(current.length&&(current.length>=1000||bytes+size>850000)){parts.push(current);current=[];bytes=0;}
+    current.push(op);bytes+=size;
+  }
+  if(current.length)parts.push(current);
+  if(parts.length>64)throw failure("연명부 변경량이 안전한 분할 저장 한도를 초과했습니다.",413);
+  return parts;
+}
+async function sendRosterDeltaV2(delta,epoch,session){
+  const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);};
+  active();
+  if(rosterRequestBytes("roster_delta_commit",delta)<=1300000)return request("store","roster_delta_commit",delta);
+  const {ops,...metadata}=delta;
+  const batch_id=crypto.randomUUID(),parts=rosterDeltaParts(ops);
+  if(!parts.length||rosterRequestBytes("roster_delta_commit",{...metadata,batch_id})>1300000)
+    throw failure("연명부 메타데이터가 저장 크기 제한을 초과했습니다.",413);
+  for(let i=0;i<parts.length;i++){
+    active();
+    const ack=await request("store","roster_delta_part",{batch_id,expected_updated_at:delta.expected_updated_at,part_index:i,part_count:parts.length,ops:parts[i]});
+    if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
+  }
+  active();
+  return request("store","roster_delta_commit",{...metadata,batch_id});
+}
+
 function applyReadDelta(base,d,id){
+  if(d?.protocol===2)return applyRosterDeltaV2(base,d,id);
   const key=deltaKey(id);
   if(!key||!base||base.redacted_for_education===true||d?.id!==id||d.base_updated_at!==base.updated_at||
      typeof d.updated_at!=="string"||d.updated_at===base.updated_at||!Number.isFinite(Date.parse(d.updated_at))||
@@ -751,26 +851,26 @@ async function fetchRow(id){
     if(cached && typeof cached.updated_at==="string"){
       data.if_updated_at=cached.updated_at;
       data.if_view=cached.redacted_for_education===true?"education_redacted":"full";
-      if(deltaKey(id)&&data.if_view==="full")data.delta_v1=true;
+      if(deltaKey(id)&&data.if_view==="full"){data.delta_v1=true;if(id==="main_v1_roster_master")data.delta_v2=true;}
     }
     let res=await request("store","store_get",data);
     if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
     if(res.not_modified){
       const latest=fullRows.get(id);
       const view=latest?.redacted_for_education===true?"education_redacted":"full";
-      if(latest && latest.updated_at===res.updated_at && view===res.view)return latest;
+      if(latest && latest.updated_at===res.updated_at && view===res.view)return markRosterDeltaV2(latest,res);
       // Session or cache changed while the request was running: re-fetch safely.
       res=await request("store","store_get",{id});
       if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
     }
     if(res.delta){
       const updated=res.view==="full"&&fullRows.get(id)===cached?applyReadDelta(cached,res.delta,id):null;
-      if(updated)return rememberRow(updated);
+      if(updated)return markRosterDeltaV2(rememberRow(updated),res);
       res=await request("store","store_get",{id});
       if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
     }
     if(!res.row)throw failure("서버에서 업무 자료를 받지 못했습니다.",503);
-    return rememberRow(res.row);
+    return markRosterDeltaV2(rememberRow(res.row),res);
   })();
   pendingRows.set(id,task);
   try{return await task;}
@@ -1005,14 +1105,16 @@ async function writeOne(raw,expectedFromQuery){
     users:raw.users??old.users
   };
   if(deltaKey(id))next=jsonCopy(next);
-  const patch=buildStorePatch(old,next);
+  const delta=rosterDeltaV2Rows.has(old)?buildRosterDeltaV2(old,next):null;
+  const patch=delta?null:buildStorePatch(old,next);
   // Never retry a failed/ambiguous write through another path.
-  const res=patch?await request("store","store_patch",patch):await request("store","store_put",next);
+  const res=delta?await sendRosterDeltaV2(delta,epoch,session):patch?await request("store","store_patch",patch):await request("store","store_put",next);
   if(epoch!==sessionEpoch||session!==token)
     throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);
   if(!res||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
-  const updated={...old,documents:patch?patch.documents:next.documents,items:next.items,
+  const updated={...old,documents:delta?delta.documents:patch?patch.documents:next.documents,items:next.items,
     users:next.users,updated_at:res.updated_at};
+  if(delta)rosterDeltaV2Rows.add(updated);
   fullRows.set(id,updated);versions.set(id,res.updated_at);
   if(id==="main_v1_roster_master")educationRosterCache=null;
   return updated;
