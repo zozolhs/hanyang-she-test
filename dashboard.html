@@ -181,6 +181,9 @@
     .field input, .field select, .field textarea { width: 100%; min-height: 40px;
       background: white; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px;
       font-size: 13px; }
+    #eventForm .edu-time-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;}
+    #eventForm .edu-time-pair .field {min-width:0;}
+    @media(max-width:480px){#eventForm .edu-time-pair{gap:8px;} #eventForm .edu-time-pair .edu-time-control{grid-template-columns:minmax(0,1fr);gap:4px;} }
     #eventForm .edu-time-control {display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,34%);gap:5px;align-items:center;}
     #eventForm .edu-time-control input {font-variant-numeric:tabular-nums;letter-spacing:.04em;font-weight:700;}
     #eventForm .edu-time-control select {min-width:0;padding:7px 5px;font-size:12px;background:#f8fafc;color:#16286e;}
@@ -603,10 +606,11 @@ body {background:#fff;}
             <label for="eventDate">교육 일자 *</label>
             <input id="eventDate" type="date" required>
           </div>
-          <div class="field">
+          <div class="field full">
             <label for="eventHours">교육 시간(시간) *</label>
             <input id="eventHours" type="number" min="0.5" max="24" step="0.5" required value="4">
           </div>
+          <div class="field full edu-time-pair">
           <div class="field">
             <label for="eventStart">시작 시각 *</label>
             <div class="edu-time-control">
@@ -620,6 +624,7 @@ body {background:#fff;}
               <input id="eventEnd" type="text" inputmode="numeric" autocomplete="off" maxlength="5" required pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="24시간제 HH:MM (예: 09:00 또는 13:30)" value="15:00" aria-describedby="eduTimeHint">
               <select data-edu-time-for="eventEnd" aria-label="종료 시각 빠른 선택"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30" disabled>11:30</option><option value="12:00" disabled>12:00</option><option value="12:30" disabled>12:30</option><option value="13:00" disabled>13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select>
             </div>
+          </div>
           </div>
           <div class="field full edu-time-assist">
             <span class="field-hint" id="eduTimeHint">24시간제 · 점심 11:00~13:00 제외 · 오전 종료 11:00 / 오후 시작 13:00 가능</span>
