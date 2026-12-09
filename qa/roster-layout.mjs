@@ -29,8 +29,8 @@ assert.equal(r1.workerNo,'00123456');assert.equal(r1.eduCommonSupervisor,'2026-1
 assert.equal(r2.eduCommonOther,'2026-12-02 6h');assert.equal(r2.educationBatch,'');assert.ok(r2.__batchConflict);
 const repeat=p.parseExcelWorkbook({SheetNames:['연명부'],Sheets:{'연명부':{matrix:a.makeRosterExportMatrix([r1,r2])}}});
 assert.equal(repeat.records[0].eduCommonSupervisor,r1.eduCommonSupervisor);assert.equal(repeat.records[1].eduMsds,r2.eduMsds);assert.equal(repeat.records[0].eduClosed,r1.eduClosed);assert.equal(repeat.records[0].educationBatch,'8차');
-const old=p.parseExcelWorkbook({SheetNames:['7차'],Sheets:{'7차':{matrix:[['근로번호','이름','생년월일','직종','공통','DATE'],['00123458','가상C','900103','관리감독자(협력사)',4,'2026-12-01']]}}});
-assert.equal(old.records[0].eduCommonSupervisor,'2026-12-01 4h');
+const legacy=p.parseExcelWorkbook({SheetNames:['7차'],Sheets:{'7차':{matrix:[['근로번호','이름','생년월일','직종','공통','DATE'],['00123458','가상C','900103','관리감독자(협력사)',4,'2026-12-01']]}}});
+assert.equal(legacy.records[0].eduCommonSupervisor,'2026-12-01 4h');
 const merged=p.mergeRosterImport([r1],[{...r1,educationBatch:'9차',eduCommonSupervisor:'2026-12-08 8h',eduCommon:'2026-12-08 8h'}],{mode:'latest'});
 assert.equal(merged.records[0].educationBatch,'8차');assert.equal(merged.records[0].eduCommonSupervisor,'2026-12-08 8h');
 console.log('Full inline syntax and synthetic split-column Excel round trip PASS');
