@@ -61,3 +61,9 @@ assert.match(html,/if\(events.length>7\)/);
 assert.match(html,/bindCalendarBatchSettings\(\);/);
 assert.match(html,/calendarBatchColor\(batch,batchColors\)/);
 console.log('Calendar batch palette, per-account persistence validation and grouped seven-event limit PASS');
+
+assert.doesNotMatch(html,/id="calendarBatchSelect"/);
+const form=html.match(/<form id="eventForm">([\s\S]*?)<\/form>/)[1];
+assert.match(form,/id="eventEducationBatch"[\s\S]*?id="eventBatchColor"/);
+assert.match(html,/saveCalendarBatchPreference\(item.educationBatch\)/);
+console.log('Batch color control inside registration form and guarded commit PASS');
