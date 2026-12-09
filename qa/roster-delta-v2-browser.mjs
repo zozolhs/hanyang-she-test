@@ -126,7 +126,8 @@ try{
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
-   assert.equal(await cal.locator('#eventBatchPalette button').count(),12);
+   assert.equal(await cal.locator('#eventBatchPalette option:not([disabled])').count(),12);
+   assert.equal(await cal.locator('#eventForm input[type="color"]').count(),0);
    await cal.locator('#eventBatchRgb').click();
    assert.equal(await cal.locator('#calendarRgbDialog').isVisible(),true);
    await cal.locator('#calendarRgbHex').fill('#123456');
@@ -136,9 +137,10 @@ try{
    await cal.locator('#calendarRgbHex').fill('#abcdef');
    await cal.locator('#calendarRgbCancel').click();
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
-   await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').click();
+   await cal.locator('#eventBatchPalette').selectOption('#dc2626');
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#dc2626');
-   assert.equal(await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await cal.locator('#eventBatchPalette').inputValue(),'#dc2626');
+   assert.equal(await cal.locator('#eventBatchColorPreview').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(220, 38, 38)');
 
    await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#abcdef';e.dispatchEvent(new Event('change',{bubbles:true}));});
    await cal.locator('#closeEventBtn').click();
