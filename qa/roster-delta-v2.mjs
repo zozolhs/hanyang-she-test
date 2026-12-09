@@ -17,8 +17,8 @@ failure:(message,status)=>Object.assign(new Error(message),{status}),protectWrit
   if(body.if_updated_at===server.updated_at)return {not_modified:true,updated_at:server.updated_at,view:'full',roster_delta_v2:true};
   return {row:structuredClone(server),roster_delta_v2:true};
  }
- if(body.expected_updated_at!==server.updated_at)throw Object.assign(new Error('conflict'),{status:409});
  if(action==='roster_delta_abort'){staged=[];return {status:'ok'};}
+ if(body.expected_updated_at!==server.updated_at)throw Object.assign(new Error('conflict'),{status:409});
  if(action==='roster_delta_part'){
   if(body.part_index===failPart)throw Object.assign(new Error('test failed chunk'),{status:503});
   if(body.part_index===0)staged=[];
