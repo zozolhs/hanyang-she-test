@@ -49,6 +49,12 @@ begin
  -- The only attendee arrays expanded below belong to changed completed events.
  old_items:=case when jsonb_typeof(old_items)='array' then old_items||'[]'::jsonb else '[]'::jsonb end;
  new_items:=case when jsonb_typeof(new_items)='array' then new_items||'[]'::jsonb else '[]'::jsonb end;
+ -- Fast path: a routine registration or scheduled edit has no completed-event
+ -- changes. Compare only completed education using PostgreSQL's native JSON
+ -- path engine; avoid building per-event tuples or expanding participants.
+ old_items:=jsonb_path_query_array(old_items,'$[*] ? (@.status == "completed" && (!exists(@.kind) || @.kind == null || @.kind == "education"))');
+ new_items:=jsonb_path_query_array(new_items,'$[*] ? (@.status == "completed" && (!exists(@.kind) || @.kind == null || @.kind == "education"))');
+ if old_items=new_items then return; end if;
  for rec in
  with previous as materialized (
   select old_items#>>array[i::text,'id'] as id,i as idx
