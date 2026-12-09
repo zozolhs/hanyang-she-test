@@ -247,3 +247,7 @@ releaseRead();mockWait=null;await inProgress;assert.equal(tasks[0].delay,200);aw
 scheduleDoc.hidden=true;sync.scheduleRosterSync(['roster']);assert.equal(tasks.length,0);
 scheduleDoc.hidden=false;sync.scheduleRosterSync([]);await fire();assert.equal(tasks.length,0);
 console.log('Deterministic live-sync scheduler: coalescing, protected retry, exponential backoff, in-flight notification and visibility recovery PASS');
+
+assert.equal(a.rosterCommonKey('공사관리자 (협력사)'),'eduCommonSupervisor');
+assert.equal(a.normalizeRecord({uid:'qa-construction',job:'공사관리자(협력사)',eduCommon:'2026-12-09 4h'}).eduCommonSupervisor,'2026-12-09 4h');
+console.log('PASS construction manager common education mapping');
