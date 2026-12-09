@@ -11,7 +11,7 @@ barrier=threading.Barrier(25)
 def worker(i):
     barrier.wait()
     if i<2:
-        q=f"""select public.she_v24_roster_commit_v2('{actor}',repeat('a',64),'{version}',(select documents from public.hanyang_safety_store where id='main_v1_roster_master'),'[]',jsonb_build_array(jsonb_build_object('kind','replace','uid','w1','item',(select items->0 from public.hanyang_safety_store where id='main_v1_roster_master')||jsonb_build_object('notes','writer-{i}'))),null,10000,null)->>'status';"""
+        q=f"""select public.she_v24_roster_commit_v2('{actor}',repeat('a',64),'{version}',(select documents from public.hanyang_safety_store where id='main_v1_roster_master'),'[]',jsonb_build_array(jsonb_build_object('kind','replace','uid','w1','item',(select items->0 from public.hanyang_safety_store where id='main_v1_roster_master')||jsonb_build_object('notes','writer-{round_number}-{i}'))),null,10000,null)->>'status';"""
         typ="write"
     elif i<10:
         q=f"select public.she_v24_statistics('{actor}','2025-11')->>'code';";typ="stats"
@@ -23,10 +23,14 @@ def worker(i):
         q="select count(*) from public.she_v24_health_followup_cases;";typ="health"
     value,ms=run(q)
     return {"client":i,"operation":typ,"result":value,"ms":ms}
-with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
-    rows=list(pool.map(worker,range(25)))
-assert sorted(x["result"] for x in rows if x["operation"]=="write")==["conflict","ok"],rows
-assert all(x["result"]=={"stats":"200","risk":"15","roster":"10000","health":"200"}[x["operation"]] for x in rows if x["operation"]!="write"),rows
-assert run("select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master';")[0]=="10000"
-print("PASS 25 concurrent isolated SQL clients; one conflicting write rejected, all reads valid")
-print(json.dumps({"clients":25,"wall_max_ms":max(x["ms"] for x in rows),"results":rows},ensure_ascii=False))
+for round_number in range(1,6):
+    version=run("select updated_at from public.hanyang_safety_store where id='main_v1_roster_master';")[0]
+    barrier=threading.Barrier(25)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
+        rows=list(pool.map(worker,range(25)))
+    assert sorted(x["result"] for x in rows if x["operation"]=="write")==["conflict","ok"],rows
+    assert all(x["result"]=={"stats":"200","risk":"15","roster":"10000","health":"200"}[x["operation"]] for x in rows if x["operation"]!="write"),rows
+    assert run("select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master';")[0]=="10000"
+    elapsed=sorted(x["ms"] for x in rows)
+    print("EXT_25",json.dumps({"round":round_number,"clients":25,"p95_ms":elapsed[23],"max_ms":elapsed[-1],"expected_conflicts":1,"unexpected_errors":0}))
+print("PASS 5 rounds, 125 isolated SQL clients, exact row counts and expected write conflicts")
