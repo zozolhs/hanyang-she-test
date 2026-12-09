@@ -574,12 +574,8 @@ body {background:#fff;}
             <div id="calendarGroupChoices" class="calendar-group-choices" hidden></div>
             <div class="calendar-text-settings">
               <label for="calendarGroupTextColor">그룹화 글자색</label>
-              <select id="calendarGroupTextColor"><option value="auto">자동 대비</option><option value="#000000">검정</option><option value="#ffffff">흰색</option><option value="#17233b">진한 남색</option><option value="#1e40af">파랑</option><option value="#b91c1c">빨강</option><option value="custom">RGB 사용자 지정</option></select>
-              <button id="calendarGroupTextRgb" type="button" class="btn btn-outline btn-sm">RGB 설정</button>
-              <label for="calendarEventTextColor">일정 글자색</label>
-              <select id="calendarEventTextColor"><option value="auto">기본 (진한 글자)</option><option value="#000000">검정</option><option value="#ffffff">흰색</option><option value="#17233b">진한 남색</option><option value="#1e40af">파랑</option><option value="#b91c1c">빨강</option><option value="custom">RGB 사용자 지정</option></select>
-              <button id="calendarEventTextRgb" type="button" class="btn btn-outline btn-sm">RGB 설정</button>
-              <span class="field-hint">글자색은 이 브라우저에 저장됩니다. 배경과 대비가 낮은 색상은 읽기 어려울 수 있습니다.</span>
+              <select id="calendarGroupTextColor"><option value="#ffffff">흰색</option><option value="#000000">검정색</option></select>
+              <span class="field-hint">그룹화 막대 전체에 적용 · 이 브라우저에 저장</span>
             </div>
           </div>
         </details>
@@ -730,6 +726,13 @@ body {background:#fff;}
               <button id="eventBatchColorReset" class="btn btn-outline btn-sm" type="button" disabled>기본색</button>
               <span class="field-hint" style="flex-basis:100%">기본 색상 선택 · RGB 직접 지정도 가능</span>
               <div id="eventBatchPalette" class="event-batch-palette" role="group" aria-label="차수 기본 색상 팔레트"></div>
+            </div>
+            <div class="event-batch-color-row">
+              <label for="eventTextColor">일정 글자색</label>
+              <select id="eventTextColor"><option value="auto">기본 (진한 글자)</option><option value="#000000">검정색</option><option value="#ffffff">흰색</option><option value="#17233b">진한 남색</option><option value="#1e40af">파랑</option><option value="#b91c1c">빨강</option><option value="custom">RGB 사용자 지정</option></select>
+              <button id="eventTextRgb" type="button" class="btn btn-outline btn-sm">RGB 설정</button>
+              <span id="eventTextPreview" class="field-hint" style="font-weight:800">일정 글자 미리보기</span>
+              <span class="field-hint" style="flex-basis:100%">이 일정에만 적용 · 일정 저장 시 서버에 저장</span>
             </div>
             <span id="eventBatchColorHint" class="field-hint">차수 입력 후 색상 선택 · 같은 차수에 적용 · 이 브라우저에 저장</span>
             <span id="eventBatchFieldHint" class="field-hint">수동 지정 · 연명부 자동 연동 없음</span>
@@ -1281,6 +1284,7 @@ body {background:#fff;}
         id: asString(event.id || event.uid || makeId()),
         title: asString(event.title || event.name || '').trim(),
         educationBatch:normalizeEducationBatch(event.educationBatch),
+        ...calendarEventColorField(event),
         ...(category==='regular'&&normalizeRegularDetail(event.regularDetail)?{regularDetail:normalizeRegularDetail(event.regularDetail)}:{}),
         category: CATEGORIES[category] ? category : 'other',
         status: STATUSES[status] ? status : 'scheduled',
@@ -2225,6 +2229,7 @@ body {background:#fff;}
       return {
         id:String(e.id||e.uid||makeId()),kind,title:String(e.title||e.name||(kind==='iris'?'홍채등록':'')).trim(),
         educationBatch:kind==='education'?normalizeEducationBatch(e.educationBatch):'',
+        ...(kind==='education'?calendarEventColorField(e):{}),
         ...(kind==='education'&&e.category==='regular'&&normalizeRegularDetail(e.regularDetail)?{regularDetail:normalizeRegularDetail(e.regularDetail)}:{}),
         category:CATEGORIES[e.category] ? e.category : 'other',
         status: kind==='iris' ? (e.irisProgress==='completed'?'completed': e.irisProgress==='cancelled'?'cancelled':'scheduled')
@@ -2487,24 +2492,46 @@ body {background:#fff;}
     }
     const CALENDAR_TEXT_PRESETS=['#000000','#ffffff','#17233b','#1e40af','#b91c1c'];
     function normalizeCalendarTextColor(value){return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():'auto';}
+    function calendarEventColorField(e){
+      const value=normalizeCalendarTextColor(e?.eventTextColor);
+      return value!=='auto'||e?.eventTextColor==='auto'?{eventTextColor:value}:{};
+    }
+    function normalizeGroupTextColor(value){return value==='#000000'?'#000000':'#ffffff';}
     function calendarTextStorageKey(){return 'ehs_calendar_text_colors_v1:'+String(state.user?.id||'anonymous');}
     function readCalendarTextColors(){try{const p=JSON.parse(localStorage.getItem(calendarTextStorageKey())||'{}');return {group:normalizeCalendarTextColor(p?.group),event:normalizeCalendarTextColor(p?.event)};}catch{return {group:'auto',event:'auto'};}}
     function rgbChannelsToHex(r,g,b){return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(Number(v)||0))).toString(16).padStart(2,'0')).join('');}
     function syncCalendarTextColors(){
-      const p=readCalendarTextColors(),grid=$('calendarGrid');
-      for(const kind of ['group','event']){
-        const id=kind==='group'?'calendarGroupTextColor':'calendarEventTextColor',select=$(id),value=p[kind];
-        select.value=value==='auto'||CALENDAR_TEXT_PRESETS.includes(value)?value:'custom';
-        select.disabled=!state.authorized;
-        $(kind==='group'?'calendarGroupTextRgb':'calendarEventTextRgb').disabled=!state.authorized;
-        if(value==='auto')grid.style.removeProperty('--calendar-'+kind+'-ink');else grid.style.setProperty('--calendar-'+kind+'-ink',value);
-      }
+      const p=readCalendarTextColors(),grid=$('calendarGrid'),select=$('calendarGroupTextColor');
+      const value=normalizeGroupTextColor(p.group);
+      select.value=value;select.disabled=!state.authorized;
+      grid.style.setProperty('--calendar-group-ink',value);
+      // Retain the old browser setting as a fallback for existing unconfigured events only.
+      if(p.event==='auto')grid.style.removeProperty('--calendar-event-ink');else grid.style.setProperty('--calendar-event-ink',p.event);
     }
-    function saveCalendarTextColor(kind,value){
-      if(!state.authorized||!['group','event'].includes(kind))return;
-      const p=readCalendarTextColors();p[kind]=normalizeCalendarTextColor(value);
+    function saveCalendarGroupTextColor(value){
+      if(!state.authorized)return;
+      const p=readCalendarTextColors();p.group=normalizeGroupTextColor(value);
       try{localStorage.setItem(calendarTextStorageKey(),JSON.stringify(p));}catch{notify('글자색 설정을 저장하지 못했습니다.');}
       syncCalendarTextColors();
+    }
+    function setEventTextDraft(value,changed=false){
+      const select=$('eventTextColor'),color=normalizeCalendarTextColor(value);
+      select.dataset.color=color;
+      if(changed)select.dataset.changed='1';
+      select.value=color==='auto'||CALENDAR_TEXT_PRESETS.includes(color)?color:'custom';
+      $('eventTextPreview').style.color=color==='auto'?'#17233b':color;
+      $('eventTextPreview').style.background='#e2e8f0';
+      $('eventTextPreview').textContent='미리보기 · '+(color==='auto'?'기본':color.toUpperCase());
+    }
+    function loadEventTextDraft(data,locked){
+      const select=$('eventTextColor');
+      select.dataset.changed='';select.disabled=locked;$('eventTextRgb').disabled=locked;
+      setEventTextDraft(data?.eventTextColor??readCalendarTextColors().event);
+    }
+    function eventTextForSave(current){
+      const select=$('eventTextColor');
+      if(current&&select.dataset.changed!=='1')return current.eventTextColor;
+      return normalizeCalendarTextColor(select.dataset.color);
     }
     let calendarRgbTarget='',calendarRgbBatch='';
     function updateCalendarRgb(hex){
@@ -2521,21 +2548,24 @@ body {background:#fff;}
       $('calendarRgbApply').disabled=false;return true;
     }
     function openCalendarRgb(kind,value){
-      if(!state.authorized||!['batch','group','event'].includes(kind))return;
+      if(!state.authorized||!['batch','event'].includes(kind))return;
+      if(kind==='event'&&($('eventTextColor').disabled||!canEditEducation()||$('eventModal').hidden))return;
       if(kind==='batch'&&($('eventBatchColor').disabled||!canEditEducation()))return;
       const dialog=$('calendarRgbDialog');if(dialog.open)return;
       calendarRgbTarget=kind;calendarRgbBatch=$('eventBatchColor').dataset.batch||'';
-      $('calendarRgbTitle').textContent=({batch:'차수 / 상세구분 배경색',group:'그룹화 글자색',event:'일정 글자색'})[kind]+' · RGB 설정';
+      $('calendarRgbTitle').textContent=({batch:'차수 / 상세구분 배경색',event:'일정 글자색'})[kind]+' · RGB 설정';
       updateCalendarRgb(normalizeCalendarTextColor(value)==='auto'?'#17233b':value);
       dialog.showModal();
     }
     function bindCalendarTextSettings(){
-      for(const kind of ['group','event']){
-        const select=$(kind==='group'?'calendarGroupTextColor':'calendarEventTextColor');
-        const rgb=$(kind==='group'?'calendarGroupTextRgb':'calendarEventTextRgb');
-        select.addEventListener('change',()=>{if(select.value==='custom'){openCalendarRgb(kind,readCalendarTextColors()[kind]);syncCalendarTextColors();}else saveCalendarTextColor(kind,select.value);});
-        rgb.addEventListener('click',()=>openCalendarRgb(kind,readCalendarTextColors()[kind]));
-      }
+      $('calendarGroupTextColor').addEventListener('change',()=>saveCalendarGroupTextColor($('calendarGroupTextColor').value));
+      const select=$('eventTextColor');
+      select.addEventListener('change',()=>{
+        if(select.disabled||!canEditEducation())return;
+        if(select.value==='custom'){openCalendarRgb('event',select.dataset.color);setEventTextDraft(select.dataset.color);}
+        else setEventTextDraft(select.value,true);
+      });
+      $('eventTextRgb').addEventListener('click',()=>openCalendarRgb('event',select.dataset.color));
       for(const ch of ['R','G','B'])$('calendarRgb'+ch).addEventListener('input',()=>updateCalendarRgb(rgbChannelsToHex(...['R','G','B'].map(k=>$('calendarRgb'+k).value))));
       $('calendarRgbHex').addEventListener('input',()=>{if(!updateCalendarRgb($('calendarRgbHex').value)){$('calendarRgbApply').disabled=true;$('calendarRgbHint').textContent='HEX 색상은 #123456 형식으로 입력하세요.';}});
       const dialog=$('calendarRgbDialog');
@@ -2544,7 +2574,7 @@ body {background:#fff;}
         const value=normalizeCalendarTextColor($('calendarRgbHex').value);if(value==='auto')return;
         if(calendarRgbTarget==='batch'){
           const picker=$('eventBatchColor');if(!picker.disabled&&canEditEducation()&&picker.dataset.batch===calendarRgbBatch){picker.value=value;picker.dispatchEvent(new Event('change',{bubbles:true}));}
-        }else saveCalendarTextColor(calendarRgbTarget,value);
+        }else if(calendarRgbTarget==='event'&&!$('eventTextColor').disabled&&canEditEducation()&&!$('eventModal').hidden)setEventTextDraft(value,true);
         dialog.close();
       });
       dialog.addEventListener('close',()=>{calendarRgbTarget='';calendarRgbBatch='';syncCalendarTextColors();});
@@ -2659,6 +2689,7 @@ body {background:#fff;}
             const batch=calendarEventGroupKey(e),detailLabel=batch?calendarGroupShortLabel(batch):'';
             const b=el('button','cal-event',e.kind==='iris'?irisScheduleLabel(e):e.startTime+(detailLabel?' · '+detailLabel:'')+' '+e.title);
             b.type='button';
+            if(e.kind==='education'&&e.eventTextColor){const color=normalizeCalendarTextColor(e.eventTextColor);b.style.setProperty('--calendar-event-ink',color==='auto'?(e.status==='completed'?'#166534':e.status==='cancelled'?'#64748b':'#17233b'):color);}
             if(e.kind==='iris'&&e.irisProgress==='completed'||e.status==='completed')b.classList.add('completed');
             if(e.status==='cancelled')b.classList.add('cancelled');
             if(batch){b.classList.add('has-batch');b.style.setProperty('--batch-color',calendarBatchColor(batch,batchColors));}
@@ -2752,7 +2783,7 @@ body {background:#fff;}
       $('deleteEventBtn').hidden=!original||(locked&&!canDeleteCompletedEducation(original));
       $('submitEventBtn').hidden=locked;
       [...$('eventForm').querySelectorAll('input,select,textarea')].forEach(field=>field.disabled=locked);
-      syncCalendarBatchSettings();
+      syncCalendarBatchSettings();loadEventTextDraft(data,locked);
       if(!locked)syncRegularCourse('open');
       $('eventModal').hidden=false;renderAttendeeOptions();
       if(!locked)$('eventTitle').focus();
@@ -2793,6 +2824,7 @@ body {background:#fff;}
         ...(current||{}),id:current?.id||makeId(),kind:'education',title:$('eventTitle').value.trim(),
         educationBatch:isRegular?(current?.category==='regular'?current.educationBatch:''):normalizeEducationBatch($('eventEducationBatch').value),
         regularDetail:isRegular?regularDetail:'',
+        eventTextColor:eventTextForSave(current),
         category:educationCategoryForSave($('eventCategory').value,current),status:$('eventStatus').value,date:$('eventDate').value,
         startTime:$('eventStart').value,endTime:$('eventEnd').value,hours:Number($('eventHours').value),
         location:$('eventLocation').value.trim(),instructor:$('eventInstructor').value.trim(),
@@ -2814,7 +2846,7 @@ body {background:#fff;}
       $('eventTitle').value=old.title;$('eventCategory').value=educationCategoryChoice(old.category);
       $('eventEducationBatch').value=''; // 새 일정의 차수는 직접 지정
       $('eventRegularDetail').value=normalizeRegularDetail(old.regularDetail);
-      syncCalendarBatchSettings();
+      loadEventTextDraft(old,false);syncCalendarBatchSettings();
       $('eventHours').value=String(old.hours);$('eventEnd').value=educationEndFromDuration($('eventStart').value,old.hours)||$('eventEnd').value;$('eventCourse').value=old.courseKey;syncRegularCourse('open');
       $('eventLocation').value=old.location;$('eventInstructor').value=old.instructor;
       $('eventNotes').value=old.notes;$('guestAttendees').value=old.guests.join('\n');
