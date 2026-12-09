@@ -386,6 +386,27 @@ body {background:#fff;}
 #eventForm #eventBatchColor{width:46px;min-width:46px;height:36px;padding:2px;cursor:pointer;flex:none}
 #eventForm #eventBatchColorReset{min-height:36px}
 #eventForm #eventBatchColor:disabled{cursor:not-allowed;opacity:.5}
+#eventForm .event-batch-palette{display:grid;grid-template-columns:repeat(6,minmax(28px,1fr));gap:6px;width:100%;margin-top:2px}
+#eventForm .event-batch-swatch{position:relative;height:32px;min-width:0;border:2px solid #fff;border-radius:6px;background:var(--preset);box-shadow:0 0 0 1px #94a3b8;cursor:pointer}
+#eventForm .event-batch-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px #17233b}
+#eventForm .event-batch-swatch[aria-pressed="true"]::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:var(--preset-ink);font-weight:900;font-size:18px}
+#eventForm .event-batch-swatch:focus-visible{outline:2px solid #1d4ed8;outline-offset:3px}
+#eventForm .event-batch-swatch:disabled{opacity:.45;cursor:not-allowed}
+#app .calendar-display-settings{margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;padding:9px 12px;background:#f8fafc;color:#334155}
+#app .calendar-display-settings summary{cursor:pointer;font-size:15px;font-weight:800}
+#app .calendar-display-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+#app .calendar-display-controls select{padding:6px;border:1px solid #94a3b8;border-radius:6px}
+#app .calendar-group-choices{display:flex;flex-wrap:wrap;gap:8px;max-height:140px;overflow:auto}
+#app .calendar-group-choices label{display:flex;align-items:center;gap:4px;padding:3px 8px;border:1px solid #cbd5e1;border-radius:5px}
+#app #calendarGrid .cal-cell{--group-join:8px;--group-inset:10px}
+#app #calendarGrid .cal-cell .cal-date{height:30px;flex-shrink:0;box-sizing:border-box}
+#app #calendarGrid .cal-batch-tracks{display:grid;grid-auto-rows:23px;gap:3px;flex:none;margin:0 calc(-1 * var(--group-inset));min-width:0}
+#app #calendarGrid .cal-batch-track{position:relative;display:block;min-width:0;width:100%;height:23px;border:0;border-radius:5px;background:var(--batch-color);color:var(--batch-ink);font-size:12px;font-weight:850;text-align:left;padding:2px 6px;white-space:nowrap;overflow:visible;cursor:pointer;box-sizing:border-box}
+#app #calendarGrid .cal-batch-track.join-left{border-top-left-radius:0;border-bottom-left-radius:0}
+#app #calendarGrid .cal-batch-track.join-right{border-top-right-radius:0;border-bottom-right-radius:0}
+#app #calendarGrid .cal-batch-track.join-right::after{content:'';position:absolute;left:100%;top:0;width:calc(var(--group-join) + 2px);height:100%;background:var(--batch-color);pointer-events:none;z-index:1}
+#app #calendarGrid .cal-batch-track:focus-visible{outline:2px solid #17233b;outline-offset:1px;z-index:2}
+@media(max-width:767px){#eventForm .event-batch-swatch{height:40px}#app #calendarGrid .cal-cell{--group-join:5px;--group-inset:6px}}
 #app #calendarGrid .cal-more{border:0;text-align:left;background:transparent;cursor:pointer;color:#1d4ed8;padding:2px 0}
 #app #calendarGrid .cal-holiday-label,#app #calendarGrid .cal-more{font-size:13px;font-weight:800;line-height:1.4}
 #app #calendarHolidayNote{font-size:13px}
@@ -493,6 +514,15 @@ body {background:#fff;}
             <button id="addIrisCalendarBtn" class="btn btn-outline" type="button">+ 홍채등록</button>
           </div>
         </div>
+        <details class="calendar-display-settings" id="calendarDisplaySettings">
+          <summary>캘린더 표시 설정 · 차수 그룹화</summary>
+          <div class="calendar-display-controls">
+            <label for="calendarGroupMode">그룹화 방식</label>
+            <select id="calendarGroupMode"><option value="off">그룹화 안 함</option><option value="all">전체 차수 연결</option><option value="selected">선택한 차수만 연결</option></select>
+            <span class="field-hint">연속 날짜의 같은 차수만 연결 · 취소 일정 제외 · 이 브라우저에 저장</span>
+            <div id="calendarGroupChoices" class="calendar-group-choices" hidden></div>
+          </div>
+        </details>
         <div class="calendar-scroll" tabindex="0" role="region" aria-label="월간 교육 일정 · 좁은 화면에서 좌우 스크롤"><div id="calendarGrid" class="calendar-grid" aria-label="월간 교육 일정"></div></div>
         <div id="calendarHolidayNote" class="cal-holiday-note" aria-live="polite"></div>
         <div class="card-footnote">날짜 또는 일정 배지를 누르면 해당 날짜에 등록된 교육·홍채등록을 확인할 수 있습니다. 일정별 상세 확인·수정 및 신규 등록도 가능합니다.</div>
@@ -632,6 +662,8 @@ body {background:#fff;}
               <label for="eventBatchColor">차수 색상</label>
               <input id="eventBatchColor" type="color" value="#2563eb" aria-label="차수 색상" disabled>
               <button id="eventBatchColorReset" class="btn btn-outline btn-sm" type="button" disabled>기본색</button>
+              <span class="field-hint" style="flex-basis:100%">기본 색상 선택 · RGB 직접 지정도 가능</span>
+              <div id="eventBatchPalette" class="event-batch-palette" role="group" aria-label="차수 기본 색상 팔레트"></div>
             </div>
             <span id="eventBatchColorHint" class="field-hint">차수 입력 후 색상 선택 · 같은 차수에 적용 · 이 브라우저에 저장</span>
             <span class="field-hint">수동 지정 · 연명부 자동 연동 없음</span>
@@ -1811,7 +1843,7 @@ body {background:#fff;}
         state.calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
         renderCalendar();
       });
-      bindCalendarBatchSettings();
+      bindCalendarBatchSettings();bindCalendarGroupSettings();
       $('addFromCalendarBtn').addEventListener('click',() => openEventModal());
       $('addScheduleBtn').addEventListener('click',() => openEventModal());
       bindV15Events();
@@ -2281,21 +2313,44 @@ body {background:#fff;}
       }
       return [...groups.entries()];
     }
+    const CALENDAR_BATCH_PRESETS=[
+      ['빨강','#dc2626'],['주황','#ea580c'],['노랑','#eab308'],['연두','#84cc16'],
+      ['초록','#16a34a'],['청록','#0d9488'],['하늘','#0ea5e9'],['파랑','#2563eb'],
+      ['남색','#4338ca'],['보라','#7c3aed'],['분홍','#db2777'],['회색','#64748b']
+    ];
+    function updateBatchPresetSelection(){
+      const picker=$('eventBatchColor');
+      for(const b of $('eventBatchPalette').children){
+        b.disabled=picker.disabled;
+        b.setAttribute('aria-pressed',String(b.dataset.color===picker.value.toLowerCase()));
+      }
+    }
     function syncCalendarBatchSettings(){
       const input=$('eventEducationBatch'),picker=$('eventBatchColor'),reset=$('eventBatchColorReset');
       const batch=normalizeEducationBatch(input.value);
       const locked=input.disabled||!canEditEducation();
       picker.dataset.batch=batch;picker.dataset.changed='';picker.dataset.reset='';
       picker.value=calendarBatchColor(batch,readCalendarBatchColors())||'#2563eb';
-      picker.disabled=locked||!batch;reset.disabled=picker.disabled;
+      picker.disabled=locked||!batch;reset.disabled=picker.disabled;updateBatchPresetSelection();
       $('eventBatchColorHint').textContent=batch?batch+' 전체 일정에 적용 · 등록/수정 저장 시 이 브라우저에 저장':'차수 입력 후 색상 선택 · 이 브라우저에 저장';
     }
     function bindCalendarBatchSettings(){
       const input=$('eventEducationBatch'),picker=$('eventBatchColor'),reset=$('eventBatchColorReset');
+      const palette=$('eventBatchPalette');
+      for(const [label,color] of CALENDAR_BATCH_PRESETS){
+        const b=document.createElement('button');b.type='button';b.className='event-batch-swatch';b.dataset.color=color;
+        b.title=label+' '+color;b.setAttribute('aria-label',label+' '+color);b.setAttribute('aria-pressed','false');b.disabled=true;
+        b.style.setProperty('--preset',color);b.style.setProperty('--preset-ink',calendarColorInk(color));palette.appendChild(b);
+      }
+      palette.addEventListener('click',e=>{
+        const b=e.target.closest('button[data-color]');
+        if(!b||b.disabled||picker.disabled||!canEditEducation())return;
+        picker.value=b.dataset.color;picker.dispatchEvent(new Event('change',{bubbles:true}));
+      });
       input.addEventListener('input',()=>{if(normalizeEducationBatch(input.value)!==picker.dataset.batch)syncCalendarBatchSettings();});
-      picker.addEventListener('input',()=>{if(!picker.disabled){picker.dataset.changed='1';picker.dataset.reset='';}});
-      picker.addEventListener('change',()=>{if(!picker.disabled){picker.dataset.changed='1';picker.dataset.reset='';}});
-      reset.addEventListener('click',()=>{if(reset.disabled)return;picker.value=calendarBatchColor(picker.dataset.batch,{})||'#2563eb';picker.dataset.changed='1';picker.dataset.reset='1';});
+      const markColor=()=>{if(!picker.disabled){picker.dataset.changed='1';picker.dataset.reset='';updateBatchPresetSelection();}};
+      picker.addEventListener('input',markColor);picker.addEventListener('change',markColor);
+      reset.addEventListener('click',()=>{if(reset.disabled)return;picker.value=calendarBatchColor(picker.dataset.batch,{})||'#2563eb';picker.dataset.changed='1';picker.dataset.reset='1';updateBatchPresetSelection();});
     }
     function saveCalendarBatchPreference(batch){
       const picker=$('eventBatchColor'),key=normalizeEducationBatch(batch);
@@ -2307,10 +2362,70 @@ body {background:#fff;}
       try{localStorage.setItem(calendarBatchStorageKey(),JSON.stringify(colors));}
       catch{notify('차수 색상을 이 브라우저에 저장할 수 없습니다. 교육 일정 저장은 계속 진행합니다.');}
     }
+    function calendarColorInk(hex){
+      const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?'#000000':'#ffffff';
+    }
+    function calendarGroupStorageKey(){return 'ehs_calendar_group_v1:'+String(state.user?.id||'anonymous');}
+    function normalizeCalendarGroupPreference(value){
+      return {mode:['off','all','selected'].includes(value?.mode)?value.mode:'off',batches:[...new Set(Array.isArray(value?.batches)?value.batches.map(normalizeEducationBatch).filter(Boolean):[])]};
+    }
+    function readCalendarGroupPreference(){try{return normalizeCalendarGroupPreference(JSON.parse(localStorage.getItem(calendarGroupStorageKey())||'{}'));}catch{return {mode:'off',batches:[]};}}
+    function syncCalendarGroupSettings(pref){
+      const mode=$('calendarGroupMode'),root=$('calendarGroupChoices');
+      mode.value=pref.mode;mode.disabled=!state.authorized;
+      root.hidden=pref.mode!=='selected';
+      if(root.hidden)return;
+      const batches=[...new Set(state.events.filter(e=>e.kind!=='iris').map(e=>normalizeEducationBatch(e.educationBatch)).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+      const signature=JSON.stringify([batches,pref.batches,state.authorized]);
+      if(root.dataset.signature===signature)return;
+      root.dataset.signature=signature;root.replaceChildren();
+      for(const batch of batches){const label=el('label',''),box=document.createElement('input');box.type='checkbox';box.value=batch;box.checked=pref.batches.includes(batch);box.disabled=!state.authorized;label.append(box,document.createTextNode(batch));root.appendChild(label);}
+      if(!batches.length)root.textContent='등록된 교육 차수 없음';
+    }
+    function bindCalendarGroupSettings(){
+      const mode=$('calendarGroupMode'),root=$('calendarGroupChoices');
+      const save=pref=>{if(!state.authorized)return;try{localStorage.setItem(calendarGroupStorageKey(),JSON.stringify(normalizeCalendarGroupPreference(pref)));renderCalendar();}catch{notify('캘린더 표시 설정을 저장하지 못했습니다.');}};
+      mode.addEventListener('change',()=>save({...readCalendarGroupPreference(),mode:mode.value}));
+      root.addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const pref=readCalendarGroupPreference(),set=new Set(pref.batches);e.target.checked?set.add(e.target.value):set.delete(e.target.value);save({...pref,batches:[...set]});});
+    }
+    // Compute consecutive runs, then assign stable non-overlapping lanes per week.
+    // A cancelled-only date or a missing date breaks a run; week boundaries never bridge.
+    function calendarGroupTracks(dateKeys,byDate,pref){
+      const result=dateKeys.map(()=>[]);if(pref.mode==='off')return result;
+      const selected=new Set(pref.batches),byBatch=new Map();
+      for(let i=0;i<dateKeys.length;i++){
+        const set=new Set();
+        for(const e of byDate.get(dateKeys[i])||[]){
+          const b=normalizeEducationBatch(e.educationBatch);
+          if(e.kind==='iris'||e.status==='cancelled'||!b||(pref.mode==='selected'&&!selected.has(b)))continue;
+          set.add(b);
+        }
+        for(const b of set){if(!byBatch.has(b))byBatch.set(b,[]);byBatch.get(b).push(i);}
+      }
+      const weeks=new Map();
+      for(const [batch,indices] of byBatch){
+        for(let i=0;i<indices.length;){let j=i+1;while(j<indices.length&&indices[j]===indices[j-1]+1)j++;
+          if(j-i>=2){let start=indices[i],end=indices[j-1];
+            while(start<=end){const w=Math.floor(start/7),last=Math.min(end,w*7+6);if(!weeks.has(w))weeks.set(w,[]);weeks.get(w).push({batch,start,end:last});start=last+1;}
+          }i=j;
+        }
+      }
+      for(const [w,segments] of weeks){
+        const ends=[];
+        segments.sort((a,b)=>a.start-b.start||parseInt(a.batch)-parseInt(b.batch));
+        for(const seg of segments){
+          let lane=ends.findIndex(end=>end<seg.start);if(lane<0)lane=ends.length;ends[lane]=seg.end;
+          for(let i=seg.start;i<=seg.end;i++)result[i][lane]={batch:seg.batch,left:i>seg.start,right:i<seg.end};
+        }
+        for(let i=w*7;i<Math.min(w*7+7,result.length);i++)result[i].length=ends.length;
+      }
+      return result;
+    }
     function renderCalendar() {
       if(scoped&&!['education_schedule','education_iris'].includes(scoped))return;
       const grid=$('calendarGrid'),first=state.calendarMonth,year=first.getFullYear(),month=first.getMonth();
-      const batchColors=readCalendarBatchColors();
+      const batchColors=readCalendarBatchColors(),groupPref=readCalendarGroupPreference();syncCalendarGroupSettings(groupPref);
       $('monthLabel').textContent=year+'년 '+(month+1)+'월';
       updateCalendarHolidayNote(year);
       const frag=document.createDocumentFragment();
@@ -2323,8 +2438,10 @@ body {background:#fff;}
         if(!byDate.has(e.date))byDate.set(e.date,[]);
         byDate.get(e.date).push(e);
       }
+      const dateKeys=Array.from({length:days},(_,i)=>formatDate(new Date(from.getFullYear(),from.getMonth(),from.getDate()+i)));
+      const tracks=calendarGroupTracks(dateKeys,byDate,groupPref);
       for(let i=0;i<days;i++) {
-        const day=new Date(from.getFullYear(),from.getMonth(),from.getDate()+i),key=formatDate(day);
+        const day=new Date(from.getFullYear(),from.getMonth(),from.getDate()+i),key=dateKeys[i];
         const events=(byDate.get(key)||[]).sort(compareEvents),cell=el('div','cal-cell');
         if(day.getMonth()!==month)cell.classList.add('is-other-month');
         if(events.length)cell.classList.add('has-event');
@@ -2339,6 +2456,18 @@ body {background:#fff;}
         dateButton.title=key+' 등록 일정 보기';
         dateButton.setAttribute('aria-label',key+' 일정 '+events.length+'건 보기');
         dateButton.addEventListener('click',()=>openDayAgenda(key));cell.appendChild(dateButton);
+        if(tracks[i].length){
+          const trackRoot=el('div','cal-batch-tracks');
+          for(let lane=0;lane<tracks[i].length;lane++){
+            const segment=tracks[i][lane];if(!segment){trackRoot.appendChild(el('span','cal-batch-empty'));continue;}
+            const b=el('button','cal-batch-track',segment.batch+' 교육');b.type='button';
+            b.dataset.batch=segment.batch;
+            if(segment.left)b.classList.add('join-left');if(segment.right)b.classList.add('join-right');
+            const color=calendarBatchColor(segment.batch,batchColors);b.style.setProperty('--batch-color',color);b.style.setProperty('--batch-ink',calendarColorInk(color));
+            b.title=key+' · '+segment.batch+' 교육 일정 보기';b.setAttribute('aria-label',b.title);
+            b.addEventListener('click',()=>openDayAgenda(key));trackRoot.appendChild(b);
+          }cell.appendChild(trackRoot);
+        }
         applyCalendarHoliday(cell,dateButton,day,key);
         for(const [groupKey,groupEvents] of calendarEventGroups(events)){
           const group=el('div','cal-group'),label=groupKey==='iris'?'홍채등록':CATEGORIES[groupKey];
