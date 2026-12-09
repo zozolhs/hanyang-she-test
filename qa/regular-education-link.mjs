@@ -42,3 +42,22 @@ assert.match(html,/category:educationCategoryForSave\(\$\('eventCategory'\).valu
 assert.match(html,/#app #calendarGrid \.cal-cell\{min-height:208px/);
 assert.match(html,/#app #calendarGrid \.cal-cell\{min-height:150px/);
 console.log('Three education choices, legacy category preservation and doubled calendar dimensions PASS');
+
+const colorCode=html.slice(html.indexOf('const CALENDAR_BATCH_PALETTE='),html.indexOf('function syncCalendarBatchSettings('));
+const batchCode=html.slice(html.indexOf('function normalizeEducationBatch('),html.indexOf('function normalizeEvent('));
+const calCtx=vm.createContext({state:{user:{id:'qa'}},localStorage:{getItem:()=>JSON.stringify({'1차':'#123456','2차':'bad','invalid':'#ffffff'})}});
+vm.runInContext(categorySource+batchCode+colorCode+';globalThis.api={calendarEventGroups,calendarBatchColor,readCalendarBatchColors,calendarBatchStorageKey}',calCtx);
+const cal=calCtx.api,colors=cal.readCalendarBatchColors();
+assert.equal(cal.calendarBatchStorageKey(),'ehs_calendar_batch_colors_v1:qa');
+assert.equal(JSON.stringify(colors),JSON.stringify({'1차':'#123456'}));
+assert.equal(cal.calendarBatchColor('1',colors),'#123456');
+assert.equal(cal.calendarBatchColor('2차',colors),'#7c3aed');
+assert.equal(cal.calendarBatchColor('',colors),'');
+const events=['new','regular','special','health','other','regular','other','special','regular'].map((category,id)=>({category,id,kind:id===6?'iris':'education'}));
+const groups=JSON.parse(JSON.stringify(cal.calendarEventGroups(events)));
+assert.equal(groups.reduce((sum,g)=>sum+g[1].length,0),7);
+assert.deepEqual(groups.map(g=>[g[0],g[1].map(e=>e.id)]),[['special',[0,2]],['regular',[1,5]],['other',[3,4]],['iris',[6]]]);
+assert.match(html,/if\(events.length>7\)/);
+assert.match(html,/bindCalendarBatchSettings\(\);/);
+assert.match(html,/calendarBatchColor\(batch,batchColors\)/);
+console.log('Calendar batch palette, per-account persistence validation and grouped seven-event limit PASS');
