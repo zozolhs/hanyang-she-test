@@ -251,3 +251,18 @@ console.log('Deterministic live-sync scheduler: coalescing, protected retry, exp
 assert.equal(a.rosterCommonKey('공사관리자 (협력사)'),'eduCommonSupervisor');
 assert.equal(a.normalizeRecord({uid:'qa-construction',job:'공사관리자(협력사)',eduCommon:'2026-12-09 4h'}).eduCommonSupervisor,'2026-12-09 4h');
 console.log('PASS construction manager common education mapping');
+const construction=p.parseExcelWorkbook({SheetNames:['7차'],Sheets:{'7차':{matrix:[['근로번호','이름','생년월일','직종','공통','DATE'],['00123459','가상D','900104','공사관리자(협력사)',4,'2026-12-01']]}}});
+assert.equal(construction.records[0].eduCommonSupervisor,'2026-12-01 4h');
+assert.equal(construction.records[0].eduCommonOther,'');
+assert.equal(construction.records[0].eduCommon,'2026-12-01 4h');
+const target=a.normalizeRecord({uid:'qa-construction-existing',workerNo:'00123459',name:'가상D',birth:'900104',job:'공사관리자 (협력사)'});
+const cm=p.mergeRosterImport([target],construction.records,{mode:'latest'});
+assert.equal(cm.records[0].eduCommonSupervisor,'2026-12-01 4h');
+assert.equal(cm.records[0].eduCommonOther,'');
+assert.equal(cm.records[0].eduCommon,'2026-12-01 4h');
+const cf=vm.createContext({});vm.runInContext(part('function rosterExcelConditionalRules','// Export-only cell fill')+';globalThis.rules=rosterExcelConditionalRules',cf);
+assert.equal(cf.rules('A3','B3',false).length,2);
+assert.equal(cf.rules('A3','B3',true).length,3);
+assert.ok(!JSON.stringify(cf.rules('A3','B3',false)).includes('FFFEE2E2'));
+console.log('PASS construction manager Excel import/overwrite and MSDS conditional format');
+
