@@ -26,6 +26,17 @@ const roster=await read("roster-smart-view.js"),memo=between(roster,"let smartMe
 const m=new Function("rosterView","recordState","parseEducation","must","todayCacheInvalidation",memo+"\nreturn getSmartMemo");
 let evaluations=0;const rv={filterEpoch:0,lastDay:"2026-12-03"},records=[{uid:"1",name:"QA",company:"A",edu:"8h"},{uid:"2",name:"QB",company:"B",edu:"2h"}],f=m(rv,r=>{evaluations++;return {resigned:false,expired:false,soon:false}},v=>({completed:v==="8h"}),["edu"],()=>{});
 const first=f(records);f(records);check("roster_memo_reuse",evaluations===2&&first.counts.active===2&&first.counts.incomplete===1);records[1].edu="8h";rv.filterEpoch++;const second=f(records);check("roster_memo_edit_invalidation",evaluations===4&&second.counts.incomplete===0);rv.lastDay="2026-12-04";f(records);check("roster_memo_day_invalidation",evaluations===6);
+const searchRows=Array.from({length:10000},(_,i)=>({uid:String(i),name:" ＡＢＣ 김"+i,company:"업체"+(i%5),workerNo:"W"+i,job:"배관",process:"P5",phoneModel:i%2?"Ａ１２":null,edu:"8h"}));
+const searchRV={records:searchRows,filterEpoch:0,lastDay:"2026-12-09"};
+const lazy=new Function("rosterView","recordState","parseEducation","must","todayCacheInvalidation",memo+"\nreturn {getSmartMemo,smartSearchText}")(searchRV,()=>({resigned:false,expired:false,soon:false}),()=>({completed:true}),["edu"],()=>{});
+const lazyFirst=lazy.getSmartMemo(searchRows);
+check("smart_search_no_eager_index_10000",lazyFirst.search===null);
+const referenceSearch=rec=>[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase();
+check("smart_search_exact_parity_10000",searchRows.every(rec=>lazy.smartSearchText(rec)===referenceSearch(rec)));
+const lazyIndex=lazyFirst.search;lazy.smartSearchText(searchRows[0]);
+check("smart_search_reuses_index",lazyFirst.search===lazyIndex&&lazyIndex.size===10000);
+searchRows[0].name="수정";searchRV.filterEpoch++;const lazyNext=lazy.getSmartMemo(searchRows);
+check("smart_search_rebuild_after_edit",lazyNext.search===null&&lazy.smartSearchText(searchRows[0])===referenceSearch(searchRows[0])&&lazyNext.search!==lazyIndex);
 const smartCount=new Function("smartSelectable",between(roster,"function smartSelectionState(","function syncSmartChecks(")+"\nreturn smartSelectionState")(rec=>Boolean(rec&&!rec.resigned));
 for(const n of [0,1,24,150,5285,10000]){
  const records=Array.from({length:n},(_,i)=>({uid:String(i),resigned:i%7===0}));
