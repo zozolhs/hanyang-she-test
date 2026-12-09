@@ -111,6 +111,7 @@ try{
    await cal.waitForFunction(()=>state.ready&&state.authorized,{},{timeout:30000});
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    const cell=cal.locator('.cal-cell[aria-label="2026-12-09 일정 9건"]');
+   assert.deepEqual(await cal.locator('#eduScopeNav button').allTextContents(),['통합 교육관리','교육일정','홍채일정']);
    assert.equal(await cell.locator('.cal-event').count(),7);
    assert.equal(await cell.locator('.cal-group').count(),4);
    assert.equal(await cell.locator('.cal-more').textContent(),'+ 2건 더 보기');
