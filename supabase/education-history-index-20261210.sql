@@ -113,6 +113,36 @@ revoke all on all functions in schema she_edu_history_v1 from public, anon, auth
 grant execute on all functions in schema she_edu_history_v1 to service_role;
 -- Install and backfill atomically while the existing source is locked against concurrent writes.
 lock table public.hanyang_safety_store in share row exclusive mode;
+-- The existing BEFORE guard is preserved in meaning, including exact original
+-- completed-event replacement and the super-admin deletion session flag.
+-- Count all protected IDs in one pass, not one full JSON scan per completed event.
+CREATE OR REPLACE FUNCTION public.she_v24_preserve_confirmed_attendance_details()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE protected jsonb; permitted_delete text;
+BEGIN
+ IF jsonb_typeof(OLD.items) IS DISTINCT FROM 'array' THEN RETURN NEW; END IF;
+ SELECT coalesce(jsonb_object_agg(e->>'id',e),'{}'::jsonb) INTO protected
+ FROM jsonb_array_elements(OLD.items) e
+ WHERE e->>'status'='completed' AND coalesce(e->>'kind','education')<>'iris' AND coalesce(e->>'id','')<>'';
+ IF protected='{}'::jsonb THEN RETURN NEW; END IF;
+ IF jsonb_typeof(NEW.items) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION '확정된 교육 이력 보존'; END IF;
+ permitted_delete:=current_setting('she.completed_education_delete',true);
+ IF EXISTS (
+  SELECT 1 FROM jsonb_object_keys(protected) AS k(id)
+  LEFT JOIN (
+   SELECT e->>'id' AS id,count(*) AS n FROM jsonb_array_elements(NEW.items) e
+   WHERE protected ? (e->>'id') GROUP BY e->>'id'
+  ) c USING(id)
+  WHERE coalesce(c.n,0)<>1 AND NOT (coalesce(c.n,0)=0 AND coalesce(permitted_delete=k.id,false))
+ ) THEN RAISE EXCEPTION '확정된 교육 이력 삭제 또는 중복 불가'; END IF;
+ SELECT coalesce(jsonb_agg(coalesce(protected->(e->>'id'),e) ORDER BY ord),'[]'::jsonb) INTO NEW.items
+ FROM jsonb_array_elements(NEW.items) WITH ORDINALITY AS x(e,ord);
+ RETURN NEW;
+END $function$;
+
 create trigger she_edu_history_v1_insert after insert on public.hanyang_safety_store
  for each row when(new.id='main_v1_edu_schedule') execute function she_edu_history_v1.source_changed();
 create trigger she_edu_history_v1_update after update of items on public.hanyang_safety_store
