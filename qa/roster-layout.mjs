@@ -70,3 +70,5 @@ const noBatch=p.parseExcelWorkbook(supplierBook([supplierRow('가상H','960715',
 console.log('Supplier form: O/X, ignored rehire/PPE, batch variants, qualification, date rehire and existing protection PASS');
 
 assert.equal((html.match(/class="highlight-col roster-hours-column">\(h\)<\/th>/g)||[]).length,10);assert.match(html,/td\.classList\.add\('roster-date-column'\)/);assert.match(html,/hc\.classList\.add\('roster-hours-column'\)/);assert.match(html,/min-width:112px;padding-left:5px;padding-right:5px/);assert.match(html,/min-width:46px;padding-left:3px;padding-right:3px/);console.log('Full roster date/hour minimum widths and mobile breakpoint PASS');
+
+assert.match(html,/<th width="180" class="roster-worker-no-column">근로번호<\/th>/);assert.match(html,/#dataTable td\[data-roster-field="workerNo"\] input\[data-field="workerNo"\]\{min-width:136px/);assert.match(html,/if \(f.key === 'workerNo'\) input.maxLength = 32;/);console.log('Worker number column minimum width and unchanged input length PASS');

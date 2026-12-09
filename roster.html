@@ -273,6 +273,8 @@
 
         /* Prevent date/hour text clipping in the desktop full roster, without changing mobile cards. */
         @media screen and (min-width:768px) {
+            #dataTable th.roster-worker-no-column,#dataTable td[data-roster-field="workerNo"]{min-width:160px;padding-left:6px;padding-right:6px}
+            #dataTable td[data-roster-field="workerNo"] input[data-field="workerNo"]{min-width:136px;padding-left:6px;padding-right:6px;font-variant-numeric:tabular-nums}
             #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
             #dataTable th.roster-hours-column,#dataTable td.roster-hours-column{min-width:58px;padding-left:4px;padding-right:4px}
             #dataTable td.roster-date-column input[type="text"]:not([hidden]){min-width:112px;padding-left:5px;padding-right:5px;font-variant-numeric:tabular-nums}
@@ -802,7 +804,7 @@ body {background:#fff;padding:0!important;}
                 <tr>
                     <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
                     <th width="60">NO</th>
-                    <th width="160">근로번호</th>
+                    <th width="180" class="roster-worker-no-column">근로번호</th>
                     <th width="130">이름</th>
                     <th width="130">생년월일</th>
                     <th width="80">성별</th>
@@ -873,7 +875,7 @@ const ROSTER_CONFIG = Object.freeze({
 });
 
 const FIELD_DEFS = [
-  {key:"workerNo",label:"근로번호",width:160,placeholder:"근로번호"},
+  {key:"workerNo",label:"근로번호",width:180,placeholder:"근로번호"},
   {key:"name",label:"이름",width:130,placeholder:"이름"},
   {key:"birth",label:"생년월일",width:130,placeholder:"생년월일"},
   {key:"gender",label:"성별",width:80,placeholder:"성별"},
