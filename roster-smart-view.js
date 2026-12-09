@@ -13,9 +13,17 @@ function getSmartMemo(all){
  if(typeof todayCacheInvalidation==="function")todayCacheInvalidation();
  const epoch=rosterView.filterEpoch,day=rosterView.lastDay;
  if(smartMemo?.source===all&&smartMemo.epoch===epoch&&smartMemo.day===day)return smartMemo;
- const counts={active:0,expired:0,soon:0,incomplete:0},names=new Set(),search=new Map(),incomplete=new Set();
- for(const rec of all){if(rec.company)names.add(rec.company);search.set(rec.uid,[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase());const st=recordState(rec);if(st.resigned)continue;counts.active++;if(st.expired)counts.expired++;if(st.soon)counts.soon++;if(!must.every(k=>parseEducation(rec[k]).completed)){counts.incomplete++;incomplete.add(rec);}}
+ const counts={active:0,expired:0,soon:0,incomplete:0},names=new Set(),search=null,incomplete=new Set();
+ for(const rec of all){if(rec.company)names.add(rec.company);const st=recordState(rec);if(st.resigned)continue;counts.active++;if(st.expired)counts.expired++;if(st.soon)counts.soon++;if(!must.every(k=>parseEducation(rec[k]).completed)){counts.incomplete++;incomplete.add(rec);}}
  smartMemo={source:all,epoch,day,counts,companies:[...names].sort((a,b)=>a.localeCompare(b,"ko")),search,incomplete};return smartMemo;
+}
+function normalizedSmartSearch(rec){return [rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase();}
+function smartSearchText(rec){
+ if(smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch){
+  if(smartMemo.search===null){const index=new Map();for(const row of smartMemo.source)index.set(row.uid,normalizedSmartSearch(row));smartMemo.search=index;}
+  const cached=smartMemo.search.get(rec.uid);if(cached!==undefined)return cached;
+ }
+ return normalizedSmartSearch(rec);
 }
 document.addEventListener("she:session-reset",()=>{smartMemo=null;});
 let mode="",quick="active",openUid=null,pending=false,lastAccount=null;
@@ -75,7 +83,7 @@ function status(rec){
 }
 function matches(rec,term,company){
  if(company&&rec.company!==company)return false;
- if(term&&!((smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch?smartMemo.search.get(rec.uid):null)??[rec.name,rec.workerNo,rec.company,rec.job,rec.process,rec.phoneModel].join(" ").normalize("NFKC").toLowerCase()).includes(term))return false;
+ if(term&&!smartSearchText(rec).includes(term))return false;
  const st=recordState(rec);
  if(quick==="active"&&st.resigned)return false;
  if(quick==="resigned"&&!st.resigned)return false;
