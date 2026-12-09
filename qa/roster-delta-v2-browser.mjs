@@ -139,6 +139,15 @@ try{
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
+   const layout=await cal.evaluate(()=>{
+     const section=document.querySelector('#eventForm .event-color-settings'),panels=[...section.querySelectorAll('.event-color-panel')],form=section.parentElement;
+     const r=section.getBoundingClientRect(),a=panels[0].getBoundingClientRect(),b=panels[1].getBoundingClientRect(),p=form.getBoundingClientRect();
+     return {width:innerWidth,full:Math.abs(r.width-p.width)<2,sideBySide:Math.abs(a.top-b.top)<2&&b.left>=a.right,stacked:b.top>=a.bottom,overflow:panels.some(el=>el.scrollWidth>el.clientWidth+2),rowWidth:r.width};
+   });
+   assert.equal(layout.full,true);assert.equal(layout.overflow,false);
+   assert.equal(layout.width>850?layout.sideBySide:layout.stacked,true);
+   console.log('PASS full-width responsive color layout',JSON.stringify(layout));
+
    assert.equal(await cal.locator('#eventBatchPalette option:not([disabled])').count(),12);
    assert.equal(await cal.locator('#eventForm input[type="color"]').count(),0);
    await cal.locator('#eventBatchRgb').click();
