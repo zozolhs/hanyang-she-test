@@ -1363,7 +1363,13 @@ function normalizeRecord(record) {
   // The canonical eduCommon is the existing education/iris/health integration field.
   // Server education completion writes that value; mirror it into the current role only.
   const roleKey=rosterCommonKey(output.job);
-  if(Object.hasOwn(source,'eduCommon'))output[roleKey]=String(source.eduCommon??'').trim();
+  const canonical=String(source.eduCommon??'').trim();
+  // Legacy construction-manager imports routed the canonical common course to Other.
+  // Transfer only an exact duplicate with an empty target; never erase a distinct historical value.
+  if(roleKey==='eduCommonSupervisor'&&String(output.job??'').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g,'')==='공사관리자(협력사)'&&canonical&&!output.eduCommonSupervisor.trim()&&output.eduCommonOther.trim()===canonical){
+    output.eduCommonSupervisor=canonical;output.eduCommonOther='';
+  }
+  if(Object.hasOwn(source,'eduCommon'))output[roleKey]=canonical;
   syncRosterCommon(output);
   if(Array.isArray(source.employmentHistory))output.employmentHistory=source.employmentHistory.map(entry=>({...entry}));
   const id = source.uid || source._uid || source.id;
