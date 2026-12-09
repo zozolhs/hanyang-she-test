@@ -124,7 +124,7 @@ await test("Every application-owned Excel/CSV export function checks guard",()=>
  assert.match(education,/kind==="iris"\?"iris_match_csv":"education_match_csv"/);
 });
 await test("Spreadsheet imports, existing approval and Excel PC exports are unchanged",()=>{
- assert.match(read("roster.html"),/async function importRosterExcel\(file\)/);
+ assert.match(read("roster.html"),/async function importRosterExcel\(file, mode='protect'\)/);
  assert.match(read("risk.html"),/id="excelFileInput"/);
  assert.match(read("onepage-integrated.html"),/id="bImport"/);
  assert.match(auth,/case "register"/);
