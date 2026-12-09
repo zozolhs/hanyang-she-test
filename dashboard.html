@@ -1923,8 +1923,8 @@ body {background:#fff;}
       $('eventForm').addEventListener('submit',submitEventForm);
       $('deleteEventBtn').addEventListener('click',deleteEvent);
       $('attendeeSearch').addEventListener('input',()=>debounceParticipant('education'));
-      $('eventCategory').addEventListener('change',()=>{syncRegularCourse('category');syncCalendarBatchSettings();applyCourseEligibility();renderAttendeeOptions();});
-      $('eventCourse').addEventListener('change',()=>{syncRegularCourse('course');syncCalendarBatchSettings();applyCourseEligibility();renderAttendeeOptions();});
+      $('eventCategory').addEventListener('change',()=>{syncRegularCourse('category');syncCalendarBatchSettings(true);applyCourseEligibility();renderAttendeeOptions();});
+      $('eventCourse').addEventListener('change',()=>{syncRegularCourse('course');syncCalendarBatchSettings(true);applyCourseEligibility();renderAttendeeOptions();});
       $('openCompanyReport').addEventListener('click',showReport);
       $('closeReportBtn').addEventListener('click',() => $('reportModal').hidden = true);
       $('reportDoneBtn').addEventListener('click',() => $('reportModal').hidden = true);
@@ -2384,7 +2384,7 @@ body {background:#fff;}
       const detail=normalizeRegularDetail($('eventRegularDetail').value);
       return $('eventCategory').value==='regular'?(detail?'regular:'+detail:''):normalizeEducationBatch($('eventEducationBatch').value);
     }
-    function syncCalendarBatchSettings(){
+    function syncCalendarBatchSettings(preserveDraft=false){
       const input=$('eventEducationBatch'),detail=$('eventRegularDetail'),picker=$('eventBatchColor'),reset=$('eventBatchColorReset');
       const regular=$('eventCategory').value==='regular',locked=$('eventCategory').disabled||!canEditEducation();
       input.hidden=regular;input.disabled=locked||regular;
@@ -2394,8 +2394,10 @@ body {background:#fff;}
       $('eventBatchColorLabel').textContent=regular?'상세구분 색상':'차수 색상';
       $('eventBatchFieldHint').textContent=regular?'정기교육 대상 구분 · 연명부 교육일자 반영 기준 유지':'수동 지정 · 연명부 자동 연동 없음';
       const batch=selectedCalendarGroupKey();
-      picker.dataset.batch=batch;picker.dataset.changed='';picker.dataset.reset='';
-      picker.value=calendarBatchColor(batch,readCalendarBatchColors())||'#2563eb';
+      if(!preserveDraft||picker.dataset.batch!==batch){
+        picker.dataset.batch=batch;picker.dataset.changed='';picker.dataset.reset='';
+        picker.value=calendarBatchColor(batch,readCalendarBatchColors())||'#2563eb';
+      }
       picker.disabled=locked||!batch;reset.disabled=picker.disabled;updateBatchPresetSelection();
       $('eventBatchColorHint').textContent=batch?calendarGroupLabel(batch)+' 전체 일정에 적용 · 등록/수정 저장 시 이 브라우저에 저장':(regular?'상세구분 선택':'차수 입력')+' 후 색상 선택 · 이 브라우저에 저장';
     }
