@@ -364,6 +364,33 @@ body {background:#fff;}
 <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#app .edu-workspace,#app .dashboard-grid,#app .card,#app .report-scroll,#app #eduHistoryScopedRows{min-width:0;max-width:100%;box-sizing:border-box}#app .report-scroll,#app #eduHistoryScopedRows{overflow:auto;overscroll-behavior-x:contain}#eduScopeNav button,.schedule-item-actions button,.calendar-toolbar .btn,.participant-list .btn{min-height:44px}#eduScopeNav{display:flex;flex-wrap:wrap;gap:6px}#app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea{font-size:16px}.schedule-item-actions{flex-wrap:wrap}.schedule-info{min-width:0;overflow-wrap:anywhere}.calendar-grid{min-width:0}.cal-cell{min-width:0;overflow-wrap:anywhere}.cal-cell .cal-date{min-height:30px}.report-table th,.report-table td{white-space:nowrap}}</style>
 <link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<style id="education-calendar-enlarged">
+#app .calendar-card[aria-labelledby="calendarTitle"] #calendarTitle{font-size:24px;font-weight:900;color:#16286e}
+#app .calendar-card[aria-labelledby="calendarTitle"] .month-title{font-size:20px;font-weight:900;min-width:130px}
+#app .calendar-card[aria-labelledby="calendarTitle"] .calendar-toolbar .btn{font-size:15px;font-weight:800;min-height:38px}
+#app .calendar-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#app .calendar-scroll:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+#app #calendarGrid{gap:8px;min-width:0}
+#app #calendarGrid .cal-cell{min-height:208px;padding:10px;gap:7px}
+#app #calendarGrid .cal-cell.is-today{padding:9px}
+#app #calendarGrid .cal-day-header{font-size:16px;font-weight:850}
+#app #calendarGrid .cal-date{font-size:19px;font-weight:900;padding:2px 4px}
+#app #calendarGrid .cal-event{font-size:14px;font-weight:800;line-height:1.4;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+#app #calendarGrid .cal-holiday-label,#app #calendarGrid .cal-more{font-size:13px;font-weight:800;line-height:1.4}
+#app #calendarHolidayNote{font-size:13px}
+@media(max-width:767px){
+ #app .calendar-card[aria-labelledby="calendarTitle"] #calendarTitle{font-size:21px}
+ #app .calendar-card[aria-labelledby="calendarTitle"] .month-title{font-size:17px}
+ #app .calendar-card[aria-labelledby="calendarTitle"] .calendar-toolbar .btn{font-size:13px}
+ #app #calendarGrid{min-width:700px;gap:5px}
+ #app #calendarGrid .cal-cell{min-height:150px;padding:6px;gap:5px}
+ #app #calendarGrid .cal-cell.is-today{padding:5px}
+ #app #calendarGrid .cal-date{font-size:16px}
+ #app #calendarGrid .cal-day-header{font-size:14px}
+ #app #calendarGrid .cal-event{font-size:13px;padding:5px}
+ #app #calendarGrid .cal-holiday-label,#app #calendarGrid .cal-more{font-size:12px}
+}
+</style>
 </head>
 <body>
   <div data-ehs-entry-pending id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -455,7 +482,7 @@ body {background:#fff;}
             <button id="addIrisCalendarBtn" class="btn btn-outline" type="button">+ 홍채등록</button>
           </div>
         </div>
-        <div id="calendarGrid" class="calendar-grid" aria-label="월간 교육 일정"></div>
+        <div class="calendar-scroll" tabindex="0" role="region" aria-label="월간 교육 일정 · 좁은 화면에서 좌우 스크롤"><div id="calendarGrid" class="calendar-grid" aria-label="월간 교육 일정"></div></div>
         <div id="calendarHolidayNote" class="cal-holiday-note" aria-live="polite"></div>
         <div class="card-footnote">날짜 또는 일정 배지를 누르면 해당 날짜에 등록된 교육·홍채등록을 확인할 수 있습니다. 일정별 상세 확인·수정 및 신규 등록도 가능합니다.</div>
       </section>
@@ -582,11 +609,9 @@ body {background:#fff;}
           <div class="field">
             <label for="eventCategory">교육 구분</label>
             <select id="eventCategory">
-              <option value="new">신규 채용자 교육</option>
-              <option value="regular">정기 안전보건교육</option>
-              <option value="special">특별 안전보건교육</option>
-              <option value="health">보건교육</option>
-              <option value="other">기타 교육</option>
+              <option value="special">특별교육</option>
+              <option value="regular">정기교육</option>
+              <option value="other">기타교육</option>
             </select>
           </div>
           <div class="field">
@@ -798,9 +823,18 @@ body {background:#fff;}
     const requestedScope=new URLSearchParams(location.search).get('scope');
     const scoped=Object.hasOwn(EDU_SCOPES,requestedScope)?requestedScope:null;
     const CATEGORIES = Object.freeze({
-      new:'신규 채용자 교육',regular:'정기 안전보건교육',
-      special:'특별 안전보건교육',health:'보건교육',other:'기타 교육'
+      new:'특별교육',regular:'정기교육',
+      special:'특별교육',health:'기타교육',other:'기타교육'
     });
+    // UI categories are consolidated; legacy stored values remain intact until an explicit category change.
+    function educationCategoryChoice(value) {
+      return value==='new'||value==='special'?'special':value==='regular'?'regular':'other';
+    }
+    function educationCategoryForSave(value,current) {
+      const choice=educationCategoryChoice(value);
+      return current&&Object.hasOwn(CATEGORIES,current.category)&&educationCategoryChoice(current.category)===choice
+        ? current.category : choice;
+    }
     const STATUSES = Object.freeze({scheduled:'예정',completed:'교육 완료',cancelled:'취소'});
     const state = {
       client: null, authorized: false, isSuper: false, rosterAllowed: false,
@@ -1318,7 +1352,7 @@ body {background:#fff;}
       if(handoffHint)handoffHint.hidden=true;
       $('eventTitle').value = data.title;
       $('eventEducationBatch').value = data.educationBatch || '';
-      $('eventCategory').value = data.category;
+      $('eventCategory').value = educationCategoryChoice(data.category);
       $('eventStatus').value = data.status;
       $('eventDate').value = data.date || todayString();
       $('eventStart').value = data.startTime;
@@ -1366,7 +1400,7 @@ body {background:#fff;}
         id: current?.id || makeId(),
         title: $('eventTitle').value.trim(),
         educationBatch:normalizeEducationBatch($('eventEducationBatch').value),
-        category: $('eventCategory').value,
+        category: educationCategoryForSave($('eventCategory').value,current),
         status: $('eventStatus').value,
         date: $('eventDate').value,
         startTime: $('eventStart').value,
@@ -2325,7 +2359,7 @@ body {background:#fff;}
           : '현재 등록 '+total+'명 (외부 참석자 포함)';
       }
       $('eventModalTitle').textContent=locked?data.status==='completed'?'교육완료 확정 이력 조회':'교육 일정 조회 (열람 전용)':original?'교육 일정 및 수강자 수정':'교육 일정 등록';
-      for(const [id,key] of Object.entries({eventTitle:'title',eventEducationBatch:'educationBatch',eventCategory:'category',eventStatus:'status',eventDate:'date',eventStart:'startTime',eventEnd:'endTime',eventHours:'hours',eventLocation:'location',eventInstructor:'instructor',eventCourse:'courseKey',eventNotes:'notes'}))$(id).value=String(data[key]??'');
+      for(const [id,key] of Object.entries({eventTitle:'title',eventEducationBatch:'educationBatch',eventCategory:'category',eventStatus:'status',eventDate:'date',eventStart:'startTime',eventEnd:'endTime',eventHours:'hours',eventLocation:'location',eventInstructor:'instructor',eventCourse:'courseKey',eventNotes:'notes'}))$(id).value=String(key==='category'?educationCategoryChoice(data[key]):data[key]??'');
       if(![...$('eventStatus').options].some(option=>option.value==='completed'))$('eventStatus').add(new Option('교육완료 확정','completed')); // 중복 옵션 생성 방지
       for(const option of [...$('eventStatus').options])if(option.value==='completed'&&!locked)option.remove();
       $('guestAttendees').value=data.guests.join('\n');$('attendeeSearch').value='';
@@ -2369,7 +2403,7 @@ body {background:#fff;}
       const item=normalizeEvent({
         ...(current||{}),id:current?.id||makeId(),kind:'education',title:$('eventTitle').value.trim(),
         educationBatch:normalizeEducationBatch($('eventEducationBatch').value),
-        category:$('eventCategory').value,status:$('eventStatus').value,date:$('eventDate').value,
+        category:educationCategoryForSave($('eventCategory').value,current),status:$('eventStatus').value,date:$('eventDate').value,
         startTime:$('eventStart').value,endTime:$('eventEnd').value,hours:Number($('eventHours').value),
         location:$('eventLocation').value.trim(),instructor:$('eventInstructor').value.trim(),
         courseKey:$('eventCourse').value,attendeeKeys:[...state.draftAttendees],
@@ -2386,7 +2420,7 @@ body {background:#fff;}
       const old=state.events.find(e=>e.id===id);
       if(!old||old.kind!=='education'||old.status!=='completed')return;
       openEventModal();state.draftAttendees=new Set(old.attendeeKeys);
-      $('eventTitle').value=old.title;$('eventCategory').value=old.category;
+      $('eventTitle').value=old.title;$('eventCategory').value=educationCategoryChoice(old.category);
       $('eventEducationBatch').value=''; // 새 일정의 차수는 직접 지정
       $('eventHours').value=String(old.hours);$('eventEnd').value=educationEndFromDuration($('eventStart').value,old.hours)||$('eventEnd').value;$('eventCourse').value=old.courseKey;syncRegularCourse('open');
       $('eventLocation').value=old.location;$('eventInstructor').value=old.instructor;
