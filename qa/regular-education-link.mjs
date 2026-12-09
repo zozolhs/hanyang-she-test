@@ -67,3 +67,15 @@ const form=html.match(/<form id="eventForm">([\s\S]*?)<\/form>/)[1];
 assert.match(form,/id="eventEducationBatch"[\s\S]*?id="eventBatchColor"/);
 assert.match(html,/saveCalendarBatchPreference\(item.educationBatch\)/);
 console.log('Batch color control inside registration form and guarded commit PASS');
+
+const groupCode=html.slice(html.indexOf('function calendarColorInk('),html.indexOf('function renderCalendar() {',html.indexOf('function calendarColorInk(')));
+const gc=vm.createContext({state:{user:{id:'qa'}},localStorage:{getItem:()=>null}});vm.runInContext(batchCode+groupCode+';globalThis.api={calendarGroupTracks,normalizeCalendarGroupPreference,calendarColorInk}',gc);
+const api=gc.api,dates=Array.from({length:14},(_,i)=>String(i)),event=(b,status='scheduled',kind='education')=>({educationBatch:b,status,kind});
+const map=new Map([['1',[event('3차'),event('4차')]],['2',[event('3차'),event('4차')]],['3',[event('3차','cancelled')]],['4',[event('3차')]],['6',[event('3차')]],['7',[event('3차')]],['8',[event('3차','scheduled','iris')]]]);
+const tr=api.calendarGroupTracks(dates,map,{mode:'all',batches:[]});
+assert.equal(tr[1].filter(Boolean).length,2);assert.equal(tr[2].filter(Boolean).length,2);assert.equal(tr[3].filter(Boolean).length,0);assert.equal(tr[4].filter(Boolean).length,0);
+assert.equal(tr[6].filter(Boolean)[0].right,false);assert.equal(tr[7].filter(Boolean)[0].left,false);assert.equal(tr[8].filter(Boolean).length,0);
+assert.equal(api.calendarGroupTracks(dates,map,{mode:'selected',batches:['4차']})[1].filter(Boolean).length,1);
+assert.equal(api.calendarGroupTracks(dates,map,{mode:'off',batches:[]}).flat().filter(Boolean).length,0);
+assert.equal(api.calendarColorInk('#ffffff'),'#000000');assert.equal(api.calendarColorInk('#000000'),'#ffffff');
+console.log('Calendar group lanes, gaps, cancellations, week boundaries, selected batches and contrast PASS');
