@@ -11,9 +11,10 @@ for(const selected of [new Set(),new Set(['a']),new Set(['none'])]){
  const chosen=a.rosterExportRecords(rows,selected);const wb=new ExcelJS.Workbook();const sh=await a.writeRosterDownloadWorkbook(wb,chosen);const buffer=await wb.xlsx.writeBuffer();
  const reopened=new ExcelJS.Workbook();await reopened.xlsx.load(buffer);const r=reopened.worksheets[0];
  assert.equal(r.getCell('B2').value,'근로번호');assert.equal(r.getCell('B2').fill.fgColor.argb,'FFD0CECE');assert.equal(r.getCell('B2').border.bottom.style,'thin');
- assert.equal(r.getCell(12,2).value,'총 인원');assert.equal(r.getCell(13,2).value.result,chosen.length);
- assert.equal(r.getCell(10,2).value,'입문');assert.equal(r.getCell(11,2).value.result,chosen.filter(x=>x.educationType==='입문').length);
+ assert.equal(r.getCell(12,2).value,'총 인원');assert.equal(Number(r.getCell(13,2).value.result),chosen.length);
+ assert.equal(r.getCell(10,2).value,'입문');assert.equal(Number(r.getCell(11,2).value.result),chosen.filter(x=>x.educationType==='입문').length);
  const hour=a.ROSTER_EXPORT_KEYS.indexOf('eduCommonOther:hours')+1;
+ if(!chosen.length)assert.throws(()=>a.parseExcelWorkbook(XLSX.read(buffer,{type:'buffer',cellDates:true,cellNF:true,cellText:true})),/근로자 데이터가 없습니다/);
  if(chosen.length){assert.equal(r.getCell('B3').value,'00123456');assert.equal(r.getCell(3,hour).value,0);assert.equal(r.getCell(3,hour).fill.fgColor.argb,'FFFFC7CE');
  const imported=a.parseExcelWorkbook(XLSX.read(buffer,{type:'buffer',cellDates:true,cellNF:true,cellText:true}));assert.equal(imported.records.length,chosen.length);assert.equal(imported.records[0].workerNo,'00123456');assert.equal(imported.records[0].eduCommonSupervisor,'2026-12-01 8h');assert.equal(imported.records[0].eduClosed,'2026-12-01 4h');assert.equal(imported.records[0].eduRegular,'2026-12-05');assert.equal(imported.records[0].employeeId,'직변 테스트');}
 }

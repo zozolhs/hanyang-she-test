@@ -1799,6 +1799,7 @@ async function reloadRoster() {
 
 function applyDateToSelected(className) {
   if (!requireRosterEdit()) return;
+  if(rosterView.pendingEducationParts.size)return alert('교육일자·시간 미완성 입력을 먼저 확인하세요.');
   const key = CLASS_TO_EDU[className];
   if (!key) return;
   const targets = [...rosterView.selected].map(uid => rosterView.byId.get(uid)).filter(Boolean);
@@ -1809,7 +1810,6 @@ function applyDateToSelected(className) {
   for (const record of targets) {
     if (key === 'eduCrane' && isWelderJob(record.job)) { excluded++; continue; }
     const actualKey=key==='eduCommon'?rosterCommonKey(record.job):key;
-    rosterView.pendingEducationParts.delete(record.uid+'::'+actualKey);
     if (record[actualKey] !== value) {
       record[actualKey] = value;syncRosterCommon(record);
       invalidateRecordCache(record.uid);
@@ -2117,14 +2117,14 @@ function formatRosterDownloadSheet(sheet,numberOfWorkers,records=[]){
   for(let i=0;i<3;i++){
     const col=i+2,head=sheet.getCell(top,col),count=sheet.getCell(top+1,col);
     head.value=types[i];styleRosterExportCell(head,colors[i],'FF000000',true);
-    count.value={formula:'COUNTIF($'+typeLetter+'$3:$'+typeLetter+'$'+end+',"'+types[i]+'")',result:counts[i]};
+    count.value={formula:'COUNTIF($'+typeLetter+'$3:$'+typeLetter+'$'+end+',"'+types[i]+'")',result:counts[i]||'0'};
     styleRosterExportCell(count,null,'FF000000',true);
   }
   sheet.mergeCells(top+2,2,top+2,4);sheet.mergeCells(top+3,2,top+3,4);
   const totalLabel=sheet.getCell(top+2,2),total=sheet.getCell(top+3,2);
   totalLabel.value='총 인원';styleRosterExportCell(totalLabel,'FFD0CECE','FF000000',true);
   const formula='SUMPRODUCT(--((($'+idLetter+'$3:$'+idLetter+'$'+end+'<>"")+($'+nameLetter+'$3:$'+nameLetter+'$'+end+'<>""))>0))';
-  total.value={formula,result:records.filter(r=>String(r.workerNo||'').trim()||String(r.name||'').trim()).length};
+  total.value={formula,result:records.filter(r=>String(r.workerNo||'').trim()||String(r.name||'').trim()).length||'0'};
   styleRosterExportCell(total,null,'FF000000',true);
 }
 async function writeRosterDownloadWorkbook(workbook,records,onProgress=()=>{}){
