@@ -63,9 +63,12 @@ try{
  assert.ok(await p.locator('#tableBody tr').count()<=25);
  // Real scroll with bounded DOM and independent MSDS no-expiry.
  for(const page of [p,q]){
+   await page.locator('#sheFullMode').click();
+   await page.locator('.table-container').waitFor({state:'visible'});
    await page.evaluate(()=>{const el=document.querySelector('.table-container');el.scrollTop=el.scrollHeight;});
    await page.waitForFunction(()=>[...document.querySelectorAll('#tableBody tr')].some(r=>r.dataset.uid==='browser-9998'),{},{timeout:15000});
    assert.ok(await page.locator('#tableBody tr').count()<=25);
+   console.log('VIRTUAL_SCROLL_BOTTOM',await page.evaluate(()=>({width:innerWidth,top:rosterVirtualScroller().scrollTop,start:rosterView.virtualStart,rows:$('tableBody').rows.length})));
    await page.evaluate(()=>{document.querySelector('.table-container').scrollTop=0;});
    await page.waitForFunction(()=>document.querySelector('#tableBody tr')?.dataset.uid==='browser-0');
    assert.ok(await page.evaluate(()=>{const a=parseEducation('2025-01-01 2h','eduMsds'),b=parseEducation('2025-01-01 2h','edu13ho');return !a.expired&&!a.soon&&a.dueDate===null&&b.expired&&a.hours===2;}));
