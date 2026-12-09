@@ -113,3 +113,8 @@ assert.match(html,/input\[data-field="job"\]\{min-width:124px;padding-left:5px;p
 assert.ok(84-10-2>=5*13);
 assert.ok(124-10-2>=8*13);
 console.log('Compact company and job columns retain minimum Korean text space PASS');
+
+assert.match(html,/<th width="72" class="roster-name-column">이름<\/th>/);
+assert.match(html,/input\[data-field="name"\]\{min-width:58px;padding-left:5px;padding-right:5px\}/);
+assert.ok(58-10-2>=3*13);
+console.log('Compact name column retains minimum space for three Korean characters PASS');
