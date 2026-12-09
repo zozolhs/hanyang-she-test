@@ -73,7 +73,7 @@ async function loadPerformance(rec,token,accident,penalty){
 window.openRosterPersonPopup=async uid=>{
  if(!rosterState.authorized||!rosterState.ready||!rosterView.byId.has(uid))return;
  close();const token=++serial,account=rosterState.user?.id;
- if(!await verifyRosterAccess(false)||serial!==token||rosterState.user?.id!==account||!rosterView.byId.has(uid))return;
+ if(!await verifyRosterAccess(false)||serial!==token||rosterState.user?.id!==account||window.SHESEC?.profile?.id!==account||!rosterView.byId.has(uid))return;
  owner=account;activeUid=uid;priorFocus=document.activeElement;const rec=rosterView.byId.get(uid);
  popup=element('dialog');popup.id='rosterPersonPopup';popup.setAttribute('aria-labelledby','rosterPersonPopupTitle');
  const head=element('header','roster-popup-head'),title=element('div');

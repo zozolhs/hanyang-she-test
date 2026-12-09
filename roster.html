@@ -2638,11 +2638,11 @@ function rosterManualEmploymentPlan(record,key,value,today=getTodayDate()){
   return {type,source:'manual',field:key,recordedOn:today,previous,next};
 }
 function rosterEmploymentTimeline(record){
-  const rows=[],seen=new Set();
+  const rows=[],seen=new Map();
   function add(kind,date,snapshot,detail=''){
     if(!date||!strictDate(date))return;
-    const key=[kind,date,detail].join('|');if(seen.has(key))return;seen.add(key);
-    rows.push({kind,date,company:String(snapshot?.company||''),process:String(snapshot?.process||''),job:String(snapshot?.job||''),detail});
+    const key=[kind,date,detail].join('|');if(seen.has(key))return seen.get(key);
+    const row={kind,date,company:String(snapshot?.company||''),process:String(snapshot?.process||''),job:String(snapshot?.job||''),detail};rows.push(row);seen.set(key,row);return row;
   }
   for(const entry of record.employmentHistory||[]){
     const a=entry?.previous||{},b=entry?.next||{};
@@ -2652,8 +2652,8 @@ function rosterEmploymentTimeline(record){
       add('퇴사',a.resignDate,a);add('재입사',a.rehireDate,a);add('퇴사',b.resignDate,b);
     }else if(entry?.type==='correction'){
       const kind=entry.field==='resignDate'?'퇴사':'재입사';
-      add(kind,a[entry.field],a);
-      if(b[entry.field])add(kind,b[entry.field],b);
+      const old=add(kind,a[entry.field],a);if(old)old.kind=kind+' (정정 전)';
+      if(b[entry.field]){const corrected=add(kind,b[entry.field],b);if(corrected)corrected.kind=kind;}
       add(kind+' 정정',entry.recordedOn,b,(a[entry.field]||'공란')+' → '+(b[entry.field]||'공란'));
     }
   }

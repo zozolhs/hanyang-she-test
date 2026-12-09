@@ -154,3 +154,40 @@ assert.match(popupJs,/permit\('health_followup'\)/);
 assert.match(popupJs,/document\.addEventListener\('she:session-reset',close\)/);
 assert.ok(!popupJs.includes('nonconformity'));
 console.log('Manual employment history, correction, NO popup and scoped read permissions PASS');
+
+assert.equal(emp.rosterEmploymentTimeline(worker).filter(r=>r.kind==='재입사').length,2);
+assert.ok(emp.rosterEmploymentTimeline(worker).some(r=>r.kind==='재입사 (정정 전)'&&r.date==='2026-09-01'));
+const mixed=p.mergeRosterImport([worker],[{...worker,rehireDate:'2026-12-01'}],{mode:'protect',today:'2026-12-09'});assert.equal(mixed.stats.updatedRehire,0);
+apply('resignDate','2026-11-01');
+const nextMixed=p.mergeRosterImport([worker],[{...worker,rehireDate:'2026-12-01',company:'가상B'}],{mode:'protect',today:'2026-12-09',approvedRehireOrders:new Set([0])});
+assert.equal(nextMixed.stats.updatedRehire,1);
+assert.equal(emp.rosterEmploymentTimeline(nextMixed.records[0]).filter(r=>r.kind==='재입사').length,3);
+assert.equal(emp.rosterEmploymentTimeline(nextMixed.records[0]).filter(r=>r.kind==='퇴사').length,3);
+// Simulate the modal's DOM, session revocation, identity routing and late asynchronous responses.
+class PopupNode{
+ constructor(tag){this.tag=tag;this.children=[];this.events={};this.isConnected=true;this.open=false;}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=nodes;}
+ setAttribute(k,v){this[k]=v;}
+ addEventListener(k,f){this.events[k]=f;}
+ showModal(){this.open=true;}
+ close(){this.open=false;}
+ remove(){this.isConnected=false;}
+ focus(){}
+}
+const fakeBody=new PopupNode('body'),eventMap=new Map();
+const fakeDoc={body:fakeBody,activeElement:new PopupNode('button'),createElement:t=>new PopupNode(t),addEventListener:(k,f)=>eventMap.set(k,f)};
+const fakeRecord={uid:'popup-1',workerNo:'123456789',name:'가상인원',company:'가상업체',process:'배관',phone:'01011111234'};
+const profile={id:'tester'},state={authorized:true,ready:true,user:profile};
+let requests=[],resolvePerf;
+const apiWindow={SHESEC:{profile,permit:(p,k)=>k==='accident'||k==='penalty',performance:(action,args)=>{requests.push({action,args});return new Promise(r=>resolvePerf=r);}}};
+const mockCtx=vm.createContext({document:fakeDoc,window:apiWindow,rosterState:state,rosterView:{records:[fakeRecord],byId:new Map([[fakeRecord.uid,fakeRecord]])},verifyRosterAccess:async()=>true,FIELD_DEFS:a.FIELD_DEFS,ROSTER_DISPLAY_EDU_KEYS:[],rosterEmploymentTimeline:()=>[],rosterCurrentlyResigned:()=>false,formatRosterPhone:ph.formatRosterPhone,parseEducation:()=>({}),isWelderJob:()=>false,normalizedRosterNumber:String,rosterHealthAvailable:()=>false,rosterHealthLabel:()=>''});
+vm.runInContext(popupJs,mockCtx);
+await apiWindow.openRosterPersonPopup(fakeRecord.uid);
+const fakeDialog=fakeBody.children.at(-1);
+assert.equal(fakeDialog.open,true);assert.equal(requests.length,1);assert.equal(requests[0].args.worker_key,'worker:123456789');
+eventMap.get('she:session-reset')();assert.equal(fakeDialog.open,false);assert.equal(fakeDialog.isConnected,false);assert.equal(fakeDialog.children.length,0);
+resolvePerf({accident_allowed:true,accidents:[{occurred_on:'2026-12-01',circumstance:'late response'}]});await Promise.resolve();await Promise.resolve();
+assert.equal(fakeDialog.children.length,0);
+state.authorized=false;await apiWindow.openRosterPersonPopup(fakeRecord.uid);assert.equal(requests.length,1);
+console.log('Mixed manual/Excel history, corrected dates, simulated modal and session revocation PASS');
