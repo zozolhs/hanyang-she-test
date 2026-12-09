@@ -287,6 +287,12 @@
             #dataTable td[data-roster-field="job"] input[data-field="job"]{min-width:124px;padding-left:5px;padding-right:5px}
             #dataTable th.roster-name-column,#dataTable td[data-roster-field="name"]{min-width:70px;padding-left:5px;padding-right:5px}
             #dataTable td[data-roster-field="name"] input[data-field="name"]{min-width:58px;padding-left:5px;padding-right:5px}
+            #dataTable th.roster-birth-column,#dataTable td[data-roster-field="birth"]{min-width:80px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="birth"] input[data-field="birth"]{min-width:68px;padding-left:4px;padding-right:4px;font-variant-numeric:tabular-nums}
+            #dataTable th.roster-gender-column,#dataTable td[data-roster-field="gender"]{min-width:46px;padding-left:4px;padding-right:4px}
+            #dataTable td[data-roster-field="gender"] input[data-field="gender"]{min-width:34px;padding-left:3px;padding-right:3px}
+            #dataTable th.roster-blood-column,#dataTable td[data-roster-field="blood"]{min-width:96px;padding-left:5px;padding-right:5px}
+            #dataTable td[data-roster-field="blood"] input[data-field="blood"]{min-width:84px;padding-left:4px;padding-right:4px}
             #dataTable th.roster-notes-column,#dataTable td[data-roster-field="notes"]{min-width:112px;padding-left:5px;padding-right:5px}
             #dataTable td[data-roster-field="notes"] input[data-field="notes"]{min-width:98px;padding-left:5px;padding-right:5px}
             #dataTable th.roster-date-column,#dataTable td.roster-date-column{min-width:136px;padding-left:6px;padding-right:6px}
@@ -820,9 +826,9 @@ body {background:#fff;padding:0!important;}
                     <th width="60">NO</th>
                     <th width="110" class="roster-worker-no-column">근로번호</th>
                     <th width="72" class="roster-name-column">이름</th>
-                    <th width="130">생년월일</th>
-                    <th width="80">성별</th>
-                    <th width="90">혈액형</th>
+                    <th width="82" class="roster-birth-column">생년월일</th>
+                    <th width="48" class="roster-gender-column">성별</th>
+                    <th width="98" class="roster-blood-column">혈액형</th>
                     <th width="110">교육구분</th>
                     <th width="86" class="roster-process-column">공종</th>
                     <th width="100" class="roster-company-column">업체명</th>
@@ -891,9 +897,9 @@ const ROSTER_CONFIG = Object.freeze({
 const FIELD_DEFS = [
   {key:"workerNo",label:"근로번호",width:110,placeholder:"근로번호"},
   {key:"name",label:"이름",width:72,placeholder:"이름"},
-  {key:"birth",label:"생년월일",width:130,placeholder:"생년월일"},
-  {key:"gender",label:"성별",width:80,placeholder:"성별"},
-  {key:"blood",label:"혈액형",width:90,placeholder:"혈액형"},
+  {key:"birth",label:"생년월일",width:82,placeholder:"생년월일"},
+  {key:"gender",label:"성별",width:48,placeholder:"성별"},
+  {key:"blood",label:"혈액형",width:98,placeholder:"혈액형"},
   {key:"educationType",label:"교육구분",width:110,placeholder:"교육구분"},
   {key:"process",label:"공종",width:86,placeholder:"공종"},
   {key:"company",label:"업체명",width:100,placeholder:"업체명"},

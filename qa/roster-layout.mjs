@@ -118,3 +118,14 @@ assert.match(html,/<th width="72" class="roster-name-column">이름<\/th>/);
 assert.match(html,/input\[data-field="name"\]\{min-width:58px;padding-left:5px;padding-right:5px\}/);
 assert.ok(58-10-2>=3*13);
 console.log('Compact name column retains minimum space for three Korean characters PASS');
+
+assert.match(html,/<th width="82" class="roster-birth-column">생년월일<\/th>/);
+assert.match(html,/<th width="48" class="roster-gender-column">성별<\/th>/);
+assert.match(html,/<th width="98" class="roster-blood-column">혈액형<\/th>/);
+assert.match(html,/input\[data-field="birth"\]\{min-width:68px;padding-left:4px;padding-right:4px/);
+assert.match(html,/input\[data-field="gender"\]\{min-width:34px;padding-left:3px;padding-right:3px/);
+assert.match(html,/input\[data-field="blood"\]\{min-width:84px;padding-left:4px;padding-right:4px/);
+assert.ok(68-8-2>=6*9);
+assert.ok(34-6-2>=13);
+assert.ok(84-8-2>=7*10);
+console.log('Compact birth, gender and blood type columns retain text space PASS');
