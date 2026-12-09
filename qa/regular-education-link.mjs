@@ -114,3 +114,13 @@ assert.equal(tc.api.rgbChannelsToHex(18,52,86),'#123456');
 assert.equal(tc.api.rgbChannelsToHex(-2,300,0),'#00ff00');
 assert.match(html,/id="eventBatchRgb"/);assert.match(html,/id="calendarRgbDialog"/);
 console.log('Calendar independent text colors and RGB slider conversion PASS');
+
+const tc2=vm.createContext({state:{user:{id:'qa'}},localStorage:{getItem:()=>null}});vm.runInContext(textColorCode+';globalThis.api={calendarEventColorField,normalizeGroupTextColor}',tc2);
+assert.equal(JSON.stringify(tc2.api.calendarEventColorField({eventTextColor:'#ABCDEF'})),'{"eventTextColor":"#abcdef"}');
+assert.equal(JSON.stringify(tc2.api.calendarEventColorField({eventTextColor:'bad'})),'{}');
+assert.equal(JSON.stringify(tc2.api.calendarEventColorField({eventTextColor:'auto'})),'{"eventTextColor":"auto"}');
+assert.equal(tc2.api.normalizeGroupTextColor('auto'),'#ffffff');assert.equal(tc2.api.normalizeGroupTextColor('#000000'),'#000000');
+assert.doesNotMatch(html,/id="calendarEventTextColor"|id="calendarGroupTextRgb"/);
+assert.match(html,/<select id="calendarGroupTextColor"><option value="#ffffff">흰색<\/option><option value="#000000">검정색<\/option><\/select>/);
+assert.match(html,/eventTextColor:eventTextForSave\(current\)/);
+console.log('Per-event text color field and binary group color controls PASS');
