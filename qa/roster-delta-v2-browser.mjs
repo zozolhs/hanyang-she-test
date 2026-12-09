@@ -14,6 +14,7 @@ let state={id,updated_at:version,documents:[{__schema:'hanyang_roster_v1',itemCo
 const ctx=vm.createContext({Date,Map,Set,WeakSet,TextEncoder});
 vm.runInContext(part(bridge,'function deltaKey(id)','async function fetchRow')+';globalThis.api={buildRosterDeltaV2,applyRosterDeltaV2}',ctx);
 const history=new Map(),calls=[];let failWrite=false,viewer=false,seq=0;
+const scheduleRows=new Map();
 const server=http.createServer(async(req,res)=>{try{
  const p=new URL(req.url,'http://localhost').pathname.slice(1);
  if(!/^[A-Za-z0-9_.-]+\.(html|js|css)$/.test(p)){res.writeHead(404).end();return;}
@@ -36,8 +37,14 @@ async function make(label,width){
   if(action==='health_flags')return respond({flags:[]});
   if(action==='store_education_roster')return respond({workers:[],updated_at:version,view:'education'});
   if(action==='store_get'&&input.id==='main_v1_edu_schedule'){
+    if(scheduleRows.has(label))return respond({row:scheduleRows.get(label)});
     const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
     return respond({row:{id:input.id,items,documents:[{reports:[]}],users:[],updated_at:version}});
+  }
+  if(action==='store_put'&&input.id==='main_v1_edu_schedule'){
+    const updated_at=new Date(Date.parse(version)+1000*(++seq)).toISOString();
+    scheduleRows.set(label,{id:input.id,items:input.items,documents:input.documents,users:input.users,updated_at});
+    return respond({status:'ok',updated_at});
   }
   if(action==='store_get'){
     if(input.if_updated_at===state.updated_at)return respond({not_modified:true,id,updated_at:state.updated_at,view:'full',roster_delta_v2:true});
@@ -111,12 +118,33 @@ try{
    const h=await cell.evaluate(e=>parseFloat(getComputedStyle(e).minHeight));
    assert.equal(h,cal.viewportSize().width<=767?150:208);
    assert.ok(await cell.locator('.cal-date').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
-   await cal.locator('#calendarBatchSelect').selectOption('1차');
-   await cal.locator('#calendarBatchColor').evaluate(e=>{e.value='#123456';e.dispatchEvent(new Event('change',{bubbles:true}));});
+   assert.equal(await cal.locator('#calendarBatchSelect').count(),0);
+   await cal.locator('#addFromCalendarBtn').click();
+   assert.equal(await cal.locator('#eventBatchColor').isDisabled(),true);
+   await cal.locator('#eventEducationBatch').fill('1차');
+   assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
+   const originalColor=await cal.locator('#eventBatchColor').inputValue();
+   await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#abcdef';e.dispatchEvent(new Event('change',{bubbles:true}));});
+   await cal.locator('#closeEventBtn').click();
+   await cal.locator('#addFromCalendarBtn').click();
+   await cal.locator('#eventEducationBatch').fill('1차');
+   assert.equal(await cal.locator('#eventBatchColor').inputValue(),originalColor);
+   await cal.locator('#eventBatchColor').evaluate(e=>{e.value='#123456';e.dispatchEvent(new Event('change',{bubbles:true}));});
+   await cal.locator('#eventTitle').fill('검증 차수 색상 등록');
+   await cal.locator('#eventDate').fill('2026-12-10');
+   await cal.locator('#eventCategory').selectOption('special');
+   await cal.locator('#eventHours').fill('1');
+   await cal.locator('#eventStart').fill('09:00');
+   await cal.locator('#eventEnd').fill('10:00');
+   await cal.locator('#submitEventBtn').click();
+   await cal.waitForFunction(()=>!state.dirty&&!state.saving&&state.events.some(e=>e.title==='검증 차수 색상 등록'));
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
+   await cal.evaluate(()=>openEventModal('cal-0'));
+   assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
+   await cal.locator('#closeEventBtn').click();
    await cell.locator('.cal-more').click();
    assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
    await cal.close();
