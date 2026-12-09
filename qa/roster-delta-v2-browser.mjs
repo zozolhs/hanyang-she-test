@@ -61,6 +61,17 @@ try{
  assert.equal(await p.evaluate(()=>rosterView.records.length),9999);
  assert.equal(await q.evaluate(()=>rosterView.records.length),9999);
  assert.ok(await p.locator('#tableBody tr').count()<=25);
+ // Real scroll with bounded DOM and independent MSDS no-expiry.
+ for(const page of [p,q]){
+   await page.evaluate(()=>{const el=document.querySelector('.table-container');el.scrollTop=el.scrollHeight;});
+   await page.waitForFunction(()=>[...document.querySelectorAll('#tableBody tr')].some(r=>r.dataset.uid==='browser-9998'),{},{timeout:15000});
+   assert.ok(await page.locator('#tableBody tr').count()<=25);
+   await page.evaluate(()=>{document.querySelector('.table-container').scrollTop=0;});
+   await page.waitForFunction(()=>document.querySelector('#tableBody tr')?.dataset.uid==='browser-0');
+   assert.ok(await page.evaluate(()=>{const a=parseEducation('2025-01-01 2h','eduMsds'),b=parseEducation('2025-01-01 2h','edu13ho');return !a.expired&&!a.soon&&a.dueDate===null&&b.expired&&a.hours===2;}));
+   assert.equal(await page.locator('#rosterPagePrev').count(),0);
+ }
+ console.log('PASS bounded infinite scroll desktop/mobile and independent MSDS no-expiry cache');
  const uid=await p.evaluate(()=>{addNewRow();const r=rosterView.records.at(-1);r.workerNo='999999';r.name='가상 신규';r.company='가상업체';invalidateRecordCache(r.uid);markDirty();return r.uid;});
  await p.evaluate(()=>saveRoster(true));await p.waitForFunction(()=>!rosterState.dirty&&!rosterState.saving);
  assert.equal(state.items.length,10000);assert.equal(state.items.at(-1).uid,uid);assert.equal(state.items.at(-1).name,'가상 신규');
