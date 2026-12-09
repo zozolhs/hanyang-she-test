@@ -44,21 +44,28 @@ create function she_edu_history_v1.sync(old_items jsonb,new_items jsonb) returns
 language plpgsql set search_path='' as $$
 declare rec record; e jsonb; event_course text; event_day text;
 begin
- -- A single pass over the old and new lists is needed only on source writes.
- -- Unchanged completed events never expand their participant arrays or rewrite index rows.
+ -- Detoast the two input arrays once. Compare event IDs and positions using
+ -- small scalar projections, never materialize full completed-event JSON in CTEs.
+ -- The only attendee arrays expanded below belong to changed completed events.
+ old_items:=case when jsonb_typeof(old_items)='array' then old_items||'[]'::jsonb else '[]'::jsonb end;
+ new_items:=case when jsonb_typeof(new_items)='array' then new_items||'[]'::jsonb else '[]'::jsonb end;
  for rec in
  with previous as materialized (
-  select x->>'id' as id,x as item
-  from jsonb_array_elements(case when jsonb_typeof(old_items)='array' then old_items else '[]'::jsonb end) x
-  where x->>'status'='completed' and coalesce(x->>'kind','education')='education' and coalesce(x->>'id','')<>''
+  select old_items#>>array[i::text,'id'] as id,i as idx
+  from generate_series(0,jsonb_array_length(old_items)-1) i
+  where old_items#>>array[i::text,'status']='completed'
+    and coalesce(old_items#>>array[i::text,'kind'],'education')='education'
+    and coalesce(old_items#>>array[i::text,'id'],'')<>''
  ), incoming as materialized (
-  select x->>'id' as id,x as item
-  from jsonb_array_elements(case when jsonb_typeof(new_items)='array' then new_items else '[]'::jsonb end) x
-  where x->>'status'='completed' and coalesce(x->>'kind','education')='education' and coalesce(x->>'id','')<>''
+  select new_items#>>array[i::text,'id'] as id,i as idx
+  from generate_series(0,jsonb_array_length(new_items)-1) i
+  where new_items#>>array[i::text,'status']='completed'
+    and coalesce(new_items#>>array[i::text,'kind'],'education')='education'
+    and coalesce(new_items#>>array[i::text,'id'],'')<>''
  )
- select coalesce(i.id,p.id) id,i.item
+ select coalesce(i.id,p.id) id, new_items->i.idx item
  from previous p full join incoming i using(id)
- where p.item is distinct from i.item
+ where p.idx is null or i.idx is null or old_items->p.idx is distinct from new_items->i.idx
  loop
   -- Replacement is scoped to one changed event; FK removes its former projection.
   delete from she_edu_history_v1.events where event_id=rec.id;
