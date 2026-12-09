@@ -36,3 +36,11 @@ assert.equal(merged.records[0].educationBatch,'8차');assert.equal(merged.record
 console.log('Full inline syntax and synthetic split-column Excel round trip PASS');
 
 const mobileCss=fs.readFileSync('mobile-roster.css','utf8');assert.ok(mobileCss.includes('td[data-roster-field="workerNo"]'));assert.ok(mobileCss.includes('td[data-roster-field="name"]'));assert.ok(html.includes('td.dataset.rosterField=f.key'));console.log('Mobile identity cell mapping PASS');
+
+const footerMatrix=[[],...a.makeRosterExportMatrix([r1,r2]),[3],[],['','입문','보수','수료'],['',1,1,0],['','총 인원'],['',2]];
+const footerParsed=p.parseExcelWorkbook({SheetNames:['연명부'],Sheets:{'연명부':{matrix:footerMatrix}}});
+assert.equal(footerParsed.records.length,2);assert.equal(footerParsed.records[0].workerNo,'00123456');
+assert.equal(a.makeRosterExportMatrix([r1])[1][a.ROSTER_EXPORT_KEYS.indexOf('eduCommonOther:hours')],0);
+assert.match(html,/pendingEducationParts:new Map\(\)/);assert.match(html,/restoreRosterEducationDraft\(input,record.uid,field.key\)/);
+assert.match(html,/if\(rosterView.pendingEducationParts.size\)/);
+console.log('Summary excluded from import; zero hour cells and partial-entry safeguards PASS');

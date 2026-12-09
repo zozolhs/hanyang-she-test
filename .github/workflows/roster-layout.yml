@@ -1,9 +1,9 @@
 name: Roster layout regression
 on:
   push:
-    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','.github/workflows/roster-layout.yml']
+    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','qa/roster-export-xlsx.mjs','supabase/roster-common-role-20261209.sql','tests/mobile-export-guard.mjs','.github/workflows/roster-layout.yml']
   pull_request:
-    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs']
+    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','qa/roster-export-xlsx.mjs','supabase/roster-common-role-20261209.sql','tests/mobile-export-guard.mjs']
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,7 @@ jobs:
       - run: node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-date-sort.mjs && node qa/roster-rehire.mjs
       - run: node qa/mobile-roster-privacy.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs
       - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/mobile-spreadsheet-export.mjs && node tests/mobile-export-guard.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs
+      - name: Actual XLSX file round-trip (test-only dependencies)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/roster-qa" --no-save --ignore-scripts --no-audit --no-fund exceljs@4.4.0 xlsx@0.18.5
+          ROSTER_QA_DEPS="$RUNNER_TEMP/roster-qa" node qa/roster-export-xlsx.mjs
