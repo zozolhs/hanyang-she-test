@@ -1,0 +1,17 @@
+name: Roster layout regression
+on:
+  push:
+    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs','.github/workflows/roster-layout.yml']
+  pull_request:
+    paths: ['roster.html','roster-smart-view.js','qa/roster-layout.mjs']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-layout.mjs

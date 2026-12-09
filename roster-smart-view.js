@@ -36,7 +36,7 @@ function openPersonDetail(uid){
  if(openUid===uid)void loadPerfHistory(uid);
 }
 const eduFields=[
- ["eduCommon","공통교육"],["edu13ho","13호(운반)"],["edu38ho","38호(화재)"],
+ ["eduCommonSupervisor","관리감독자 공통"],["eduCommonOther","기타부서 공통"],["edu13ho","운반"],["edu38ho","화재"],["eduMsds","MSDS"],
  ["edu4ho","4호(인화)"],["edu35ho","35호(허가)"],["eduClosed","34호(밀폐)"],
  ["edu2ho","2호(용접)"],["eduCrane","크레인"]
 ];
@@ -185,11 +185,11 @@ function detail(uid){
  const [tag,kind]=status(rec);side.append(node("span","she-smart-state "+kind,tag));
  const general=[["근로번호",rec.workerNo],["업체",rec.company],["직종",rec.job],
    ["공종",rec.process],["재직 상태",recordState(rec).resigned?"퇴사":"재직"],
-   ["성별",rec.gender],["생년월일",rec.birth],["혈액형",rec.blood],
+   ["성별",rec.gender],["생년월일",rec.birth],["혈액형",rec.blood],["차수",rec.educationBatch],["교육시작일",rec.educationStartDate],
    ["핸드폰 기종",rec.phoneModel],["연락처",rec.phone],["교육구분",rec.educationType],
-   ["물산입사일",rec.samsungStartDate],["퇴사일",rec.resignDate],
+   ["홍채등록일",rec.samsungStartDate],["퇴사일",rec.resignDate],
    ["재입사",rec.rehireDate],["정기교육",rec.eduRegular],
-   ["직변",rec.employeeId],["비고",rec.notes]];
+   ["건설업경력 1년미만 여부",rec.experienceUnder1],["자격현황(교육예정포함)",rec.qualificationStatus],["직변",rec.employeeId],["비고",rec.notes]];
  if(healthAvailable())general.push(["보건관리 상태",healthLabel(rec)||"—"]);
  const sections=[["기본 정보",general],["교육별 이수 현황",eduFields.map(([key,label])=>{
   const e=parseEducation(rec[key]);
@@ -229,7 +229,7 @@ function detail(uid){
   edit.type="button";edit.addEventListener("click",()=>{
    hideDetail();setMode("full");
    const input=q("searchInput");input.value=String(rec.workerNo||rec.name||"");
-   for(const id of ["filterCompany","filterJob","filterProcess","filterResign","filterDueDate","filterEducationHours","filterHealthStatus"])if(q(id))q(id).value="";
+   for(const id of ["filterCompany","filterBatch","filterJob","filterProcess","filterResign","filterDueDate","filterEducationHours","filterHealthStatus"])if(q(id))q(id).value="";
    document.querySelectorAll(".edu-filter:checked").forEach(el=>el.checked=false);
    filterTable();
    requestAnimationFrame(()=>q("tableBody").querySelector('tr[data-uid="'+CSS.escape(rec.uid)+'"] input[data-field]')?.focus());

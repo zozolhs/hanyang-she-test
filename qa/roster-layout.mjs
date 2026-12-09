@@ -1,0 +1,14 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const html=fs.readFileSync('roster.html','utf8');
+const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return html.slice(i,j);};
+const ctx=vm.createContext({window:{crypto:{randomUUID:()=> 'uid'}},isWelderJob:job=>job==='용접공'});
+vm.runInContext(part('const FIELD_DEFS =','const CLASS_TO_EDU')+part('function rosterCommonKey','function readServerRecords')+part('function rosterEducationParts','function paintRosterEducationParts')+part('const ROSTER_EXPORT_COLUMNS','function rosterExcelConditionalRules')+';globalThis.api={normalizeRecord,rosterCommonKey,syncRosterCommon,makeRosterExportMatrix,FIELD_DEFS,ROSTER_EXPORT_KEYS}',ctx);
+const a=ctx.api;assert.equal(a.rosterCommonKey('관리감독자 (협력사)'),'eduCommonSupervisor');assert.equal(a.rosterCommonKey('배관공'),'eduCommonOther');
+const old=a.normalizeRecord({uid:'a',job:'관리감독자 (협력사)',eduCommon:'2026-12-09 8h'});assert.equal(old.eduCommonSupervisor,'2026-12-09 8h');assert.equal(old.eduCommonOther,'');
+old.job='배관공';a.syncRosterCommon(old);assert.equal(old.eduCommon,'');assert.equal(old.eduCommonSupervisor,'2026-12-09 8h');
+const next=a.normalizeRecord({...old,eduCommon:'2026-12-09 4h'});assert.equal(next.eduCommonOther,'2026-12-09 4h');assert.equal(next.eduCommonSupervisor,'2026-12-09 8h');
+const matrix=a.makeRosterExportMatrix([next]);assert.equal(matrix[0][a.ROSTER_EXPORT_KEYS.indexOf('eduCommonSupervisor:hours')],'(h)');assert.equal(matrix[1][a.ROSTER_EXPORT_KEYS.indexOf('eduCommonSupervisor:hours')],8);assert.equal(matrix[1][a.ROSTER_EXPORT_KEYS.indexOf('eduCommonOther:hours')],4);
+assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='process')===a.FIELD_DEFS.findIndex(x=>x.key==='educationType')+1);
+assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='eduClosed')===a.FIELD_DEFS.findIndex(x=>x.key==='eduCrane')+1);
+assert.ok(a.FIELD_DEFS.findIndex(x=>x.key==='employeeId')===a.FIELD_DEFS.findIndex(x=>x.key==='notes')+1);
+console.log('New roster layout, common-role projection and export values PASS');
