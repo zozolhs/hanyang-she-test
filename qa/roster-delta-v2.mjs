@@ -18,6 +18,7 @@ failure:(message,status)=>Object.assign(new Error(message),{status}),protectWrit
   return {row:structuredClone(server),roster_delta_v2:true};
  }
  if(body.expected_updated_at!==server.updated_at)throw Object.assign(new Error('conflict'),{status:409});
+ if(action==='roster_delta_abort'){staged=[];return {status:'ok'};}
  if(action==='roster_delta_part'){
   if(body.part_index===failPart)throw Object.assign(new Error('test failed chunk'),{status:503});
   if(body.part_index===0)staged=[];
@@ -55,7 +56,7 @@ const deleteBytes=requests.at(-1).bytes;
 r=await save([...edited,{...orig[0],uid:'new'}],r.data[0].updated_at);
 assert.equal(r.error,null);assert.equal(server.items.length,10000);const addBytes=requests.at(-1).bytes;
 const expected=r.data[0].updated_at,bulk=server.items.map(x=>({...x,eduCommon:'2026-12-09 8h'})),before=canonical(server);
-failPart=2;r=await save(bulk,expected);assert.equal(r.error.status,503);assert.equal(canonical(server),before);assert.equal(requests.at(-1).action,'roster_delta_part');
+failPart=2;r=await save(bulk,expected);assert.equal(r.error.status,503);assert.equal(canonical(server),before);assert.equal(requests.at(-1).action,'roster_delta_abort');assert.equal(staged.length,0);
 failPart=-1;r=await save(bulk,expected);assert.equal(r.error,null);assert.equal(canonical(server.items),canonical(bulk));
 assert.equal(requests.at(-1).action,'roster_delta_commit');
 console.log(JSON.stringify({full_snapshot_bytes:Buffer.byteLength(JSON.stringify({action:'store_put',id,items:orig,documents:row.documents,users:[],expected_updated_at:v})),delete_one_bytes:deleteBytes,add_one_bytes:addBytes,max_request_bytes:Math.max(...requests.map(x=>x.bytes)),bulk_parts:requests.filter(x=>x.action==='roster_delta_part').length},null,2));

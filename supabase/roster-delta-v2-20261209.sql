@@ -172,4 +172,16 @@ grant execute on function public.she_v24_roster_apply_delta_v2(jsonb,jsonb,jsonb
  public.she_v24_roster_stage_v2(uuid,text,uuid,timestamptz,integer,integer,jsonb),
  public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid),
  public.she_v24_roster_read_delta_v2(timestamptz) to service_role;
+-- Only the owning session can discard its uncommitted staging batch.
+create or replace function public.she_v24_roster_abort_v2(p_actor uuid,p_session text,p_batch uuid)
+returns jsonb language plpgsql set search_path='' as $fn$
+begin
+ if p_actor is null or p_batch is null or p_session is null or p_session !~ '^[a-f0-9]{64}$' then return jsonb_build_object('status','invalid');end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_actor::text,240912));
+ delete from public.she_v24_roster_delta_parts where actor_id=p_actor and session_hash=p_session and batch_id=p_batch;
+ return jsonb_build_object('status','ok');
+end $fn$;
+revoke all on function public.she_v24_roster_abort_v2(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.she_v24_roster_abort_v2(uuid,text,uuid) to service_role;
+
 commit;

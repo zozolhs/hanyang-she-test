@@ -813,17 +813,24 @@ function rosterDeltaParts(ops){
 async function sendRosterDeltaV2(delta,epoch,session){
   const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);};
   active();
-  if(rosterRequestBytes("roster_delta_commit",delta)<=1300000)return request("store","roster_delta_commit",delta);
+  if(rosterRequestBytes("roster_delta_commit",delta)<=900000)return request("store","roster_delta_commit",delta);
   const {ops,...metadata}=delta;
   const batch_id=crypto.randomUUID(),parts=rosterDeltaParts(ops);
   if(!parts.length||rosterRequestBytes("roster_delta_commit",{...metadata,batch_id})>1300000)
     throw failure("연명부 메타데이터가 저장 크기 제한을 초과했습니다.",413);
-  for(let i=0;i<parts.length;i++){
+  try{
+    for(let i=0;i<parts.length;i++){
+      active();
+      const ack=await request("store","roster_delta_part",{batch_id,expected_updated_at:delta.expected_updated_at,part_index:i,part_count:parts.length,ops:parts[i]});
+      if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
+    }
     active();
-    const ack=await request("store","roster_delta_part",{batch_id,expected_updated_at:delta.expected_updated_at,part_index:i,part_count:parts.length,ops:parts[i]});
-    if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
+  }catch(error){
+    // A failed staging request cannot have committed business data. Best-effort
+    // discard only this exact batch. Never retry or abort an ambiguous final commit.
+    if(sessionEpoch===epoch&&token===session)try{await request("store","roster_delta_abort",{batch_id});}catch{}
+    throw error;
   }
-  active();
   return request("store","roster_delta_commit",{...metadata,batch_id});
 }
 

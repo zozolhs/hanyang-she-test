@@ -50,3 +50,25 @@ jobs:
           node tests/ux-education-roster-regression.mjs
           node tests/ux-workflow-behavior.mjs
           node qa/roster-layout.mjs
+          node qa/virtual-25.mjs
+          node qa/statistics.mjs
+          node qa/performance-module.mjs
+          node qa/regular-education-link.mjs
+          node tests/admin-access-snapshot.mjs
+          node tests/community-announcements.mjs
+          node tests/library-compression.mjs
+          node tests/law-view.mjs
+          node tests/national-law.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5
+      - run: node qa/roster-delta-v2-browser.mjs
+      - run: node qa/optimization-regression.mjs
+      - run: node qa/performance-browser.mjs
+      - run: node qa/adaptive-worker-browser.mjs

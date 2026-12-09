@@ -81,6 +81,14 @@ begin
  r:=public.she_v24_roster_commit_v2(actor,session,v3,docs,'[]',null,null,9999,batch);
  if r->>'status' is distinct from 'incomplete' then raise exception 'expired batch accepted';end if;
  r:=public.she_v24_roster_stage_v2(actor,session,batch,v3,0,1,'[{"kind":"delete","uid":"u2"}]');
+ if r->>'status' is distinct from 'ok' then raise exception 'abort fixture stage failed';end if;
+ perform public.she_v24_roster_abort_v2(actor,other_session,batch);
+ if not exists(select 1 from public.she_v24_roster_delta_parts where actor_id=actor) then raise exception 'foreign session aborted';end if;
+ perform public.she_v24_roster_abort_v2(other_actor,session,batch);
+ if not exists(select 1 from public.she_v24_roster_delta_parts where actor_id=actor) then raise exception 'foreign actor aborted';end if;
+ perform public.she_v24_roster_abort_v2(actor,session,batch);
+ if exists(select 1 from public.she_v24_roster_delta_parts where actor_id=actor) then raise exception 'own abort did not clean';end if;
+ r:=public.she_v24_roster_stage_v2(actor,session,batch,v3,0,1,'[{"kind":"delete","uid":"u2"}]');
  if r->>'status' is distinct from 'ok' then raise exception 'fresh stage after expiry failed';end if;
  r:=public.she_v24_roster_commit_v2(actor,session,v3,docs,'[]',null,null,9999,batch);
  if r->>'status' is distinct from 'ok' then raise exception 'fresh staged commit failed';end if;

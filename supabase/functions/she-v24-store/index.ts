@@ -674,6 +674,13 @@ async function rosterDeltaPart(a:Account,input:Record<string,unknown>,req:Reques
   if(error)throw new ApiError(503,"연명부 분할 자료 저장 실패");
   return rosterDeltaStatus(data);
 }
+async function rosterDeltaAbort(a:Account,input:Record<string,unknown>,req:Request){
+  if(!canWrite(a,"roster"))throw new ApiError(403,"연명부 수정 권한이 없습니다.");
+  if(!rosterBatchId(input.batch_id))throw new ApiError(400,"연명부 분할 번호 오류");
+  const {data,error}=await db.rpc("she_v24_roster_abort_v2",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),p_batch:input.batch_id});
+  if(error)throw new ApiError(503,"연명부 임시 자료 정리 실패");
+  return rosterDeltaStatus(data);
+}
 async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Request){
   if(!canWrite(a,"roster"))throw new ApiError(403,"연명부 수정 권한이 없습니다.");
   const count=input.item_count,batch=input.batch_id;
@@ -752,6 +759,7 @@ Deno.serve(async (req:Request)=>{
       case "store_counts":return send(req,200,await getRow(a,input,true));
       case "store_put":return send(req,200,await notifyCommitted(scopeOf(String(input.id))==="roster"?["roster"]:scopeOf(String(input.id))==="education"?["education"]:["health"],await putRow(a,input)));
       case "roster_delta_part":return send(req,200,await rosterDeltaPart(a,input,req));
+      case "roster_delta_abort":return send(req,200,await rosterDeltaAbort(a,input,req));
       case "roster_delta_commit":return send(req,200,await notifyCommitted(["roster"],await rosterDeltaCommit(a,input,req)));
       case "store_patch":return send(req,200,await notifyCommitted(input.id==="main_v1_roster_master"?["roster"]:["education"],await patchRow(a,input)));
       case "store_put_batch":return send(req,200,await notifyCommitted(["safety"],await putSafetyBatch(a,input)));
