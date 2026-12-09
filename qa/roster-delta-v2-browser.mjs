@@ -127,6 +127,15 @@ try{
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
    assert.equal(await cal.locator('#eventBatchPalette button').count(),12);
+   await cal.locator('#eventBatchRgb').click();
+   assert.equal(await cal.locator('#calendarRgbDialog').isVisible(),true);
+   await cal.locator('#calendarRgbHex').fill('#123456');
+   await cal.locator('#calendarRgbApply').click();
+   assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
+   await cal.locator('#eventBatchRgb').click();
+   await cal.locator('#calendarRgbHex').fill('#abcdef');
+   await cal.locator('#calendarRgbCancel').click();
+   assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#123456');
    await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').click();
    assert.equal(await cal.locator('#eventBatchColor').inputValue(),'#dc2626');
    assert.equal(await cal.locator('#eventBatchPalette button[data-color="#dc2626"]').getAttribute('aria-pressed'),'true');
@@ -188,6 +197,22 @@ try{
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    await cal.locator('#calendarDisplaySettings summary').click();
    await cal.locator('#calendarGroupMode').selectOption('all');
+   await cal.locator('#calendarGroupTextColor').selectOption('#ffffff');
+   assert.equal(await cal.locator('.cal-batch-track').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
+   await cal.locator('#calendarEventTextRgb').click();
+   await cal.locator('#calendarRgbR').fill('18');
+   await cal.locator('#calendarRgbG').fill('52');
+   await cal.locator('#calendarRgbB').fill('86');
+   assert.equal(await cal.locator('#calendarRgbHex').inputValue(),'#123456');
+   await cal.locator('#calendarRgbApply').click();
+   assert.equal(await cal.locator('.cal-event').first().evaluate(e=>getComputedStyle(e).color),'rgb(18, 52, 86)');
+   await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
+   assert.equal(await cal.locator('.cal-batch-track').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
+   assert.equal(await cal.locator('.cal-event').first().evaluate(e=>getComputedStyle(e).color),'rgb(18, 52, 86)');
+   await cal.locator('#calendarDisplaySettings summary').click();
+   console.log('PASS independent calendar text color, RGB popup, sliders, cancel and reload');
+
    const regularDay=cal.locator('.cal-cell[aria-label="2026-12-14 일정 2건"]');
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"].join-right').count(),1);
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:worker"].join-right').count(),1);
