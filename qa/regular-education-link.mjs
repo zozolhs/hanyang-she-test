@@ -102,3 +102,15 @@ assert.doesNotMatch(html,/id="irisLocation"/);
 assert.match(html,/id="irisProgress" value="예정" readonly/);
 assert.match(html,/location:original\?\.location\|\|'',irisGuide:/);
 console.log('Iris count label, scheduled-only registration and legacy preservation PASS');
+
+const textColorCode=html.slice(html.indexOf('const CALENDAR_TEXT_PRESETS='),html.indexOf('function syncCalendarTextColors()'));
+const tc=vm.createContext({state:{user:{id:'qa'}},localStorage:{getItem:()=>JSON.stringify({group:'#ABCDEF',event:'bad'})}});
+vm.runInContext(textColorCode+';globalThis.api={normalizeCalendarTextColor,readCalendarTextColors,rgbChannelsToHex}',tc);
+assert.equal(tc.api.normalizeCalendarTextColor('#ABCDEF'),'#abcdef');
+assert.equal(tc.api.normalizeCalendarTextColor('red'),'auto');
+assert.equal(tc.api.readCalendarTextColors().group,'#abcdef');
+assert.equal(tc.api.readCalendarTextColors().event,'auto');
+assert.equal(tc.api.rgbChannelsToHex(18,52,86),'#123456');
+assert.equal(tc.api.rgbChannelsToHex(-2,300,0),'#00ff00');
+assert.match(html,/id="eventBatchRgb"/);assert.match(html,/id="calendarRgbDialog"/);
+console.log('Calendar independent text colors and RGB slider conversion PASS');
