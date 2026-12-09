@@ -266,3 +266,9 @@ assert.equal(cf.rules('A3','B3',true).length,3);
 assert.ok(!JSON.stringify(cf.rules('A3','B3',false)).includes('FFFEE2E2'));
 console.log('PASS construction manager Excel import/overwrite and MSDS conditional format');
 
+
+const legacyConstruction=a.normalizeRecord({uid:'legacy-c',job:'공사관리자(협력사)',eduCommon:'2026-12-01 4h',eduCommonOther:'2026-12-01 4h',eduCommonSupervisor:''});
+assert.equal(legacyConstruction.eduCommonSupervisor,'2026-12-01 4h');assert.equal(legacyConstruction.eduCommonOther,'');assert.equal(legacyConstruction.eduCommon,'2026-12-01 4h');
+assert.equal(a.normalizeRecord({...legacyConstruction,eduCommonOther:'2026-10-01 8h'}).eduCommonOther,'2026-10-01 8h');
+assert.equal(a.normalizeRecord({uid:'other',job:'배관공',eduCommon:'2026-12-01 4h',eduCommonOther:'2026-12-01 4h'}).eduCommonOther,'2026-12-01 4h');
+console.log('PASS legacy exact-value relocation; distinct historical value and other jobs preserved');
