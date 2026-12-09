@@ -1,12 +1,12 @@
 (()=>{"use strict";
-let popup=null,serial=0,activeUid=null,owner=null,priorFocus=null;
+let popup=null,serial=0,activeUid=null,owner=null,priorFocus=null,recordSignature=null;
 const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
 const value=v=>String(v??'').trim()||'—';
 const section=(title)=>{const el=element('section','roster-popup-section');el.append(element('h3','',title));return el;};
 const note=(text)=>element('p','roster-popup-note',text);
 const line=(container,title,text,cls='')=>{const row=element('div','roster-popup-history-line');row.append(element('strong',cls,title),element('p','',value(text)));container.append(row);};
 function close(){
- serial++;activeUid=null;owner=null;
+ serial++;activeUid=null;owner=null;recordSignature=null;
  if(popup){const old=popup;popup=null;if(old.open)old.close();old.replaceChildren();old.remove();}
  if(priorFocus?.isConnected&&rosterState.authorized)priorFocus.focus({preventScroll:true});priorFocus=null;
 }
@@ -74,7 +74,7 @@ window.openRosterPersonPopup=async uid=>{
  if(!rosterState.authorized||!rosterState.ready||!rosterView.byId.has(uid))return;
  close();const token=++serial,account=rosterState.user?.id;
  if(!await verifyRosterAccess(false)||serial!==token||rosterState.user?.id!==account||window.SHESEC?.profile?.id!==account||!rosterView.byId.has(uid))return;
- owner=account;activeUid=uid;priorFocus=document.activeElement;const rec=rosterView.byId.get(uid);
+ owner=account;activeUid=uid;priorFocus=document.activeElement;const rec=rosterView.byId.get(uid);recordSignature=JSON.stringify(rec);
  popup=element('dialog');popup.id='rosterPersonPopup';popup.setAttribute('aria-labelledby','rosterPersonPopupTitle');
  const head=element('header','roster-popup-head'),title=element('div');
  title.append(element('p','','HANYANG EHS · 근로자 통합 상세정보'));
@@ -94,5 +94,5 @@ window.openRosterPersonPopup=async uid=>{
  popup.append(head,body);popup.addEventListener('cancel',e=>{e.preventDefault();close();});popup.addEventListener('close',()=>{if(popup&&!popup.open)close();});document.body.append(popup);popup.showModal();
  void loadHealth(rec,token,healthBody);void loadPerformance(rec,token,accBody,penBody);
 };
-document.addEventListener('she:roster-view-updated',()=>{if(popup&&(!allowed()||!rosterView.byId.has(activeUid)))close();});
+document.addEventListener('she:roster-view-updated',()=>{if(popup&&(!allowed()||!rosterView.byId.has(activeUid)||JSON.stringify(rosterView.byId.get(activeUid))!==recordSignature))close();});
 })();

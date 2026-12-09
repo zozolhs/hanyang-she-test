@@ -191,3 +191,35 @@ resolvePerf({accident_allowed:true,accidents:[{occurred_on:'2026-12-01',circumst
 assert.equal(fakeDialog.children.length,0);
 state.authorized=false;await apiWindow.openRosterPersonPopup(fakeRecord.uid);assert.equal(requests.length,1);
 console.log('Mixed manual/Excel history, corrected dates, simulated modal and session revocation PASS');
+
+// Live sync: a focused but unchanged input and read-only popup must not block,
+// while real deferred edits and unsaved changes must remain protected.
+const liveRecord={uid:'live',name:'가상인원',rehireDate:'2026-12-01',phone:'01011111234',educationBatch:'1차'};
+const liveInput={dataset:{field:'name'},value:liveRecord.name,readOnly:false,disabled:false,matches:()=>true,closest:()=>({dataset:{uid:'live'}})};
+let liveDialog=false;
+const liveState={authorized:true,ready:true,dirty:false,saving:false,importing:false,autosavePaused:false};
+const liveDoc={activeElement:liveInput,querySelector:()=>liveDialog?{}:null};
+const liveView={byId:new Map([['live',liveRecord]]),pendingEducationParts:new Map()};
+const liveCtx=vm.createContext({document:liveDoc,rosterState:liveState,rosterView:liveView,formatRosterPhone:ph.formatRosterPhone});
+vm.runInContext(part('function rosterFocusedInput','async function loadRoster')+';globalThis.live={rosterAutoSyncSafe,rosterFocusedDraft}',liveCtx);
+const live=liveCtx.live;
+assert.equal(live.rosterAutoSyncSafe(),true);
+liveInput.dataset.field='rehireDate';liveInput.value='2026-12-0';assert.equal(live.rosterAutoSyncSafe(),false);
+liveInput.value=liveRecord.rehireDate;assert.equal(live.rosterAutoSyncSafe(),true);
+liveInput.dataset.field='phone';liveInput.value='010-1111-1234';assert.equal(live.rosterAutoSyncSafe(),true);
+liveInput.dataset.field='educationBatch';liveInput.value='2';assert.equal(live.rosterAutoSyncSafe(),false);
+liveInput.readOnly=true;assert.equal(live.rosterAutoSyncSafe(),true);
+for(const k of ['dirty','saving','importing','autosavePaused']){liveState[k]=true;assert.equal(live.rosterAutoSyncSafe(),false,k);liveState[k]=false;}
+liveView.pendingEducationParts.set('live::edu',{});assert.equal(live.rosterAutoSyncSafe(),false);liveView.pendingEducationParts.clear();
+liveDialog=true;assert.equal(live.rosterAutoSyncSafe(),false);liveDialog=false;
+assert.match(html,/dialog\[open\]:not\(#rosterPersonPopup\)/);
+assert.match(html,/focused\.blur\(\);\s*if\(!rosterAutoSyncSafe\(\)\|\|rosterState\.revision!==revision/);
+assert.match(part('function deleteSelectedRows','function updateRowNumbers'),/markDirty\(\);\s*[\s\S]*?if\(!rosterState\.autosavePaused\)void saveRoster\(false\)/);
+assert.match(html,/ROSTER_SYNC_DELAY=200,ROSTER_SYNC_BUSY_DELAY=1000,ROSTER_SYNC_ERROR_DELAY=2000/);
+assert.match(html,/syncReady\?60000:15000/);
+assert.match(html,/if\(rosterSyncTimer\|\|rosterSyncRunning\|\|!rosterSyncPending\.size\|\|document\.hidden\)return/);
+assert.match(html,/rosterState\.serverTimestamp !== undefined|rosterState\.serverTimestamp!==base/);
+const bridge=fs.readFileSync('she-v24-index.js','utf8');new vm.Script(bridge);
+assert.match(bridge,/syncScope==='roster'\?300:700/);
+assert.match(bridge,/if\(syncScope==="roster"&&previousRef\)setTimeout\(\(\)=>\{if\(current\(\)&&rtProof&&!scopeJoinRef\)joinScope\(\)/);
+console.log('Live roster sync: safe focus, draft protection, fast deletion, retry and conditional reconciliation PASS');

@@ -38,7 +38,7 @@ function flushSyncKeys(){
 function queueSyncKeys(keys){
   const allowed=scopeKeys[syncScope]||[];
   for(const key of Array.isArray(keys)?keys:[])if(allowed.includes(key))syncKeys.add(key);
-  if(!rtSyncTimer&&syncKeys.size&&!document.hidden)rtSyncTimer=setTimeout(flushSyncKeys,700);
+  if(!rtSyncTimer&&syncKeys.size&&!document.hidden)rtSyncTimer=setTimeout(flushSyncKeys,syncScope==='roster'?300:700);
 }
 function queuePermissionHint(){
   inFlightReads.clear();
@@ -240,7 +240,12 @@ async function startRealtime(){
   let scopedTopic=null,scopeJoinRef=null,scopeNonce="",scopeSeen=false,scopeAccepted=false,scopeJoined=false;
   function failScope(){
     clearTimeout(rtSyncDeadline);rtSyncDeadline=null;rtSyncProof=false;
+    const previousTopic=scopedTopic,previousRef=scopeJoinRef;
+    if(previousTopic&&scopeJoined){try{send("phx_leave",{},String(++seq),previousTopic);}catch{}}
     scopeJoined=false;scopeSeen=false;scopeAccepted=false;scopeNonce="";scopeJoinRef=null;scopedTopic=null;
+    // A failed roster data subscription must recover even while the session
+    // channel remains healthy. Old sockets cannot retry after a session change.
+    if(syncScope==="roster"&&previousRef)setTimeout(()=>{if(current()&&rtProof&&!scopeJoinRef)joinScope();},10000+Math.floor(Math.random()*1500));
   }
   function proveScope(){
     if(!current()||!scopeJoined||!scopeSeen||!scopeAccepted||rtSyncProof)return;
