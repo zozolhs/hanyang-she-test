@@ -84,7 +84,7 @@ window.openRosterPersonPopup=async uid=>{
  const items=FIELD_DEFS.filter(f=>!ROSTER_DISPLAY_EDU_KEYS.includes(f.key)&&f.key!=='eduRegular').map(f=>[f.label,f.key==='phone'?formatRosterPhone(rec.phone):rec[f.key]]);
  cells(basic,items,'roster-popup-basic');body.append(basic);
  const edu=section('교육별 이수현황'),eduItems=ROSTER_DISPLAY_EDU_KEYS.map(key=>{
-  const raw=String(rec[key]||'').trim(),e=parseEducation(raw),label=FIELD_DEFS.find(f=>f.key===key)?.label||key;
+  const raw=String(rec[key]||'').trim(),e=parseEducation(raw,key),label=FIELD_DEFS.find(f=>f.key===key)?.label||key;
   return [label,key==='eduCrane'&&isWelderJob(rec.job)?'해당 없음':raw?(raw+(e.expired?' · 만료':e.soon?' · 도래 예정':'')):'미등록',raw?(e.expired?'roster-popup-danger':e.completed?'roster-popup-good':'roster-popup-warning'):''];
  });eduItems.push(['정기안전교육',rec.eduRegular||'미등록','']);cells(edu,eduItems,'roster-popup-edu');body.append(edu);
  const history=section('입·퇴사 및 재입사 누적 이력');historyTable(rec,history);body.append(history);
