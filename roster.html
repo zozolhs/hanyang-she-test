@@ -2186,7 +2186,7 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
 const ROSTER_IMPORT_ALIASES = Object.freeze({
   educationBatch:['차수','교육차수','신규차수'],
   workerNo:['근로번호','근로자번호','근로자id','근로id','근로번호8자리','사원번호'],
-  educationStartDate:['교육시작일','최초교육일','교육시작일자'],experienceUnder1:['건설업경력1년미만여부','건설업경력1년미만'],qualificationStatus:['자격현황교육예정포함','자격현황','자격사항'],
+  educationStartDate:['교육시작일','최초교육일','교육시작일자'],experienceUnder1:['건설업경력1년미만여부','건설업경력1년미만'],qualificationStatus:['자격현황교육예정포함','자격인증교육예정포함','자격인증','자격현황','자격사항'],
   samsungStartDate:['홍채등록일','물산입사일','삼성물산입사일','물산입사날짜','물산입사'],
   name:['성명','이름','근로자명','작업자성명','작업자명'],
   gender:['성별'],birth:['생년월일','생년','생일'],blood:['혈액형','혈액'],
@@ -2219,6 +2219,8 @@ function cleanedHeader(value) {
 function getHeaderMatch(value) {
   const header = cleanedHeader(value);
   if (!header || /^(date|날짜|일자|시간|시수|hour|hours|hr|h)$/.test(header)) return null;
+  // Supplier equipment and yes/no rehire flags must never become roster fields (especially rehireDate).
+  if(/^(?:재입사여부|안전모|조끼|안전화)/.test(header))return null;
   let best=null;
   for (const [key, aliases] of Object.entries(ROSTER_IMPORT_ALIASES)) {
     for (const aliasRaw of aliases) {
@@ -2449,6 +2451,11 @@ function parseExcelWorkbook(book) {
         const c=mapping[def.key];
         if(c===undefined || ROSTER_IMPORT_EDU.includes(def.key)) continue;
         obj[def.key]=normalizeExcelImportedValue(def.key,get(c),getCell(c));
+      }
+      if(obj.experienceUnder1){
+        const flag=String(obj.experienceUnder1).normalize('NFKC').trim().toUpperCase();
+        if(flag==='O'||flag==='X')obj.experienceUnder1=flag;
+        else{issues.push(sheetName+' '+(r+1)+'행 건설업경력 1년미만 여부: O 또는 X 확인 필요 ('+obj.experienceUnder1+') · 해당 값 미반영');obj.experienceUnder1='';}
       }
       const batch=resolveRosterImportBatch(obj.educationBatch,sheetName);
       obj.educationBatch=batch.value;
@@ -2936,7 +2943,7 @@ function rosterBatchText(value) {
 function rosterBatchValue(value) {
   const raw=rosterBatchText(value);
   if(!raw)return '';
-  const m=raw.match(/^([1-9]\d{0,3})\s*차?$/);
+  const m=raw.match(/^([1-9]\d{0,3})(?:\s*차(?:\s*수)?)?$/);
   return m?m[1]+'차':null;
 }
 function resolveRosterImportBatch(value,sheetName){

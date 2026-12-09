@@ -19,3 +19,19 @@ for(const selected of [new Set(),new Set(['a']),new Set(['none'])]){
  const imported=a.parseExcelWorkbook(XLSX.read(buffer,{type:'buffer',cellDates:true,cellNF:true,cellText:true}));assert.equal(imported.records.length,chosen.length);assert.equal(imported.records[0].workerNo,'00123456');assert.equal(imported.records[0].eduCommonSupervisor,'2026-12-01 8h');assert.equal(imported.records[0].eduClosed,'2026-12-01 4h');assert.equal(imported.records[0].eduRegular,'2026-12-05');assert.equal(imported.records[0].employeeId,'직변 테스트');}
 }
 console.log('Actual XLSX bytes round-trip, selection, gray header, borders, zero fill and summaries PASS');
+
+const supplierSheet=XLSX.utils.aoa_to_sheet([
+ ['NO','근로번호','이름','생년월일','성별','혈액형','교육구분','업체명','직종','차수','교육시작일','홍채등록일','연락처','기종','재입사여부','건설업경력 1년미만 여부','안전모','조끼','안전화 사이즈','자격인증(교육예정포함)','비고'],
+ [1,'','가상협력사A',960711,'남','O(+) 형','수료','가상업체','공사관리자 (협력사)','1차수',20260101,20260102,'01012341234','삼성','O','o','제외1','제외2',270,'자격예정','비고'],
+ [2,'','가상협력사B',960712,'남','','입문','가상업체','배관공','','','','','','X','X','','','','','']
+]);
+const supplierWb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(supplierWb,supplierSheet,'1차수');
+const supplierBytes=XLSX.write(supplierWb,{type:'buffer',bookType:'xlsx'});
+const importedSupplier=a.parseExcelWorkbook(XLSX.read(supplierBytes,{type:'buffer',cellDates:true,cellNF:true,cellText:true}));
+assert.equal(importedSupplier.records.length,2);
+const [sa,sb]=importedSupplier.records;
+assert.equal(sa.educationBatch,'1차');assert.equal(sb.educationBatch,'1차');assert.equal(sa.experienceUnder1,'O');assert.equal(sb.experienceUnder1,'X');assert.equal(sa.qualificationStatus,'자격예정');assert.equal(sa.rehireDate,'');assert.equal(sb.rehireDate,'');assert.equal(sa.educationStartDate,'2026-01-01');assert.equal(sa.samsungStartDate,'2026-01-02');assert.equal(sa.phone,'01012341234');assert.equal(sa.eduCommon,'');assert.equal(sa.__importIssues.length,0);assert.equal(sb.__importIssues.length,0);
+const exportWb=new ExcelJS.Workbook();await a.writeRosterDownloadWorkbook(exportWb,importedSupplier.records);const exportBytes=await exportWb.xlsx.writeBuffer();
+const back=a.parseExcelWorkbook(XLSX.read(exportBytes,{type:'buffer',cellDates:true,cellNF:true,cellText:true}));
+assert.equal(back.records.length,2);assert.equal(back.records[0].experienceUnder1,'O');assert.equal(back.records[1].experienceUnder1,'X');assert.equal(back.records[0].qualificationStatus,'자격예정');
+console.log('Real supplier XLSX and EHS export/reimport PASS');

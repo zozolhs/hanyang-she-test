@@ -44,3 +44,27 @@ assert.equal(a.makeRosterExportMatrix([r1])[1][a.ROSTER_EXPORT_KEYS.indexOf('edu
 assert.match(html,/pendingEducationParts:new Map\(\)/);assert.match(html,/restoreRosterEducationDraft\(input,record.uid,field.key\)/);
 assert.match(html,/if\(rosterView.pendingEducationParts.size\)/);
 console.log('Summary excluded from import; zero hour cells and partial-entry safeguards PASS');
+
+const supplierHeaders=['NO','근로번호','이름','생년월일','성별','혈액형','교육구분','업체명','직종','차수','교육시작일','홍채등록일','연락처','기종','재입사여부','건설업경력 1년미만 여부','안전모','조끼','안전화 사이즈','자격인증(교육예정포함)','비고'];
+const supplierRow=(name,birth,batch,flag,rehire='O',qualification='자격예정')=>[1,'',name,birth,'남','O(+) 형','수료','가상업체','공사관리자 (협력사)',batch,20260101,20260102,'01012341234','삼성',rehire,flag,'안전모값','조끼값',270,qualification,'가상비고'];
+const supplierBook=(rows,sheet='1차수')=>({SheetNames:[sheet],Sheets:{[sheet]:{matrix:[supplierHeaders,...rows]}}});
+const supplier=p.parseExcelWorkbook(supplierBook([supplierRow('가상D','960711','1차수','o'),supplierRow('가상E','960712','','x','X'),supplierRow('가상F','960713','2차수','잘못된값'),supplierRow('가상G','960714','','','')]));
+assert.equal(supplier.records.length,4);
+const [sr1,sr2,sr3,sr4]=supplier.records;
+for(const [key,value] of Object.entries({workerNo:'',name:'가상D',birth:'960711',gender:'남',blood:'O(+) 형',educationType:'수료',company:'가상업체',job:'공사관리자 (협력사)',educationBatch:'1차',educationStartDate:'2026-01-01',samsungStartDate:'2026-01-02',phone:'01012341234',phoneModel:'삼성',experienceUnder1:'O',qualificationStatus:'자격예정',notes:'가상비고'}))assert.equal(sr1[key],value,key);
+for(const r of supplier.records){
+ for(const k of ['rehireDate','resignDate','process','eduCommon','eduCommonSupervisor','eduCommonOther','edu13ho','edu38ho','eduMsds','edu4ho','edu35ho','edu2ho','eduCrane','eduClosed','eduRegular','employeeId'])assert.equal(r[k],'',k);
+ assert.ok(!JSON.stringify(r).includes('안전모값'));assert.ok(!JSON.stringify(r).includes('조끼값'));
+}
+assert.equal(sr1.__importIssues.length,0);assert.equal(sr2.__importIssues.length,0);assert.equal(sr2.experienceUnder1,'X');assert.equal(sr2.educationBatch,'1차');
+assert.equal(sr3.educationBatch,'');assert.equal(sr3.experienceUnder1,'');assert.equal(sr3.__importIssues.length,2);assert.equal(sr4.experienceUnder1,'');
+const existing=a.normalizeRecord({...sr1,workerNo:'00001234',experienceUnder1:'X',educationBatch:'3차',process:'배관',eduRegular:'2026-12-08',edu13ho:'2026-12-07 8h',rehireDate:'2026-01-01'});
+for(const mode of ['protect','latest']){
+ const m=p.mergeRosterImport([existing],[sr1],{mode,today:'2026-12-09'});
+ assert.equal(m.records.length,1);assert.equal(m.records[0].workerNo,'00001234');assert.equal(m.records[0].experienceUnder1,'X');assert.equal(m.records[0].educationBatch,'3차');assert.equal(m.records[0].process,'배관');assert.equal(m.records[0].eduRegular,'2026-12-08');assert.equal(m.records[0].edu13ho,'2026-12-07 8h');assert.equal(m.records[0].rehireDate,'2026-01-01');assert.equal(m.rehireChanges.length,0);
+}
+const newSupplier=p.mergeRosterImport([], [sr1,sr2],{mode:'protect',today:'2026-12-09'});assert.equal(newSupplier.records.length,2);
+const dateRehire=p.parseExcelWorkbook({SheetNames:['명단'],Sheets:{명단:{matrix:[['근로번호','이름','생년월일','업체명','직종','재입사여부','재입사일자'],['00001234','가상D','960711','가상업체','배관공','X',20261201]]}}});
+assert.equal(dateRehire.records[0].rehireDate,'2026-12-01');assert.equal(dateRehire.records[0].__importIssues.length,0);
+const noBatch=p.parseExcelWorkbook(supplierBook([supplierRow('가상H','960715','','O')],'명단'));assert.equal(noBatch.records[0].educationBatch,'');
+console.log('Supplier form: O/X, ignored rehire/PPE, batch variants, qualification, date rehire and existing protection PASS');
