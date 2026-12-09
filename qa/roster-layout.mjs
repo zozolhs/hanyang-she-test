@@ -223,3 +223,27 @@ const bridge=fs.readFileSync('she-v24-index.js','utf8');new vm.Script(bridge);
 assert.match(bridge,/syncScope==='roster'\?300:700/);
 assert.match(bridge,/if\(syncScope==="roster"&&previousRef\)setTimeout\(\(\)=>\{if\(current\(\)&&rtProof&&!scopeJoinRef\)joinScope\(\)/);
 console.log('Live roster sync: safe focus, draft protection, fast deletion, retry and conditional reconciliation PASS');
+
+// Execute the production scheduler using deterministic timers and mock server reads.
+const tasks=[],readCalls=[];
+let mockSafe=true,mockFail=false,mockWait=null,clock=100000;
+const scheduleState={ready:true,authorized:true,dirty:false,saving:false,importing:false,autosavePaused:false};
+const scheduleDoc={hidden:false};
+const scheduleView={pendingEducationParts:new Map()};
+const scheduleWindow={SHESEC:{syncReady:true}};
+const scheduleCtx=vm.createContext({document:scheduleDoc,window:scheduleWindow,rosterState:scheduleState,rosterView:scheduleView,rosterAutoSyncSafe:()=>mockSafe,rosterFocusedDraft:()=>false,$:()=>({dataset:{kind:'success'}}),setSaveStatus:()=>{},console:{warn(){}},Date:{now:()=>clock},setTimeout:(f,delay)=>{const task={f,delay};tasks.push(task);return task;},loadRoster:async()=>{readCalls.push('roster');if(mockFail)throw Error('mock network failure');if(mockWait)await mockWait;return true;},refreshRosterHealth:async()=>{readCalls.push('roster_flags');}});
+vm.runInContext(part('let rosterSyncPending=new Set()',"document.addEventListener('she:sync-change'")+';globalThis.sync={scheduleRosterSync,rosterCatchupInterval,pending:()=>[...rosterSyncPending]}',scheduleCtx);
+const sync=scheduleCtx.sync;
+const fire=()=>{const task=tasks.shift();assert.ok(task);return task.f();};
+assert.equal(sync.rosterCatchupInterval(),60000);scheduleWindow.SHESEC.syncReady=false;assert.equal(sync.rosterCatchupInterval(),15000);
+sync.scheduleRosterSync(['roster']);sync.scheduleRosterSync(['roster']);assert.equal(tasks.length,1);assert.equal(tasks[0].delay,200);
+mockSafe=false;await fire();assert.equal(readCalls.length,0);assert.equal(tasks[0].delay,1000);
+mockSafe=true;await fire();assert.deepEqual(readCalls,['roster']);assert.equal(tasks.length,0);
+mockFail=true;sync.scheduleRosterSync(['roster']);await fire();assert.equal(tasks[0].delay,2000);
+await fire();assert.equal(tasks[0].delay,4000);mockFail=false;await fire();assert.equal(tasks.length,0);
+let releaseRead;mockWait=new Promise(r=>releaseRead=r);
+sync.scheduleRosterSync(['roster']);const inProgress=fire();sync.scheduleRosterSync(['roster']);sync.scheduleRosterSync(['roster_flags']);assert.equal(tasks.length,0);
+releaseRead();mockWait=null;await inProgress;assert.equal(tasks[0].delay,200);await fire();assert.equal(tasks.length,0);assert.deepEqual(readCalls.slice(-3),['roster','roster','roster_flags']);
+scheduleDoc.hidden=true;sync.scheduleRosterSync(['roster']);assert.equal(tasks.length,0);
+scheduleDoc.hidden=false;sync.scheduleRosterSync([]);await fire();assert.equal(tasks.length,0);
+console.log('Deterministic live-sync scheduler: coalescing, protected retry, exponential backoff, in-flight notification and visibility recovery PASS');
