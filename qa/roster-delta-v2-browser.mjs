@@ -38,7 +38,7 @@ async function make(label,width){
   if(action==='store_education_roster')return respond({workers:[],updated_at:version,view:'education'});
   if(action==='store_get'&&input.id==='main_v1_edu_schedule'){
     if(scheduleRows.has(label))return respond({row:scheduleRows.get(label)});
-    const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
+    const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,location:'가상 교육장',educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
     return respond({row:{id:input.id,items,documents:[{reports:[]}],users:[],updated_at:version}});
   }
   if(action==='store_put'&&input.id==='main_v1_edu_schedule'){
@@ -106,7 +106,7 @@ try{
  viewer=false;
  // Exercise the real calendar DOM on both desktop and mobile, using the same isolated transport.
  for(const context of [x.c,y.c]){
-   const cal=await context.newPage();cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
+   const cal=await context.newPage();cal.on('dialog',d=>{console.log('CALENDAR_DIALOG',d.message());void d.accept();});cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
    await cal.goto(base+'dashboard.html',{waitUntil:'domcontentloaded'});
    await cal.waitForFunction(()=>state.ready&&state.authorized,{},{timeout:30000});
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
@@ -137,6 +137,7 @@ try{
    await cal.locator('#eventStart').fill('09:00');
    await cal.locator('#eventEnd').fill('10:00');
    await cal.locator('#submitEventBtn').click();
+   console.log('CALENDAR_SUBMIT',await cal.evaluate(()=>({valid:$('eventForm').checkValidity(),dirty:state.dirty,saving:state.saving,status:$('saveStatus').textContent,events:state.events.length,modal:$('eventModal').hidden})));
    await cal.waitForFunction(()=>!state.dirty&&!state.saving&&state.events.some(e=>e.title==='검증 차수 색상 등록'));
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
