@@ -74,7 +74,17 @@ begin
  d:=public.she_v24_roster_read_delta_v2(v3);
  if not (d ? 'order') or public.she_v24_roster_apply_delta_v2(actual,d->'ops',d->'order',10000) is distinct from want then raise exception 'reorder read parity';end if;
  if public.she_v24_roster_read_delta_v2('2020-01-01') is not null then raise exception 'unknown baseline accepted';end if;
- raise notice 'PASS SQL 10000 rows structural changes, exact order and history, bulk staging, isolation, stale/invalid/no-op guards';
+ v3:=(r->>'updated_at')::timestamptz;
+ r:=public.she_v24_roster_stage_v2(actor,session,batch,v3,0,2,'[{"kind":"delete","uid":"u2"}]');
+ if r->>'status' is distinct from 'ok' then raise exception 'expiry fixture stage';end if;
+ update public.she_v24_roster_delta_parts set expires_at=clock_timestamp()-interval '1 second' where actor_id=actor;
+ r:=public.she_v24_roster_commit_v2(actor,session,v3,docs,'[]',null,null,9999,batch);
+ if r->>'status' is distinct from 'incomplete' then raise exception 'expired batch accepted';end if;
+ r:=public.she_v24_roster_stage_v2(actor,session,batch,v3,0,1,'[{"kind":"delete","uid":"u2"}]');
+ if r->>'status' is distinct from 'ok' then raise exception 'fresh stage after expiry failed';end if;
+ r:=public.she_v24_roster_commit_v2(actor,session,v3,docs,'[]',null,null,9999,batch);
+ if r->>'status' is distinct from 'ok' then raise exception 'fresh staged commit failed';end if;
+ raise notice 'PASS SQL 10000 rows structural changes, exact order and history, bulk staging, expiry, isolation, stale/invalid/no-op guards';
 end $test$;
 reset role;
 do $security$

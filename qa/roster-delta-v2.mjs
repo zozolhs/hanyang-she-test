@@ -60,3 +60,23 @@ failPart=-1;r=await save(bulk,expected);assert.equal(r.error,null);assert.equal(
 assert.equal(requests.at(-1).action,'roster_delta_commit');
 console.log(JSON.stringify({full_snapshot_bytes:Buffer.byteLength(JSON.stringify({action:'store_put',id,items:orig,documents:row.documents,users:[],expected_updated_at:v})),delete_one_bytes:deleteBytes,add_one_bytes:addBytes,max_request_bytes:Math.max(...requests.map(x=>x.bytes)),bulk_parts:requests.filter(x=>x.action==='roster_delta_part').length},null,2));
 console.log('PASS actual client v2 add/delete/reorder/10k staged bulk, rejected malformed ops, interrupted upload never commits');
+
+// Verify privacy downgrade cannot retain a newer full roster cache.
+const privacy=vm.createContext({Date,Map,Set,fullRows:new Map(),versions:new Map()});
+vm.runInContext(cut('function rememberRow(row)','// Roster delta v2:')+';globalThis.remember=rememberRow',privacy);
+privacy.remember({id,updated_at:v2,items:[{uid:'u',phone:'private'}]});
+const redacted=privacy.remember({id,updated_at:v,items:[{uid:'u'}],redacted_for_education:true});
+assert.equal(redacted.items[0].phone,undefined);
+assert.equal(redacted.redacted_for_education,true);
+// Scoped education view uses structural deltas only for exact same permission/eligibility view.
+const projected=orig.map(({uid,name,eduCommon})=>({uid,name,eduCommon,irisEligible:false}));
+const projNext=projected.slice(1).concat([{uid:'added',name:'가상 신규',eduCommon:'',irisEligible:false}]);
+const projDelta={protocol:2,id,base_updated_at:v,updated_at:v2,base_count:10000,item_count:10000,ops:[{kind:'delete',uid:'u0'},{kind:'add',uid:'added',item:projNext.at(-1)}]};
+let response={delta:projDelta,view:'education_redacted_v2:same:education_schedule'},fallbacks=0;
+const projection=vm.createContext({applyReadDelta:(base,d,id)=>a.applyRosterDeltaV2(base,d,id),extensionRequest:async(action,body)=>{if(!body.if_updated_at){fallbacks++;return {workers:projNext,updated_at:v2,view:'other'};}return response;}});
+vm.runInContext(cut('async function scopedEducationRoster','const healthFollowup=')+';globalThis.roster=scopedEducationRoster',projection);
+let got=await projection.roster('education_schedule',v,response.view,projected);
+assert.equal(canonical(got.workers),canonical(projNext));assert.equal(fallbacks,0);
+got=await projection.roster('education_schedule',v,'changed-permission',projected);
+assert.equal(fallbacks,1);assert.equal(canonical(got.workers),canonical(projNext));
+console.log('PASS privacy downgrade, scoped education structural projection, mismatched view forces full safe read');

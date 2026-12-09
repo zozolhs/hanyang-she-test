@@ -15,7 +15,7 @@
   <title>한양이엔지 EHS 플랫폼 | EDUCATION 교육관리</title>
   <script>document.documentElement.classList.add("edu-locked");</script>
   <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261207-announcements"></script>
+  <script src="./she-v24-index.js?v=20261209-delta-v2"></script>
   <!-- XLSX loads only when an attendance Excel file is selected. -->
   <style>
     :root {
@@ -1412,7 +1412,7 @@ body {background:#fff;}
       try {
         // 서버 함수에서 교육 최소 정보만 조회. 연명부 원본 접근 불필요.
         const cached=state.rosterReady&&state.rosterVersion&&state.rosterView;
-        const {data,error,not_modified,updated_at,view} = scoped?await window.SHESEC.educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null).then(r=>({data:r.workers,not_modified:r.not_modified,updated_at:r.updated_at,view:r.view,error:null})):await state.client.rpc('she_education_roster_v2');
+        const {data,error,not_modified,updated_at,view} = scoped?await window.SHESEC.educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null,cached?state.roster:null).then(r=>({data:r.workers,not_modified:r.not_modified,updated_at:r.updated_at,view:r.view,error:null})):await state.client.rpc('she_education_roster_v2');
         if (error) throw error;
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision))return false;
         // Server validated this user's access and confirmed that the worker

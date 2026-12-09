@@ -4,12 +4,14 @@ begin;
 create table if not exists public.she_v24_roster_delta_parts (
  actor_id uuid not null, batch_id uuid not null, session_hash text not null,
  expected_at timestamptz not null, part_index integer not null, part_count integer not null,
- ops jsonb not null, expires_at timestamptz not null,
+ ops jsonb not null, op_bytes integer not null, op_count integer not null, expires_at timestamptz not null,
  primary key(actor_id,part_index),
  check(part_count between 1 and 64 and part_index>=0 and part_index<part_count),
  check(jsonb_typeof(ops)='array' and jsonb_array_length(ops) between 1 and 2000),
- check(session_hash ~ '^[a-f0-9]{64}$')
+ check(session_hash ~ '^[a-f0-9]{64}$'),
+ check(op_bytes between 1 and 1400000 and op_count between 1 and 2000)
 );
+create index if not exists she_v24_roster_delta_expiry_idx on public.she_v24_roster_delta_parts(expires_at);
 alter table public.she_v24_roster_delta_parts enable row level security;
 revoke all on public.she_v24_roster_delta_parts from public,anon,authenticated;
 grant select,insert,update,delete on public.she_v24_roster_delta_parts to service_role;
@@ -59,17 +61,20 @@ end $fn$;
 
 create or replace function public.she_v24_roster_stage_v2(p_actor uuid,p_session text,p_batch uuid,p_expected timestamptz,p_index integer,p_total integer,p_ops jsonb)
 returns jsonb language plpgsql set search_path='' as $fn$
-declare base_time timestamptz; first_part public.she_v24_roster_delta_parts%rowtype; bytes bigint; n bigint;
+declare base_time timestamptz; first_part public.she_v24_roster_delta_parts%rowtype; bytes bigint; n bigint; part_bytes integer; part_ops integer;
 begin
  if p_actor is null or p_batch is null or p_expected is null or p_session is null or p_session !~ '^[a-f0-9]{64}$'
  or p_index is null or p_total is null or p_total not between 1 and 64 or p_index not between 0 and p_total-1
  or jsonb_typeof(p_ops) is distinct from 'array' then return jsonb_build_object('status','invalid');end if;
- if jsonb_array_length(p_ops) not between 1 and 2000 or octet_length(p_ops::text)>1400000 then return jsonb_build_object('status','invalid');end if;
+ part_bytes:=octet_length(p_ops::text);part_ops:=jsonb_array_length(p_ops);
+ if part_ops not between 1 and 2000 or part_bytes>1400000 then return jsonb_build_object('status','invalid');end if;
  perform pg_advisory_xact_lock(hashtextextended(p_actor::text,240912));
  select updated_at into base_time from public.hanyang_safety_store where id='main_v1_roster_master';
  if not found then return jsonb_build_object('status','not_found');end if;
  if base_time is distinct from p_expected then return jsonb_build_object('status','conflict');end if;
- delete from public.she_v24_roster_delta_parts where expires_at<=clock_timestamp();
+ -- Do not wait for another actor's active final commit. Expired chunks are never eligible for commit.
+ delete from public.she_v24_roster_delta_parts p where (p.actor_id,p.part_index) in
+ (select q.actor_id,q.part_index from public.she_v24_roster_delta_parts q where q.expires_at<=clock_timestamp() order by q.expires_at limit 128 for update skip locked);
  select * into first_part from public.she_v24_roster_delta_parts where actor_id=p_actor and part_index=0;
  if p_index=0 and (not found or first_part.batch_id<>p_batch or first_part.session_hash<>p_session) then
   delete from public.she_v24_roster_delta_parts where actor_id=p_actor;
@@ -81,11 +86,11 @@ begin
  or first_part.expires_at is null or first_part.expires_at<=clock_timestamp() then return jsonb_build_object('status','incomplete');end if;
  if exists(select 1 from public.she_v24_roster_delta_parts where actor_id=p_actor and part_index=p_index and ops is distinct from p_ops)
  then return jsonb_build_object('status','invalid');end if;
- select coalesce(sum(octet_length(ops::text)),0),coalesce(sum(jsonb_array_length(ops)),0) into bytes,n
+ select coalesce(sum(op_bytes),0),coalesce(sum(op_count),0) into bytes,n
  from public.she_v24_roster_delta_parts where actor_id=p_actor and part_index<>p_index;
- if bytes+octet_length(p_ops::text)>24000000 or n+jsonb_array_length(p_ops)>20000 then return jsonb_build_object('status','invalid');end if;
- insert into public.she_v24_roster_delta_parts(actor_id,batch_id,session_hash,expected_at,part_index,part_count,ops,expires_at)
- values(p_actor,p_batch,p_session,p_expected,p_index,p_total,p_ops,first_part.expires_at) on conflict(actor_id,part_index) do nothing;
+ if bytes+part_bytes>24000000 or n+part_ops>20000 then return jsonb_build_object('status','invalid');end if;
+ insert into public.she_v24_roster_delta_parts(actor_id,batch_id,session_hash,expected_at,part_index,part_count,ops,op_bytes,op_count,expires_at)
+ values(p_actor,p_batch,p_session,p_expected,p_index,p_total,p_ops,part_bytes,part_ops,first_part.expires_at) on conflict(actor_id,part_index) do nothing;
  return jsonb_build_object('status','ok','part_index',p_index);
 end $fn$;
 
@@ -100,12 +105,18 @@ begin
  if p_batch is not null then
   if p_ops is not null then return jsonb_build_object('status','invalid');end if;
   perform pg_advisory_xact_lock(hashtextextended(p_actor::text,240912));
-  select count(*),max(part_count) into n,total from public.she_v24_roster_delta_parts
-   where actor_id=p_actor and batch_id=p_batch and session_hash=p_session and expected_at=p_expected and expires_at>clock_timestamp();
+  -- Single locked snapshot: expiry cleanup cannot remove a checked chunk
+  -- between completeness verification and aggregation.
+  with parts as materialized (
+    select part_index,part_count,ops from public.she_v24_roster_delta_parts
+    where actor_id=p_actor and batch_id=p_batch and session_hash=p_session and expected_at=p_expected and expires_at>clock_timestamp()
+    order by part_index for update
+  )
+  select (select count(*) from parts),(select max(part_count) from parts),
+   (select coalesce(jsonb_agg(o.value order by p.part_index,o.ord),'[]'::jsonb)
+    from parts p cross join lateral jsonb_array_elements(p.ops) with ordinality o(value,ord))
+  into n,total,p_ops;
   if n=0 or n<>total then return jsonb_build_object('status','incomplete');end if;
-  select coalesce(jsonb_agg(o.value order by p.part_index,o.ord),'[]'::jsonb) into p_ops
-  from public.she_v24_roster_delta_parts p cross join lateral jsonb_array_elements(p.ops) with ordinality o(value,ord)
-  where p.actor_id=p_actor and p.batch_id=p_batch and p.session_hash=p_session and p.expected_at=p_expected;
  else
   if jsonb_typeof(p_ops) is distinct from 'array' then return jsonb_build_object('status','invalid');end if;
   if octet_length(p_ops::text)>1400000 then return jsonb_build_object('status','invalid');end if;

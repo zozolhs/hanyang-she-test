@@ -208,6 +208,20 @@ async function educationRoster(a:Account,input:Record<string,unknown>={}) {
     irisEligible:!String(r.resignDate||"").trim()&&!String(r.samsungStartDate||"").trim()&&
       !held.has(String(r.uid||""))&&required.every(k=>Number(/(?:^|\s)(\d+(?:\.\d+)?)\s*h\b/i.exec(String(r[k]||""))?.[1]||0)>=8)
   });
+  // V2 covers insertion/removal/reordering as well as edits. Project every
+  // changed item through the exact existing field allowlist and eligibility
+  // function; never include original documents, users, notes or health reasons.
+  if(input.delta_v2===true&&input.if_view===view&&typeof input.if_updated_at==="string"&&
+     input.if_updated_at.length<=64&&Number.isFinite(Date.parse(input.if_updated_at))){
+    const {data:delta,error:deltaError}=await db.rpc("she_v24_roster_read_delta_v2",{p_base:input.if_updated_at});
+    if(!deltaError&&delta?.protocol===2&&delta.id==="main_v1_roster_master"&&Array.isArray(delta.ops)){
+      const ops=delta.ops.map((op:{kind:string,uid:string,item?:Record<string,unknown>})=>
+        op.kind==="delete"?{kind:"delete",uid:op.uid}:{kind:op.kind,uid:op.uid,item:projectWorker(op.item||{})});
+      await observeRead(a.id,"education_roster",ops.length);
+      return {delta:{protocol:2,id:"main_v1_roster_master",base_updated_at:input.if_updated_at,updated_at:delta.updated_at,
+        base_count:delta.base_count,item_count:delta.item_count,ops,...(Array.isArray(delta.order)?{order:delta.order}:{})},view};
+    }
+  }
   // A changed eligibility/permission view cannot reuse an older projection.
   if(input.delta_v1===true&&input.if_view===view&&typeof input.if_updated_at==="string"&&
      input.if_updated_at.length<=64&&Number.isFinite(Date.parse(input.if_updated_at))){

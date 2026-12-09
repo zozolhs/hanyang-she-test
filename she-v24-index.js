@@ -723,8 +723,8 @@ function selectColumns(row,cols){
 function rememberRow(row){
   const existing=fullRows.get(row.id);
   // A slower response must never overwrite a newer successful local save.
-  if(existing && Date.parse(existing.updated_at)>Date.parse(row.updated_at))
-    return existing;
+  if(existing && (existing.redacted_for_education===true)===(row.redacted_for_education===true) &&
+     Date.parse(existing.updated_at)>Date.parse(row.updated_at))return existing;
   fullRows.set(row.id,row);versions.set(row.id,row.updated_at);
   return row;
 }
@@ -1195,7 +1195,7 @@ async function rpc(name,args={}){
         const epoch=sessionEpoch,session=token,cached=educationRosterCache;
         educationRosterPending=(async()=>{
           let res=await request("store","store_education_roster",
-            cached?.view?{if_updated_at:cached.updated_at,if_view:cached.view,delta_v1:true}:{});
+            cached?.view?{if_updated_at:cached.updated_at,if_view:cached.view,delta_v1:true,delta_v2:true}:{});
           if(epoch!==sessionEpoch||session!==token)
             throw failure("로그인 세션이 변경되었습니다.",401);
           if(res.not_modified && cached && educationRosterCache===cached && cached.updated_at===res.updated_at && cached.view && cached.view===res.view)
@@ -1274,6 +1274,16 @@ async function extensionRequest(action,data={}){
   if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
   return result;
 }
+async function scopedEducationRoster(scope,version,view,workers){
+  const cached=typeof version==="string"&&typeof view==="string"&&Array.isArray(workers);
+  const res=await extensionRequest("education_scoped_roster",{scope,...(version&&view?{if_updated_at:version,if_view:view,...(cached?{delta_v2:true}:{})}:{})});
+  if(!res.delta)return res;
+  const base=cached&&res.view===view?{id:"main_v1_roster_master",items:workers,documents:[],users:[],updated_at:version}:null;
+  const updated=applyReadDelta(base,res.delta,"main_v1_roster_master");
+  if(updated)return {workers:updated.items,updated_at:updated.updated_at,view:res.view};
+  // Missing/invalid base must never be interpreted as an empty roster.
+  return extensionRequest("education_scoped_roster",{scope});
+}
 const healthFollowup=Object.freeze({
   candidates:()=>extensionRequest("health_candidates"),
   list:(offset=0,active=false,search="",filter="")=>extensionRequest("health_list",{offset,active,search,filter}),
@@ -1300,7 +1310,7 @@ window.SHESEC=Object.freeze({
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
   client,healthFollowup,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
-    roster:(scope,version,view)=>extensionRequest("education_scoped_roster",{scope,...(version&&view?{if_updated_at:version,if_view:view}:{})}),
+    roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
   }),refresh,guard,login,register,logout,users,connectedUsers,adminAccessSnapshot,securityEvents,setUser,approveAccount,editAccountProfile,deleteUser,
   maintenance,registrationStatus,setRegistration,changePassword,
