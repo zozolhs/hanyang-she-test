@@ -200,7 +200,7 @@ function detail(uid){
    ["건설업경력 1년미만 여부",rec.experienceUnder1],["자격현황(교육예정포함)",rec.qualificationStatus],["직변",rec.employeeId],["비고",rec.notes]];
  if(healthAvailable())general.push(["보건관리 상태",healthLabel(rec)||"—"]);
  const sections=[["기본 정보",general],["교육별 이수 현황",eduFields.map(([key,label])=>{
-  const e=parseEducation(rec[key]);
+  const e=parseEducation(rec[key],key);
   const value=String(rec[key]||"").trim()||"미이수";
   const irrelevant=key==="eduCrane"&&recordState(rec).welding;
   return [label,irrelevant?"해당 없음":value+(e.expired?" · 만료":e.soon?" · 도래 예정":"")];
