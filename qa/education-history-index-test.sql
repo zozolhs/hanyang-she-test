@@ -59,4 +59,11 @@ end $$;
 explain (analyze,buffers) select x->>'id' from public.hanyang_safety_store s cross join lateral jsonb_array_elements(s.items) x where s.id='qa_scale_source' and x->>'courseKey'='eduCommon' and x->'attendeeKeys' ? 'worker:10000' order by x->>'date' desc limit 50;
 explain (analyze,buffers) select event_id,event_date from she_edu_history_v1.attendance where worker_key='worker:10000' and course_key='eduCommon' order by event_date desc,event_id desc limit 50;
 select pg_size_pretty(pg_total_relation_size('she_edu_history_v1.attendance')) as synthetic_attendance_size, pg_size_pretty(pg_total_relation_size('she_edu_history_v1.events')) as synthetic_events_size;
-\echo PASS 1,000,000 derived attendance rows and indexed worker lookup
+-- Measure additional write-path scan when a single scheduled event is added.
+-- No existing completed participant arrays should be expanded or reinserted.
+explain (analyze,buffers) select she_edu_history_v1.sync(items,items||'[{"id":"qa-scheduled-extra","kind":"education","status":"scheduled","attendeeKeys":[]}]'::jsonb) from public.hanyang_safety_store where id='qa_scale_source';
+do $$begin
+ if (select count(*) from she_edu_history_v1.attendance where event_id like 'scale-%')<>1000000 then raise exception 'scale scheduled edit changed history';end if;
+ if exists(select 1 from she_edu_history_v1.events where event_id='qa-scheduled-extra') then raise exception 'scheduled event indexed';end if;
+end $$;
+\echo PASS 1,000,000 derived attendance rows and indexed worker lookup; large scheduled-only delta
