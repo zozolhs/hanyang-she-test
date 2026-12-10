@@ -9,7 +9,7 @@ const env=()=>vm.createContext({window:{},TextEncoder,TextDecoder,Uint8Array,Dat
 const ctx=env();
 vm.runInContext(source.replace(expose,'window.SHEAttendanceWord={fillXml,zipEntries,zipWrite,stored,make,crc32};'),ctx);
 const api=ctx.window.SHEAttendanceWord,enc=new TextEncoder(),dec=new TextDecoder();
-const cell=(text='')=>'<w:tc><w:tcPr><w:tcW w:w="2287" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:rPr><w:sz w:val="22"/></w:rPr></w:pPr>'+text+'</w:p></w:tc>';
+const cell=(text='')=>'<w:tc><w:tcPr><w:tcW w:w="2287" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:rPr><w:sz w:val="22"/></w:rPr></w:pPr>'+text+'</w:p></w:tc>';
 const row=n=>'<w:tr w:rsidR="001"><w:trPr><w:trHeight w:val="478"/></w:trPr>'+cell('<w:r><w:t>'+n+'</w:t></w:r>')+cell()+cell()+cell()+cell()+'</w:tr>';
 const heading=Array.from({length:4},()=>'<w:tr>'+cell('<w:r><w:t>원본 제목</w:t></w:r>')+'</w:tr>').join('');
 const page=heading+Array.from({length:25},(_,i)=>row(i+1)).join('');
@@ -19,7 +19,8 @@ rows[0]={name:'홍&<길동',birth:'010203'};rows[25]={name:'둘째페이지',bir
 const filled=api.fillXml(xml,rows);
 assert.equal((filled.match(/<w:tr w:rsidR/g)||[]).length,50);
 assert.ok(filled.includes('홍&amp;&lt;길동'));assert.ok(filled.includes('010203'));assert.ok(filled.includes('둘째페이지'));assert.ok(filled.includes('000101'));
-assert.equal(filled.replace(/<w:r><w:rPr><w:sz w:val="22"\/><\/w:rPr><w:t xml:space="preserve">.*?<\/w:t><\/w:r>/g,''),xml);
+assert.equal((filled.match(/<w:jc w:val="center"\/>/g)||[]).length,100);
+assert.equal(filled.replace(/<w:jc w:val="center"\/>/g,'').replace(/<w:r><w:rPr><w:sz w:val="22"\/><\/w:rPr><w:t xml:space="preserve">.*?<\/w:t><\/w:r>/g,''),xml);
 assert.equal(api.fillXml(xml,[]),xml);
 assert.throws(()=>api.fillXml(xml,Array(51).fill(rows[0])));
 assert.throws(()=>api.fillXml(xml.replace('<w:t>1</w:t>','<w:t>99</w:t>'),rows));
@@ -40,4 +41,5 @@ const files=api.zipEntries(new Uint8Array(await many.blob.arrayBuffer()));assert
 assert.ok(dec.decode(api.zipEntries(files[1].data)[0].data).includes('51번'));
 await assert.rejects(()=>mod.build(Uint8Array.from([1,2,3]),rows,'qa'));
 await assert.rejects(()=>mod.build(template,[],'qa'));
+console.log('PASS horizontal and vertical center alignment in every populated name and birth cell');
 console.log('PASS exact XML insertion, unchanged package parts, escaping, original 50 slots, 51-person ZIP and wrong-template rejection');
