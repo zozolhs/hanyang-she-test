@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import {readPhase3File} from './roster-refactor-phase4-verify.mjs';
 import {execFileSync} from 'node:child_process';
 export const phase2='18a1a202e303538fde000fa1cd617fa957dab10a';
 export const names=['initAllEduInputs','updateRowNumbers','getRowEducationState'];
 export const oldTag='<script src="./roster-dashboard-core.js?v=20261210-roster-split2"></script>';
 export const newTag=oldTag.replace('split2','split3');
-export const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+export const read=readPhase3File;
 export const read2=p=>execFileSync('git',['show',phase2+':'+p],{encoding:'utf8',maxBuffer:2*1024*1024});
 export function verifyPhase3(){
  const base=read2('roster-dashboard-core.js'),actual=read('roster-dashboard-core.js');

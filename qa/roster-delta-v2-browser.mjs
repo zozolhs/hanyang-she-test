@@ -79,7 +79,17 @@ async function make(label,width){
   return respond({error:'isolated unknown action'},400);
  });
  const p=await c.newPage();p.on('dialog',d=>void d.accept());p.on('pageerror',e=>console.log('ROSTER_BROWSER_PAGEERROR',e.message));
+ let rendererRequests=0;p.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/roster-excel-renderer.js'))rendererRequests++;});
  await p.goto(base+'roster.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>rosterState.ready&&rosterState.authorized&&rosterView.records.length>=9999,{},{timeout:30000});
+ if(process.env.ROSTER_REFACTOR_PHASE4==='1'){
+   assert.equal(rendererRequests,0,'renderer not requested during ordinary roster view');
+   assert.equal(await p.evaluate(()=>typeof window.EHSRosterExcelRenderer),'undefined');
+   if(width>=900){
+     assert.equal(await p.evaluate(async()=>{const a=ensureRosterExcelRenderer(),b=ensureRosterExcelRenderer();if(a!==b)return false;const [x,y]=await Promise.all([a,b]);return x===y&&typeof x.write==='function'&&x.version==='20261210-roster-split4';}),true);
+     await p.evaluate(async()=>{await ensureRosterExcelRenderer();});assert.equal(rendererRequests,1);
+   }
+   console.log('ROSTER_RENDERER_BROWSER',JSON.stringify({width,initialRequests:0,onDemandRequests:rendererRequests}));
+ }
  return {c,p};
 }
 try{
