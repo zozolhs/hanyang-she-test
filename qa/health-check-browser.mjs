@@ -9,7 +9,7 @@ const server=http.createServer(async(req,res)=>{try{const n=new URL(req.url,'htt
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const fixture=['수검자성명 가상검증','주민등록번호 810101-1******','검진일자 2026-12-10','평가기관: 가상검진기관','120 / 80 mmHg','공복혈당 95','심전도 정상','C1 간기능','D2 고혈압','소견 및 조치'];
-const mockPdf='window.pdfjsLib={GlobalWorkerOptions:{},getDocument(){return {promise:Promise.resolve({numPages:2,async getPage(n){return {async getTextContent(){return {items:(n===1?'+JSON.stringify(fixture)+':['발병위험수준은 고위험군으로 평가되었습니다.']).map((str,i)=>({str,transform:[1,0,0,1,10,800-i*20]}))};},cleanup(){window.__cleanups++;}}},async destroy(){window.__destroyed++;}})}}};';
+const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument(){return {promise:Promise.resolve({numPages:2,async getPage(n){return {async getTextContent(){return {items:(n===1?${JSON.stringify(fixture)}:${JSON.stringify(['발병위험수준은 고위험군으로 평가되었습니다.'])}).map((str,i)=>({str,transform:[1,0,0,1,10,800-i*20]}))};},cleanup(){window.__cleanups++;}}},async destroy(){window.__destroyed++;}})}}};`;
 async function scenario(file,width,role){
  const c=await browser.newContext({viewport:{width,height:900},acceptDownloads:true});
  let pdfRequests=0,excelRequests=0,external=0;
