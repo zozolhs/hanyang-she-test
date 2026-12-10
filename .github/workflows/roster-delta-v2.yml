@@ -1,7 +1,7 @@
 name: Roster v2 isolated PostgreSQL regression
 on:
   push:
-    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','qa/special-form-*','supabase/special-attendance-form-20261210.sql','supabase/functions/she-v24-special-form/index.ts','she-v24-index.js','qa/roster-delta-v2*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
+    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','qa/special-form-*','supabase/special-attendance-form-20261210.sql','supabase/functions/she-v24-special-form/index.ts','she-v24-index.js','qa/roster-delta-v2*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/responsive-memory-optimization.mjs','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -65,6 +65,7 @@ jobs:
           node qa/performance-module.mjs
           node qa/regular-education-link.mjs
           node qa/education-attendance-word.mjs
+          node qa/responsive-memory-optimization.mjs
           node tests/admin-access-snapshot.mjs
           node tests/community-announcements.mjs
           node tests/library-compression.mjs
