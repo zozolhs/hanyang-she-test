@@ -9,7 +9,7 @@ const orig=Array.from({length:10000},(_,i)=>({uid:'u'+i,workerNo:String(i),name:
 const row={id,items:orig,documents:[{__schema:'hanyang_roster_v1',itemCount:10000}],users:[],updated_at:v};
 const canonical=x=>JSON.stringify(x);
 let server=structuredClone(row),session='test-session',requests=[],staged=[],failPart=-1;
-const ctx=vm.createContext({Date,Map,Set,WeakSet,TextEncoder,crypto:webcrypto,token:session,sessionEpoch:1,fullRows:new Map(),versions:new Map(),pendingRows:new Map(),educationRosterCache:null,
+const ctx=vm.createContext({Date,Map,Set,WeakSet,TextEncoder,crypto:webcrypto,token:session,sessionEpoch:1,authorizationEpoch:1,fullRows:new Map(),versions:new Map(),pendingRows:new Map(),educationRosterCache:null,
 failure:(message,status)=>Object.assign(new Error(message),{status}),protectWrite:f=>f(),request:async(kind,action,body)=>{
  requests.push({action,bytes:Buffer.byteLength(JSON.stringify({action,...body}))});
  assert.ok(requests.at(-1).bytes<=1500000);

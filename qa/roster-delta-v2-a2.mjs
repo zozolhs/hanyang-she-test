@@ -16,7 +16,7 @@ const baseline=initialDigest();
 function client({capability=true,role='super_admin',initial=row}={}){
  let server=structuredClone(initial),seq=0,staged=[],mode='ok',cap=capability;
  const calls=[];
- const ctx=vm.createContext({Date,Map,Set,WeakSet,TextEncoder,crypto:webcrypto,token:'qa-only-session',sessionEpoch:1,fullRows:new Map(),versions:new Map(),pendingRows:new Map(),educationRosterCache:null,failure:err,protectWrite:f=>f(),request:async(kind,action,body)=>{
+ const ctx=vm.createContext({Date,Map,Set,WeakSet,TextEncoder,crypto:webcrypto,token:'qa-only-session',sessionEpoch:1,authorizationEpoch:1,fullRows:new Map(),versions:new Map(),pendingRows:new Map(),educationRosterCache:null,failure:err,protectWrite:f=>f(),request:async(kind,action,body)=>{
   const n=bytes({action,...body});calls.push({action,bytes:n});
   if(action==='store_get'){
    if(body.if_updated_at===server.updated_at)return {not_modified:true,updated_at:server.updated_at,view:'full',roster_delta_v2:cap};
@@ -32,6 +32,7 @@ function client({capability=true,role='super_admin',initial=row}={}){
    if(body.part_index===0)staged=[];
    staged.push(...structuredClone(body.ops));
    if(mode==='sessionchange'&&body.part_index===0){ctx.sessionEpoch++;ctx.token='qa-changed';}
+   if(mode==='permissionchange'&&body.part_index===0){ctx.authorizationEpoch++;ctx.fullRows.clear();ctx.versions.clear();}
    return {status:'ok',part_index:body.part_index};
   }
   const updated_at=new Date(Date.parse(v)+1000*(++seq)).toISOString();
@@ -47,6 +48,7 @@ function client({capability=true,role='super_admin',initial=row}={}){
   else throw err('unexpected '+action,400);
   server=structuredClone(next);
   if(mode==='acklost')throw err('mock committed but reply lost',503);
+  if(mode==='commitpermissionchange'){ctx.authorizationEpoch++;ctx.fullRows.clear();ctx.versions.clear();}
   return {status:'ok',updated_at};
  }});
  vm.runInContext(cut('function deltaKey(id)','function channel()')+';globalThis.api={buildRosterDeltaV2,buildStorePatch,rosterDeltaParts,rosterUidMap,applyRosterDeltaV2,query:(mode,payload)=>new StoreQuery(mode,"hanyang_safety_store",payload)}',ctx);
@@ -84,13 +86,18 @@ for(const [name,mutate] of [['edit',a=>edit(a,1)],['delete',a=>a.slice(1)],['bul
  assert.ok(r.error?.status===409||Array.isArray(r.data)&&r.data.length===0);assert.equal(writes(c).length,0);assert.equal(canon(c.server()),latest);
  observed.push({name:'capability refresh stale version',writes:0});
 }
-for(const mode of ['partfail','sessionchange','write503','acklost']){
+for(const mode of ['partfail','sessionchange','permissionchange','write503','acklost']){
  const c=client(),f=(await c.get()).data,before=canon(c.server());c.mode(mode);
- const r=await c.save(edit(f.items,mode==='partfail'||mode==='sessionchange'?10000:1),f.updated_at);
+ const r=await c.save(edit(f.items,['partfail','sessionchange','permissionchange'].includes(mode)?10000:1),f.updated_at);
  if(mode==='acklost'){assert.equal(r.error,null);assert.notEqual(canon(c.server()),before);assert.equal(writes(c).length,1);assert.equal(c.calls.at(-1).action,'store_get');assert.equal(r.data[0].updated_at,c.server().updated_at);}
- else {assert.ok(r.error,mode);assert.equal(canon(c.server()),before);if(mode==='partfail'){assert.equal(c.staged(),0);assert.equal(writes(c).at(-1).action,'roster_delta_abort');}if(mode==='sessionchange')assert.ok(!writes(c).some(x=>x.action==='roster_delta_commit'));if(mode==='write503'){assert.equal(writes(c).length,1);assert.equal(c.calls.at(-1).action,'store_get');}}
+ else {assert.ok(r.error,mode);assert.equal(canon(c.server()),before);if(mode==='partfail'){assert.equal(c.staged(),0);assert.equal(writes(c).at(-1).action,'roster_delta_abort');}if(['sessionchange','permissionchange'].includes(mode))assert.ok(!writes(c).some(x=>x.action==='roster_delta_commit'));if(mode==='write503'){assert.equal(writes(c).length,1);assert.equal(c.calls.at(-1).action,'store_get');}}
  assert.ok(!writes(c).some(x=>x.action==='store_put'||x.action==='store_patch'),mode);
  observed.push({name:mode,status:r.error?.status??200,writes:writes(c).map(x=>x.action),serverChanged:canon(c.server())!==before});
+}
+{
+ const c=client(),f=(await c.get()).data;c.mode('commitpermissionchange');
+ const r=await c.save(edit(f.items,1),f.updated_at);assert.equal(r.error.status,403);assert.equal(writes(c).length,1);assert.notEqual(canon(c.server()),baseline);
+ observed.push({name:'permission change during commit response',status:403,noSuccessResponse:true});
 }
 {
  const c=client({role:'viewer_admin'}),f=(await c.get()).data,r=await c.save(edit(f.items,1),f.updated_at);

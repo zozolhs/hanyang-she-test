@@ -15,12 +15,12 @@ let requests=[];
 let rows=new Map([
  ["main_v10_chunk_0",{id:"main_v10_chunk_0",documents:[],items:[{id:"a"}],users:[],updated_at:ISO}],
  ["main_v10_chunk_1",{id:"main_v10_chunk_1",documents:[],items:[{id:"b"}],users:[],updated_at:ISO}],
- ["main_v1_roster_master",{id:"main_v1_roster_master",documents:[],items:[{name:"test"}],users:[],updated_at:ISO}]
+ ["main_v1_roster_master",{id:"main_v1_roster_master",documents:[],items:[{uid:"qa-worker",name:"test"}],users:[],updated_at:ISO}]
 ]);
 const token="q".repeat(43);
 const json=(payload,status=200)=>({ok:status>=200&&status<300,status,
   json:async()=>payload});
-let persona={role:"admin",permissions:{roster:true,education:true,safety:true}};
+let persona={role:"admin",permissions:{roster:true,roster_write:true,education:true,safety:true}};
 let educationVersion=ISO;
 const fetch=async(_url,opts)=>{
   const input=JSON.parse(opts.body); requests.push({action:input.action,body:input,auth:opts.headers.Authorization||null});
@@ -33,9 +33,9 @@ const fetch=async(_url,opts)=>{
     const row=rows.get(input.id);if(!row)return json({error:"missing"},404);
     const view=input.id==="main_v1_roster_master" && !persona.permissions.roster?"education_redacted":"full";
     if(input.if_updated_at===row.updated_at&&input.if_view===view)
-      return json({not_modified:true,id:input.id,updated_at:row.updated_at,view});
+      return json({not_modified:true,id:input.id,updated_at:row.updated_at,view,...(input.id==="main_v1_roster_master"&&view==="full"?{roster_delta_v2:true}:{})});
     return json({row:view==="education_redacted" ? {...row,documents:[],users:[],
-      items:row.items.map(x=>({name:x.name})),redacted_for_education:true}:row});
+      items:row.items.map(x=>({name:x.name})),redacted_for_education:true}:row,...(input.id==="main_v1_roster_master"&&view==="full"?{roster_delta_v2:true}:{})});
   }
   if(input.action==="store_get_batch"){
     const selected=input.ids.map(id=>rows.get(id)).filter(Boolean);
@@ -48,7 +48,15 @@ const fetch=async(_url,opts)=>{
       return json({not_modified:true,updated_at:educationVersion,view});
     return json({workers:[{name:"test"}],updated_at:educationVersion,view});
   }
+  if(input.action==="roster_delta_commit"){
+    const current=rows.get(input.id);
+    assert.equal(input.expected_updated_at,current.updated_at,"CAS expected version retained");
+    assert.equal(input.ops.length,1);assert.equal(input.ops[0].kind,"replace");assert.equal(input.ops[0].uid,"qa-worker");
+    const updated={...current,items:[input.ops[0].item],documents:input.documents,users:input.users,updated_at:"2026-11-21T09:00:02.000Z"};
+    rows.set(input.id,updated);return json({status:"ok",updated_at:updated.updated_at});
+  }
   if(input.action==="store_put"){
+    assert.notEqual(input.id,"main_v1_roster_master","roster must never use full write");
     if(input.id.startsWith("main_v10_"))return json({error:"risk must use atomic batch"},409);
     const current=rows.get(input.id);
     assert.equal(input.expected_updated_at,current.updated_at,"CAS expected version retained");
@@ -65,7 +73,7 @@ const sessionStorage={
   removeItem:key=>state.delete(key),
 };
 const window={addEventListener(){}};
-const context=vm.createContext({window,sessionStorage,fetch,document:{dispatchEvent(){},addEventListener(){},hidden:false},location:{pathname:"/hanyang-she-test/index.html",search:"",href:"https://example.test/hanyang-she-test/index.html"},URL,URLSearchParams,Event,AbortController,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
+const context=vm.createContext({window,sessionStorage,fetch,document:{dispatchEvent(){},addEventListener(){},hidden:false},location:{pathname:"/hanyang-she-test/index.html",search:"",href:"https://example.test/hanyang-she-test/index.html"},URL,URLSearchParams,Event,AbortController,TextEncoder,structuredClone,setTimeout,clearTimeout,setInterval,clearInterval,
   CustomEvent:class CustomEvent{constructor(name,init){this.name=name;this.detail=init?.detail;}},console,Map,Set,Date,Promise});
 vm.runInContext(bridge,context,{filename:"she-v24-index.js"});
 const she=window.SHESEC;
@@ -120,11 +128,13 @@ await test("Repeated risk batch uses revision markers and preserves rows",async(
 await test("Successful write updates cache and preserves old CAS workflow",async()=>{
  requests=[];
  const updated=await she.client.from("hanyang_safety_store")
-   .update({items:[{name:"changed"}]})
+   .update({items:[{uid:"qa-worker",name:"changed"}]})
    .eq("id","main_v1_roster_master").eq("updated_at",ISO)
    .select("id,items,updated_at").then(x=>x);
  assert.equal(updated.error,null);
  assert.equal(updated.data[0].items[0].name,"changed");
+ assert.equal(requests.filter(x=>x.action==="roster_delta_commit").length,1);
+ assert.ok(!requests.some(x=>x.action==="store_put"||x.action==="store_patch"));
  const latest=await she.client.from("hanyang_safety_store").select("*").eq("id","main_v1_roster_master").maybeSingle();
  assert.equal(latest.data.items[0].name,"changed");
  const conditional=requests.filter(x=>x.action==="store_get").at(-1);

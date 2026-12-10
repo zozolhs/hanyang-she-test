@@ -810,8 +810,11 @@ function rosterDeltaParts(ops){
   if(parts.length>64)throw failure("연명부 변경량이 안전한 분할 저장 한도를 초과했습니다.",413);
   return parts;
 }
-async function sendRosterDeltaV2(delta,epoch,session){
-  const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);};
+async function sendRosterDeltaV2(delta,epoch,session,authEpoch){
+  const active=()=>{
+    if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);
+    if(authorizationEpoch!==authEpoch)throw failure("연명부 접근 권한이 변경되었습니다.",403);
+  };
   active();
   const commit=async data=>{
     try{
@@ -839,7 +842,7 @@ async function sendRosterDeltaV2(delta,epoch,session){
   }catch(error){
     // A failed staging request cannot have committed business data. Best-effort
     // discard only this exact batch. Never retry or abort an ambiguous final commit.
-    if(sessionEpoch===epoch&&token===session)try{await request("store","roster_delta_abort",{batch_id});}catch{}
+    if(sessionEpoch===epoch&&token===session&&authorizationEpoch===authEpoch)try{await request("store","roster_delta_abort",{batch_id});}catch{}
     throw error;
   }
   return commit({...metadata,batch_id});
@@ -1115,7 +1118,7 @@ async function writeOne(raw,expectedFromQuery){
   const expected=expectedFromQuery||versions.get(id);
   if(!expected)throw failure("최초 데이터 버전 정보가 없어 저장을 차단했습니다.",409);
   if(!old)throw failure("저장 데이터가 없어 신규 행은 생성할 수 없습니다.",404);
-  const epoch=sessionEpoch,session=token;
+  const epoch=sessionEpoch,session=token,authEpoch=id==="main_v1_roster_master"?authorizationEpoch:null;
   let next={
     id,expected_updated_at:expected,
     documents:raw.documents??old.documents,
@@ -1132,6 +1135,7 @@ async function writeOne(raw,expectedFromQuery){
     if(!rosterDeltaV2Rows.has(old)){
       old=await fetchRow(id);
       if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
+      if(authEpoch!==authorizationEpoch)throw failure("연명부 접근 권한이 변경되었습니다.",403);
       if(old.redacted_for_education===true)throw failure("연명부 전체 수정 권한이 필요합니다.",403);
       if(old.updated_at!==expected)throw failure("다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.",409);
       if(!rosterDeltaV2Rows.has(old))throw failure("연명부 변경분 저장을 지원하는 서버 버전을 확인할 수 없습니다. 최신 화면에서 다시 확인하세요.",503);
@@ -1143,15 +1147,15 @@ async function writeOne(raw,expectedFromQuery){
   // Never retry a failed/ambiguous write through another path.
   let res;
   if(delta){
-    try{res=await sendRosterDeltaV2(delta,epoch,session);}
+    try{res=await sendRosterDeltaV2(delta,epoch,session,authEpoch);}
     catch(error){
       // A final response may be lost after the atomic commit. Only inspect the
       // current authorized full snapshot; never replay, abort, or switch writes.
-      if(!error?.rosterCommitUncertain||epoch!==sessionEpoch||session!==token)throw error;
+      if(!error?.rosterCommitUncertain||epoch!==sessionEpoch||session!==token||authEpoch!==authorizationEpoch)throw error;
       let verified=null;
       try{
         const check=await request("store","store_get",{id});
-        if(epoch===sessionEpoch&&session===token&&check?.roster_delta_v2===true&&
+        if(epoch===sessionEpoch&&session===token&&authEpoch===authorizationEpoch&&check?.roster_delta_v2===true&&
           check.row?.id===id&&check.row.redacted_for_education!==true&&
           typeof check.row.updated_at==="string"&&Number.isFinite(Date.parse(check.row.updated_at))&&
           Date.parse(check.row.updated_at)>=Date.parse(expected)&&
@@ -1164,6 +1168,7 @@ async function writeOne(raw,expectedFromQuery){
   }else res=patch?await request("store","store_patch",patch):await request("store","store_put",next);
   if(epoch!==sessionEpoch||session!==token)
     throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);
+  if(id==="main_v1_roster_master"&&authEpoch!==authorizationEpoch)throw failure("연명부 접근 권한이 변경되었습니다. 저장 결과를 다시 확인하세요.",403);
   if(!res||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
   const updated={...old,documents:delta?delta.documents:patch?patch.documents:next.documents,items:next.items,
     users:next.users,updated_at:res.updated_at};

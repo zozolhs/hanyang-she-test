@@ -20,7 +20,7 @@ for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functio
   if(name==='she_v24_roster_read_delta_v2')return {data:delta};
   if(name==='she_v24_roster_stage_v2')return {data:{status:'ok',part_index:args.p_index}};
   if(name==='she_v24_roster_abort_v2')return {data:{status:'ok'}};
-  if(name==='she_v24_roster_commit_v2')return {data:{status:'ok',updated_at:v2,unchanged:true}};
+  if(name==='she_v24_roster_commit_v2'||name==='she_v24_cas_update_store')return {data:{status:'ok',updated_at:v2,unchanged:true}};
   if(name==='she_v24_sync_targets')return {data:[]};
   return {data:null,error:null};
  },from:table=>{
@@ -31,6 +31,9 @@ for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functio
  assert.equal(typeof handler,'function');
  const call=async(body)=>{const res=await handler(new Request('https://qa.invalid/',{method:'POST',headers:{Origin:'https://zozolhs.github.io',Authorization:'Bearer '+'a'.repeat(43),'Content-Type':'application/json'},body:JSON.stringify(body)}));return {status:res.status,data:await res.json()};};
  if(file.includes('store/')){
+  for(const items of [[{uid:'same'},{uid:'same'}],[{}],[{uid:''}],[{uid:1}],[null]]){const before=requests.filter(x=>x.name==='she_v24_cas_update_store').length;const invalid=await call({action:'store_put',id,expected_updated_at:v,documents:[],users:[],items});assert.equal(invalid.status,400);assert.equal(requests.filter(x=>x.name==='she_v24_cas_update_store').length,before);}
+  const valid=await call({action:'store_put',id,expected_updated_at:v,documents:[],users:[],items:[{uid:'qa-valid'}]});assert.equal(valid.status,200);
+  console.log('A2_EDGE_UID_PASS legacy valid compatibility; malformed UIDs rejected before CAS');
   let r=await call({action:'roster_delta_part',batch_id:batch,expected_updated_at:v,part_index:0,part_count:2,ops:[{kind:'delete',uid:'qa-1'}]});assert.equal(r.status,200);
   r=await call({action:'roster_delta_abort',batch_id:batch});assert.equal(r.status,200);
   r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops});assert.equal(r.status,200);
