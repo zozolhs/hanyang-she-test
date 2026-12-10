@@ -49,12 +49,44 @@ function zipWrite(entries){
  return new Blob([...local,...central,end]);
 }
 const xmlEscape=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
-function fillXml(xml,rows){
+function attendanceDate(value){
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value??""));
+ if(!m)throw Error("교육일자 확인이 필요합니다.");
+ const y=Number(m[1]),mon=Number(m[2]),day=Number(m[3]);
+ const leap=y%4===0&&(y%100!==0||y%400===0);
+ if(y<1||mon<1||mon>12||day<1||day>[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][mon-1])throw Error("교육일자 확인이 필요합니다.");
+ return {iso:m[0],display:m.slice(1).join(". ")};
+}
+function attendanceFileBase(event){
+ const date=attendanceDate(event?.date).iso;
+ const batch=String(event?.educationBatch??"").normalize("NFKC").trim().match(/^([1-9]\d{0,3})\s*차?$/);
+ const label=batch?batch[1]+"차":"";
+ let title=String(event?.title??"").replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").trim();
+ if(label&&title.startsWith(label)&&(title.length===label.length||/^[\s_·-]/.test(title.slice(label.length))))title=title.slice(label.length).replace(/^[\s_·-]+/,"");
+ title=Array.from(title||"특별교육").slice(0,100).join("");
+ return [date,label,title,"수강확인서"].filter(Boolean).join("_");
+}
+function fillXml(xml,rows,dateText=""){
  if(rows.length>50)throw Error("양식당 50명까지 입력할 수 있습니다.");
  const rowPattern=/<w:tr(?:\s[^>]*)?>[\s\S]*?<\/w:tr>/g;
- let index=0,slots=0;
+ let index=0,slots=0,dateSlots=0;
  const result=xml.replace(rowPattern,row=>{
   const i=index++,n=i>=4&&i<=28?i-4:i>=33&&i<=57?i-8:-1;
+  if((i===2||i===31)&&dateText){
+   let col=0,label=false,filled=false;
+   const result=row.replace(/<w:tc(?:\s[^>]*)?>[\s\S]*?<\/w:tc>/g,cell=>{
+    const j=col++;
+    if(j===1){label=Array.from(cell.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g),m=>m[1]).join("").trim()==="일시";return cell;}
+    if(j!==2)return cell;
+    if(!label||/<w:r(?:\s|>)/.test(cell)||!cell.includes("</w:p>")||!/<w:jc w:val="center"\/>/.test(cell)||!/<w:vAlign w:val="center"\/>/.test(cell))throw Error("원본 일시 입력란 검증 실패");
+    const props=cell.match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
+    if(!props)throw Error("원본 일시 글꼴 검증 실패");
+    filled=true;
+    return cell.replace("</w:p>",()=>"<w:r>"+props[0]+'<w:t xml:space="preserve">'+xmlEscape(dateText)+"</w:t></w:r></w:p>");
+   });
+   if(!filled||col!==3)throw Error("원본 일시 입력란 검증 실패");
+   dateSlots++;return result;
+  }
   if(n<0)return row;
   slots++;
   let cellIndex=0;
@@ -89,22 +121,23 @@ function fillXml(xml,rows){
    return cell.replace("</w:p>",()=>"<w:r>"+runProps+'<w:t xml:space="preserve">'+xmlEscape(value)+"</w:t></w:r></w:p>");
   });
  });
- if(index!==58||slots!==50)throw Error("원본 2페이지 50칸 구조 확인 실패");
+ if(index!==58||slots!==50||(dateText&&dateSlots!==2))throw Error("원본 2페이지 50칸 구조 확인 실패");
  return result;
 }
-async function make(template,rows){
+async function make(template,rows,dateText=""){
  const entries=zipEntries(template),doc=entries.find(e=>dec.decode(e.name)==="word/document.xml");
  if(!doc)throw Error("Word 문서 본문이 없습니다.");
- const xml=dec.decode(await unzipEntry(doc)),updated=enc.encode(fillXml(xml,rows));
+ const xml=dec.decode(await unzipEntry(doc)),updated=enc.encode(fillXml(xml,rows,dateText));
  return zipWrite(entries.map(e=>e===doc?{...e,method:0,crc:crc32(updated),plain:updated.length,data:updated}:e));
 }
-async function build(template,rows,base){
+async function build(template,rows,event){
  await verify(template);
+ const dateText=attendanceDate(event?.date).display,base=attendanceFileBase(event);
  if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
  if(rows.length>10000)throw Error("명단이 너무 큽니다.");
- if(rows.length<=50)return {blob:await make(template,rows),name:base+".docx",type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
+ if(rows.length<=50)return {blob:await make(template,rows,dateText),name:base+".docx",type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
  const parts=[];
- for(let i=0;i<rows.length;i+=50){const b=await make(template,rows.slice(i,i+50));parts.push(stored(base+"_"+String(i/50+1).padStart(2,"0")+".docx",new Uint8Array(await b.arrayBuffer())));}
+ for(let i=0;i<rows.length;i+=50){const b=await make(template,rows.slice(i,i+50),dateText);parts.push(stored(base+"_"+String(i/50+1).padStart(2,"0")+".docx",new Uint8Array(await b.arrayBuffer())));}
  return {blob:zipWrite(parts),name:base+".zip",type:"application/zip"};
 }
 function dbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore("templates");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("양식 저장소 사용 불가"));});}
