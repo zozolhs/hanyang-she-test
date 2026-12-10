@@ -99,33 +99,11 @@
   async function saveToLocalIDB(dataObj) {
     // V24: browser-wide caches are disabled to prevent cross-account data leakage.
     return false;
-    try {
-      const db = await openLocalIDB();
-      if (!db) return;
-      return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).put(Object.assign({ id: "latest" }, dataObj, {users: []}));
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      });
-    } catch (e) {}
   }
 
   async function loadFromLocalIDB() {
     // V24: browser-wide caches are disabled to prevent cross-account data leakage.
     return null;
-    try {
-      const db = await openLocalIDB();
-      if (!db) return null;
-      return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, "readonly");
-        const req = tx.objectStore(IDB_STORE).get("latest");
-        req.onsuccess = () => { const d = req.result || null; if(d) d.users=[]; resolve(d); };
-        req.onerror = () => resolve(null);
-      });
-    } catch (e) {
-      return null;
-    }
   }
 
   async function clearLocalIDB() {
@@ -144,20 +122,6 @@
   async function updateUsersOnlyInLocalIDB(mergedUsers) {
     // 개인정보 및 PIN 저장 방지.
     return;
-    try {
-      const existing = await loadFromLocalIDB();
-      const docs = existing && Array.isArray(existing.documents) ? existing.documents : getPrimaryArray("docs");
-      const items = existing && Array.isArray(existing.items) ? existing.items : getPrimaryArray("items");
-      const itemMaps = existing ? existing.itemMaps : null;
-      const updatedAt = existing && existing.updated_at ? existing.updated_at : new Date().toISOString();
-      await saveToLocalIDB({
-        documents: docs,
-        items: items,
-        users: mergedUsers,
-        itemMaps: itemMaps,
-        updated_at: updatedAt
-      });
-    } catch (e) {}
   }
 
   // =========================================================================
@@ -1420,27 +1384,10 @@
   function getAdminPassword() {
     // 레거시 마스터 암호 사용 중단. Supabase Auth만 사용합니다.
     return '';
-    const users = getPrimaryArray("users");
-    const adminWithPw = users.find((u) => u && u.adminCustomPw);
-    if (adminWithPw && adminWithPw.adminCustomPw) return String(adminWithPw.adminCustomPw);
-    const localPw = localStorage.getItem(PW_STORAGE_KEY);
-    return localPw ? String(localPw) : "admin1234";
   }
 
   function setAdminPassword(newPw) {
     throw new Error('구형 관리자 암호 기능은 비활성화됐습니다. Supabase Auth 계정으로 관리하세요.');
-    if (!isSuperAdminLoggedIn()) {
-      alert("🔒 마스터 비밀번호 변경은 최고 서버관리자(임종민)만 가능합니다.");
-      return;
-    }
-    const cleanPw = String(newPw).trim();
-    localStorage.setItem(PW_STORAGE_KEY, cleanPw);
-    const users = getPrimaryArray("users");
-    users.forEach((u) => {
-      if (u && isPrimaryAdminUser(u)) u.adminCustomPw = cleanPw;
-    });
-    setAllArraysOfType("users", users);
-    saveUsersMasterToSupabase(true);
   }
 
   function getLoggedInNormalUser() {
@@ -2521,61 +2468,6 @@
   async function saveUsersMasterToSupabase(showNotification, extraDirectUser) {
     // 기존 PIN·비밀번호·회원 JSON 마스터 저장을 폐기. 신규 서버 RPC만 허용.
     return;
-    if (window.SHEIndex && !window.SHEIndex.canControlUsers()) return;
-    if ((!hasCompletedInitialLoad && !extraDirectUser) || isSyncingFromServer) return;
-
-    sanitizeAdminUsersList();
-
-    const localUsers = getPrimaryArray("users").map((u) => Object.assign({}, u));
-    if (extraDirectUser) {
-      unmarkUserAsDeleted(extraDirectUser);
-      const exists = localUsers.some((u) => getUserUniqueKey(u) === getUserUniqueKey(extraDirectUser));
-      if (!exists) localUsers.push(Object.assign({}, extraDirectUser));
-    }
-
-    const currentPw = getAdminPassword();
-    localUsers.forEach((u) => {
-      if (u && isPrimaryAdminUser(u)) u.adminCustomPw = currentPw;
-    });
-
-    const { data: serverMaster } = await sb
-      .from("hanyang_safety_store")
-      .select("users, documents")
-      .eq("id", USERS_MASTER_ROW_ID)
-      .maybeSingle();
-
-    const serverDeletedArr = (Array.isArray(serverMaster?.documents) && serverMaster.documents[0]?.__deletedUserKeys)
-      ? serverMaster.documents[0].__deletedUserKeys
-      : [];
-    const unifiedDeletedSet = mergeDeletedUserKeys(serverDeletedArr);
-
-    const incomingList = extraDirectUser ? [...localUsers, extraDirectUser] : localUsers;
-    const mergedUsers = mergeUserListsSafely(serverMaster?.users || [], incomingList, unifiedDeletedSet);
-
-    if (mergedUsers.length === 0) return;
-
-    setAllArraysOfType("users", mergedUsers);
-    lastKnownUsersSnapshot = mergedUsers.map((u) => Object.assign({}, u));
-    await updateUsersOnlyInLocalIDB(mergedUsers);
-
-    const { error } = await sb.from("hanyang_safety_store").upsert({
-      id: USERS_MASTER_ROW_ID,
-      documents: [{ ...(Array.isArray(serverMaster?.documents) && serverMaster.documents[0] ? serverMaster.documents[0] : {}), __deletedUserKeys: Array.from(unifiedDeletedSet) }],
-      items: [],
-      users: mergedUsers,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "id" });
-
-    if (!error) {
-      lastUsersSig = computeUsersSig();
-      try { if (typeof renderUserList === "function") renderUserList(); } catch (e) {}
-      lockUserManagementRowsAndDropdowns();
-      injectRefreshUsersButton();
-      injectBulkDeleteTestUsersButton();
-      if (showNotification && typeof showToast === "function") {
-        showToast(`👥 회원 명단(${mergedUsers.length}명) 및 권한 설정이 클라우드에 저장되었습니다.`);
-      }
-    }
   }
 
   async function saveAllDataToSupabase(showNotification) {

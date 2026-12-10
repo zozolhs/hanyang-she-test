@@ -22,3 +22,7 @@ The three scripts are deliberately classic parser-blocking scripts in their orig
 - `risk-core.js`: remaining editor and UI. `risk-server-compat.js`: unchanged. `risk-v24-ui.js`: uses pure search API; preserves existing authorization, pagination and rendering.
 
 Load order: core → Excel helpers → import workflow → existing server compatibility → search → V24 UI. The phase-2 reverse extraction test reconstructs the exact phase-1 source; independent real XLSX and search-result parity tests check behavior. No legacy deletion or authorization/storage rewrite. Do not introduce defer/async without a separate proof of execution order.
+
+## Phase 3 — proven unreachable tail removal
+
+The ten allowlisted functions retain their declarations, parameters, initial alerts/cleanup, and unconditional return or throw. Only statements after that terminal statement were removed. The old IndexedDB clear path, data validation, sample-data cleanup, server writes, authentication gate, and compatibility entry points remain unchanged. Do not remove additional legacy functions merely because their names look obsolete. The AST test rejects hoisted declarations in removed tails, compares retained statements, and executes both versions in isolated contexts. Earlier reconstruction tests first validate the live files against the exact allowlisted deletions. No API or DB changes.

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const c={"markerVars":"    // Excel mapper state: risk-import.js\n","markerUpload":"    // File import and export: risk-import.js / risk-excel.js\n\n","markerParser":"    // Excel parsing helpers: risk-excel.js\n\n","markerExtract":"    // Sheet extraction: risk-excel.js\n\n","helperReplacement":"  const {numberFrom,fieldsOf,select:selectRiskItems}=window.EHSRiskSearch;\n","identityReplacement":"  // Search result identity is owned by risk-search.js.\n","calcReplacement":"    const {query,detailQuery,list,duplicatesHidden,primaryMatchCount}=selectRiskItems({\n      riskItemsData,currentSearchQuery,safetyDetailQuery,currentCategory,selectedDocumentId,currentItemSortField,currentItemSortOrder\n    });\n","oldCore":"<script src=\"./risk-core.js?v=20261210-risk-split1\"></script>","newCore":"<script src=\"./risk-core.js?v=20261210-risk-split2\"></script>\n  <script src=\"./risk-excel.js?v=20261210-risk-split2\"></script>\n  <script src=\"./risk-import.js?v=20261210-risk-split2\"></script>","oldUi":"<script id=\"sheIndexMasterScript\" data-version=\"20261123-safety-search-fix1\" src=\"./risk-v24-ui.js?v=20261210-risk-split1\"></script>","newUi":"<script src=\"./risk-search.js?v=20261210-risk-split2\"></script>\n<script id=\"sheIndexMasterScript\" data-version=\"20261123-safety-search-fix1\" src=\"./risk-v24-ui.js?v=20261210-risk-split2\"></script>"};
-const read=p=>fs.readFileSync(p,'utf8');
+import {readPhase2} from './risk-phase3-reconstruct.mjs';
+const read=readPhase2;
 function once(s,a,b){assert.equal(s.split(a).length,2,a.slice(0,100));return s.replace(a,()=>b);}
 function part(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j);}
 export function reconstructPhase1(){

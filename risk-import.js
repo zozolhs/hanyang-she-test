@@ -286,59 +286,6 @@
     function simulateSamplePdfUpload() {
       alert('시연용 위험성평가 데이터 생성 기능은 비활성화되었습니다. 실제 승인 파일을 업로드하세요.');
       return;
-      if (!requireServerAdmin()) return;
-      const customTitle = document.getElementById('uploadTargetDocTitle').value.trim();
-      const targetEvalType = document.getElementById('uploadTargetEvalType').value;
-      const targetArea = document.getElementById('uploadTargetAreaTag').value.trim() || 'HANYANG';
-      const targetRevNo = document.getElementById('uploadTargetRevNo').value.trim() || 'Rev.4';
-      const targetRevDate = document.getElementById('uploadTargetRevDate').value || '2026-11-11';
-      const pdfDocTitle = customTitle || 'HANYANG P4 클린룸 배관 및 덕트 설치 위험성평가';
-      const pdfFileName = `${pdfDocTitle}_${targetRevNo}.pdf`;
-
-      const samplePdfItems = [
-        {
-          evalType: targetEvalType,
-          areaTag: targetArea,
-          taskTitle: '클린룸 상부 천장 덕트 개구부 작업 (개정 반영)',
-          causeObj: '천장 개구부 / 고소작업',
-          hazardText: '추락 / 개구부 발빠짐',
-          measureText: '천장 그레이팅 및 블라인드 패널 개방 작업 시 2인 1조 작업 원칙 준수, 개구부 주변 안전난간대 설치 및 안전대 고리 상부 생명줄 체결 철저',
-          itemNo: '1번 항목',
-          pageNo: '1페이지',
-          duplicateInfo: '',
-          fileName: pdfFileName,
-          sheetName: 'PDF 본문 1P',
-          rowNo: '3행',
-          revInfo: targetRevNo,
-          approvalDate: targetRevDate
-        },
-        {
-          evalType: targetEvalType,
-          areaTag: targetArea,
-          taskTitle: '중량 배관 스풀(Spool) 체인블록 인양 (개정 반영)',
-          causeObj: '체인블록 / 슬링벨트',
-          hazardText: '중량물 낙하 / 협착',
-          measureText: '체인블록 정격하중 초과 인양 절대 금지, 작업 전 슬링벨트 마모·손상 상태 점검 및 인양 반경 하부 근로자 출입 통제',
-          itemNo: '2번 항목',
-          pageNo: '2페이지',
-          duplicateInfo: '',
-          fileName: pdfFileName,
-          sheetName: 'PDF 본문 2P',
-          rowNo: '7행',
-          revInfo: targetRevNo,
-          approvalDate: targetRevDate
-        }
-      ];
-
-      applyUploadedItemsByMode({
-        fileName: pdfFileName,
-        defaultDocTitle: pdfDocTitle,
-        evalType: targetEvalType,
-        areaTag: targetArea,
-        revNo: targetRevNo,
-        revDate: targetRevDate,
-        newItems: samplePdfItems
-      });
     }
 
     // Excel parsing helpers: risk-excel.js
@@ -679,73 +626,6 @@
     function simulateUserPhotoExcelUpload() {
       alert('시연용 위험성평가 데이터 생성 기능은 비활성화되었습니다. 실제 승인 파일을 업로드하세요.');
       return;
-      if (!requireServerAdmin()) return;
-
-      const makeRow34 = (cellsObj) => {
-        const arr = new Array(34).fill('');
-        Object.keys(cellsObj).forEach(k => {
-          arr[Number(k)] = cellsObj[k];
-        });
-        return arr;
-      };
-
-      // A(0):순서, B~D(1~3):작업명, E~G(4~6):기인물, H~O(7~14):유해위험요인, P~Q(15~16):위험성결정, R~S(17~18):사고배지, T~AD(19~29):감소대책본문, AE(30):개선후, AF~AG(31~32):담당자, AH(33):작성자
-      const headerRow34 = makeRow34({
-        0: '순서',
-        1: '작업단계 및 내용',
-        7: '유해위험요인',
-        15: '위험성 결정',
-        17: '위험성 감소대책',
-        30: '개선후 위험성',
-        31: '담당자(관리감독자)',
-        33: '작성자'
-      });
-
-      const sheetAoA = [
-        makeRow34({ 1: 'P5 FAB1-Ph1(FAB) 폐수배관 설치 최초위험성평가 승인본' }),
-        makeRow34({}),
-        makeRow34({}),
-        makeRow34({}),
-        makeRow34({}),
-        makeRow34({}),
-        headerRow34, // 7행 (index 6): 표 제목 행
-        // 1단계: 준비 작업
-        makeRow34({ 0: '1', 1: '준비 작업', 4: '조도', 7: '넘어짐(전도:사람)', 15: '★★', 17: '사고', 19: '어두운 작업장소 및 이동동선 내 조명을 설치하여 조도 확보(시인성 확보)', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        makeRow34({ 0: '2', 7: '부딪힘(충돌)', 15: '★★', 19: '조도 확보가 미흡한 구간은 헤드랜턴 착용 또는 투광등 설치하여 조도 확보 후 작업진행(작업구간 150 LUX 이상 확보)', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        makeRow34({ 0: '3', 4: '릴선/리드선', 7: '감전', 15: '★★', 19: '전기 릴선 등 임시 배선 사용 시 바닥면으로부터 2m 이상 설치', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        makeRow34({ 0: '4', 15: '★★', 19: '전기 작업선은 20A 누전차단기가 부착되고 접지선이 내장된 3선 제품 사용', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        // 페이지 바뀜 시 반복되는 표 제목 행 (자동 건너뛰기 테스트)
-        headerRow34,
-        // 2단계: 자재 반입 및 운반
-        makeRow34({ 0: '5', 1: '자재 반입 및 운반', 4: '지게차/운반구', 7: '부딪힘(충돌)', 15: '★★★', 17: '사고', 19: '자재 반입 시 전담 신호수 및 유도자 배치, 작업 반경 내 근로자 출입통제 실시', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        makeRow34({ 0: '6', 7: '빠짐/전도', 15: '★★', 19: '대차(구르마) 이동 동선 내 단차 및 개구부 덮개 상태 사전 확인, 과적 금지', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        // 3단계: 고소작업대(렌탈) 작업
-        makeRow34({ 0: '7', 1: '고소작업대(렌탈) 작업', 4: '고소작업대', 7: '추락/협착', 15: '★★★', 19: '고소작업대 탑승 시 안전모 및 안전대 2점식 체결 철저, 상부 과상승방지봉 임의 해체 금지', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        // 4단계: 폐수배관 양중 및 설치 작업
-        makeRow34({ 0: '8', 1: '폐수배관 양중 및 설치', 4: '체인블록/슬링벨트', 7: '낙하/맞음', 15: '★★★', 17: '사고', 19: '배관 양중 전 슬링벨트 샤클 체결 상태 점검 및 인양 하부 출입통제선(라바콘) 설치', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        makeRow34({ 0: '9', 4: '배관/행거', 7: '끼임(협착)', 15: '★★', 19: '배관 정렬 및 볼트 체결 시 손협착 주의, 가죽장갑 착용 및 2인 1조 호흡 맞춰 작업 진행', 30: '★', 31: '이광희, 임병용', 33: '정재기' }),
-        // 5단계: 배관 접합(용접/융착) 및 수압시험
-        makeRow34({ 0: '10', 1: '배관 접합 및 수압시험', 4: '용접기/융착기', 7: '화재/화상', 15: '★★★', 19: '용접·융착 작업 반경 내 불티비산방지포 설치, 소화기 비치 및 화재감시자 전담 배치', 30: '★', 31: '이광희, 임병용', 33: '정재기' })
-      ];
-
-      const ws = XLSX.utils.aoa_to_sheet(sheetAoA);
-      ws['!merges'] = [
-        { s: { r: 6, c: 1 }, e: { r: 6, c: 6 } },   // B7:G7 '작업단계 및 내용' 헤더 가로 병합
-        { s: { r: 6, c: 7 }, e: { r: 6, c: 14 } },  // H7:O7 '유해위험요인' 헤더 가로 병합
-        { s: { r: 6, c: 17 }, e: { r: 6, c: 29 } }, // R7:AD7 '위험성 감소대책' 헤더 가로 병합
-        { s: { r: 7, c: 1 }, e: { r: 10, c: 3 } },  // '준비 작업' 세로+가로 병합
-        { s: { r: 7, c: 4 }, e: { r: 8, c: 6 } },   // '조도' 병합
-        { s: { r: 9, c: 4 }, e: { r: 10, c: 6 } },  // '릴선/리드선' 병합
-        { s: { r: 9, c: 7 }, e: { r: 10, c: 14 } }, // '감전' 병합
-        { s: { r: 12, c: 1 }, e: { r: 13, c: 3 } }, // '자재 반입 및 운반' 병합
-        { s: { r: 12, c: 4 }, e: { r: 13, c: 6 } }, // '지게차/운반구' 병합
-        { s: { r: 15, c: 1 }, e: { r: 16, c: 3 } }  // '폐수배관 양중 및 설치' 병합
-      ];
-
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'sheet1');
-
-      openSmartExcelMapperWithWorkbook(wb, 'P5 FAB1-Ph1(FAB) 폐수배관 설치 최초위험성평가 승인본.xls');
     }
 
     async function downloadTemplateExcel() { if (window.SHEMobileExportGuard?.block("risk_template_excel")) return;

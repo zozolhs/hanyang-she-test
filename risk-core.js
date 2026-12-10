@@ -128,28 +128,11 @@
       // SECURITY: 승인명단/인증정보를 localStorage에서 복원하지 않습니다.
       localStorage.removeItem('HANYANG_SAFETY_USERS_V1');
       return;
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_USERS);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            authorizedUsers = parsed;
-            currentLoggedInUser = authorizedUsers.find(u => u.isAdmin && u.allowed) || authorizedUsers[0];
-          }
-        }
-      } catch (e) {
-        // 스토리지 접근 불가 환경 무시
-      }
     }
 
     function saveUsersToStorage() {
       // SECURITY: 회원 및 자격 증명을 localStorage에 기록하지 않습니다.
       return;
-      try {
-        localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(authorizedUsers));
-      } catch (e) {
-        // 스토리지 접근 불가 환경 무시
-      }
     }
 
     loadUsersFromStorage();
