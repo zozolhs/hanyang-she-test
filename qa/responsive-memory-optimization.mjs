@@ -64,7 +64,7 @@ function setupFilter(code){
  'const todayCacheInvalidation=()=>{},showRosterPage=()=>{},resetRosterVirtualScroll=()=>{};',
  'const rosterDateSort=(rows,key,dir,byIndex)=>rows.slice().sort((a,b)=>(a[key].localeCompare(b[key])*dir||byIndex.get(a.uid)-byIndex.get(b.uid)));'
  ].join('\n');
- const source=dateCode+resignFn+eduState+stub+code+';return {run(filters){for(const id of Object.keys(values))values[id].value=filters[id]||"";cache.clear();rosterEducationCache.clear();stateCalls=0;view.lastSearchQuery="";filterTable();return {uids:view.filtered.map(r=>r.uid),selected:view.selectedFilteredCount,stateCalls,cache:cache.size};}}';
+ const source=dateCode+resignFn+eduState+stub+code+';return {run(filters,keepCache=false){for(const id of Object.keys(values))values[id].value=filters[id]||"";if(!keepCache){cache.clear();rosterEducationCache.clear();}stateCalls=0;view.lastSearchQuery="";filterTable();return {uids:view.filtered.map(r=>r.uid),selected:view.selectedFilteredCount,stateCalls,cache:cache.size};}}';
  return new Function('values','view','codes','performance','Event',source)(values,view,codes,performance,Event);
 }
 const prevFilter=setupFilter(old.filter),nextFilter=setupFilter(filterNew);
@@ -75,6 +75,9 @@ for(const resign of ['','active','resigned'])for(const due of ['','expired','act
 }
 const args={filterResign:'active'};console.log('RESP_STATE_CACHE',JSON.stringify({old:prevFilter.run(args).cache,new:nextFilter.run(args).cache}));
 bench('roster_resignation_filter_10000',()=>prevFilter.run(args),()=>nextFilter.run(args),9);
+prevFilter.run({filterDueDate:'active'});nextFilter.run({filterDueDate:'active'});
+assert.deepEqual(nextFilter.run(args,true).uids,prevFilter.run(args,true).uids);
+bench('roster_resignation_warm_cache',()=>prevFilter.run(args,true),()=>nextFilter.run(args,true),15);
 const offsetFn=code=>new Function('rosterView','matchMedia',code+';return rosterVirtualOffsets');
 const beforeOffsets=offsetFn(old.offsets),afterOffsets=offsetFn(part(roster,'function rosterVirtualOffsets()','function rosterVirtualIndex('));
 for(const mobile of [false,true]){
