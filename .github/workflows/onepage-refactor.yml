@@ -21,6 +21,7 @@ jobs:
       - run: node tests/performance-regression.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs && node qa/navigation-progressive.mjs
       - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
       - run: node tests/onepage-refactor-phase3.mjs
+      - run: node tests/onepage-refactor-phase4.mjs
       - run: node qa/onepage-photo-pdf.mjs
       - run: node qa/onepage-deferred-xlsx.mjs
       - run: node qa/optimization-regression.mjs && node --expose-gc qa/roster-scale.mjs && node qa/virtual-25.mjs

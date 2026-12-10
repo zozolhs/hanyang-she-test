@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {verifyPhase4,loader,tag4} from './onepage-refactor-phase4-verify.mjs';
+const {old,actual,asset}=verifyPhase4();
+const scripts=[],timers=new Map();let seq=0;
+const window={},document={createElement(){return {remove(){this.removed=true;}};},head:{appendChild(s){scripts.push(s);}}};
+const c=vm.createContext({window,document,setTimeout(fn,ms){assert.equal(ms,20000);timers.set(++seq,fn);return seq;},clearTimeout(id){timers.delete(id);}});
+vm.runInContext(loader+'\nthis.ensure=ensureOnepagePdfRenderer;',c);
+const p=c.ensure();assert.equal(c.ensure(),p);assert.equal(scripts.length,1);
+scripts[0].onerror();await assert.rejects(p,/로딩 실패/);assert.equal(scripts[0].removed,true);assert.equal(timers.size,0);
+const timeout=c.ensure(),late=scripts[1].onload;[...timers.values()][0]();await assert.rejects(timeout,/시간 초과/);assert.equal(scripts[1].removed,true);
+const retry=c.ensure();late();vm.runInContext(asset,c);scripts[2].onload();const renderer=await retry;assert.equal(renderer.version,tag4);assert.equal(typeof renderer.render,'function');assert.equal(await c.ensure(),renderer);assert.equal(scripts.length,3);assert.equal(timers.size,0);
+console.log('ONEPAGE_PHASE4_PARITY',JSON.stringify({coreBytesBefore:Buffer.byteLength(old),coreBytesAfter:Buffer.byteLength(actual),initialReduction:Buffer.byteLength(old)-Buffer.byteLength(actual),rendererBytes:Buffer.byteLength(asset),singleFlight:true,timeoutRetry:true,exactRenderer:true}));

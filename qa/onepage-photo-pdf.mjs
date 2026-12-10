@@ -4,13 +4,18 @@ import http from 'node:http';
 import {createRequire} from 'node:module';
 import {verifyPhotoFix} from '../tests/onepage-photo-fix-verify.mjs';
 verifyPhotoFix();
+import {readFix,verifyPhase4} from '../tests/onepage-refactor-phase4-verify.mjs';
+verifyPhase4();
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json')('playwright-core');
 const server=http.createServer(async(req,res)=>{try{const name=new URL(req.url,'http://localhost').pathname.slice(1);if(!/^[A-Za-z0-9_.-]+\.(html|css|js)$/.test(name))return res.writeHead(404).end();const body=await fs.readFile(name);res.writeHead(200,{'Content-Type':name.endsWith('.js')?'application/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8'}).end(body);}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-async function scenario(width,role){
+async function scenario(width,role,baseline=false){
  const c=await browser.newContext({viewport:{width,height:900},acceptDownloads:true});
  await c.route('https://**/*',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+ let rendererRequests=0;
+ if(baseline)await c.route('**/onepage-dashboard-core.js*',r=>r.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:readFix('onepage-dashboard-core.js')}));
+ await c.route('**/onepage-photo-pdf-renderer.js*',r=>{rendererRequests++;if(!baseline&&rendererRequests===1)return r.abort();return r.continue();});
  await c.addInitScript(({role})=>{
   sessionStorage.setItem('she_v24_opaque_session_test','fixture-session');
   const real=window.fetch;window.calls=[];window.mode='ok';window.active=0;window.peak=0;
@@ -35,13 +40,20 @@ async function scenario(width,role){
   };
  },{role});
  const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'onepage-integrated.html');await p.waitForFunction(()=>document.body.dataset.v24Ready==='true');
+ assert.equal(rendererRequests,0,'initial PDF renderer requests');
+ if(!baseline){
+  assert.equal(await p.evaluate(async()=>{window.calls=[];return (await window.__op.monthPdfBytes('2027-01'))===null&&window.calls.length===0;}),true);
+  assert.equal(rendererRequests,0,'empty month does not load renderer');
+  const failed=await p.evaluate(async()=>{window.calls=[];try{await window.__op.monthPdfBytes('2026-12');return false;}catch(e){return /모듈 로딩 실패/.test(e.message)&&!window.calls.some(x=>x.action==='onepage_photo_get');}});
+  assert.equal(failed,true);assert.equal(rendererRequests,1);
+ }
  const result=await p.evaluate(async()=>{window.calls=[];const progress=[];const bytes=await window.__op.monthPdfBytes('2026-12',(a,b)=>progress.push([a,b]));return {bytes:Array.from(bytes),progress,calls:window.calls,peak:window.peak};});
  const raw=Buffer.from(result.bytes),txt=raw.toString('latin1');
  assert.ok(txt.startsWith('%PDF-1.4'));assert.match(txt,/\/Count 3\b/);assert.equal((txt.match(/\/Subtype \/Image/g)||[]).length,3);assert.equal((txt.match(/\/DCTDecode/g)||[]).length,3);assert.ok(raw.length>10000);assert.deepEqual(result.progress,[[1,3],[2,3],[3,3]]);
  const start=Number(txt.match(/startxref\n(\d+)/)[1]);assert.equal(txt.slice(start,start+4),'xref');
  assert.deepEqual(result.calls.map(x=>[x.action,x.id??'']),[['onepage_photo_list',''],...['a0','a1','a2','a3','a4','b0'].map(id=>['onepage_photo_get',id])]);assert.equal(result.peak,1);
  assert.equal(await p.evaluate(async()=>{window.calls=[];return (await window.__op.monthPdfBytes('2027-01'))===null&&window.calls.length===0;}),true);
- if(width===1440){
+ if(width===1440&&!baseline){
   for(const mode of ['fail','mismatch','session']){
    const err=await p.evaluate(async mode=>{window.mode=mode;window.calls=[];try{await window.__op.monthPdfBytes('2026-12');return '';}catch(e){return e.message;}finally{sessionStorage.setItem('she_v24_opaque_session_test','fixture-session');}},mode);assert.ok(err,mode);
   }
@@ -51,6 +63,6 @@ async function scenario(width,role){
   await p.waitForFunction(()=>!document.getElementById('bPhotoPdf').disabled);
   assert.equal(await p.evaluate(()=>window.calls.filter(x=>x.action==='onepage_put').length),0);
  }
- assert.deepEqual(errors,[]);console.log('ONEPAGE_PHOTO_PDF',JSON.stringify({width,role,photos:6,pages:3,peakOriginalFetch:result.peak,bytes:raw.length,noWrites:true,validXref:true}));await c.close();
+ assert.deepEqual(errors,[]);assert.equal(rendererRequests,baseline?0:2);console.log('ONEPAGE_PHOTO_PDF',JSON.stringify({width,role,baseline,photos:6,pages:3,peakOriginalFetch:result.peak,bytes:raw.length,noWrites:true,validXref:true,rendererRequests}));await c.close();return raw;
 }
-try{await scenario(1440,'super_admin');await scenario(390,'viewer_admin');}finally{await browser.close();server.close();}
+try{for(const [width,role] of [[1440,'super_admin'],[390,'viewer_admin']]){const before=await scenario(width,role,true),after=await scenario(width,role);assert.deepEqual(after,before,'corrected baseline PDF byte parity');console.log('ONEPAGE_PHASE4_PDF_BYTE_PARITY',JSON.stringify({width,bytes:after.length,identical:true}));}}finally{await browser.close();server.close();}
