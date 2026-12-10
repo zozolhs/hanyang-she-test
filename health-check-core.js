@@ -177,12 +177,7 @@
      * sessionStorage 값은 브라우저 내비게이션 상태이며 신뢰 가능한 서버 인증 토큰이 아님.
      * 운영 배포 시 Supabase Auth + RLS/서버 측 검증을 추가로 반드시 적용할 것.
      */
-    const SHE_URL = "https://ahmqthuympannqrszvv.supabase.co";
-    const SHE_KEY = "sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV";
-    const SHE_MASTER_ID = "main_v12_users_master";
     const SHE_USER_SESSION = "hy_logged_user_session_v15";
-    const SHE_SUPER_SESSION = "hy_super_admin_verified_v15";
-    const SHE_ADMIN_SESSION = "hy_admin_verified_session_v15";
     const SHE_HEALTH_SESSION = "hy_health_manager_verified";
     const hcAccess = { allowed: false, writable: false, super: false, checking: false, lastChecked: 0 };
     const hcSupabase = window.SHESEC.client;
