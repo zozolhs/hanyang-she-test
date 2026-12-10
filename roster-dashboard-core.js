@@ -477,9 +477,6 @@ function applyOccupationRulesToRow(row) {
   }
 }
 
-function initAllEduInputs() {
-  document.querySelectorAll('#tableBody .edu-input').forEach(updateInputColor);
-}
 
 function rosterCommonKey(job){
   return ['관리감독자(협력사)','공사관리자(협력사)'].includes(String(job??'').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g,''))?'eduCommonSupervisor':'eduCommonOther';
@@ -1132,12 +1129,6 @@ function deleteSelectedRows() {
   // A confirmed deletion is a discrete action, not a typing burst.
   if(!rosterState.autosavePaused)void saveRoster(false);
 }
-function updateRowNumbers() {
-  document.querySelectorAll('#tableBody tr').forEach(row => {
-    const index = rosterView.byIndex.get(row.dataset.uid);
-    if (index !== undefined && row._rosterNumberButton) row._rosterNumberButton.textContent = String(index + 1);
-  });
-}
 function populateSelect(selectId, values) {
   const select = $(selectId);
   const nextItems = [...values].sort((a,b) => a.localeCompare(b, 'ko'));
@@ -1172,10 +1163,6 @@ function populateRosterBatchFilter(batches){
   select.replaceChildren(new Option('전체 차수',''),...values.map(v=>new Option(v,v)),new Option('미등록','__empty'));
   if(previous==='__empty'||values.includes(previous))select.value=previous;
   select._lastSignature=signature;
-}
-function getRowEducationState(row) {
-  const rec = rosterView.byId.get(row?.dataset?.uid);
-  return rec ? recordState(rec) : {expired:false,soon:false,earliestDue:Number.MAX_SAFE_INTEGER};
 }
 /* 교육시간은 교육별 원본 기록의 정확한 시수로 판단합니다(합산·이상/이하 기준 아님).
  * 예: 2026-11-18 4h는 4h 선택에만 일치하며 날짜가 없는 기록은 제외합니다. */

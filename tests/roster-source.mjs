@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {verifyPhase3,oldTag,newTag} from './roster-refactor-phase3-verify.mjs';
 export const rosterManifest=[
   {
     "path": "roster-dashboard-base.css",
@@ -20,11 +21,12 @@ export const rosterManifest=[
     "tag": "<link rel=\"stylesheet\" id=\"rosterWorkspace20261201\" href=\"./roster-dashboard-workspace.css?v=20261210-roster-split1\">"
   }
 ];
-export const rosterCore={path:'roster-dashboard-core.js',open:'<script>',close:'</script>',tag:"<script src=\"./roster-dashboard-core.js?v=20261210-roster-split2\"></script>"};
-export function readRosterSource(){
+export const rosterCore={path:'roster-dashboard-core.js',open:'<script>',close:'</script>',tag:newTag};
+export function readRosterSource(historical=false){
  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
  let html=read('roster.html');
  for(const item of rosterManifest){assert.equal(html.split(item.tag).length,2,item.path);html=html.replace(item.tag,()=>item.open+read(item.path)+item.close);}
  assert.equal(html.split(rosterCore.tag).length,2,rosterCore.path);
+ if(historical){const {base}=verifyPhase3();return html.replace(rosterCore.tag,()=>rosterCore.open+base+rosterCore.close);}
  return html.replace(rosterCore.tag,()=>rosterCore.open+read(rosterCore.path)+rosterCore.close);
 }
