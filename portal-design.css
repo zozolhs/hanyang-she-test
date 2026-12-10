@@ -1,0 +1,36 @@
+
+/* Only the authenticated portal; compact density without browser zoom or transform. */
+body.she-portal-active{background:#fff}
+body.she-portal-active>header{background:#fff;border-bottom:1px solid #16286e}
+body.she-portal-active #sheHeaderShell{max-width:none;width:100%;padding-left:clamp(14px,2vw,30px);padding-right:clamp(14px,2vw,30px)}
+body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margin:12px auto 44px;color:#16286e}
+#shePortal .she-home-breadcrumb{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:750;margin:0 0 13px 4px;color:#16286e}
+#shePortal .she-home-breadcrumb svg{width:17px;height:17px}
+#shePortal .she-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;gap:8px;overflow:hidden;min-height:clamp(235px,24vw,355px);padding:26px clamp(22px,4vw,64px) 34px!important;background:radial-gradient(ellipse at 12% 48%,#fff 0%,#f0f6fd 35%,#c4e1fb 100%);border:1px solid #dce9f8;border-radius:16px;box-shadow:0 2px 8px #16286e08;color:#16286e}
+#shePortal .she-portal-copy{position:relative;z-index:1;min-width:0}
+#shePortal .she-mobile-greeting{display:none}
+#shePortal .she-hero h1{font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;border:0;padding:0;word-break:keep-all}
+#shePortal .she-hero h1 small{color:#435871;font-size:clamp(15px,1.7vw,25px);font-weight:650;letter-spacing:-.02em;line-height:1.6;margin-top:12px}
+#shePortal .she-portal-art{position:relative;z-index:1;width:100%;height:auto;display:block;overflow:visible}
+#shePortal .she-portal-waves{position:absolute;z-index:0;bottom:0;left:0;width:100%;height:28%;pointer-events:none}
+#shePortal .she-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px;margin-top:clamp(18px,2.4vw,34px)}
+#shePortal .she-module{position:relative;display:flex;justify-content:center;align-items:stretch;min-height:112px!important;padding:16px 37px 16px 15px;gap:0;border:1px solid #dce7f6;border-radius:12px;background:#fff;box-shadow:0 3px 9px #15286e10;cursor:pointer;min-width:0;transition:box-shadow .15s,border-color .15s}
+#shePortal .she-module:hover{transform:none;border-color:#9ebfe9;box-shadow:0 5px 14px #16286e18}
+#shePortal .she-module>.she-module-content{display:flex;align-items:center;gap:12px;min-width:0}
+#shePortal .she-module-icon{width:clamp(43px,4.5vw,66px);height:clamp(43px,4.5vw,66px);flex:none;display:grid;place-items:center;border-radius:10px;background:#e7f2fd;color:#1252aa}
+#shePortal .she-module-icon svg{width:62%;height:62%}
+#shePortal .she-module[data-she-module="health"] .she-module-icon{color:#008cae}
+#shePortal .she-module-copy{min-width:0;border-left:1px solid #b6c6db;padding-left:12px}
+#shePortal .she-module-label{font-size:clamp(15px,1.38vw,22px);line-height:1.3;letter-spacing:-.045em;margin:0;font-weight:850;color:#101f58;word-break:keep-all;overflow-wrap:anywhere}
+#shePortal .she-module-sub{font-size:clamp(11px,.95vw,15px);font-weight:500;letter-spacing:-.025em;line-height:1.5;color:#435871;margin-top:6px;word-break:keep-all}
+#shePortal .she-module button{position:absolute;inset:0;width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;background:transparent!important;border-radius:12px;color:transparent;font-size:0;cursor:pointer}
+#shePortal .she-module button::after{content:"";position:absolute;right:17px;top:50%;width:10px;height:10px;border-top:2px solid #16286e;border-right:2px solid #16286e;transform:translateY(-50%) rotate(45deg)}
+#shePortal .she-module button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+#shePortal .she-module.is-disabled{opacity:.54;filter:grayscale(.3)}
+#shePortal .she-module[data-she-module="admin"]{grid-column:1/-1;min-height:108px!important;margin-top:10px;padding:18px 42px 18px 20px;background:linear-gradient(105deg,#fff,#f4f8fd)}
+#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:72px;height:72px}
+#shePortal .she-module-eyebrow{display:block;color:#1555a5;font-size:11px;letter-spacing:.5px;font-weight:850;margin-bottom:3px}
+@media(min-width:1000px){body.she-portal-active #sheHeaderShell{height:56px}}
+@media(max-width:1050px){#shePortal .she-modules{grid-template-columns:repeat(2,minmax(0,1fr))!important}#shePortal .she-hero{min-height:210px}}
+@media(max-width:620px){body.she-portal-active #shePortal{width:calc(100% - 24px)!important;margin:12px auto 35px}#shePortal .she-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px!important;gap:12px}#shePortal .she-hero h1{font-size:28px}#shePortal .she-hero h1 small{font-size:14px;margin-top:6px}#shePortal .she-portal-art{max-height:140px;width:100%}#shePortal .she-modules{grid-template-columns:1fr!important;gap:10px;margin-top:16px}#shePortal .she-module{min-height:78px!important;padding:12px 34px 12px 12px}#shePortal .she-module-icon{width:45px;height:45px}#shePortal .she-module-label{font-size:17px}#shePortal .she-module-sub{font-size:12px}#shePortal .she-module[data-she-module="admin"]{margin-top:4px;min-height:92px!important;padding:12px 34px 12px 12px}#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:45px;height:45px}}
+@media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}

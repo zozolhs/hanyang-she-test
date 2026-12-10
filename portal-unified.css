@@ -1,0 +1,71 @@
+
+:root{--she-navy:#16286e;--she-blue:#1d6ce0;--she-muted:#64748b}
+body.she-portal-active > main{display:none!important}
+body.she-locked > main,body.she-locked > header,body.she-locked #shePortal{visibility:hidden!important}
+body:not(.she-portal-active) #shePortal{display:none!important}
+#shePortal{width:min(1180px,calc(100% - 32px));margin:30px auto 80px;flex:1}
+.she-hero{background:linear-gradient(120deg,#16286e 0%,#1d6ce0 100%);color:white;border-radius:24px;padding:38px 40px 35px;box-shadow:0 18px 40px #16286e20}
+.she-kicker{font-weight:900;letter-spacing:1.7px;color:#bfdbfe;font-size:12px;margin-bottom:14px}
+.she-hero h1{font-size:clamp(23px,3.8vw,36px);font-weight:900;letter-spacing:-1.2px;line-height:1.38}
+.she-hero h1 small{display:block;font-size:clamp(15px,2.1vw,19px);font-weight:650;letter-spacing:0;margin-top:6px;color:#e0e7ff}
+.she-portal-search{margin-top:30px;display:flex;gap:8px;border-radius:14px;padding:6px;background:white;box-shadow:0 6px 25px #02061733}
+.she-portal-search input{min-width:0;flex:1;font-size:15px;font-weight:600;color:#1e293b;padding:12px 15px;border:0;outline:none;border-radius:10px}
+.she-portal-search button{border:0;border-radius:10px;padding:12px 24px;color:white;background:#16286e;font-weight:800;cursor:pointer}
+.she-portal-search button:hover{background:#0c1e5d}
+.she-section-heading{font-size:20px;font-weight:900;margin:30px 2px 17px;color:#16286e}
+.she-modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.she-module{background:white;min-height:218px;border:1px solid #dae6f5;border-radius:20px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;box-shadow:0 8px 25px #16286e0a;transition:transform .16s,border .16s}
+.she-module:hover{transform:translateY(-3px);border-color:#93c5fd;box-shadow:0 12px 32px #16286e1c}
+.she-module-icon{font-size:40px;line-height:1.25}
+.she-module-label{font-size:18px;color:#16286e;font-weight:900;letter-spacing:-.2px;margin-top:14px}
+.she-module-sub{font-size:13px;color:#52617a;font-weight:750;letter-spacing:.2px}
+.she-module button{padding:10px 13px;border-radius:10px;border:1px solid #dbeafe;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:850;cursor:pointer;align-self:stretch;text-align:center;margin-top:16px}
+.she-module button:hover{background:#dbeafe}
+.she-module.is-disabled{opacity:.54;filter:grayscale(.3)}
+.she-module.is-disabled button{background:#f1f5f9;color:#64748b;border-color:#e2e8f0}
+.she-header-control{display:none;align-items:center;gap:4px;padding:7px 10px;border-radius:9px;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+#sheMaintenanceToggle.is-on{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+#sheSearchBackButton{background:#eaf2ff;color:#1d4ed8}
+.she-modal-backdrop{position:fixed;inset:0;z-index:100030;background:rgba(5,13,37,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px}
+.she-modal-backdrop.hidden{display:none!important}
+.she-gate-box{background:white;border-radius:20px;padding:30px;box-shadow:0 28px 70px #0005;width:min(480px,100%);max-height:90vh;overflow-y:auto}
+.she-gate-logo{display:inline-flex;background:#16286e;color:white;border-radius:8px;font-weight:900;padding:8px 11px;font-size:12px}
+.she-gate-box h2{font-size:21px;color:#16286e;font-weight:900;margin:15px 0 8px}
+.she-gate-box p{color:#64748b;font-size:13px;line-height:1.7;margin:0 0 18px}
+.she-gate-form{display:flex;flex-direction:column;gap:11px}
+.she-gate-form label{font-weight:750;color:#334155;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.she-gate-form input,.she-gate-form select{background:white;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;padding:12px;font-size:14px;outline:none}
+.she-gate-form [hidden]{display:none!important}
+.she-gate-form button{border:0;background:#1d6ce0;color:white;font-weight:850;border-radius:10px;padding:13px;margin-top:8px;cursor:pointer}
+.she-gate-form button:disabled{opacity:.5;cursor:wait}
+#sheAuthMessage{min-height:36px;font-size:12px;line-height:1.5;margin-top:15px;white-space:pre-wrap}
+.she-maint-box{text-align:center;background:white;padding:46px 34px;border-radius:22px;max-width:475px;width:100%}
+.she-maint-box h2{font-size:24px;color:#16286e;font-weight:900;margin:12px 0}
+.she-maint-box p{font-size:14px;color:#475569;line-height:1.7}
+.she-maint-box button{border:0;border-radius:10px;background:#1d6ce0;color:white;padding:12px 20px;font-weight:800;margin-top:17px;cursor:pointer}
+.she-permission-chips{display:flex;gap:5px;flex-wrap:wrap;min-width:290px}
+.she-permission-chips label{display:inline-flex;gap:3px;align-items:center;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;padding:5px 7px;color:#1e40af;font-size:10px;font-weight:900}
+.she-permission-chips input{accent-color:#1d6ce0;width:14px;height:14px}
+.she-fixed-label{font-size:10px;color:#2563eb;margin-top:6px;font-weight:800}
+.she-risk-card:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.she-risk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.she-risk-top h4{font-size:16px;font-weight:900;color:#0f172a;line-height:1.5}
+.she-risk-top>span{font-size:12px;color:#64748b;white-space:nowrap}
+.she-risk-badges{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.she-badge{border-radius:6px;padding:4px 8px;font-size:11px;font-weight:750;overflow-wrap:anywhere}
+.she-badge-blue{background:#eff6ff;color:#1d4ed8}.she-badge-red{background:#fef2f2;color:#b91c1c}
+.she-badge-slate{background:#f1f5f9;color:#475569}.she-badge-green{background:#ecfdf5;color:#047857}
+.she-measure{background:#f8fafd;border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin:12px 0}
+.she-measure strong{font-size:12px;color:#1d6ce0}.she-measure p{font-size:13px;color:#334155;line-height:1.75;white-space:pre-wrap;margin-top:6px}
+.she-image-row{display:flex;gap:13px;align-items:center;background:#eff6ff;border-radius:12px;padding:12px;margin:12px 0;font-size:12px;color:#1d4ed8}
+.she-image-row img{height:64px;width:100px;object-fit:cover;border-radius:6px;flex-shrink:0}
+.she-risk-meta{display:flex;gap:15px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;line-height:1.6}
+.she-risk-meta b{color:#1d6ce0}
+#shePaginationBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 8px;margin:10px 0;color:#334155;font-size:13px;font-weight:750}
+#shePaginationBar[hidden]{display:none!important}
+#sheLoadMore{background:#1d6ce0;color:white;border-radius:10px;padding:10px 19px;font-weight:800;border:0;cursor:pointer}
+#sheLoadMore[hidden]{display:none!important}
+.she-empty-items{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:38px;text-align:center;font-size:14px;color:#64748b}
+#serverAdminAuthModal,#loginSwitchModal,#workerGateModal,#accessDeniedOverlay{display:none!important}
+@media(max-width:850px){.she-modules{grid-template-columns:repeat(2,minmax(0,1fr))}#shePortal{width:calc(100% - 25px)}.she-hero{padding:28px 23px}}
+@media(max-width:620px){.she-modules{grid-template-columns:1fr}.she-module{min-height:175px}.she-portal-search button{padding:9px 14px}.she-risk-top{flex-direction:column;gap:3px}.she-hero{padding:24px 18px}.she-gate-box{padding:24px}}
