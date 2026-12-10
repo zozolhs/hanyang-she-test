@@ -453,6 +453,7 @@ body {background:#fff;}
 #app .calendar-text-settings label{font-weight:800;color:#1e293b}
 #app .calendar-text-settings .field-hint{flex-basis:100%}
 #app #calendarGrid .cal-event:not(.completed):not(.cancelled){color:var(--calendar-event-ink,#17233b)}
+#app #calendarGrid .cal-event.iris-event:not(.completed):not(.cancelled){background:#f29b6d;color:#17233b;border-left-color:#f29b6d}
 #app #calendarGrid .cal-event.completed,#app #calendarGrid .cal-event.has-batch.completed{color:var(--calendar-event-ink,#166534)}
 #app #calendarGrid .cal-event.cancelled,#app #calendarGrid .cal-event.has-batch.cancelled{color:var(--calendar-event-ink,#64748b)}
 #app #calendarGrid .cal-batch-track{color:var(--calendar-group-ink,var(--batch-ink))}
@@ -2715,6 +2716,7 @@ body {background:#fff;}
             const batch=calendarEventGroupKey(e),detailLabel=batch?calendarGroupShortLabel(batch):'';
             const b=el('button','cal-event',e.kind==='iris'?irisScheduleLabel(e):e.startTime+(detailLabel?' · '+detailLabel:'')+' '+e.title);
             b.type='button';
+            if(e.kind==='iris')b.classList.add('iris-event');
             if(e.kind==='education'&&e.eventTextColor){const color=normalizeCalendarTextColor(e.eventTextColor);b.style.setProperty('--calendar-event-ink',color==='auto'?(e.status==='completed'?'#166534':e.status==='cancelled'?'#64748b':'#17233b'):color);}
             if(e.kind==='iris'&&e.irisProgress==='completed'||e.status==='completed')b.classList.add('completed');
             if(e.status==='cancelled')b.classList.add('cancelled');
