@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
+import {healthStyle,readHealthSource} from './health-source.mjs';
+const old=execFileSync('git',['show','b0a769fdfbd66758c72c6eed4747aa2c922e9693:health_check.html'],{encoding:'utf8',maxBuffer:2*1024*1024});
+const live=fs.readFileSync('health_check.html','utf8');assert.equal(readHealthSource(),old);
+assert.match(healthStyle.critical,/html\.hc-locked/);assert.match(live,/id="hcModeV2"[^>]*disabled/);
+assert.doesNotMatch(fs.readFileSync(healthStyle.path,'utf8'),/@import\b|url\s*\(/i);
+for(const m of live.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
+console.log('HEALTH_PHASE1_PARITY',JSON.stringify({before:Buffer.byteLength(old),after:Buffer.byteLength(live),externalCSS:Buffer.byteLength(fs.readFileSync(healthStyle.path,'utf8')),exact:true,criticalGuardInline:true,v2Disabled:true}));

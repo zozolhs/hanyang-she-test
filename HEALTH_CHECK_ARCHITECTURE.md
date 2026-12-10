@@ -1,0 +1,6 @@
+# Health check refactor
+Baseline: b0a769fdfbd66758c72c6eed4747aa2c922e9693.
+Phase 1: extract base layout CSS while retaining authorization lock, progress and remaining rules inline at their original cascade position. Keep all grading logic and the disabled V2 converter intact. Exact reconstruction, isolated browser fixture and existing gates required.
+Phase 2: isolate classic core without changing execution order.
+Phase 3: remove only verified unused code, retain all clinical criteria and disabled V2 implementation.
+Phase 4: assess optional assets and sensitive data lifecycle; preserve output and access rules. No production health data, no server settings changes.
