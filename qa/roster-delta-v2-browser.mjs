@@ -304,6 +304,21 @@ try{
    await orderDay.locator('.cal-date').click();
    assert.deepEqual(order(await cal.locator('#dayAgendaList .day-agenda-event h3').allTextContents()),expectedOrder);
    console.log('PASS actual calendar and day agenda batch-first time-second numeric order');
+   await cal.locator('#dayAgendaCloseBtn').click();
+   await cal.evaluate(()=>{
+     const e=state.events.find(e=>e.id==='qa-order-0');
+     e.attendeeKeys=[attendeeKey(state.roster[0],0)];
+     window.SHEEducationAttendees.open(e.id);
+   });
+   const wordButton=cal.locator('#sheAttendeeWordDownload');
+   assert.equal(await wordButton.isVisible(),cal.viewportSize().width>900);
+   if(cal.viewportSize().width>900)assert.equal(await wordButton.isEnabled(),true);
+   await cal.evaluate(()=>{window.SHEEducationAttendees.close();state.events.find(e=>e.id==='qa-order-0').category='regular';window.SHEEducationAttendees.open('qa-order-0');});
+   assert.equal(await wordButton.isVisible(),false);
+   await cal.evaluate(()=>{window.SHEEducationAttendees.close();state.events.find(e=>e.id==='qa-order-0').category='special';state.rosterAllowed=false;window.SHEEducationAttendees.open('qa-order-0');});
+   assert.equal(await wordButton.isVisible(),false);
+   console.log('PASS Word download PC special only, mobile and no-roster permission hidden');
+
    await cal.close();
  }
  console.log('PASS real desktop/mobile education calendar: seven events, four group sections, persistent color, three choices and full agenda');
