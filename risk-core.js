@@ -1104,10 +1104,12 @@
     }
 
     function closeAdminModal() {
+      invalidateRiskExcelRead();
       document.getElementById('adminModal').classList.add('hidden');
     }
 
     function switchAdminTab(tabName) {
+      if(tabName!=='excel')invalidateRiskExcelRead();
       ['excel', 'manual', 'users'].forEach(t => {
         const tabEl = document.getElementById('adminTab_' + t);
         const btnEl = document.getElementById('adminTabBtn_' + t);

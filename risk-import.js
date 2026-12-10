@@ -290,20 +290,57 @@
 
     // Excel parsing helpers: risk-excel.js
 
+    // Only the worksheet parser is deferred; source identity helpers stay eager.
+    let riskExcelParserPending=null;
+    let riskExcelReadSerial=0;
+    function invalidateRiskExcelRead(){riskExcelReadSerial++;}
+    document.addEventListener('she:session-reset',invalidateRiskExcelRead);
+    document.addEventListener('she:permission-hint',invalidateRiskExcelRead);
+    window.addEventListener('pagehide',invalidateRiskExcelRead);
+    function ensureRiskExcelParser(){
+      if(window.EHSRiskExcelParserReady==='20261210-risk-split4')return Promise.resolve();
+      if(riskExcelParserPending)return riskExcelParserPending;
+      riskExcelParserPending=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='./risk-excel-parser.js?v=20261210-risk-split4';
+        script.async=true;
+        let done=false,timer=null;
+        const finish=error=>{
+          if(done)return;done=true;clearTimeout(timer);
+          script.onload=script.onerror=null;
+          if(error){script.remove();reject(error);}else resolve();
+        };
+        script.onload=()=>finish(window.EHSRiskExcelParserReady==='20261210-risk-split4'?null:new Error('엑셀 분석 모듈을 초기화하지 못했습니다.'));
+        script.onerror=()=>finish(new Error('엑셀 분석 모듈을 불러오지 못했습니다. 파일을 다시 선택하세요.'));
+        timer=setTimeout(()=>finish(new Error('엑셀 분석 모듈 로딩 시간이 초과되었습니다. 파일을 다시 선택하세요.')),25000);
+        try{document.head.appendChild(script);}catch(error){finish(error);}
+      }).finally(()=>{riskExcelParserPending=null;});
+      return riskExcelParserPending;
+    }
     async function handleExcelFileUpload(file) {
-      try {await window.EHSLibs.ensure("xlsx");} catch(err){showToast(err.message);return;}
       if(!requireServerAdmin())return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          openSmartExcelMapperWithWorkbook(workbook, file.name);
-        } catch (err) {
-          showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');
-        }
-      };
-      reader.readAsArrayBuffer(file);
+      const serial=++riskExcelReadSerial;
+      const token=sessionStorage.getItem('she_v24_opaque_session_test');
+      const current=()=>serial===riskExcelReadSerial&&!!token&&token===sessionStorage.getItem('she_v24_opaque_session_test')&&
+        window.SHEIndex?.canWrite('safety')&&!document.getElementById('adminModal').classList.contains('hidden')&&
+        !document.getElementById('adminTab_excel').classList.contains('hidden');
+      try {
+        await Promise.all([window.EHSLibs.ensure("xlsx"),ensureRiskExcelParser()]);
+        if(!current())return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          if(!current())return;
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            openSmartExcelMapperWithWorkbook(workbook, file.name);
+          } catch (err) {
+            showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');
+          }
+        };
+        reader.onerror=()=>{if(current())showToast('엑셀 파일을 읽지 못했습니다. 다시 선택하세요.');};
+        reader.readAsArrayBuffer(file);
+      }catch(err){if(current())showToast(err.message);}
     }
 
     function openSmartExcelMapperWithWorkbook(workbook, fileName) {
@@ -339,6 +376,7 @@
     }
 
     function cancelExcelMapper() {
+      invalidateRiskExcelRead();
       document.getElementById('excelColumnMapperBox').classList.add('hidden');
       activeExcelWorkbook = null;
       activeExcelFileName = '';

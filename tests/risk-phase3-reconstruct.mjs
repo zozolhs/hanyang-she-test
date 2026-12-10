@@ -1,3 +1,4 @@
+import {readPhase3} from './risk-phase4-reconstruct.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -74,7 +75,7 @@ export function expectedPhase3(p){
 // Earlier structural reconstruction is meaningful only after the actual live file
 // is independently checked against the exact allowlisted deletion transform.
 export function readPhase2(p){
- const current=fs.readFileSync(p,'utf8');
+ const current=readPhase3(p);
  if(p==='risk.html'||Object.hasOwn(rules,p)){
   assert.equal(current,expectedPhase3(p),'Unexpected non-allowlisted change: '+p);
   return original(p);

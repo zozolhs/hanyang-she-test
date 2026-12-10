@@ -1,3 +1,4 @@
+import {readPhase3} from './risk-phase4-reconstruct.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -11,7 +12,7 @@ function find(source,name){
 }
 const totals={before:0,after:0,functions:0,removedStatements:0};
 for(const [p,rs] of Object.entries(rules)){
- const before=original(p),after=fs.readFileSync(p,'utf8');assert.equal(after,expectedPhase3(p));readPhase2(p);
+ const before=original(p),after=readPhase3(p);assert.equal(after,expectedPhase3(p));readPhase2(p);
  new vm.Script(after,{filename:p});totals.before+=Buffer.byteLength(before);totals.after+=Buffer.byteLength(after);
  for(const [name,terminal] of rs){
   const a=find(before,name),b=find(after,name),old=a.node.body.statements,now=b.node.body.statements;
