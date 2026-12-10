@@ -1,0 +1,19 @@
+# Roster storage A1: inventory and baseline (no runtime changes)
+Baseline main: 3b9baa480291e3570ad18574b49e65b91228ab36. Branch qa/20261211-roster-storage-a1. No production writes, schema changes, or deployment. Tests use synthetic records, mock transport and existing isolated PostgreSQL CI only.
+
+## Verified baseline
+- Production aggregate read: one roster row, 582 records, 460095 JSON text bytes; 0 invalid or duplicate UID. No individual records copied.
+- Deployed store v28, extension-v2 v6, auth v28: index.ts source exactly matches baseline repository.
+- saveRoster → StoreQuery.update → writeOne → Delta V2 (capability-marked full snapshot, matching revision, unique UID) or Patch V1 or full store_put. Current 1.5 MB cap remains.
+- store_put / patch have CAS; staged V2 checks per part and commit, same actor/session/batch/version, 15-minute expiry. Never retry an ambiguous final commit via alternative path.
+- Education confirm/iris and completed delete are domain RPC paths; preserve transactional behavior. Review other roster references from generated inventory.
+- Current insert UI branch is unsupported by StoreQuery (403); do not enable creation silently.
+- Normal roster core browser storage references are session/identity, not a demonstrated durable roster backup; investigate all matching files. No local data migration assumed.
+- Existing history is used by delta reads (recent 30 history rows), so retention must not be arbitrarily shortened.
+
+## Gates
+Run actual bridge functions in isolated VM; classify known failures separately from regression gates. V2 edits, deletion, reorder, 10k bulk; no-capability legacy patch and HTTP 413; missing/duplicate UID delta rejection; mock staging failure, session change, stale CAS and lost response; existing real edge handler mocks, SQL and browser CI. Low-level invalid UID legacy fallback is an observed routing risk, not proof of production persistence. Verify real SQL constraints before any A2 implementation.
+Measure 30 iterations after 3 warm-ups per 1/100/10k edits; report p50/p95 pure JS delta build, heap delta, JSON body bytes and request counts. No network timing or production CPU claims. Baseline only, not speed improvement.
+
+## A2 entry gate
+All regression gates pass, full reference map reviewed, explicit handling of capability loss and invalid input, exact API version compatibility, no forced full-write fallback for roster; preserve domain RPC and existing UI. A2 requires separate approval. Keep main untouched.

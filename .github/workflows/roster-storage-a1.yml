@@ -1,0 +1,22 @@
+name: Roster storage A1 baseline and protection gates
+on:
+  push:
+    branches: [qa/20261211-roster-storage-a1]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/roster-storage-inventory.mjs
+      - run: node --expose-gc qa/roster-delta-v2-a1.mjs
+      - run: node qa/roster-delta-v2.mjs
+      - run: node --expose-gc qa/roster-scale.mjs
+      - run: node tests/security-regression.mjs && node tests/state-integrity.mjs && node tests/mobile-export-guard.mjs && node qa/regular-education-link.mjs && node qa/virtual-25.mjs
