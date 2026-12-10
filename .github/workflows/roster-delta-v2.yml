@@ -1,7 +1,7 @@
 name: Roster v2 isolated PostgreSQL regression
 on:
   push:
-    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','she-v24-index.js','qa/roster-delta-v2*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
+    paths: ['supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','qa/special-form-*','supabase/special-attendance-form-20261210.sql','supabase/functions/she-v24-special-form/index.ts','she-v24-index.js','qa/roster-delta-v2*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,16 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           python3 qa/scale-db-concurrency.py
+      - name: Private shared Word template SQL and permission gates
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          createdb -h 127.0.0.1 -U postgres wordqa
+          psql -h 127.0.0.1 -U postgres -d wordqa -v ON_ERROR_STOP=1 -f qa/special-form-fixture.sql
+          sha=$(psql -h 127.0.0.1 -U postgres -d wordqa -Atc "select encode(sha256(convert_to(repeat('a',34984),'UTF8')),'hex')")
+          sed "s/95d329e4e5f26692989de7c6636c8b2ebe04e04542d5da7797a30ab4683984cc/$sha/g" supabase/special-attendance-form-20261210.sql > "$RUNNER_TEMP/special-form-test.sql"
+          psql -h 127.0.0.1 -U postgres -d wordqa -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/special-form-test.sql"
+          psql -h 127.0.0.1 -U postgres -d wordqa -v ON_ERROR_STOP=1 -f qa/special-form-test.sql
       - name: Existing platform contracts
         run: |
           node tests/security-regression.mjs
