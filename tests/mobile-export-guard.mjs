@@ -113,7 +113,7 @@ for(const [page,keys] of pages){
  });
 }
 await test("Every application-owned Excel/CSV export function checks guard",()=>{
- assert.match(read("risk.html"),/function downloadTemplateExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("risk_template_excel"\)\)/);
+ assert.match(read("risk-core.js"),/function downloadTemplateExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("risk_template_excel"\)\)/);
  assert.match(read("roster.html"),/async function exportRosterExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_excel"\)\)/);
  assert.match(read("roster.html"),/function downloadRosterImportReport\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_audit_csv"\)\)/);
  assert.match(read("health_check.html"),/async function downloadCompletedExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("health_excel"\)\)/);

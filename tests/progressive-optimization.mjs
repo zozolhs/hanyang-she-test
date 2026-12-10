@@ -47,5 +47,5 @@ closeBatch();assert.equal(state.batchTimer,null);assert.equal(state.batchBaseCac
 `,{assert});
 assert.match(edu,/function renderBatchMatrix\(\)\s*\{\s*if\(\$\('batchModal'\)\.hidden\)return;/);
 assert.match(roster,/roster-smart-view\.js\?v=20261210-(?:progressive2|ime1|state1)/);
-assert.match(read("risk.html"),/loading="lazy" decoding="async" width="96" height="64"/);
+assert.match(read("risk-core.js"),/loading="lazy" decoding="async" width="96" height="64"/);
 console.log("PASS 10k selection parity and zero extra education calculations; 2 delegated handlers; hidden modal timer/DOM cleanup; image attributes; inline syntax");
