@@ -38,7 +38,14 @@ begin
  after_stats:=public.she_v24_statistics(actor,'2025-11');
  expected_stats:=public.qa_baseline_stats(actor,'2025-11');
  if after_stats is distinct from expected_stats then raise exception 'statistics after commit parity';end if;
- if after_stats->'health' is distinct from before_stats->'health' or after_stats->'performance' is distinct from before_stats->'performance' or after_stats->'safety' is distinct from before_stats->'safety' then raise exception 'unrelated statistics changed';end if;
+ if after_stats->'health' is distinct from before_stats->'health' or after_stats->'performance' is distinct from before_stats->'performance' or (after_stats->'safety'-'companies') is distinct from (before_stats->'safety'-'companies') then raise exception 'unrelated statistics changed';end if;
+ -- Existing safety company roster includes all named roster employers, even with
+ -- zero incidents. A newly introduced employer must appear exactly once with zeros.
+ if exists(select 1 from jsonb_array_elements(before_stats#>'{safety,companies}') x where x->>'company'='가상변경업체') then raise exception 'fixture new employer already exists';end if;
+ if (select count(*) from jsonb_array_elements(after_stats#>'{safety,companies}') x where x->>'company'='가상변경업체' and x=jsonb_build_object('company','가상변경업체','nonconformity',0,'work_stopped',0,'recurrence',0))<>1
+ or (select jsonb_agg(x order by ord) from jsonb_array_elements(after_stats#>'{safety,companies}') with ordinality t(x,ord) where x->>'company'<>'가상변경업체') is distinct from before_stats#>'{safety,companies}'
+ or jsonb_array_length(after_stats#>'{safety,companies}')<>jsonb_array_length(before_stats#>'{safety,companies}')+1 then raise exception 'safety employer projection mismatch';end if;
+ if (after_stats#>>'{education,courses,eduCommon}')::int<>(before_stats#>>'{education,courses,eduCommon}')::int+1 then raise exception 'education completion count mismatch';end if;
  if after_stats->'education' is not distinct from before_stats->'education' then raise exception 'education statistics did not reflect change';end if;
  -- Old client version must be rejected; no partial write to any linked module.
  res:=public.she_v24_roster_commit_v2(actor,session,before_row.updated_at,before_row.documents,before_row.users,ops,null,10000,null);
