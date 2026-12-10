@@ -2,7 +2,7 @@ name: Performance corporate design regression
 on:
   push:
     branches: [fix/20261204-performance-design, main]
-    paths: [performance.html, performance-detail.html, performance-menu.js, performance.js, performance.css, qa/performance-browser.mjs, qa/performance-module.mjs, .github/workflows/performance-design.yml]
+    paths: ['tests/portal-source.mjs','tests/portal-refactor-phase4-verify.mjs','portal-master.js','portal-admin-templates.js',performance.html, performance-detail.html, performance-menu.js, performance.js, performance.css, qa/performance-browser.mjs, qa/performance-module.mjs, .github/workflows/performance-design.yml]
 permissions:
   contents: read
 jobs:

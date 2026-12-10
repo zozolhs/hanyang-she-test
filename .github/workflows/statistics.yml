@@ -2,7 +2,7 @@ name: Statistics module regression
 on:
   push:
     branches: [feature/20261204-statistics, main]
-    paths: [statistics.html, statistics.js, statistics.css, she-v24-index.js, index.html, ehs-workspace.js, supabase/statistics-20261204.sql, qa/statistics.mjs, .github/workflows/statistics.yml]
+    paths: ['tests/portal-source.mjs','tests/portal-refactor-phase4-verify.mjs','portal-master.js','portal-admin-templates.js',statistics.html, statistics.js, statistics.css, she-v24-index.js, index.html, ehs-workspace.js, supabase/statistics-20261204.sql, qa/statistics.mjs, .github/workflows/statistics.yml]
 permissions:
   contents: read
 jobs:
