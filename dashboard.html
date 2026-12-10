@@ -1021,7 +1021,7 @@ body {background:#fff;}
       $('irisModal').hidden = true;
       $('confirmModal').hidden = true;
       $('batchModal').hidden = true;
-      if(scoped){$('eduHistoryScopedRows')?.replaceChildren();state.roster=null;state.rosterReady=false;state.events=[];state.reports=[];state.scheduleDocuments=[];state.ready=false;state.lastScheduleFetch=state.lastRosterFetch=0;state.workerIndex=new Map();state.workerSearch=[];for(const id of ['scheduleList','calendarGrid','batchReportList'])$(id).replaceChildren();}
+      if(scoped){state.importIndexRef=null;state.importIndexes=null;state.regularMonthlyCache=null;state.batchBaseCache=null;$('eduHistoryScopedRows')?.replaceChildren();state.roster=null;state.rosterReady=false;state.events=[];state.reports=[];state.scheduleDocuments=[];state.ready=false;state.lastScheduleFetch=state.lastRosterFetch=0;state.workerIndex=new Map();state.workerSearch=[];for(const id of ['scheduleList','calendarGrid','batchReportList'])$(id).replaceChildren();}
     }
     function clearAccess() {
       $('eduAccessOverlay').hidden = true;
@@ -2230,6 +2230,8 @@ body {background:#fff;}
       });
     }
     function rebuildWorkerIndex() {
+      // An import lookup may retain an entire obsolete roster snapshot; preserve only the current one.
+      if(state.importIndexRef!==state.roster){state.importIndexRef=null;state.importIndexes=null;}
       state.workerIndex = new Map(); state.workerSearch = [];
       (state.roster || []).forEach((raw,i) => {
         const w = {...normalizeWorker(raw),__key:attendeeKey(raw,i)};
@@ -3022,7 +3024,12 @@ body {background:#fff;}
       }
       $('confirmSummary').textContent=`${e.date} · 예정 ${e.hours}h | 정상 ${full}명 · 부분 ${partial}명 · 미참석 등 ${excluded}명 · 실제 반영 ${Number(actual.toFixed(3))}인시`;
     }
-    function closeConfirm() {if(state.pendingConfirm)return;$('confirmModal').hidden=true;state.confirmId=null;}
+    function closeConfirm() {
+      if(state.pendingConfirm)return;
+      $('confirmModal').hidden=true;state.confirmId=null;
+      // The existing open path always initializes fresh drafts. Release only after explicit close or success.
+      state.confirmDraft.clear();state.confirmDetails.clear();$('confirmAttendees').replaceChildren();
+    }
     async function commitConfirm() {
       if(state.pendingConfirm || !requireEditEducation())return;
       const e=state.events.find(x=>x.id===state.confirmId);

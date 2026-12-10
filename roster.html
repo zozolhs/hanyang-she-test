@@ -1151,6 +1151,12 @@ function addCalendarMonths(date, monthCount) {
 // V17: 동일한 날짜·교육시간을 1,000명 이상에게 반복 파싱하지 않도록 공통 결과 캐싱.
 // 날짜 변경 시 캐시가 무효화되며, 원본 교육 문자열은 변경하지 않습니다.
 const rosterEducationCache = new Map();
+// Keep the existing 4096-entry ceiling; evict oldest entries in small batches instead of flushing every hit.
+function trimRosterDerivedCache(cache) {
+  if(cache.size<4096)return;
+  const keys=cache.keys();
+  for(let i=0;i<256;i++){const next=keys.next();if(next.done)break;cache.delete(next.value);}
+}
 function parseEducation(raw,key) {
   const value = String(raw || '').trim(),noExpiry=key==='eduMsds',cacheKey=noExpiry?'MSDS\u0000'+value:value;
   const hit = rosterEducationCache.get(cacheKey);
@@ -1165,7 +1171,7 @@ function parseEducation(raw,key) {
   const expired = !completed && Boolean(dueDate && today && dueDate <= today);
   const soon = !completed && Boolean(dueDate && today && dueDate > today && (dueDate.getTime() - today.getTime()) <= 7*86400000);
   const parsed={ date, hours, completed, dueDate, expired, soon };
-  if(rosterEducationCache.size >= 4096)rosterEducationCache.clear();
+  trimRosterDerivedCache(rosterEducationCache);
   rosterEducationCache.set(cacheKey,parsed);
   return parsed;
 }
@@ -2029,7 +2035,7 @@ function matchesEducationHours(value, hours) {
   if(!exactEducationHourCache.has(raw)){
     const match=raw.match(/^(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)h$/i);
     const parsed=match&&strictDate(match[1])?Number(match[2]):null;
-    if(exactEducationHourCache.size>=4096)exactEducationHourCache.clear();
+    trimRosterDerivedCache(exactEducationHourCache);
     exactEducationHourCache.set(raw,parsed);
   }
   const parsed=exactEducationHourCache.get(raw);

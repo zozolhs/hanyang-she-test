@@ -1,0 +1,17 @@
+name: EHS cache lifecycle verification
+on:
+  push:
+    branches: [fix/20261210-cache-lifecycle]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node tests/cache-lifecycle.mjs
+      - run: node tests/ux-education-roster-regression.mjs
+      - run: node tests/security-regression.mjs
+      - run: node qa/virtual-25.mjs
+      - run: node qa/regular-education-link.mjs
