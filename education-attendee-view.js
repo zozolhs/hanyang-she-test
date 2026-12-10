@@ -136,7 +136,7 @@ async function loadWordModule(){
  if(window.SHEAttendanceWord)return window.SHEAttendanceWord;
  await new Promise((resolve,reject)=>{
   const script=document.createElement("script");
-  script.src="./education-attendance-word.js?v=20261210-template1";
+  script.src="./education-attendance-word.js?v=20261210-center2";
   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error("Word 다운로드 모듈 로딩 실패"));};document.head.append(script);
  });
  if(!window.SHEAttendanceWord)throw Error("Word 다운로드 모듈을 확인할 수 없습니다.");
