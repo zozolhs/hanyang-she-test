@@ -1,0 +1,28 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+export const rosterManifest=[
+  {
+    "path": "roster-dashboard-base.css",
+    "open": "<style>",
+    "close": "</style>",
+    "tag": "<link rel=\"stylesheet\" href=\"./roster-dashboard-base.css?v=20261210-roster-split1\">"
+  },
+  {
+    "path": "roster-dashboard-header.css",
+    "open": "<style id=\"rosterPortalHeader20261201\">",
+    "close": "</style>",
+    "tag": "<link rel=\"stylesheet\" id=\"rosterPortalHeader20261201\" href=\"./roster-dashboard-header.css?v=20261210-roster-split1\">"
+  },
+  {
+    "path": "roster-dashboard-workspace.css",
+    "open": "<style id=\"rosterWorkspace20261201\">",
+    "close": "</style>",
+    "tag": "<link rel=\"stylesheet\" id=\"rosterWorkspace20261201\" href=\"./roster-dashboard-workspace.css?v=20261210-roster-split1\">"
+  }
+];
+export function readRosterSource(){
+ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ let html=read('roster.html');
+ for(const item of rosterManifest){assert.equal(html.split(item.tag).length,2,item.path);html=html.replace(item.tag,()=>item.open+read(item.path)+item.close);}
+ return html;
+}

@@ -1,0 +1,24 @@
+name: Roster refactor stage gates
+on:
+  push:
+    branches: [fix/20261210-roster-refactor]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/roster-refactor-phase1.mjs
+      - run: node tests/cache-lifecycle.mjs && node tests/state-integrity.mjs && node tests/progressive-optimization.mjs && node tests/measured-low-risk.mjs
+      - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/ux-education-roster-regression.mjs && node tests/mobile-export-guard.mjs && node tests/mobile-spreadsheet-export.mjs
+      - run: node qa/roster-layout.mjs && node --expose-gc qa/roster-scale.mjs && node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-date-sort.mjs && node qa/roster-rehire.mjs
+      - run: node qa/mobile-roster-privacy.mjs && node qa/roster-phone-copy.mjs && node qa/roster-detail-navigation.mjs && node qa/regular-education-link.mjs && node qa/responsive-memory-optimization.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
+      - run: node qa/roster-delta-v2-browser.mjs && node qa/optimization-regression.mjs && node qa/virtual-25.mjs

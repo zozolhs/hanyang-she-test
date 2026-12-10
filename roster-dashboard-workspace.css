@@ -1,0 +1,53 @@
+
+/* Same native disclosure and white workspace as health_menu. */
+.roster-shell.container {padding:0!important;}
+.roster-shell > .roster-portal-topbar {margin:0;}
+.roster-shell > .roster-workspace-layout {display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px);background:#fff;}
+.roster-shell .roster-workspace {min-width:0;max-width:none;width:100%;padding:12px 16px 36px;}
+.roster-shell .roster-workspace > .roster-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+.roster-shell .roster-workspace > .roster-breadcrumb a {color:#526d8a;text-decoration:none;}
+.roster-shell .roster-workspace > .roster-top-status {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+.roster-shell .roster-workspace > .roster-top-status span {line-height:1.4;overflow-wrap:anywhere;}
+.roster-shell .roster-sidebar {background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0;}
+.roster-shell .sidebar-caption {font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
+.roster-shell .roster-sidebar nav {display:grid;gap:6px;}
+.roster-shell .roster-sidebar nav a,.roster-shell .roster-sidebar .side-current {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none;}
+.roster-shell .roster-sidebar nav svg {width:21px;height:21px;flex:none;}
+.roster-shell .roster-sidebar nav a:hover {background:#edf4fc;color:#0b478e;}
+.roster-shell .roster-sidebar .side-current {background:#16286e;color:#fff;}
+.roster-shell .roster-sidebar a:focus-visible,.roster-shell .roster-breadcrumb a:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+.roster-shell .sidebar-footer {margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;}
+.roster-shell .sidebar-footer small {font-size:9px;letter-spacing:.8px;color:#8497ad;}
+.roster-shell .workspace-disclosure {display:flex;flex-direction:column;flex:1;min-width:0;}
+.roster-shell .workspace-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;}
+.roster-shell .workspace-toggle::-webkit-details-marker {display:none;}
+.roster-shell .workspace-toggle::marker {content:"";}
+.roster-shell .workspace-toggle .sidebar-caption {display:block;margin:0;white-space:nowrap;}
+.roster-shell .workspace-toggle:hover {background:#edf4fc;}
+.roster-shell .workspace-toggle:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+.roster-shell .workspace-chevron {width:21px;height:21px;flex:none;}
+.roster-shell .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(180deg);}
+.roster-shell .workspace-disclosure:not([open]) .workspace-toggle {margin-bottom:0;}
+.roster-shell .workspace-disclosure:not([open])>.sidebar-footer,.roster-shell .workspace-disclosure:not([open])>nav {display:none;}
+@media(min-width:901px) {.roster-shell .roster-sidebar {position:sticky;top:0;align-self:start;min-height:calc(100vh - 56px);}}
+@media(max-width:900px) {.roster-shell > .roster-workspace-layout {grid-template-columns:190px minmax(0,1fr);}}
+@media(min-width:651px) {
+  .roster-shell > .roster-workspace-layout:has(.workspace-disclosure:not([open])) {grid-template-columns:58px minmax(0,1fr);}
+  .roster-shell .roster-workspace-layout:has(.workspace-disclosure:not([open])) .roster-sidebar {padding:17px 7px;}
+  .roster-shell .workspace-disclosure:not([open]) .workspace-toggle {justify-content:center;padding:7px 0;}
+  .roster-shell .workspace-disclosure:not([open]) .sidebar-caption {display:none;}
+}
+@media(max-width:650px) {
+  .roster-shell > .roster-workspace-layout {display:block;}
+  .roster-shell .roster-workspace {padding:12px 12px 28px;}
+  .roster-shell .roster-sidebar {padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1;}
+  .roster-shell .roster-sidebar nav {grid-template-columns:1fr 1fr;gap:8px;}
+  .roster-shell .roster-sidebar nav a,.roster-shell .roster-sidebar .side-current {min-height:38px;padding:6px 10px;font-size:13px;gap:8px;}
+  .roster-shell .roster-sidebar nav svg {width:17px;height:17px;}
+  .roster-shell .sidebar-footer {display:none;}
+  .roster-shell .workspace-toggle {padding:5px 10px;min-height:32px;margin-bottom:4px;}
+  .roster-shell .workspace-chevron {width:17px;height:17px;transform:rotate(90deg);}
+  .roster-shell .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(-90deg);}
+  .roster-shell .workspace-toggle .sidebar-caption {font-size:11px;}
+  .roster-shell .roster-workspace > .roster-top-status {font-size:12px;gap:5px 8px;}
+}
