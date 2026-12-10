@@ -84,3 +84,29 @@ for(const mobile of [false,true]){
  bench('roster_scroll_offsets_'+(mobile?'mobile':'pc'),x,y,25);
 }
 console.log('PASS responsive optimization parity: 10k roster, mixed filters, full statistics, 0/1/150/10000 selection, duplicate export protection, offsets');
+
+const oldProcedure="function isProcedureTable(t){\n if(t.cols!==3||t.rows<2)return false;\n const first=t.cells.filter(c=>c[0]===0);\n if(first.length!==2||first[0][1]!==0||first[0][2]!==1||first[0][3]!==2||first[1][1]!==2||first[1][2]!==1||first[1][3]!==1)return false;\n return Array.from({length:t.rows-1},(_,i)=>i+1).every(i=>{\n const row=t.cells.filter(c=>c[0]===i).sort((a,b)=>a[1]-b[1]);\n return row.length===3&&row.every((c,j)=>c[1]===j&&c[2]===1&&c[3]===1)&&/^[①-⑳]|^\\d+[.)]?$/.test(row[0][4].trim());\n });\n}\n";
+
+const recurrence=fs.readFileSync('recurrence.js','utf8'),notices=fs.readFileSync('notices.js','utf8'),standards=fs.readFileSync('site-standards.js','utf8');
+const recFn=new Function(part(recurrence,'function recurrenceListData(','function renderList(')+';return recurrenceListData')();
+const ntFn=new Function(part(notices,'function noticeListData(','function renderList(')+';return noticeListData')();
+const oldProc=new Function(oldProcedure+';return isProcedureTable')();
+const newProc=new Function(part(standards,'function isProcedureTable(','function buildTable(')+';return isProcedureTable')();
+const sample=Array.from({length:1000},(_,i)=>({id:i,status:i%7?'ready':'draft',title:'시험 '+i,category:i%3?'배관':'덕트',incident_date:i%4?'2026-12-10':'2025-01-01',created_at:i%5===0?'invalid':i%3===0?'2026-11-30T15:00:00Z':'2026-11-30T14:59:00Z',original_size:i*73,has_separate_preview:i%2===0,preview_size:12}));
+function oldRecFn(rows,year,term,month){
+ const ready=rows.filter(r=>r.status==='ready');
+ return {ready:ready.length,monthCount:ready.filter(r=>new Date(r.created_at).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}).slice(0,7)===month).length,bytes:ready.reduce((n,r)=>n+Number(r.original_size)+(r.has_separate_preview?Number(r.preview_size):0),0),filtered:rows.filter(r=>(!year||r.incident_date.startsWith(year))&&(!term||(r.title+' '+r.category).toLowerCase().includes(term)))};
+}
+for(const year of ['','2025','2026'])for(const term of ['','배관','시험 8'])assert.deepEqual(recFn(sample,year,term,'2026-12'),oldRecFn(sample,year,term,'2026-12'));
+bench('recurrence_1000',()=>oldRecFn(sample,'2026','','2026-12'),()=>recFn(sample,'2026','','2026-12'),5);
+function oldNotice(rows,admin,term){const filtered=rows.filter(r=>(admin||r.status==='ready')&&(!term||r.title.toLowerCase().includes(term)));return {total:rows.filter(r=>r.status==='ready').length,matched:filtered.filter(r=>r.status==='ready').length,filtered};}
+for(const admin of [false,true])for(const term of ['','시험 8','없음'])assert.deepEqual(ntFn(sample,admin,term),oldNotice(sample,admin,term));
+bench('notices_1000',()=>oldNotice(sample,true,'시험'),()=>ntFn(sample,true,'시험'));
+const table={rows:100,cols:3,cells:[[0,0,1,2,'단계'],[0,2,1,1,'설명'],...Array.from({length:99},(_,i)=>[[i+1,2,1,1,'설명'],[i+1,0,1,1,String(i+1)],[i+1,1,1,1,'작업']]).flat()]};
+const group=t=>{const buckets=Array.from({length:t.rows},()=>[]);for(const c of t.cells)buckets[c[0]].push(c);return buckets;};
+for(const t of [table,{...table,cols:4},{...table,cells:table.cells.slice(0,-1)},{...table,cells:[table.cells[1],table.cells[0],...table.cells.slice(2)]},{...table,cells:table.cells.map(c=>c[0]===10&&c[1]===0?[...c.slice(0,4),'잘못된 번호']:c)}]){
+ const before=JSON.stringify(t);assert.equal(newProc(t,group(t)),oldProc(t));assert.equal(JSON.stringify(t),before);
+}
+const buckets=group(table);
+bench('standards_procedure_100_rows',()=>oldProc(table),()=>newProc(table,buckets),25);
+console.log('PASS recurrence counts/date boundary/bytes, notice permission filters, standards procedure classification parity');
