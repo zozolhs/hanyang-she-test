@@ -228,10 +228,6 @@
       }
       return true;
     }
-    function todayString() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    }
     function strictDate(raw) {
       const match = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (!match) return null;
@@ -416,10 +412,6 @@
       if (textValue != null) node.textContent = textValue;
       return node;
     }
-    function eventBadge(event) {
-      return event.status === 'completed' ? 'badge-green' :
-        event.status === 'cancelled' ? 'badge-grey' : 'badge-blue';
-    }
     // Verified Korean public holidays, including additional 2025 temporary holidays and 2026 legal changes.
     // Source: KASI calendar data, KASA 2027 calendar standards (2026-06-29), MPM notices and amended holiday regulations.
     // Extend the table when a new official annual calendar or temporary holiday is announced.
@@ -444,105 +436,6 @@
       const covered=Object.prototype.hasOwnProperty.call(KR_EDU_HOLIDAYS,year);
       note.classList.toggle('is-unverified',!covered);
       note.textContent=covered?'빨간색: 일요일·공휴일 (2025~2027년 확인 자료)':'공휴일 자료 미등록 연도입니다. 일요일만 빨간색으로 표시되며 공휴일은 별도 확인이 필요합니다.';
-    }
-    function renderCalendar() {
-      const grid = $('calendarGrid');
-      const first = new Date(state.calendarMonth.getFullYear(),state.calendarMonth.getMonth(),1);
-      const year = first.getFullYear(), month = first.getMonth();
-      $('monthLabel').textContent = `${year}년 ${month+1}월`;
-      updateCalendarHolidayNote(year);
-      const frag = document.createDocumentFragment();
-      for (const weekday of ['일','월','화','수','목','금','토']) {
-        frag.appendChild(el('div','cal-day-header',weekday));
-      }
-      const start = new Date(year,month,1 - first.getDay());
-      const cells = Math.ceil((first.getDay() + new Date(year,month+1,0).getDate())/7)*7;
-      const calendarToday=todayString();
-      const eventsByDay = new Map();
-      for (const event of state.events) {
-        if (!eventsByDay.has(event.date)) eventsByDay.set(event.date,[]);
-        eventsByDay.get(event.date).push(event);
-      }
-      for (let i = 0; i < cells; i++) {
-        const day = new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
-        const key = formatDate(day);
-        const dayEvents = (eventsByDay.get(key) || []).sort(compareCalendarEvents);
-        const cell = el('div','cal-cell');
-        if (day.getMonth() !== month) cell.classList.add('is-other-month');
-        if (dayEvents.length) cell.classList.add('has-event');
-        if (key === calendarToday) cell.classList.add('is-today');
-        const number = el('button','cal-date',String(day.getDate()));
-        number.type = 'button';
-        number.title = `${key} 교육 등록`;
-        number.addEventListener('click',() => openEventModal(null,key));
-        cell.appendChild(number);
-        applyCalendarHoliday(cell,number,day,key);
-        dayEvents.slice(0,3).forEach(event => {
-          const btn = el('button','cal-event',`${event.startTime} ${event.title}`);
-          btn.type = 'button';
-          if (event.status !== 'scheduled') btn.classList.add(event.status);
-          btn.title = `${event.title} · ${STATUSES[event.status]}`;
-          btn.addEventListener('click',() => openEventModal(event.id));
-          cell.appendChild(btn);
-        });
-        if (dayEvents.length > 3) cell.appendChild(el('span','cal-more',`+ ${dayEvents.length - 3}건 더 있음`));
-        frag.appendChild(cell);
-      }
-      grid.replaceChildren(frag);
-    }
-    function statusAtTime(event) {
-      if (event.status !== 'scheduled') return STATUSES[event.status];
-      const now = new Date();
-      if (event.date < todayString()) return '지난 일정';
-      if (event.date > todayString()) return '예정';
-      const minutes = now.getHours()*60 + now.getMinutes();
-      const start = event.startTime.split(':').map(Number);
-      const end = event.endTime.split(':').map(Number);
-      return minutes >= start[0]*60+start[1] && minutes < end[0]*60+end[1]
-        ? '진행중' : minutes >= end[0]*60+end[1] ? '오늘 종료' : '오늘 예정';
-    }
-    function renderScheduleList() {
-      const root = $('scheduleList');
-      const sorted = [...state.events].sort(compareEvents);
-      const list = state.showAllEvents
-        ? sorted
-        : sorted.filter(event => event.date >= todayString() && event.status !== 'cancelled').slice(0,12);
-      $('toggleAllEventsBtn').textContent = state.showAllEvents ? '다가오는 일정' : '전체 일정';
-      if (!list.length) {
-        root.replaceChildren(el('div','empty-state',state.showAllEvents
-          ? '등록된 교육 일정이 없습니다. + 교육 등록 버튼으로 일정을 작성하세요.'
-          : '다가오는 교육 일정이 없습니다. 전체 일정 또는 교육 등록을 이용해 주세요.'));
-        return;
-      }
-      const fragment = document.createDocumentFragment();
-      for (const event of list) {
-        const card = el('article','schedule-item');
-        const info = el('div','schedule-info');
-        info.appendChild(el('h4','',`${CATEGORIES[event.category]} | ${event.title}`));
-        const count = (event.attendeeKeys?.length || 0) + (event.guests?.length || 0);
-        info.appendChild(el('p','',`${event.date} ${event.startTime}~${event.endTime} (${event.hours}h) | ${event.location || '장소 미정'}`));
-        info.appendChild(el('p','',`강사: ${event.instructor || '미입력'} | 수강 등록: ${count}명${event.courseKey ? ` | ${COURSE_LABELS[event.courseKey]}` : ''}`));
-        const actions = el('div','schedule-item-actions');
-        actions.appendChild(el('span',`cal-badge ${eventBadge(event)}`,statusAtTime(event)));
-        const edit = el('button','btn btn-outline btn-sm','수정');
-        edit.type = 'button';
-        edit.addEventListener('click',() => openEventModal(event.id));
-        actions.appendChild(edit);
-        if(event.kind==='education'){
-          const view=el('button','btn btn-outline btn-sm','수강자 전체 보기');
-          view.type='button';view.addEventListener('click',()=>window.SHEEducationAttendees?.open(event.id));
-          actions.appendChild(view);
-        }
-        card.append(info,actions);
-        fragment.appendChild(card);
-      }
-      root.replaceChildren(fragment);
-    }
-    function renderEverything() {
-      renderCalendar();
-      renderScheduleList();
-      renderStatistics();
-      renderBatchList();
     }
     function buildRosterAttendees() {
       if (!Array.isArray(state.roster)) return [];
