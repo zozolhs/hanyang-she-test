@@ -4,7 +4,7 @@
 (()=>{
 "use strict";
 let overlay=null, heading=null, meta=null, search=null, summary=null, tableBody=null;
-let selectedEventId=null, focusReturn=null;
+let selectedEventId=null, focusReturn=null,downloadButton=null,templateInput=null,exporting=false;
 const create=(tag,className,text)=>{
  const element=document.createElement(tag);
  if(className)element.className=className;
@@ -26,7 +26,17 @@ function ensureDialog(){
  heading=create("h2");heading.id="sheAttendeeHeading";
  const close=create("button","she-attendee-close","닫기");
  close.type="button";close.addEventListener("click",hide);
- top.append(heading,close);
+ const actions=create("div","she-attendee-actions");
+ actions.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end";
+ downloadButton=create("button","she-attendee-close","명단 다운로드 (Word)");
+ downloadButton.type="button";downloadButton.id="sheAttendeeWordDownload";downloadButton.hidden=true;
+ downloadButton.addEventListener("click",download);
+ templateInput=create("input");templateInput.type="file";templateInput.accept=".docx";templateInput.hidden=true;templateInput.id="sheAttendeeWordTemplate";
+ templateInput.addEventListener("change",async()=>{
+  const file=templateInput.files?.[0];templateInput.value="";
+  if(file)await download(file);
+ });
+ actions.append(downloadButton,close,templateInput);top.append(heading,actions);
  meta=create("p","she-attendee-meta");
  search=create("input","she-attendee-search");
  search.type="search";search.placeholder="이름 · 업체 · 생년월일 · 근로자번호 검색";
@@ -98,12 +108,76 @@ function attendeeRows(event){
  }));
  return {rows,registeredCount:registered.length,guestCount:guests.length,completed};
 }
+// Match the roster's existing birth-data access restriction; do not expose
+// birth dates to education-only users or provide a mobile export bypass.
+function exportAllowed(event){
+ return !!event&&["new","special"].includes(event.category)&&event.status==="scheduled"&&
+  isAuthorized()&&state.rosterAllowed===true&&state.rosterReady===true&&
+  window.SHEMobileExportGuard?.isMobileLayout()===false&&typeof verifyAccess==="function";
+}
+function exportRows(event){
+ const roster=new Map();
+ for(const [index,w] of (state.roster||[]).entries()){
+  if(!w||typeof w!=="object")continue;
+  const key=attendeeKey(w,index);
+  if(roster.has(key))roster.set(key,null);else roster.set(key,w);
+ }
+ const rows=[];
+ for(const key of new Set(event.attendeeKeys||[])){
+  const w=roster.get(key);
+  if(!w||!String(w.name||"").trim())throw Error("연명부에서 수강자를 고유하게 확인할 수 없습니다. 명단을 확인하세요.");
+  rows.push({name:String(w.name),birth:String(w.birth||w.birthDate||"")});
+ }
+ for(const name of event.guests||[])rows.push({name:String(name),birth:""});
+ return rows;
+}
+async function loadWordModule(){
+ if(window.SHEAttendanceWord)return window.SHEAttendanceWord;
+ await new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="./education-attendance-word.js?v=20261210-template1";
+  script.onload=resolve;script.onerror=()=>{script.remove();reject(Error("Word 다운로드 모듈 로딩 실패"));};document.head.append(script);
+ });
+ if(!window.SHEAttendanceWord)throw Error("Word 다운로드 모듈을 확인할 수 없습니다.");
+ return window.SHEAttendanceWord;
+}
+async function download(file){
+ const initial=educationEvent(selectedEventId);
+ if(exporting||!exportAllowed(initial))return;
+ const eventId=selectedEventId,userId=state.user?.id;
+ const current=()=>!overlay.hidden&&selectedEventId===eventId&&state.user?.id===userId&&exportAllowed(educationEvent(eventId));
+ exporting=true;downloadButton.disabled=true;
+ try{
+  if(!await verifyAccess(true)||!current())return;
+  const mod=await loadWordModule();
+  if(!current())return;
+  let template;
+  if(file){const saved=await mod.saveTemplate(file);template=saved.template;}
+  else template=await mod.getTemplate();
+  if(!current())return;
+  if(!template){
+   window.alert("최초 1회, 제공된 특별교육 수강확인서 원본 Word 파일을 선택하세요. 양식은 이 브라우저에만 저장되며 서버에 전송되지 않습니다.");
+   templateInput.click();return;
+  }
+  const event=educationEvent(eventId),rows=exportRows(event);
+  if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
+  const missing=rows.filter(r=>!r.birth).length;
+  if(missing&&!window.confirm("생년월일이 없는 수강자 "+missing+"명은 해당 칸을 공란으로 다운로드합니다. 계속하시겠습니까?"))return;
+  const name=("특별교육_수강확인서_"+event.date+"_"+event.title).replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,100);
+  const result=await mod.build(template,rows,name);
+  if(!current()||!await verifyAccess(true)||!current())return;
+  const url=URL.createObjectURL(new Blob([result.blob],{type:result.type})),a=document.createElement("a");
+  a.href=url;a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ }catch(e){if(current())window.alert(e instanceof Error?e.message:"명단 다운로드 실패");}
+ finally{exporting=false;if(downloadButton){downloadButton.disabled=false;if(!overlay.hidden)render();}}
+}
 function render(){
  const event=educationEvent(selectedEventId);
  if(!event){hide();return;}
  heading.textContent=event.title+" · 수강자 전체 명단";
  meta.textContent=event.date+" · "+(event.status==="completed"?"교육완료 확정":event.status==="cancelled"?"취소된 교육":"등록된 교육")+" · "+(event.location||"장소 미정");
  const info=attendeeRows(event);
+ downloadButton.hidden=!exportAllowed(event);downloadButton.style.display=downloadButton.hidden?'none':'';downloadButton.disabled=exporting||!info.rows.length;
  const term=normalize(search.value);
  const filtered=info.rows.filter(row=>!term ||
   [row.name,row.company,row.birth,row.workerNo].some(value=>normalize(value).includes(term)));
