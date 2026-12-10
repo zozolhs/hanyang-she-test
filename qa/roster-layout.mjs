@@ -215,7 +215,7 @@ liveView.pendingEducationParts.set('live::edu',{});assert.equal(live.rosterAutoS
 liveDialog=true;assert.equal(live.rosterAutoSyncSafe(),false);liveDialog=false;
 assert.match(html,/dialog\[open\]:not\(#rosterPersonPopup\)/);
 assert.match(html,/focused\.blur\(\);\s*if\(!rosterAutoSyncSafe\(\)\|\|rosterState\.revision!==revision/);
-assert.match(part('function deleteSelectedRows','function updateRowNumbers'),/markDirty\(\);\s*[\s\S]*?if\(!rosterState\.autosavePaused\)void saveRoster\(false\)/);
+assert.match(part('function deleteSelectedRows','function populateSelect'),/markDirty\(\);\s*[\s\S]*?if\(!rosterState\.autosavePaused\)void saveRoster\(false\)/);
 assert.match(html,/ROSTER_SYNC_DELAY=200,ROSTER_SYNC_BUSY_DELAY=1000,ROSTER_SYNC_ERROR_DELAY=2000/);
 assert.match(html,/syncReady\?60000:15000/);
 assert.match(html,/if\(rosterSyncTimer\|\|rosterSyncRunning\|\|!rosterSyncPending\.size\|\|document\.hidden\)return/);
