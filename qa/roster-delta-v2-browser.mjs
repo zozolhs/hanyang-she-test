@@ -1,3 +1,4 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import vm from 'node:vm';
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {webcrypto} from 'node:crypto';
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json')('playwright-core');
-const html=await fs.readFile('roster.html','utf8'),bridge=await fs.readFile('she-v24-index.js','utf8');
+const html=readRosterSource(),bridge=await fs.readFile('she-v24-index.js','utf8');
 const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return s.slice(i,j);};
 const normal=vm.createContext({window:{crypto:webcrypto},isWelderJob:job=>job==='용접공'});
 vm.runInContext(part(html,'const FIELD_DEFS =','const CLASS_TO_EDU')+part(html,'function rosterCommonKey','function readServerRecords')+';globalThis.normal=normalizeRecord',normal);
