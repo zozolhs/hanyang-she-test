@@ -44,6 +44,7 @@ for(const [label,keys] of [['last39',new Set(rows.slice(-39).map(w=>'worker:'+w.
  const result=afterLookup(keys);assert.equal(result.size,keys.size);for(const k of keys)assert.equal(result.get(k),beforeMap.get(k));
  bench('attendee_lookup_'+label,()=>beforeLookup(),()=>afterLookup(keys));
 }
+assert.equal(afterLookup(null).size,10000);
 bench('attendee_export_strict_spread39',()=>{const m=beforeLookup();return [...keys].map(k=>m.get(k));},()=>afterLookup(keys,true));
 console.log('RESP_ALLOCATION participant_candidates_old=10000 new_max_unselected=55; attendee_map_old=10000 new=39');
 const filterNew=part(roster,'function filterTable(','function debounceRosterSearch(');
