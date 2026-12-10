@@ -12,6 +12,10 @@ fixture=pathlib.Path("qa/roster-delta-v2-fixture.sql").read_text()
 start=fixture.index("CREATE OR REPLACE FUNCTION public.she_v24_cas_update_store(")
 end=fixture.index("\nrevoke all on function", start)
 original=fixture[start:end]
+v2=pathlib.Path('supabase/roster-delta-v2-20261209.sql').read_text()
+vs=v2.index('create or replace function public.she_v24_roster_commit_v2(')
+ve=v2.index('create or replace function public.she_v24_roster_read_delta_v2(',vs)
+original='BEGIN;\n'+original+'\n'+v2[vs:ve]+'\nCOMMIT;\n'
 candidate=pathlib.Path("supabase/roster-storage-a2-candidate.sql").read_text()
 def snapshot():
     return run("""select md5(to_jsonb(s)::text),jsonb_array_length(items),(select count(*) from public.she_v24_store_history),(select count(*) from public.she_v24_roster_delta_parts) from public.hanyang_safety_store s where id='main_v1_roster_master';""")
