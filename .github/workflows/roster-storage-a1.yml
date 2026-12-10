@@ -29,6 +29,7 @@ jobs:
           node-version: '22'
       - run: node qa/roster-storage-inventory.mjs && node --expose-gc qa/roster-delta-v2-a1.mjs
       - run: node --expose-gc qa/roster-delta-v2-a2.mjs && node qa/roster-legacy-a2.mjs
+      - run: node qa/roster-storage-a3.mjs
       - run: node qa/roster-delta-v2.mjs && node --expose-gc qa/roster-scale.mjs
       - name: Isolated SQL candidate, existing V2 and UID guards
         env:

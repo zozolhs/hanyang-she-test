@@ -51,7 +51,7 @@ function client({capability=true,role='super_admin',initial=row}={}){
   if(mode==='commitpermissionchange'){ctx.authorizationEpoch++;ctx.fullRows.clear();ctx.versions.clear();}
   return {status:'ok',updated_at};
  }});
- vm.runInContext(cut('function deltaKey(id)','function channel()')+';globalThis.api={buildRosterDeltaV2,buildStorePatch,rosterDeltaParts,rosterUidMap,applyRosterDeltaV2,query:(mode,payload)=>new StoreQuery(mode,"hanyang_safety_store",payload)}',ctx);
+ vm.runInContext(cut('function deltaKey(id)','function channel()')+';globalThis.api={buildRosterDeltaV2,buildStorePatch,rosterDeltaParts,rosterUidMap,applyRosterDeltaV2,writeNonRoster,query:(mode,payload)=>new StoreQuery(mode,"hanyang_safety_store",payload)}',ctx);
  return {api:ctx.api, get:()=>ctx.api.query('select').select('*').eq('id',id).maybeSingle(),save:(items,expected)=>ctx.api.query('update',{items,documents:row.documents}).eq('id',id).eq('updated_at',expected).select('updated_at,documents'),server:()=>server,calls,mode:x=>mode=x,external:()=>{server={...server,updated_at:new Date(Date.parse(v)+1000*(++seq)).toISOString()};},staged:()=>staged.length,cap:x=>cap=x};
 }
 const observed=[];
@@ -117,6 +117,14 @@ for(const bad of [[items[0],items[0]],[{...items[0],uid:''}],[{...items[0],uid:'
 {
  const c=client({initial:{...row,redacted_for_education:true}}),f=(await c.get()).data;
  const r=await c.save(edit(f.items,1),f.updated_at);assert.equal(r.error.status,403);assert.equal(writes(c).length,0);
+}
+{
+ const c=client();
+ for(const [next,patch] of [[{id},null],[{id:'main_v1_edu_schedule'},{id}]]){
+  await assert.rejects(c.api.writeNonRoster(next,patch),e=>e.status===400);
+ }
+ assert.equal(c.calls.length,0);assert.equal(canon(c.server()),baseline);
+ console.log('A3_GENERIC_GUARD_PASS roster payload and mismatched roster patch blocked before transport');
 }
 assert.equal(initialDigest(),baseline);
 console.log('A2_ROUTE_MATRIX '+JSON.stringify(observed));

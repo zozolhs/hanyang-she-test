@@ -1110,6 +1110,13 @@ async function writeSafetyBatch(raws){
   }
   return (res.rows||[]).map(r=>fullRows.get(r.id));
 }
+async function writeNonRoster(next,patch){
+  // This is the only generic single-row legacy transport entry point.
+  // Keep education, health and other existing compatibility writes intact.
+  if(next.id==="main_v1_roster_master"||patch?.id==="main_v1_roster_master")
+    throw failure("연명부는 Delta V2 저장만 허용됩니다.",400);
+  return patch?request("store","store_patch",patch):request("store","store_put",next);
+}
 async function writeOne(raw,expectedFromQuery){
   if(!raw||typeof raw.id!=="string")throw failure("저장할 데이터 ID가 없습니다.",400);
   const id=raw.id;
@@ -1165,7 +1172,7 @@ async function writeOne(raw,expectedFromQuery){
       if(!verified)throw failure("연명부 저장 결과를 확인할 수 없습니다. 현재 작업을 보존하고 서버 최신 상태를 확인하세요. 자동 재저장은 하지 않았습니다.",error.status||503);
       res={status:"ok",updated_at:verified.updated_at,reconciled:true};
     }
-  }else res=patch?await request("store","store_patch",patch):await request("store","store_put",next);
+  }else res=await writeNonRoster(next,patch);
   if(epoch!==sessionEpoch||session!==token)
     throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);
   if(id==="main_v1_roster_master"&&authEpoch!==authorizationEpoch)throw failure("연명부 접근 권한이 변경되었습니다. 저장 결과를 다시 확인하세요.",403);
