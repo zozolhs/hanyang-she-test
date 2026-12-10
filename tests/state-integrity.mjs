@@ -1,8 +1,9 @@
+import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
-const read=p=>p==='dashboard.html'?readEducationSource():fs.readFileSync(p,'utf8');
+const read=p=>p==='roster.html'?readRosterSource():p==='dashboard.html'?readEducationSource():fs.readFileSync(p,'utf8');
 function part(s,a,b){let i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j);}
 const r=read('roster.html'),d=read('dashboard.html');
 for(const p of ['roster.html','dashboard.html'])for(const m of read(p).matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1],{filename:p});

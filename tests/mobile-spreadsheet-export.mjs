@@ -1,3 +1,4 @@
+import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -7,7 +8,7 @@ import {fileURLToPath} from "node:url";
 // Read-only, static coverage for all mobile SHE UI modules.
 // It intentionally does not change user roles or export implementation.
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const load=(p)=>p==="dashboard.html"?readEducationSource():readFileSync(resolve(root,p),"utf8");
+const load=(p)=>p==="roster.html"?readRosterSource():p==="dashboard.html"?readEducationSource():readFileSync(resolve(root,p),"utf8");
 const css=load("mobile-spreadsheet-export.css");
 let passed=0;
 function test(name,fn){

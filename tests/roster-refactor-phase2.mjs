@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
+import {rosterCore,readRosterSource} from './roster-source.mjs';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const old=execFileSync('git',['show','518d20b7ed149c6ec2b66427cb348a9d001c9ff5:roster.html'],{encoding:'utf8',maxBuffer:2*1024*1024});
+const core=read(rosterCore.path),full=rosterCore.open+core+rosterCore.close;
+assert.equal(old.split(full).length,2);assert.equal(read('roster.html'),old.replace(full,()=>rosterCore.tag));
+assert.ok(core.length>100000);new vm.Script(core,{filename:rosterCore.path});
+assert.ok(readRosterSource().includes(full));
+console.log('ROSTER_PHASE2_PARITY',JSON.stringify({coreBytes:Buffer.byteLength(core),before:Buffer.byteLength(old),after:Buffer.byteLength(read('roster.html')),exact:true,blockingClassic:true}));

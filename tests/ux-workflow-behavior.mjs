@@ -1,3 +1,4 @@
+import {readRosterSource} from './roster-source.mjs';
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
@@ -38,7 +39,7 @@ function dom(){
  };
  return {readyState:"loading",getElementById,addEventListener(){},querySelectorAll(){return []}};
 }
-const rosterSource=load('roster.html');
+const rosterSource=readRosterSource();
 const rosterSelectionNotice=new Function(rosterSource.slice(rosterSource.indexOf('function rosterSelectionNotice('),rosterSource.indexOf('function applyDateToSelected('))+';return rosterSelectionNotice')();
 const required=["eduCommon","edu13ho","edu38ho","edu4ho","edu35ho"];
 const worker=(uid,workerNo,overrides={})=>({

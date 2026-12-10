@@ -1,3 +1,4 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import {readEducationSource} from '../tests/education-source.mjs';
 import fs from "node:fs/promises";
 import {createRequire} from "node:module";
@@ -8,7 +9,7 @@ function check(name,v){console.log("OPT_CHECK",name,v?"PASS":"FAIL");count++;if(
 const read=n=>fs.readFile(n,"utf8");
 function between(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw Error("anchor "+a);return s.slice(i,j);}
 const files=["index.html","risk.html","roster.html","dashboard.html","health_menu.html","health_followup.html","health_check.html","safety_menu.html","nonconformity.html","recurrence.html","community.html","site-standards.html","notices.html","ehs-preview.html"];
-for(const n of files){const s=await read(n);try{for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
+for(const n of files){const s=n==="roster.html"?readRosterSource():n==="dashboard.html"?readEducationSource():await read(n);try{for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
 for(const n of ["she-v24-index.js","roster-smart-view.js"]){try{new vm.Script(await read(n));check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
 const auth=await read("she-v24-index.js"),wrapper=between(auth,"const inFlightReads=new Map();","async function requestDirect(");
 const h=new Function("structuredClone","let token='A',sessionEpoch=1,authorizationEpoch=1,calls=0,pending=[];function requestDirect(k,a,d){calls++;return new Promise((resolve,reject)=>pending.push({resolve,reject,k,a,d}));}"+wrapper+";return {request,pending,calls:()=>calls,epoch:()=>authorizationEpoch++,logout:()=>{token=null;sessionEpoch++;inFlightReads.clear()},login:()=>{token='B';sessionEpoch++}}")(structuredClone);

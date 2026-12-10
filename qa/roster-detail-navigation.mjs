@@ -1,8 +1,9 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const src=fs.readFileSync('roster-smart-view.js','utf8');
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const get=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return src.slice(i,j)};
 const helpers=get('let mobileDetailReturn=null;','const eduFields=');
 const hide=src.match(/function hideDetail\(returnToList=false\)\{[^\n]*\}/)[0];

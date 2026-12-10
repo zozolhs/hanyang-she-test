@@ -1,8 +1,9 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 for(const name of ['performance-menu.js','performance.js','she-v24-index.js','roster-smart-view.js','nonconformity.js','permission-v2-ui.js','ehs-workspace.js'])new vm.Script(fs.readFileSync(name,'utf8'));
-for(const name of ['index.html','roster.html','nonconformity.html','performance.html','performance-detail.html']){const s=fs.readFileSync(name,'utf8');for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);}
+for(const name of ['index.html','roster.html','nonconformity.html','performance.html','performance-detail.html']){const s=name==='roster.html'?readRosterSource():fs.readFileSync(name,'utf8');for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);}
 const landing=fs.readFileSync('performance.html','utf8'),p=fs.readFileSync('performance-detail.html','utf8'),sql=fs.readFileSync('supabase/performance-20261204.sql','utf8'),roster=fs.readFileSync('roster-smart-view.js','utf8'),nc=fs.readFileSync('nonconformity.js','utf8');
 assert.match(landing,/id="accidentOpen"/);assert.match(landing,/id="penaltyOpen"/);assert.match(landing,/class="health-hero"/);assert.doesNotMatch(landing,/id="rows"/);assert.match(p,/id="perfMenuLink"/);assert.doesNotMatch(p,/id="(?:accidentTab|penaltyTab)"|role="tablist"/);assert.match(fs.readFileSync("performance.js","utf8"),/if\(!can\(tab\)\)\{lock\(/);
 assert.doesNotMatch(p,/보고서|증빙자료|통계|엑셀/);

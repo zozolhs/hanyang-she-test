@@ -20,9 +20,11 @@ export const rosterManifest=[
     "tag": "<link rel=\"stylesheet\" id=\"rosterWorkspace20261201\" href=\"./roster-dashboard-workspace.css?v=20261210-roster-split1\">"
   }
 ];
+export const rosterCore={path:'roster-dashboard-core.js',open:'<script>',close:'</script>',tag:"<script src=\"./roster-dashboard-core.js?v=20261210-roster-split2\"></script>"};
 export function readRosterSource(){
  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
  let html=read('roster.html');
  for(const item of rosterManifest){assert.equal(html.split(item.tag).length,2,item.path);html=html.replace(item.tag,()=>item.open+read(item.path)+item.close);}
- return html;
+ assert.equal(html.split(rosterCore.tag).length,2,rosterCore.path);
+ return html.replace(rosterCore.tag,()=>rosterCore.open+read(rosterCore.path)+rosterCore.close);
 }

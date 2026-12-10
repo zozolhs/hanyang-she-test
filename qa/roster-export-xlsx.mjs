@@ -1,7 +1,8 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
 const require=createRequire(process.env.ROSTER_QA_DEPS+'/package.json');
 const ExcelJS=require('exceljs'),XLSX=require('xlsx');
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return html.slice(i,j);};
 const ctx=vm.createContext({window:{crypto:{randomUUID:()=>Math.random().toString()},XLSX},XLSX,isWelderJob:j=>j==='용접공',getTodayDate:()=> '2026-12-09',setTimeout});
 vm.runInContext(part('const FIELD_DEFS =','const CLASS_TO_EDU')+part('function strictDate(s) {','function addCalendarMonths')+part('function rosterCommonKey','function readServerRecords')+part('function rosterEducationParts','function paintRosterEducationParts')+part('const ROSTER_EXPORT_COLUMNS','async function exportRosterExcel')+part('const ROSTER_IMPORT_ALIASES','/* 중복 방지:')+part('function normalizedRosterNumber','function rosterAuditSummary')+part('function rosterBatchText','function bindTableEvents')+';globalThis.api={normalizeRecord,writeRosterDownloadWorkbook,parseExcelWorkbook,rosterExportRecords,ROSTER_EXPORT_KEYS}',ctx);

@@ -1,3 +1,4 @@
+import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ const auth = load("supabase/functions/she-v24-auth/index.ts");
 const store = load("supabase/functions/she-v24-store/index.ts");
 const data = load("supabase/functions/she-v24-data/index.ts");
 const bridge = load("she-v24-index.js");
-const roster = load("roster.html");
+const roster = readRosterSource();
 const health = load("health_check.html");
 const education = readEducationSource();
 const index = load("index.html");

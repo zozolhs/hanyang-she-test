@@ -1,3 +1,5 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
+import {readEducationSource} from '../tests/education-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -29,5 +31,5 @@ await test('unsupported Worker fallback',async()=>{const f=fixture({unsupported:
 for(const name of ['she:session-reset','pagehide'])await test(name+' cancels without fallback and permits later job',async()=>{const f=fixture({behavior:'hang'});const result=f.parse();f.events[name]();await assert.rejects(result,{name:'AbortError'});assert.equal(f.fallbacks(),0);assert.equal(f.timers.size,0);assert.ok(f.workers[0].ended);const next=f.parse();f.fireTimers();assert.equal(await next,'fallback');});
 await test('concurrent worker jobs rejected, original task remains intact',async()=>{const f=fixture({behavior:'hang'});const one=f.parse();await assert.rejects(f.parse());assert.equal(f.workers.length,1);f.fireTimers();assert.equal(await one,'fallback');assert.equal(f.fallbacks(),1);});
 await test('parser source retains identical options and does not include server API calls',async()=>{assert.match(workerSrc,/cellDates:true,cellNF:true,cellText:true/);assert.match(workerSrc,/header:1,raw:false,defval:"",blankrows:false/);for(const code of [src,workerSrc])assert.doesNotMatch(code,/\bfetch\s*\(|SHESEC\.|saveRoster\(|saveSchedule\(|localStorage|sessionStorage/);});
-for(const p of ['roster.html','dashboard.html'])await test(p+' keeps worker fallback local to existing parser, not server save',async()=>{const h=fs.readFileSync(p,'utf8');assert.match(h,/ehs-adaptive-worker\.js/);assert.match(h,/window\.EHSAdaptiveWorker\.parse\(/);assert.doesNotMatch(h,/new Worker\(/);if(p==='roster.html')assert.match(h,/saved=await saveRoster\(false\)/);else assert.match(h,/await applyAttendeeMatrix\(matrix,kind\)/);});
+for(const p of ['roster.html','dashboard.html'])await test(p+' keeps worker fallback local to existing parser, not server save',async()=>{const h=p==='roster.html'?readRosterSource():readEducationSource();assert.match(h,/ehs-adaptive-worker\.js/);assert.match(h,/window\.EHSAdaptiveWorker\.parse\(/);assert.doesNotMatch(h,/new Worker\(/);if(p==='roster.html')assert.match(h,/saved=await saveRoster\(false\)/);else assert.match(h,/await applyAttendeeMatrix\(matrix,kind\)/);});
 console.log('ADAPTIVE_WORKER_TOTAL',passed);

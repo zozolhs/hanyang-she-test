@@ -1,9 +1,10 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code=fs.readFileSync('mobile-roster-privacy.js','utf8');
 const css=fs.readFileSync('mobile-roster-privacy.css','utf8');
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const smart=fs.readFileSync('roster-smart-view.js','utf8');
 assert.match(css,/\.roster-helper, \.she-smart-pager \{ display:none!important; \}/);
 assert.match(html,/mobile-roster-privacy\.js/);

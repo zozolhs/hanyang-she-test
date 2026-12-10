@@ -1,3 +1,4 @@
+import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -6,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import vm from "node:vm";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const read=(p)=>p==="dashboard.html"?readEducationSource():readFileSync(resolve(root,p),"utf8");
+const read=(p)=>p==="roster.html"?readRosterSource():p==="dashboard.html"?readEducationSource():readFileSync(resolve(root,p),"utf8");
 const source=read("mobile-export-guard.js");
 const auth=read("supabase/functions/she-v24-auth/index.ts");
 const migration=read("supabase/migrations/20261122_mobile_export_incident_guard.sql");
