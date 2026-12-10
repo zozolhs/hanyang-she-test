@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'tests/security-regression.mjs'
+      - 'tests/portal-source.mjs'
+      - 'tests/portal-refactor-phase4-verify.mjs'
+      - 'portal-master.js'
+      - 'portal-admin-templates.js'
       - 'tests/performance-regression.mjs'
       - 'tests/mobile-spreadsheet-export.mjs'
       - 'tests/mobile-export-guard.mjs'
@@ -29,6 +33,10 @@ on:
   pull_request:
     paths:
       - 'tests/security-regression.mjs'
+      - 'tests/portal-source.mjs'
+      - 'tests/portal-refactor-phase4-verify.mjs'
+      - 'portal-master.js'
+      - 'portal-admin-templates.js'
       - 'tests/performance-regression.mjs'
       - 'tests/mobile-spreadsheet-export.mjs'
       - 'tests/mobile-export-guard.mjs'

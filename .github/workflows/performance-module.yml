@@ -2,7 +2,7 @@ name: Performance module regression
 on:
   push:
     branches: [feature/20261204-performance, fix/20261204-performance-design, main]
-    paths: [performance.html, performance-detail.html, performance-menu.js, qa/performance-browser.mjs, performance.js, performance.css, roster-smart-view.js, nonconformity.js, permission-v2-ui.js, she-v24-index.js, supabase/performance-20261204.sql, qa/performance-module.mjs, .github/workflows/performance-module.yml]
+    paths: ['tests/portal-source.mjs','tests/portal-refactor-phase4-verify.mjs','portal-master.js','portal-admin-templates.js',performance.html, performance-detail.html, performance-menu.js, qa/performance-browser.mjs, performance.js, performance.css, roster-smart-view.js, nonconformity.js, permission-v2-ui.js, she-v24-index.js, supabase/performance-20261204.sql, qa/performance-module.mjs, .github/workflows/performance-module.yml]
 permissions:
   contents: read
 jobs:
