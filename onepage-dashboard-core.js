@@ -69,7 +69,6 @@ window.addEventListener("beforeunload",event=>{
  if(V24.dirty||V24.busy||V24.conflict){event.preventDefault();event.returnValue=""; }
 });
 const blobAsURL=blob=>new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>no(Error("사진 읽기 실패"));reader.readAsDataURL(blob)});
-const SEED=[];
 const $=id=>document.getElementById(id), KEY='HANYANG_ONEPAGE_V1';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -87,7 +86,6 @@ function finishEdit(){ const rm=D.rows.filter(r=>newIds.has(r.id)&&isBlank(r)&&!
 
 // ---------- 데이터 ----------
 let D=null, sel='ALL', onlyMiss=false;
-const F=['cls','date','trade','content','tl','tech','mgr','ssc','sss','extra','proposal','orig','plan','photoNote','photoOK','photoNA','note','mail','mailDate','submit','subOK','propOK','apply'];
 function load(){return V24.initial;}
 function save(){if(canWrite()&&D)V24.schedule(D);}
 const saveSoon=(()=>{ let t; return()=>{ clearTimeout(t); t=setTimeout(save,300); }; })();
@@ -161,7 +159,6 @@ function renderSum(){ const rs=(sel==='ALL'?D.rows:D.rows.filter(r=>monthOf(r)==
   $('onlyMiss').onchange=e=>{ onlyMiss=e.target.checked; pg=0; renderTable(); };
   $('trSel').onchange=e=>{ trFilter=e.target.value; pg=0; renderTable(); };
   $('trSortBtn').onclick=()=>{ trSort=!trSort; pg=0; renderSum(); renderTable(); }; }
-const TH=['번호','분류','실시일','공종','위험성평가 실시 내용','팀리더','기술인','공사관리자','물산공사','물산안전','추가 참여자','위험성평가 제안','원본 사무실 제출','작업 예정일','현장이행 사진공유','비고','메일송부','제출일','위험성평가 적용','사진'];
 const MAXT=8, PAL=[210,150,28,280,345,48,178,100,0,250,320,20];
 function tcol(n){ n=(n||'').trim(); if(!n) return {bg:'#f1f5f9',fg:'#64748b',bd:'#cbd5e1'}; D.tc=D.tc||{}; if(D.tc[n]==null){ const used=new Set(Object.values(D.tc)); let i=0; while(used.has(i)&&i<PAL.length) i++; D.tc[n]=i<PAL.length?i:Object.keys(D.tc).length%PAL.length; saveSoon(); } const h=PAL[D.tc[n]%PAL.length]; return {bg:`hsl(${h},78%,90%)`,fg:`hsl(${h},65%,26%)`,bd:`hsl(${h},55%,68%)`}; }
 const tbStyle=n=>{ const c=tcol(n); return `background:${c.bg};color:${c.fg};border-color:${c.bd}`; };
