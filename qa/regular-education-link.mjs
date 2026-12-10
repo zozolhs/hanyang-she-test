@@ -124,3 +124,14 @@ assert.doesNotMatch(html,/id="calendarEventTextColor"|id="calendarGroupTextRgb"/
 assert.match(html,/<select id="calendarGroupTextColor"><option value="#ffffff">흰색<\/option><option value="#000000">검정색<\/option><\/select>/);
 assert.match(html,/eventTextColor:eventTextForSave\(current\)/);
 console.log('Per-event text color field and binary group color controls PASS');
+
+const orderCtx=vm.createContext({});vm.runInContext(batchCode+';globalThis.order=compareCalendarEvents',orderCtx);
+const orderedFixture=[['4차','07:00'],['3차','13:00'],['10차','07:00'],['3차','07:00'],['5차','07:00'],['4차','13:00'],['2차','13:00'],['','06:00']].map(([educationBatch,startTime],i)=>({educationBatch,startTime,id:String(i),category:'special',kind:'education'}));
+assert.deepEqual(orderedFixture.slice().sort(orderCtx.order).map(e=>e.id),['6','3','1','0','5','4','2','7']);
+assert.equal(orderedFixture[0].id,'0');
+assert.equal(orderCtx.order({category:'regular',educationBatch:'1차',startTime:'08:00'},{category:'special',educationBatch:'10차',startTime:'13:00'}),1);
+assert.equal(orderCtx.order({kind:'iris',educationBatch:'1차',startTime:'08:00'},{category:'special',educationBatch:'10차',startTime:'13:00'}),1);
+assert.equal(orderCtx.order({category:'regular',startTime:'08:00'},{category:'regular',startTime:'13:00'}),-1);
+assert.match(html,/dateKey\)\.sort\(compareCalendarEvents\)/);
+assert.match(html,/byDate\.get\(key\)\|\|\[\]\)\.sort\(compareCalendarEvents\)/);
+console.log('Calendar numeric batch-first, time-second order; unnumbered, regular and iris fallback PASS');
