@@ -136,7 +136,7 @@ async function loadWordModule(){
  if(window.SHEAttendanceWord)return window.SHEAttendanceWord;
  await new Promise((resolve,reject)=>{
   const script=document.createElement("script");
-  script.src="./education-attendance-word.js?v=20261210-center2";
+  script.src="./education-attendance-word.js?v=20261210-shared3";
   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error("Word 다운로드 모듈 로딩 실패"));};document.head.append(script);
  });
  if(!window.SHEAttendanceWord)throw Error("Word 다운로드 모듈을 확인할 수 없습니다.");
@@ -152,14 +152,13 @@ async function download(file){
   if(!await verifyAccess(true)||!current())return;
   const mod=await loadWordModule();
   if(!current())return;
-  let template;
-  if(file){const saved=await mod.saveTemplate(file);template=saved.template;templateInput.hidden=true;}
-  else template=await mod.getTemplate();
+  const template=await mod.getSharedTemplate(file||null);
   if(!current())return;
   if(!template){
-   window.alert("최초 1회, 제공된 특별교육 수강확인서 원본 Word 파일을 선택하세요. 양식은 이 브라우저에만 저장되며 서버에 전송되지 않습니다.");
+   window.alert("공용 원본 양식이 아직 등록되지 않았습니다. 원본 Word 파일을 한 번 선택하면 권한 있는 모든 PC에서 자동으로 사용됩니다.");
    templateInput.hidden=false;templateInput.style.maxWidth="240px";templateInput.click();return;
   }
+  templateInput.hidden=true;
   const event=educationEvent(eventId),rows=exportRows(event);
   if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
   const missing=rows.filter(r=>!r.birth).length;
