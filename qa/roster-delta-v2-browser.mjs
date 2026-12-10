@@ -38,7 +38,7 @@ async function make(label,width){
   if(action==='store_education_roster')return respond({workers:[{uid:'iris-qa',workerNo:'888888',name:'가상 홍채 대상자',company:'가상업체',job:'배관공',irisEligible:true,eduCommon:'2026-11-01 8h',edu13ho:'2026-11-01 8h',edu38ho:'2026-11-01 8h',edu4ho:'2026-11-01 8h',edu35ho:'2026-11-01 8h'}],updated_at:version,view:'education'});
   if(action==='store_get'&&input.id==='main_v1_edu_schedule'){
     if(scheduleRows.has(label))return respond({row:scheduleRows.get(label)});
-    const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:'09:0'+i,endTime:'10:00',hours:1,location:'가상 교육장',educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
+    const items=Array.from({length:9},(_,i)=>({id:'cal-'+i,title:'검증 교육 '+i,kind:i===6?'iris':'education',category:['new','regular','special','health','other','regular','other','special','regular'][i],date:'2026-12-09',startTime:i===6?'08:00':'09:0'+i,endTime:'10:00',hours:1,location:'가상 교육장',educationBatch:i%2?'2차':'1차',status:'scheduled',attendeeKeys:[],guests:[]}));
     return respond({row:{id:input.id,items,documents:[{reports:[]}],users:[],updated_at:version}});
   }
   if(action==='store_patch'&&input.id==='main_v1_edu_schedule'){
