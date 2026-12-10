@@ -1013,11 +1013,12 @@ async function refreshRosterHealth(force=false){
   rosterHealthPending=promise;
   try{await promise;}finally{if(rosterHealthPending===promise)rosterHealthPending=null;}
 }
-document.addEventListener('she:session-reset',clearRosterHealth);
+document.addEventListener('she:session-reset',()=>{clearRosterHealth();rosterState.readSerial++;rosterView.selected.clear();rosterView.selectedFilteredCount=0;});
 
 function displayAccess(title, detail, isMaintenance = false) {
   window.SHEWorkspace?.clear();
   rosterState.authorized = false;
+  rosterState.readSerial++;
   window.closeRosterPersonPopup?.();
   rosterState.isSuper = false;
   clearRosterHealth();
@@ -1814,7 +1815,7 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (automatic&&(!rosterAutoSyncSafe()||rosterState.revision!==revision||rosterState.serverTimestamp!==base)) return false;
   if (automatic&&data?.updated_at===base) {rosterLastCatchup=Date.now();return true;}
-  if (automatic&&!data) throw Error('서버 연명부를 확인할 수 없어 화면 자료를 유지합니다.');
+  if ((automatic||rosterState.hasServerRow)&&!data) throw Error('서버 연명부를 확인할 수 없어 화면 자료를 유지합니다.');
   // A changed result may recycle the focused row to a different worker. Release
   // focus first, then recheck in case a blur handler committed a local edit.
   const focused=automatic?rosterFocusedInput():null;

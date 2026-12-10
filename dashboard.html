@@ -1680,7 +1680,7 @@ body {background:#fff;}
         if(automatic&&(!educationAutoSyncSafe()||state.revision!==revision||state.scheduleTimestamp!==base))return false;
         if(!current()||state.dirty&&!discardDirty||state.revision!==revision||state.scheduleTimestamp!==base||discardDirty&&state.saving)return false;
         if(response.not_modified){if(discardDirty||!state.ready||response.updated_at!==state.scheduleTimestamp)return false;state.lastScheduleFetch=Date.now();return true;}
-        if(automatic&&!response.data){updateStatus('saveStatus','서버 일정 확인 필요 · 기존 화면 유지','pending');return false;}
+        if((automatic||state.scheduleExists)&&!response.data){updateStatus('saveStatus','서버 일정 확인 필요 · 기존 화면 유지','pending');return false;}
         // Keep edits, calendar and form state untouched when nothing changed.
         if (!discardDirty && state.ready && state.lastScheduleFetch > 0 &&
             response.data?.updated_at && response.data.updated_at === state.scheduleTimestamp) {
@@ -1695,7 +1695,7 @@ body {background:#fff;}
         state.events.sort(compareEvents);
         state.ready = true;
         if(discardDirty){state.dirty=false;state.savePaused=false;}
-        state.confirmRefreshRequired=false;
+        if(state.confirmRefreshRequired&&!state.events.some(e=>e.id===state.confirmRefreshRequired&&e.status!=='completed'))state.confirmRefreshRequired=false;
         if(scoped)applyEducationWritePermissions();
         state.lastScheduleFetch = Date.now();
         state.remoteChanged = false;
@@ -2879,7 +2879,7 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
       alert(detail);return true;
     }
     async function submitEventForm(e) {
-      e.preventDefault();if(!requireEditEducation())return;
+      e.preventDefault();if($('eventModal').hidden||!requireEditEducation())return;
       const current=state.events.find(x=>x.id===state.editingId);
       if(current?.status==='completed')return alert('완료 확정된 교육은 변경할 수 없습니다. [복제]로 새 일정을 만드세요.');
       syncRegularCourse('open');applyCourseEligibility();
@@ -3085,12 +3085,12 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
         if(hasExceptions)args.p_details=details;
         const response=await state.client.rpc(scoped||hasExceptions?'she_confirm_education_details':'she_confirm_education_v2',scoped?{...args,p_details:details}:args);
         if(response.error)throw response.error;
-        state.confirmRefreshRequired=true;
+        state.confirmRefreshRequired=e.id;
         state.lastScheduleFetch=0;state.lastRosterFetch=0;
         const [scheduleOk,rosterOk]=await Promise.all([fetchSchedule(true),fetchRoster(true)]);
         state.pendingConfirm=false;$('commitConfirmBtn').disabled=false;closeConfirm();
         if(!state.authorized)return;
-        if(!scheduleOk||!rosterOk)return alert('서버 교육완료 확정은 성공했습니다. 일부 화면 갱신에 실패했습니다. 최신 자료를 새로고침하세요. 다시 확정하지 마세요.');
+        if(!scheduleOk||!rosterOk||state.confirmRefreshRequired)return alert('서버 교육완료 확정은 성공했습니다. 일부 화면 갱신에 실패했습니다. 최신 자료를 새로고침하세요. 다시 확정하지 마세요.');
         notify(e.courseKey==='eduMsds'?'✓ MSDS 교육완료 확정 · 연명부 미연동':isRegularDateLinked(e)?'✓ 교육완료 확정 및 최신 정기교육 날짜 반영 완료':'✓ 교육완료 확정 및 연명부 누적 반영 완료');
       }catch(error){
         console.error('교육완료 확정 실패',error);
@@ -3174,12 +3174,12 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
             const result=await state.client.rpc('she_confirm_iris',{p_event_id:event.id,p_expected_updated_at:state.scheduleTimestamp,p_outcomes:outcomes});
             if(result.error||result.data?.status!=='completed')throw result.error||Error('확정 결과 미확인');
             const d=result.data;
-            state.confirmRefreshRequired=true;
+            state.confirmRefreshRequired=event.id;
             state.lastScheduleFetch=0;state.lastRosterFetch=0;
             const [scheduleOk,rosterOk]=await Promise.all([fetchSchedule(true),fetchRoster(true)]);
             busy=false;state.pendingConfirm=false;dialog.close();
             if(!state.authorized)return;
-            if(!scheduleOk||!rosterOk)return alert('서버 홍채등록 확정은 성공했습니다. 일부 화면 갱신에 실패했습니다. 최신 자료를 새로고침하세요. 다시 확정하지 마세요.');
+            if(!scheduleOk||!rosterOk||state.confirmRefreshRequired)return alert('서버 홍채등록 확정은 성공했습니다. 일부 화면 갱신에 실패했습니다. 최신 자료를 새로고침하세요. 다시 확정하지 마세요.');
             alert('홍채등록 완료 확정\\n물산입사일 입력 '+d.added+'명 · 기존 입사일 유지 '+d.preserved+'명\\n미참석 '+d.absent+'명 · 보건관리 반영 '+d.bp+'명');
           }catch(error){alert('홍채등록 확정 실패: '+(error.message||String(error)));busy=false;state.pendingConfirm=false;refresh();await fetchSchedule(true);}
         },'btn btn-green');
@@ -3240,7 +3240,7 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
       $('irisSelectedCount').textContent=`대상 ${valid}명 · 5종 완료 ${completed}명`;
     }
     async function submitIris(e) {
-      e.preventDefault();if(!requireEditEducation())return;
+      e.preventDefault();if($('irisModal').hidden||!requireEditEducation())return;
       const date=$('irisDate').value;
       if(!strictDate(date))return alert('홍채등록 날짜를 입력하세요.');
       const original=state.events.find(x=>x.id===state.irisId);

@@ -157,7 +157,7 @@ await test("Server batch permissions and per-row authorization remain mandatory"
 });
 await test("Education unchanged-response skip and staggered refresh preserved",async()=>{
  assert.ok(dashboard.includes("if (not_modified) {"));
- assert.ok(dashboard.includes("if(response.not_modified){if(!state.ready||response.updated_at!==state.scheduleTimestamp)return false;"));
+ assert.ok(dashboard.includes("if(response.not_modified){if(discardDirty||!state.ready||response.updated_at!==state.scheduleTimestamp)return false;"));
  assert.ok(dashboard.includes("response.data.updated_at === state.scheduleTimestamp"));
  assert.ok(dashboard.includes("Math.random() * 15000"));
 });

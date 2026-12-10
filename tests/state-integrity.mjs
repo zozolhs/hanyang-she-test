@@ -18,8 +18,8 @@ rosterState.authorized=false;assert.ok(!valid());rosterState.authorized=true;ros
 assert.equal(rosterSelectionNotice(10000,10000),'');assert.match(rosterSelectionNotice(50,20),/30명/);
 `,{assert});
 const refresh=part(d,'async function refreshAll(','function showReport()');
-await vm.runInNewContext(refresh+`
-(async()=>{const state={dirty:true,revision:1,savePaused:true,authorized:true},calls=[],notices=[];
+await vm.runInNewContext('(async()=>{'+refresh+`
+const state={dirty:true,revision:1,savePaused:true,authorized:true},calls=[],notices=[];
 const node={textContent:'old'};function $(id){return node;}function notify(m){notices.push(m);}function confirm(){return true;}
 async function verifyAccess(){return true;}
 async function fetchSchedule(force,auto,discard){calls.push([force,auto,discard,state.dirty]);return false;}
@@ -28,12 +28,13 @@ await refreshAll({force:true});assert.equal(state.dirty,true);assert.equal(state
 })()
 `,{assert});
 const fetchSchedule=part(d,'async function fetchSchedule(','async function saveSchedule(');
-await vm.runInNewContext(fetchSchedule+`
-(async()=>{let resolves=[];const state={authorized:true,user:{id:'A'},revision:1,scheduleTimestamp:'v1',dirty:true,savePaused:true,ready:true,lastScheduleFetch:1,scheduleReadSerial:0,client:{from(){return {select(){return this},eq(){return this},maybeSingle(){return new Promise(resolve=>resolves.push(resolve));}}}}};
+await vm.runInNewContext('(async()=>{'+fetchSchedule+`
+let resolves=[];const state={authorized:true,user:{id:'A'},revision:1,scheduleTimestamp:'v1',dirty:true,savePaused:true,ready:true,lastScheduleFetch:1,scheduleReadSerial:0,client:{from(){return {select(){return this},eq(){return this},maybeSingle(){return new Promise(resolve=>resolves.push(resolve));}}}}};
 const scoped=false,CONFIG={table:'t',scheduleRow:'s'};function educationAutoSyncSafe(){return true;}function updateStatus(){}function normalizeReports(){return [];}function extractEvents(r){return r.items;}function compareEvents(){return 0;}function renderCalendar(){}function renderScheduleList(){}function renderBatchList(){}function renderRegularStats(){}
 const old=[{id:'draft'}];state.events=old;const fail=fetchSchedule(true,false,true);resolves.shift()({error:Error('offline')});assert.equal(await fail,false);assert.equal(state.events,old);assert.equal(state.dirty,true);assert.equal(state.savePaused,true);
 const edit=fetchSchedule(true,false,true);state.revision++;resolves.shift()({data:{updated_at:'v2',items:[]}});assert.equal(await edit,false);assert.equal(state.events,old);assert.equal(state.dirty,true);
 const a=fetchSchedule(true,false,true),b=fetchSchedule(true,false,true);const first=resolves.shift(),second=resolves.shift();second({data:{updated_at:'v3',items:[{id:'latest'}]}});assert.equal(await b,true);first({data:{updated_at:'v2',items:[{id:'old'}]}});assert.equal(await a,false);assert.equal(state.events[0].id,'latest');assert.equal(state.dirty,false);assert.equal(state.savePaused,false);
+state.confirmRefreshRequired='confirmed';const stale=fetchSchedule(true);resolves.shift()({data:{updated_at:'v4',items:[{id:'confirmed',status:'scheduled'}]}});assert.equal(await stale,true);assert.equal(state.confirmRefreshRequired,'confirmed');const updated=fetchSchedule(true);resolves.shift()({data:{updated_at:'v5',items:[{id:'confirmed',status:'completed'}]}});assert.equal(await updated,true);assert.equal(state.confirmRefreshRequired,false);
 })()
 `,{assert,console});
 assert.match(d,/const \[scheduleOk,rosterOk\]=await Promise.all\(\[fetchSchedule\(true\),fetchRoster\(true\)\]\)/);
