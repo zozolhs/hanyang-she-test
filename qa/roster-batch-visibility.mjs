@@ -1,5 +1,6 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';import assert from 'node:assert/strict';
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 assert.ok(!html.includes('id="rosterBatchUploadButton"'));
 assert.ok(html.includes('id="overwriteExcelUpload"'));
 assert.ok(html.includes('[onclick*="overwriteExcelUpload"]'));

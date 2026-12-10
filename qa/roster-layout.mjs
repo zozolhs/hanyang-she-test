@@ -1,5 +1,6 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return html.slice(i,j);};
 const ctx=vm.createContext({window:{crypto:{randomUUID:()=> 'uid'}},isWelderJob:job=>job==='용접공'});
 vm.runInContext(part('const FIELD_DEFS =','const CLASS_TO_EDU')+part('function rosterCommonKey','function readServerRecords')+part('function rosterEducationParts','function paintRosterEducationParts')+part('const ROSTER_EXPORT_COLUMNS','function rosterExcelConditionalRules')+';globalThis.api={normalizeRecord,rosterCommonKey,syncRosterCommon,makeRosterExportMatrix,FIELD_DEFS,ROSTER_EXPORT_KEYS}',ctx);

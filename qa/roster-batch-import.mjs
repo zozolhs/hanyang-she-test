@@ -1,5 +1,6 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return html.slice(i,j);};
 const ctx=vm.createContext({});
 vm.runInContext(part('function rosterBatchText','function rosterBatchName')+part('function rosterExportRecords','function makeRosterExportMatrix')+';globalThis.api={resolveRosterImportBatch,rosterExportRecords}',ctx);

@@ -1,5 +1,6 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const get=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,a);return html.slice(i,j);};
 const ctx=vm.createContext({window:{crypto:{randomUUID:()=>Math.random().toString()}},getTodayDate:()=> '2026-12-08',isWelderJob:job=>job==='용접공'});
 vm.runInContext(get('const FIELD_DEFS =','const CLASS_TO_EDU')+get('function strictDate(s) {','function addCalendarMonths')+get('function rosterCommonKey','function readServerRecords')+get('function normalizedRosterNumber','function rosterAuditSummary')+get('function rosterBatchText','function bindTableEvents')+';globalThis.api={mergeRosterImport,normalizeRecord,rosterCurrentlyResigned}',ctx);

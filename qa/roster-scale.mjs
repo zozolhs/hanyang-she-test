@@ -1,3 +1,4 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import {performance} from 'node:perf_hooks';
 const base='13854f3882f203e90da7ce9fa72f48491bbe4c2e';
 const oldR=execFileSync('git',['show',base+':roster.html'],{encoding:'utf8',maxBuffer:4e6});
 const oldB=execFileSync('git',['show',base+':she-v24-index.js'],{encoding:'utf8',maxBuffer:4e6});
-const newR=fs.readFileSync('roster.html','utf8'),newB=fs.readFileSync('she-v24-index.js','utf8');
+const newR=readRosterSource(),newB=fs.readFileSync('she-v24-index.js','utf8');
 const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return s.slice(i,j);};
 const canon=x=>JSON.stringify(x);
 const workers=Array.from({length:10000},(_,i)=>({uid:'synthetic-'+i,workerNo:String(100000000+i),name:'테스트'+i,birth:'900101',company:'업체'+(i%20),job:i%9===0?'용접공':'배관공',process:'배관',educationBatch:(i%100+1)+'차',phone:'01012345678',resignDate:i%7===0?'2026-10-01':'',rehireDate:i%14===0?'2026-11-01':'',eduCommon:'2026-10-31 4h',eduCommonOther:'2026-10-31 4h',edu13ho:'2026-11-30 '+(i%2?4:8)+'h',edu38ho:'2026-12-01 2h',edu4ho:'2026-10-09 1h',edu35ho:'2026-11-10 6h',edu2ho:'2026-11-30 8h',eduCrane:'2026-11-09 4h',eduClosed:'',eduMsds:'2026-12-02 1h',notes:'검증용 가상 데이터',employmentHistory:[{type:'rehire',source:'manual',previous:{company:'가상'},next:{company:'가상'}}]}));

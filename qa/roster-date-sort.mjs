@@ -1,6 +1,7 @@
+import {readRosterSource} from '../tests/roster-source.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const html=fs.readFileSync('roster.html','utf8');
+const html=readRosterSource();
 const get=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);if(i<0||j<i)throw Error(a);return html.slice(i,j);};
 const context=vm.createContext({});
 vm.runInContext(get('function strictDate(s) {','function addCalendarMonths')+get('function rosterDateSort(','function toggleRosterDateSort')+';globalThis.sort=rosterDateSort',context);
