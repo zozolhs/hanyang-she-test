@@ -328,9 +328,15 @@ window.__op2={pagePng};
 // ---------- 월별 사진 PDF ----------
 const FONT='"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 function wrapText(ctx,text,maxW,maxLines){ const out=[]; for(const para of String(text||'').split('\n')){ let line=''; for(const ch of para){ if(ctx.measureText(line+ch).width>maxW){ out.push(line); line=ch; } else line+=ch; } out.push(line); } if(out.length>maxLines){ out.length=maxLines; out[maxLines-1]=out[maxLines-1].replace(/.$/,'…'); } return out; }
+function onepagePhotoPdfCurrent(){return !!V24.token&&V24.token===sessionStorage.getItem('she_v24_opaque_session_test')&&document.body.dataset.v24Ready==='true'&&V24.account?.status==='approved';}
+function requireOnepagePhotoPdfCurrent(){if(!onepagePhotoPdfCurrent())throw Error('로그인 세션이 변경되었습니다. 다시 접속하세요.');}
 async function monthPdfBytes(ym,onProg){
-  const rows=sortedRows().filter(r=>monthOf(r)===ym&&!isBlank(r)); const all=await PH.all(); const pages=[]; const W=1240,H=1754,M=70;
-  const items=rows.map(r=>({r,ph:all.filter(p=>p.rowId===r.id).sort((a,b)=>a.t-b.t)})).filter(x=>x.ph.length); if(!items.length) return null;
+  requireOnepagePhotoPdfCurrent();
+  const rows=sortedRows().filter(r=>monthOf(r)===ym&&!isBlank(r)).map(r=>({...r})); if(!rows.length)return null;
+  const wanted=new Set(rows.map(r=>r.id)),all=await PH.all(),grouped=new Map(); requireOnepagePhotoPdfCurrent();
+  for(const p of all){if(!wanted.has(p.row_id))continue;let list=grouped.get(p.row_id);if(!list)grouped.set(p.row_id,list=[]);list.push(p);}
+  const items=rows.map(r=>({r,ph:(grouped.get(r.id)||[]).sort((a,b)=>a.taken_at-b.taken_at)})).filter(x=>x.ph.length); if(!items.length) return null;
+  const pages=[]; const W=1240,H=1754,M=70;
   const total=items.reduce((a,x)=>a+Math.ceil(x.ph.length/4),0); let pg=0;
   for(const {r,ph} of items){ for(let off=0;off<ph.length;off+=4){ pg++; onProg&&onProg(pg,total);
     const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H);
@@ -339,9 +345,12 @@ async function monthPdfBytes(ym,onProg){
     x.font=`500 29px ${FONT}`; x.fillStyle='#334155'; const lines=wrapText(x,r.content,W-2*M,4); lines.forEach((l,i)=>x.fillText(l,M,176+i*42));
     const ty=176+lines.length*42+8; x.font=`700 26px ${FONT}`; const st=[`위평제안 ${r.propOK?'등록':'미등록'}`,`원본 ${r.orig?'제출':'미제출'}`,`사진 ${r.photoOK?'제출':(r.photoNA?'해당없음':'미제출')}`,`메일 ${r.mail?'송부':'미송부'}`,`제출 ${r.subOK?'완료':'미완료'}`]; let sx=M; st.forEach(s=>{ const bad=/미/.test(s); const w=x.measureText(s).width+28; x.fillStyle=bad?'#ead9f7':'#dcfce7'; x.fillRect(sx,ty,w,40); x.fillStyle=bad?'#581c87':'#166534'; x.fillText(s,sx+14,ty+6); sx+=w+12; });
     const gy=ty+70, gh=H-gy-70, cw=(W-2*M-24)/2, chh=(gh-24)/2;
-    for(let i=0;i<4&&off+i<ph.length;i++){ const p=ph[off+i]; const bmp=await createImageBitmap(p.blob); const cx=M+(i%2)*(cw+24), cy=gy+Math.floor(i/2)*(chh+24); const capH=p.cap?40:0; const aw=cw, ah=chh-capH; const k=Math.min(aw/bmp.width,ah/bmp.height); const iw=bmp.width*k, ih=bmp.height*k;
-      x.fillStyle='#f1f5f9'; x.fillRect(cx,cy,cw,chh-capH); x.drawImage(bmp,cx+(aw-iw)/2,cy+(ah-ih)/2,iw,ih); x.strokeStyle='#cbd5e1'; x.lineWidth=2; x.strokeRect(cx,cy,cw,chh-capH); if(p.cap){ x.fillStyle='#0f172a'; x.font=`500 24px ${FONT}`; x.fillText(wrapText(x,p.cap,cw-10,1)[0],cx+4,cy+chh-capH+8); } bmp.close&&bmp.close(); }
-    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.86)); pages.push({bytes:new Uint8Array(await blob.arrayBuffer()),w:W,h:H}); } }
+    for(let i=0;i<4&&off+i<ph.length;i++){ const meta=ph[off+i]; requireOnepagePhotoPdfCurrent(); const p=(await V24.photo("get",{id:meta.id})).photo; requireOnepagePhotoPdfCurrent();
+      if(p?.id!==meta.id||p.row_id!==r.id||!/^data:image\/(jpeg|png|webp);base64,/i.test(p.photo_data_url||''))throw Error('사진 원본 확인 실패');
+      const response=await fetch(p.photo_data_url); if(!response.ok)throw Error('사진 원본 읽기 실패');
+      const bmp=await createImageBitmap(await response.blob()); try{requireOnepagePhotoPdfCurrent(); const cx=M+(i%2)*(cw+24), cy=gy+Math.floor(i/2)*(chh+24); const capH=p.caption?40:0; const aw=cw, ah=chh-capH; const k=Math.min(aw/bmp.width,ah/bmp.height); const iw=bmp.width*k, ih=bmp.height*k;
+      x.fillStyle='#f1f5f9'; x.fillRect(cx,cy,cw,chh-capH); x.drawImage(bmp,cx+(aw-iw)/2,cy+(ah-ih)/2,iw,ih); x.strokeStyle='#cbd5e1'; x.lineWidth=2; x.strokeRect(cx,cy,cw,chh-capH); if(p.caption){ x.fillStyle='#0f172a'; x.font=`500 24px ${FONT}`; x.fillText(wrapText(x,p.caption,cw-10,1)[0],cx+4,cy+chh-capH+8); } }finally{bmp.close?.();} }
+    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.86)); if(!blob)throw Error('PDF 페이지 이미지 생성 실패'); pages.push({bytes:new Uint8Array(await blob.arrayBuffer()),w:W,h:H}); c.width=c.height=0; requireOnepagePhotoPdfCurrent(); } }
   return makePdf(pages);
 }
 function makePdf(pages){
@@ -354,10 +363,11 @@ function makePdf(pages){
   const xr=len, total=3+n*3; str(`xref\n0 ${total}\n0000000000 65535 f \n`); for(let i=1;i<total;i++) str(String(offs[i]).padStart(10,'0')+' 00000 n \n'); str(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
   const out=new Uint8Array(len); let o=0; parts.forEach(u=>{ out.set(u,o); o+=u.length; }); return out;
 }
-$('bPhotoPdf').onclick=async()=>{ const ym=sel==='ALL'?(monthsList().slice(-1)[0]):sel; if(!ym) return; toast('사진 PDF를 만드는 중…',60000);
-  try{ const bytes=await monthPdfBytes(ym,(a,b)=>toast(`사진 PDF 만드는 중… ${a}/${b}쪽`,60000)); if(!bytes) return toast(`${ymLabel(ym)}에 등록된 사진이 없습니다.`);
+let onepagePhotoPdfBusy=false;
+$('bPhotoPdf').onclick=async()=>{ const ym=sel==='ALL'?(monthsList().slice(-1)[0]):sel; if(!ym||onepagePhotoPdfBusy||!onepagePhotoPdfCurrent()) return; onepagePhotoPdfBusy=true;$('bPhotoPdf').disabled=true; toast('사진 PDF를 만드는 중…',60000);
+  try{ const bytes=await monthPdfBytes(ym,(a,b)=>toast(`사진 PDF 만드는 중… ${a}/${b}쪽`,60000)); requireOnepagePhotoPdfCurrent(); if(!bytes) return toast(`${ymLabel(ym)}에 등록된 사진이 없습니다.`);
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); a.download=`ONE-PAGE_현장이행사진_${ym}.pdf`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000); toast(`${ymLabel(ym)} 사진 PDF를 저장했습니다.`); }
-  catch(e){ toast('PDF 생성 중 오류가 발생했습니다.'); } };
+  catch(e){ toast('PDF 생성 중 오류가 발생했습니다. '+(e?.message||'')); } finally{onepagePhotoPdfBusy=false;$('bPhotoPdf').disabled=false;} };
 
 // ---------- 엑셀 가져오기 / 내보내기 ----------
 const OX=v=>String(v||'').trim().toUpperCase()==='O';
