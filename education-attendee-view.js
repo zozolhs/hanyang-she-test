@@ -62,15 +62,20 @@ function hide(){
  if(focusReturn?.isConnected)focusReturn.focus();
  focusReturn=null;
 }
-function rosterLookup(){
+function rosterLookup(keys,strict=false){
  const map=new Map();
- if(!Array.isArray(state.roster))return map;
- state.roster.forEach((raw,index)=>{
-  if(!raw || typeof raw!=="object")return;
+ if(!Array.isArray(state.roster)||!keys.size)return map;
+ // Index only participants of this event; preserve first-match display and
+ // fail-closed duplicate detection for Word export.
+ for(let index=0;index<state.roster.length;index++){
+  const raw=state.roster[index];
+  if(!raw||typeof raw!=="object")continue;
   const key=typeof attendeeKey==="function"?attendeeKey(raw,index):
    (raw.workerNo?"worker:"+String(raw.workerNo).trim():raw.uid?"uid:"+String(raw.uid).trim():"legacy:"+index);
-  if(!map.has(key))map.set(key,raw);
- });
+  if(!keys.has(key))continue;
+  if(!map.has(key))map.set(key,raw);else if(strict)map.set(key,null);
+  if(!strict&&map.size===keys.size)break;
+ }
  return map;
 }
 function attendeeRows(event){
@@ -78,7 +83,7 @@ function attendeeRows(event){
  const guests=Array.isArray(event.guests)?event.guests:[];
  const confirmed=Array.isArray(event.confirmedKeys)?new Set(event.confirmedKeys):null;
  const completed=event.status==="completed";
- const workers=rosterLookup();
+ const workers=rosterLookup(new Set(registered));
  const outcomes=event.attendeeOutcomes || {};
  const statusText={attended:"참석·이수",partial:"부분 이수(조퇴)",absent:"미참석",postponed:"연기",cancelled:"취소"};
  const reasonText={personal:"개인사정",company:"업체 요청",work:"현장 업무 복귀",health:"건강상 사유",no_notice:"사전 연락 없음",other:"기타"};
@@ -117,14 +122,9 @@ function exportAllowed(event){
   window.SHEMobileExportGuard?.isMobileLayout()===false&&typeof verifyAccess==="function";
 }
 function exportRows(event){
- const roster=new Map();
- for(const [index,w] of (state.roster||[]).entries()){
-  if(!w||typeof w!=="object")continue;
-  const key=attendeeKey(w,index);
-  if(roster.has(key))roster.set(key,null);else roster.set(key,w);
- }
+ const keys=new Set(event.attendeeKeys||[]),roster=rosterLookup(keys,true);
  const rows=[];
- for(const key of new Set(event.attendeeKeys||[])){
+ for(const key of keys){
   const w=roster.get(key);
   if(!w||!String(w.name||"").trim())throw Error("연명부에서 수강자를 고유하게 확인할 수 없습니다. 명단을 확인하세요.");
   rows.push({name:String(w.name),birth:String(w.birth||w.birthDate||"")});
