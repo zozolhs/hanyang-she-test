@@ -1,4 +1,4 @@
-/* Exact original Word form, processed locally only. No roster or template upload. */
+/* Word forms generated locally; only the exact blank original is shared via the private gateway. */
 (()=>{
 "use strict";
 const SHA="95d329e4e5f26692989de7c6636c8b2ebe04e04542d5da7797a30ab4683984cc",DB="ehs-blank-word-template-v1",KEY="special-attendance-261014";
