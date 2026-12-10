@@ -25,3 +25,6 @@ A2 follow-up: legacy performance fixture had no UID and falsely expected a succe
 
 ## A3 candidate: explicit transport boundary
 A2 final CI 48672203386 passed. Isolate generic single-row legacy transport behind a fail-closed roster ID check, including a mismatched patch ID. The current roster and legacy portal remain V2-only; no change to domain RPCs, V1 read delta, or valid education/health legacy writes. Do not remove old server API until A7. Exact source-scope gate and live mock dispatch tests required. Asset version synchronization across all pages remains A6 deployment preparation, since no pages are published in A3. The server candidate and SQL are unchanged.
+
+## A4 linked module validation
+A3 all four CI jobs passed. A4 changes tests/docs/workflow only. Apply candidate CAS + actual Delta V2 to disposable database with 10k synthetic workers and linked health, education, accident, penalty, risk fixtures. Check exact post-commit canonical state, unchanged linked source data, stable worker key, statistics parity against reference implementation and stale CAS rejection. Run existing education history projection/concurrency in separate isolated PostgreSQL and existing browser/static module gates. No actual production module interaction tested. A5 reserved for final load measurement.

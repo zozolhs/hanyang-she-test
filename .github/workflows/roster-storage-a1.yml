@@ -1,4 +1,4 @@
-name: Roster storage A2 isolated implementation gates
+name: Roster storage A4 linked module gates
 on:
   push:
     branches: [qa/20261211-roster-storage-a1]
@@ -29,7 +29,7 @@ jobs:
           node-version: '22'
       - run: node qa/roster-storage-inventory.mjs && node --expose-gc qa/roster-delta-v2-a1.mjs
       - run: node --expose-gc qa/roster-delta-v2-a2.mjs && node qa/roster-legacy-a2.mjs
-      - run: node qa/roster-storage-a3.mjs
+      - run: node qa/roster-storage-a3.mjs && node qa/roster-storage-a4.mjs
       - run: node qa/roster-delta-v2.mjs && node --expose-gc qa/roster-scale.mjs
       - name: Isolated SQL candidate, existing V2 and UID guards
         env:
@@ -40,6 +40,40 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a2-sql-test.sql
-      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
+      - name: Actual post-commit statistics and linked data parity
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a4-sql-test.sql
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1
       - run: node qa/roster-delta-v2-edge.mjs && node qa/roster-delta-v2-browser.mjs
       - run: node tests/security-regression.mjs && node tests/state-integrity.mjs && node tests/mobile-export-guard.mjs && node qa/regular-education-link.mjs && node qa/virtual-25.mjs
+      - run: node qa/statistics.mjs && node qa/performance-module.mjs && node qa/education-schedule-batch.mjs && node qa/roster-rehire.mjs && node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs
+      - run: node qa/performance-browser.mjs && node qa/health-check-browser.mjs && node qa/optimization-regression.mjs
+  education-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: historyqa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f qa/education-history-index-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f supabase/education-history-index-20261210.sql
+          psql -h 127.0.0.1 -U postgres -d historyqa -v ON_ERROR_STOP=1 -f qa/education-history-index-test.sql
+          python3 qa/education-history-index-concurrency.py

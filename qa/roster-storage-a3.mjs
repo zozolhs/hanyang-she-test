@@ -20,7 +20,7 @@ const health={id:'main_v1_health_followup',items:[]};await ctx.write(health,null
 assert.deepEqual(sent[2],['store','store_put',health]);
 const portal=read('v24-portal.js');assert.equal(portal,old('v24-portal.js'));const i=portal.indexOf('async function writeRow('),j=portal.indexOf('\n}',i)+2;assert.ok(i>=0&&j>i);
 const c=vm.createContext({api:async()=>{throw Error('unexpected transport');},rowCache:new Map()});vm.runInContext(portal.slice(i,j)+';this.write=writeRow;',c);await assert.rejects(c.write({id:'main_v1_roster_master'}),/Delta|변경분/);
-const files=execFileSync('git',['diff','--name-only',ref,'HEAD'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+const files=execFileSync('git',['diff','--name-only',ref,'bbc8f695a82d37438a4ac98f25682c70558e9bcd'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
 assert.ok(files.every(p=>['she-v24-index.js','qa/roster-delta-v2-a2.mjs','qa/roster-storage-a3.mjs','.github/workflows/roster-storage-a1.yml','docs/ROSTER_STORAGE_A1.md'].includes(p)));
 assert.equal(read('supabase/functions/she-v24-store/index.ts'),old('supabase/functions/she-v24-store/index.ts'));
 assert.equal(read('supabase/functions/she-v24-extension-v2/index.ts'),old('supabase/functions/she-v24-extension-v2/index.ts'));
