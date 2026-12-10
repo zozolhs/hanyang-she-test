@@ -1,10 +1,11 @@
+import {readHealthSource} from './health-source.mjs';
 import {readOnepageSource} from './onepage-source.mjs';
 import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
-const read=p=>p==="onepage-integrated.html"?readOnepageSource():p==='roster.html'?readRosterSource():p==='dashboard.html'?readEducationSource():fs.readFileSync(p,'utf8');
+const read=p=>p==="health_check.html"?readHealthSource():p==="onepage-integrated.html"?readOnepageSource():p==='roster.html'?readRosterSource():p==='dashboard.html'?readEducationSource():fs.readFileSync(p,'utf8');
 function part(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j);}
 for(const p of ["onepage-integrated.html","roster.html","dashboard.html","risk.html","health_check.html","recurrence.html","law.html"])for(const m of read(p).matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1],{filename:p});
 for(const [p,name,end] of [['roster.html','bindRosterSearchInput','function debounceRosterSearch'],['dashboard.html','bindEducationSearchInput','    function debounceParticipant']]){

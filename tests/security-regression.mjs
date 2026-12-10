@@ -1,3 +1,4 @@
+import {readHealthSource} from './health-source.mjs';
 import {readPortalSource} from './portal-source.mjs';
 import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
@@ -8,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 // Offline, read-only regression tests. Never contact production or use real credentials.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const load = (p) => readFileSync(resolve(root, p), "utf8");
+const load = (p) => p==="health_check.html"?readHealthSource():readFileSync(resolve(root, p), "utf8");
 const auth = load("supabase/functions/she-v24-auth/index.ts");
 const store = load("supabase/functions/she-v24-store/index.ts");
 const data = load("supabase/functions/she-v24-data/index.ts");
