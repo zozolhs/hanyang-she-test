@@ -2116,7 +2116,7 @@ function filterTable(resetPage = true) {
     }
     // Resignation-only filtering must not populate the per-worker education cache.
     if(resign==='active'||resign==='resigned'){
-      const resigned=rosterCurrentlyResigned(rec);
+      const resigned=rosterView.cache.get(rec.uid)?.resigned??rosterCurrentlyResigned(rec);
       if(resign==='active'?resigned:!resigned)continue;
     }
     if (checkState) {
