@@ -79,10 +79,14 @@ function fillXml(xml,rows){
     if(/<w:jc\b[^>]*\/>/.test(p))return p.replace(/<w:jc\b[^>]*\/>/,'<w:jc w:val="center"/>');
     return p.replace("<w:rPr>",'<w:jc w:val="center"/><w:rPr>');
    });
-   // Preserve the exact original run properties and only insert the text.
+   // The original blank cells use mixed 11/12pt sizes and some only szCs.
+   // Word sizes are half-points: set both normal and complex-script runs to 10pt.
+   // Leave the source paragraph mark, font family, color and cell layout intact.
    const props=cell.match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
    if(!props)throw Error("원본 글꼴 정보 확인 실패");
-   return cell.replace("</w:p>",()=>"<w:r>"+props[0]+'<w:t xml:space="preserve">'+xmlEscape(value)+"</w:t></w:r></w:p>");
+   const runProps=props[0].replace(/<w:sz(?:Cs)?\b[^>]*\/>/g,"")
+     .replace("</w:rPr>",'<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>');
+   return cell.replace("</w:p>",()=>"<w:r>"+runProps+'<w:t xml:space="preserve">'+xmlEscape(value)+"</w:t></w:r></w:p>");
   });
  });
  if(index!==58||slots!==50)throw Error("원본 2페이지 50칸 구조 확인 실패");
