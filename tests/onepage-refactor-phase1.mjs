@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
+import {onepageStyle,readOnepageSource} from './onepage-source.mjs';
+const old=execFileSync('git',['show','5e3671d88d0fe33f6e12ec647596615740b0e5fd:onepage-integrated.html'],{encoding:'utf8',maxBuffer:2*1024*1024});
+const live=fs.readFileSync('onepage-integrated.html','utf8');
+assert.equal(readOnepageSource(),old);
+assert.match(onepageStyle.critical,/data-v24-ready/);
+assert.ok(!/@import\b|url\s*\(/i.test(fs.readFileSync(onepageStyle.path,'utf8')));
+for(const m of live.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
+console.log('ONEPAGE_PHASE1_PARITY',JSON.stringify({before:Buffer.byteLength(old),after:Buffer.byteLength(live),externalCSS:Buffer.byteLength(fs.readFileSync(onepageStyle.path,'utf8')),exact:true,criticalGuardInline:true}));
