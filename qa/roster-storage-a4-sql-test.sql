@@ -38,7 +38,7 @@ begin
  after_stats:=public.she_v24_statistics(actor,'2025-11');
  expected_stats:=public.qa_baseline_stats(actor,'2025-11');
  if after_stats is distinct from expected_stats then raise exception 'statistics after commit parity';end if;
- if after_stats->'health' is distinct from before_stats->'health' or after_stats->'performance' is distinct from before_stats->'performance' or (after_stats->'safety'-'companies') is distinct from (before_stats->'safety'-'companies') then raise exception 'unrelated statistics changed';end if;
+ if after_stats->'health' is distinct from before_stats->'health' or after_stats->'performance' is distinct from before_stats->'performance' or ((after_stats->'safety')-'companies'::text) is distinct from ((before_stats->'safety')-'companies'::text) then raise exception 'unrelated statistics changed';end if;
  -- Existing safety company roster includes all named roster employers, even with
  -- zero incidents. A newly introduced employer must appear exactly once with zeros.
  if exists(select 1 from jsonb_array_elements(before_stats#>'{safety,companies}') x where x->>'company'='가상변경업체') then raise exception 'fixture new employer already exists';end if;
