@@ -30,7 +30,7 @@ function ensureDialog(){
  actions.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end";
  downloadButton=create("button","she-attendee-close","명단 다운로드 (Word)");
  downloadButton.type="button";downloadButton.id="sheAttendeeWordDownload";downloadButton.hidden=true;
- downloadButton.addEventListener("click",download);
+ downloadButton.addEventListener("click",()=>download());
  templateInput=create("input");templateInput.type="file";templateInput.accept=".docx";templateInput.hidden=true;templateInput.id="sheAttendeeWordTemplate";
  templateInput.addEventListener("change",async()=>{
   const file=templateInput.files?.[0];templateInput.value="";
@@ -58,6 +58,7 @@ function hide(){
  if(!overlay)return;
  overlay.hidden=true;overlay.style.display="none";
  selectedEventId=null;
+ if(templateInput)templateInput.hidden=true;
  if(focusReturn?.isConnected)focusReturn.focus();
  focusReturn=null;
 }
@@ -152,12 +153,12 @@ async function download(file){
   const mod=await loadWordModule();
   if(!current())return;
   let template;
-  if(file){const saved=await mod.saveTemplate(file);template=saved.template;}
+  if(file){const saved=await mod.saveTemplate(file);template=saved.template;templateInput.hidden=true;}
   else template=await mod.getTemplate();
   if(!current())return;
   if(!template){
    window.alert("최초 1회, 제공된 특별교육 수강확인서 원본 Word 파일을 선택하세요. 양식은 이 브라우저에만 저장되며 서버에 전송되지 않습니다.");
-   templateInput.click();return;
+   templateInput.hidden=false;templateInput.style.maxWidth="240px";templateInput.click();return;
   }
   const event=educationEvent(eventId),rows=exportRows(event);
   if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
@@ -177,7 +178,7 @@ function render(){
  heading.textContent=event.title+" · 수강자 전체 명단";
  meta.textContent=event.date+" · "+(event.status==="completed"?"교육완료 확정":event.status==="cancelled"?"취소된 교육":"등록된 교육")+" · "+(event.location||"장소 미정");
  const info=attendeeRows(event);
- downloadButton.hidden=!exportAllowed(event);downloadButton.style.display=downloadButton.hidden?'none':'';downloadButton.disabled=exporting||!info.rows.length;
+ downloadButton.hidden=!exportAllowed(event);downloadButton.style.display=downloadButton.hidden?'none':'';downloadButton.disabled=exporting||!info.rows.length;if(downloadButton.hidden)templateInput.hidden=true;
  const term=normalize(search.value);
  const filtered=info.rows.filter(row=>!term ||
   [row.name,row.company,row.birth,row.workerNo].some(value=>normalize(value).includes(term)));
