@@ -443,7 +443,7 @@ function init(){
  q("sheSmartList").addEventListener("click",smartListClick);
  q("sheSmartMode").addEventListener("click",()=>setMode("smart"));
  q("sheFullMode").addEventListener("click",()=>setMode("full"));
- q("sheSmartSearch").addEventListener("input",()=>{resetScroll=true;schedule();});
+ bindRosterSearchInput(q("sheSmartSearch"),()=>{resetScroll=true;schedule();});
  q("sheSmartCompany").addEventListener("change",()=>{resetScroll=true;schedule();});
  document.querySelectorAll("[data-she-roster-quick]").forEach(button=>button.addEventListener("click",()=>{
   quick=button.dataset.sheRosterQuick;resetScroll=true;

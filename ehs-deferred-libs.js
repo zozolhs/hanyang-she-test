@@ -18,14 +18,16 @@
      const script=document.createElement('script');
      script.src=config.src;
      script.async=true;
-     script.onload=()=>{
-       if(window[config.global])resolve(window[config.global]);
-       else{script.remove();reject(new Error('파일 처리 라이브러리를 초기화하지 못했습니다.'));}
+     let settled=false,timer=null;
+     const finish=(error)=>{
+       if(settled)return;settled=true;clearTimeout(timer);
+       script.onload=script.onerror=null;
+       if(error){script.remove();reject(error);}else resolve(window[config.global]);
      };
-     script.onerror=()=>{
-       script.remove();reject(new Error('파일 처리 라이브러리를 다운로드하지 못했습니다. 인터넷 연결을 확인하세요.'));
-     };
-     document.head.appendChild(script);
+     script.onload=()=>finish(window[config.global]?null:new Error('파일 처리 라이브러리를 초기화하지 못했습니다.'));
+     script.onerror=()=>finish(new Error('파일 처리 라이브러리를 다운로드하지 못했습니다. 인터넷 연결을 확인하세요.'));
+     timer=setTimeout(()=>finish(new Error('파일 처리 라이브러리 로딩 시간이 초과되었습니다. 다시 시도하세요.')),25000);
+     try{document.head.appendChild(script);}catch(error){finish(error);}
    }).catch(err=>{inflight.delete(name);throw err;});
    inflight.set(name,promise);
    return promise;

@@ -10,7 +10,7 @@
   <meta name="referrer" content="no-referrer">
 <title>EHS 플랫폼 | ONE-PAGE 위험성평가</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
 <style>
 body:not([data-v24-ready="true"]) .top button,body:not([data-v24-ready="true"]) .months,
 body:not([data-v24-ready="true"]) .sum,body:not([data-v24-ready="true"]) .wrap,
@@ -587,20 +587,38 @@ $('bPhotoPdf').onclick=async()=>{ const ym=sel==='ALL'?(monthsList().slice(-1)[0
 // ---------- 엑셀 가져오기 / 내보내기 ----------
 const OX=v=>String(v||'').trim().toUpperCase()==='O';
 const toIso=v=>{ const m=String(v||'').trim().match(/^(\d{2})\.(\d{1,2})\.(\d{1,2})$/); return m?`20${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''; };
-$('bImport').onclick=()=>{ if(!canWrite()) return toast('읽기 전용 계정은 가져올 수 없습니다.'); if(!window.XLSX) return toast('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.'); $('fx').click(); };
-$('fx').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
-  try{ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',blankrows:true});
+let onepageExcelBusy=false;
+function onepageExcelCurrent(write=false){
+  return !!V24.token&&V24.token===sessionStorage.getItem('she_v24_opaque_session_test')&&document.body.dataset.v24Ready==='true'&&(!write||canWrite());
+}
+async function runOnepageExcel(write,work){
+  if(onepageExcelBusy||!onepageExcelCurrent(write))return;
+  onepageExcelBusy=true;
+  try{
+    if(!window.XLSX)toast('엑셀 처리 기능 불러오는 중…',25000);
+    const XLSX=await window.EHSLibs.ensure('xlsx');
+    if(!onepageExcelCurrent(write))return;
+    await work(XLSX);
+  }catch(error){toast(error?.message||'엑셀 처리 중 오류가 발생했습니다.');}
+  finally{onepageExcelBusy=false;}
+}
+$('bImport').onclick=()=>{ if(!canWrite()) return toast('읽기 전용 계정은 가져올 수 없습니다.'); if(!onepageExcelBusy)$('fx').click(); };
+$('fx').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f||!canWrite()) return;
+  await runOnepageExcel(true,async XLSX=>{
+    const buffer=await f.arrayBuffer();if(!onepageExcelCurrent(true))return;
+    const wb=XLSX.read(buffer,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',blankrows:true});
     let hr=-1,c0=-1; for(let i=0;i<Math.min(A.length,15);i++){ const j=A[i].findIndex(v=>String(v).replace(/\s/g,'')==='분류'); if(j>=0){ hr=i; c0=j; break; } } if(hr<0) return toast('표 머리글(분류)을 찾지 못했습니다.');
     const hasSub=String(A[hr+1]&&A[hr+1][c0+4]||'').includes('팀리더'); const newL=[A[hr],A[hr+1]||[]].some(h=>String(h[c0+18]||'').replace(/\s/g,'')==='완료일'); const start=hr+(hasSub?2:1); const got=[];
     for(let i=start;i<A.length;i++){ const a=A[i]; const g=k=>String(a[c0+k]==null?'':a[c0+k]).replace(/\r/g,'').trim(); const dash=s=>s==='-'?'':s; if(!g(3)) continue; const P=g(13);
       got.push(blankRow({cls:g(0),date:toIso(g(1)),trade:g(2),content:g(3),tl:dash(g(4)),tech:dash(g(5)),mgr:dash(g(6)),ssc:dash(g(7)),sss:dash(g(8)),extra:dash(g(9)),proposal:g(10),propOK:subGuess(g(10)),orig:OX(g(11)),plan:g(12),photoNote:P==='O'?'':P,photoOK:P==='O',photoNA:/^(작업미실시|작업방법)/.test(P),note:dash(g(14)),mail:OX(g(15)),mailDate:dash(g(16)),submit:newL?dash(g(18)):g(17),subOK:newL?OX(g(17)):subGuess(g(17)),apply:g(newL?19:18).replace(/\n/g,' ')})); }
     const key=r=>[r.cls,r.date,r.content].join('|'); const have=new Set(D.rows.map(key)); const add=got.filter(r=>!have.has(key(r)));
     if(!got.length) return toast('가져올 행이 없습니다.'); if(!confirm(`엑셀에서 ${got.length}건을 읽었습니다. (이미 있는 ${got.length-add.length}건 제외)\n${add.length}건을 추가할까요?`)) return;
+    if(!onepageExcelCurrent(true))return;
     D.rows.push(...add); save(); renderAll(); toast(`${add.length}건을 가져왔습니다.`);
-  }catch(err){ toast('엑셀을 읽지 못했습니다.'); } };
-$('bExport').onclick=()=>{ if (window.SHEMobileExportGuard?.block('onepage_excel')) return;  if(!window.XLSX) return toast('엑셀 라이브러리를 불러오지 못했습니다.'); const rows=sortedRows().filter(r=>!isBlank(r)); const aoa=[[],['','ONE - PAGE 수시 위험성평가 실시 현황'],[],['','번호','분류','위험성평가 실시일','공종','위험성평가 실시 내용','팀리더','기술인','공사관리자','물산공사','물산안전','추가 참여자','위험성평가 제안','원본 사무실 제출','작업 예정일','현장이행 사진공유','비고','메일송부','완료일','제출','완료일','위험성평가 적용','미비점']];
+  }); };
+$('bExport').onclick=()=>{ if (window.SHEMobileExportGuard?.block('onepage_excel')) return;  void runOnepageExcel(false,async XLSX=>{if(window.SHEMobileExportGuard?.block('onepage_excel'))return; const rows=sortedRows().filter(r=>!isBlank(r)); const aoa=[[],['','ONE - PAGE 수시 위험성평가 실시 현황'],[],['','번호','분류','위험성평가 실시일','공종','위험성평가 실시 내용','팀리더','기술인','공사관리자','물산공사','물산안전','추가 참여자','위험성평가 제안','원본 사무실 제출','작업 예정일','현장이행 사진공유','비고','메일송부','완료일','제출','완료일','위험성평가 적용','미비점']];
   rows.forEach((r,i)=>aoa.push(['',(r.no!=null&&String(r.no).trim())||i+1,r.cls,dShort(r.date),r.trade,r.content,r.tl||'-',r.tech||'-',r.mgr||'-',r.ssc||'-',r.sss||'-',r.extra||'-',(r.propOK?(subGuess(r.proposal)?r.proposal:'제안등록 완료'):(subGuess(r.proposal)?'':r.proposal)),r.orig?'O':'',r.plan,r.photoOK?'O':(r.photoNote||(r.photoNA?'해당없음':'')),r.note||'-',r.mail?'O':'',r.mailDate,r.subOK?'O':'',r.submit,r.apply,missOf(r).map(k=>MLAB[k]).join(', ')]));
-  const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:2},{wch:6},{wch:11},{wch:12},{wch:10},{wch:60},{wch:9},{wch:12},{wch:10},{wch:9},{wch:9},{wch:10},{wch:14},{wch:10},{wch:11},{wch:16},{wch:16},{wch:8},{wch:12},{wch:8},{wch:14},{wch:16},{wch:18}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'현장수시'); XLSX.writeFile(wb,`ONE-PAGE_수시위험성평가_${new Date().toISOString().slice(0,10)}.xlsx`); };
+  const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:2},{wch:6},{wch:11},{wch:12},{wch:10},{wch:60},{wch:9},{wch:12},{wch:10},{wch:9},{wch:9},{wch:10},{wch:14},{wch:10},{wch:11},{wch:16},{wch:16},{wch:8},{wch:12},{wch:8},{wch:14},{wch:16},{wch:18}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'현장수시'); XLSX.writeFile(wb,`ONE-PAGE_수시위험성평가_${new Date().toISOString().slice(0,10)}.xlsx`); }); };
 
 // ---------- V24 서버 데이터 확인 후 ONE-PAGE 활성화 ----------
 (async()=>{

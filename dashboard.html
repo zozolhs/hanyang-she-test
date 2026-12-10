@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
   <link rel="stylesheet" href="./she-ux2026.css?v=20261123-lookup1">
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
-  <script src="./ehs-deferred-libs.js?v=20261123-perf1"></script>
+  <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
   <script src="./ehs-adaptive-worker.js?v=20261204-adaptive1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net">
@@ -1997,7 +1997,7 @@ body {background:#fff;}
       // Registration forms are closed explicitly, not by accidental backdrop clicks.
       $('eventForm').addEventListener('submit',submitEventForm);
       $('deleteEventBtn').addEventListener('click',deleteEvent);
-      $('attendeeSearch').addEventListener('input',()=>debounceParticipant('education'));
+      bindEducationSearchInput($('attendeeSearch'),()=>debounceParticipant('education'),()=>{clearTimeout(state.participantTimer);state.participantTimer=null;});
       $('eventCategory').addEventListener('change',()=>{syncRegularCourse('category');syncCalendarBatchSettings(true);applyCourseEligibility();renderAttendeeOptions();});
       $('eventCourse').addEventListener('change',()=>{syncRegularCourse('course');syncCalendarBatchSettings(true);applyCourseEligibility();renderAttendeeOptions();});
       $('openCompanyReport').addEventListener('click',showReport);
@@ -2736,6 +2736,12 @@ body {background:#fff;}
       grid.replaceChildren(frag);
     }
     function renderEverything() {renderCalendar();renderScheduleList();renderStatistics();renderBatchList();}
+function bindEducationSearchInput(input,run,cancel=()=>{}){
+  let composing=false;
+  input.addEventListener('compositionstart',()=>{composing=true;cancel();});
+  input.addEventListener('compositionend',()=>{composing=false;run();});
+  input.addEventListener('input',event=>{if(!composing&&!event.isComposing)run();});
+}
     function debounceParticipant(kind) {
       clearTimeout(state.participantTimer);
       state.participantTimer=setTimeout(()=>{
@@ -3774,7 +3780,7 @@ body {background:#fff;}
       $('addIrisCalendarBtn').addEventListener('click',()=>openIris());
       $('addIrisBtn').addEventListener('click',()=>openIris());
       $('closeIrisBtn').addEventListener('click',closeIris);$('cancelIrisBtn').addEventListener('click',closeIris);
-      $('irisDate').addEventListener('input',irisWeekdayUpdate);$('irisSearch').addEventListener('input',()=>debounceParticipant('iris'));
+      $('irisDate').addEventListener('input',irisWeekdayUpdate);bindEducationSearchInput($('irisSearch'),()=>debounceParticipant('iris'),()=>{clearTimeout(state.participantTimer);state.participantTimer=null;});
       $('irisAttendees').addEventListener('change',e=>{
         if(e.target.type!=='checkbox')return;
         const key=e.target.dataset.key,w=state.workerIndex.get(key);if(!workerEligible(w,'','iris'))return;
@@ -3828,7 +3834,7 @@ body {background:#fff;}
       });
       $('batchMatrix').addEventListener('change',e=>updateReportNote(e.target));
       $('batchMatrix').addEventListener('input',e=>{if(e.target.dataset.kind==='memo')updateReportNote(e.target);});
-      $('batchWorkerSearch').addEventListener('input',()=>{clearTimeout(state.batchTimer);state.batchTimer=setTimeout(()=>{state.batchTimer=null;if($('batchModal').hidden)return;state.batchPage=0;renderBatchMatrix();},130);});
+      bindEducationSearchInput($('batchWorkerSearch'),()=>{clearTimeout(state.batchTimer);state.batchTimer=setTimeout(()=>{state.batchTimer=null;if($('batchModal').hidden)return;state.batchPage=0;renderBatchMatrix();},130);},()=>{clearTimeout(state.batchTimer);state.batchTimer=null;});
       $('saveBatchBtn').addEventListener('click',saveBatch);$('deleteBatchBtn').addEventListener('click',deleteBatch);
       $('exportBatchBtn').addEventListener('click',exportBatch);
     }

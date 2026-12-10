@@ -8,7 +8,7 @@
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
   <link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261203-3">
   <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
-  <script src="./ehs-deferred-libs.js?v=20261123-perf1"></script>
+  <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
   <script src="./ehs-adaptive-worker.js?v=20261204-adaptive1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net">
@@ -2151,9 +2151,15 @@ function filterTable(resetPage = true) {
   document.dispatchEvent(new Event("she:roster-view-updated"));
 }
 
+function bindRosterSearchInput(input,run,cancel=()=>{}){
+  let composing=false;
+  input.addEventListener('compositionstart',()=>{composing=true;cancel();});
+  input.addEventListener('compositionend',()=>{composing=false;run();});
+  input.addEventListener('input',event=>{if(!composing&&!event.isComposing)run();});
+}
 function debounceRosterSearch() {
   clearTimeout(rosterView.searchTimer);
-  rosterView.searchTimer = setTimeout(() => filterTable(), 180);
+  rosterView.searchTimer = setTimeout(() => {rosterView.searchTimer=null;filterTable();}, 180);
 }
 function addNewRow() {
   if (!requireRosterEdit()) return;
@@ -3308,7 +3314,7 @@ function bindTableEvents() {
   });
   $('excelUpload').addEventListener('change',event => importRosterExcel(event.target.files?.[0]));
   $('overwriteExcelUpload').addEventListener('change',event=>importRosterExcel(event.target.files?.[0],'latest'));
-  $('searchInput').addEventListener('input',debounceRosterSearch);
+  bindRosterSearchInput($('searchInput'),debounceRosterSearch,()=>{clearTimeout(rosterView.searchTimer);rosterView.searchTimer=null;});
   $('sortEducationBatch').addEventListener('click',()=>toggleRosterDateSort('educationBatch'));
   $('sortEduCommon').addEventListener('click',()=>toggleRosterDateSort('eduCommonOther'));
   $('sortEduCommonSupervisor').addEventListener('click',()=>toggleRosterDateSort('eduCommonSupervisor'));
@@ -3402,7 +3408,7 @@ window.addEventListener('beforeunload',event => {
 });
 
 </script>
-<script src="./roster-smart-view.js?v=20261210-progressive2"></script>
+<script src="./roster-smart-view.js?v=20261210-ime1"></script>
 <script src="./roster-person-popup.js?v=20261209-msds"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
