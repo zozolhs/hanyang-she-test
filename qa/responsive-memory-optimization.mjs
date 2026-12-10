@@ -40,6 +40,11 @@ assert.equal(found.size,39);for(const k of keys)assert.equal(found.get(k),before
 assert.equal(afterLookup(new Set()).size,0);
 rows.push({...rows[1],uid:'duplicate'});assert.equal(afterLookup(keys,true).get('worker:W1'),null);assert.equal(afterLookup(keys).get('worker:W1').uid,'u1');rows.pop();
 bench('attendee_lookup_39_of_10000',()=>beforeLookup(),()=>afterLookup(keys));
+for(const [label,keys] of [['last39',new Set(rows.slice(-39).map(w=>'worker:'+w.workerNo))],['spread39',new Set(Array.from({length:39},(_,i)=>'worker:'+rows[Math.floor(i*9999/38)].workerNo))],['all10000',new Set(rows.map(w=>'worker:'+w.workerNo))]]){
+ const result=afterLookup(keys);assert.equal(result.size,keys.size);for(const k of keys)assert.equal(result.get(k),beforeMap.get(k));
+ bench('attendee_lookup_'+label,()=>beforeLookup(),()=>afterLookup(keys));
+}
+bench('attendee_export_strict_spread39',()=>{const m=beforeLookup();return [...keys].map(k=>m.get(k));},()=>afterLookup(keys,true));
 console.log('RESP_ALLOCATION participant_candidates_old=10000 new_max_unselected=55; attendee_map_old=10000 new=39');
 const filterNew=part(roster,'function filterTable(','function debounceRosterSearch(');
 const parseCode=part(roster,'const rosterEducationCache = new Map();','function rosterEducationParts('),recordStateCode=part(roster,'let rosterEducationWindow=null;','/* V13:');
