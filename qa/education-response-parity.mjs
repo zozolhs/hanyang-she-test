@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const baseline=process.argv[2];if(!baseline)throw Error('Baseline worktree required');
+const noRegression=process.argv[3]==='--refactor-no-regression';
+if(process.argv[3]&&!noRegression)throw Error('Unknown comparison mode');
 let passed=0;
 for(const file of ['education-dashboard-lookup.js','education-monthly-quickview.js']){
  const lookup=file.includes('lookup');
@@ -30,7 +32,7 @@ for(const file of ['education-dashboard-lookup.js','education-monthly-quickview.
  if(lookup){
   for(const z of [x,y])z.f.setStatus('complete');equal('complete');
   const before=[x.calls(),y.calls()];for(const z of [x,y])query(z,'QA12');equal('search complete');
-  console.log('EDUCATION_EVALUATION_CALLS',JSON.stringify([x.calls()-before[0],y.calls()-before[1]]));assert.ok(y.calls()-before[1]<x.calls()-before[0]);
+  console.log('EDUCATION_EVALUATION_CALLS',JSON.stringify([x.calls()-before[0],y.calls()-before[1]]));if(noRegression)assert.ok(y.calls()-before[1]<=x.calls()-before[0],'Refactor must not increase evaluation calls');else assert.ok(y.calls()-before[1]<x.calls()-before[0]);
   for(const z of [x,y]){z.f.setStatus('all');z.f.setHistoryDue('week');}equal('expiry');
   for(const z of [x,y]){z.f.close();z.f.open('iris');}equal('iris');for(const z of [x,y])query(z,'QA2');equal('iris search');
  }else{
