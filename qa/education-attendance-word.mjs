@@ -46,3 +46,38 @@ await assert.rejects(()=>mod.build(Uint8Array.from([1,2,3]),rows,'qa'));
 await assert.rejects(()=>mod.build(template,[],'qa'));
 console.log('PASS horizontal and vertical center alignment in every populated name and birth cell');
 console.log('PASS exact XML insertion, unchanged package parts, escaping, original 50 slots, 51-person ZIP and wrong-template rejection');
+
+// Simulate the original local browser cache and a different PC without any
+// IndexedDB data. Only the blank template crosses the network.
+const encoded=Buffer.from(template).toString('base64');
+let serverOriginal=null,networkCalls=0,seedCalls=0;
+const createBrowser=(cached)=>{
+ const c=env();
+ c.sessionStorage={getItem:()=> 'a'.repeat(43)};
+ c.btoa=btoa;c.atob=atob;
+ c.fetch=async(url,options)=>{
+  assert.match(url,/she-v24-special-form$/);
+  assert.equal(options.headers.Authorization,'Bearer '+'a'.repeat(43));
+  const body=JSON.parse(options.body);networkCalls++;
+  assert.ok(Object.keys(body).every(k=>k==='template'));
+  if(body.template){assert.equal(body.template,encoded);seedCalls++;serverOriginal??=body.template;}
+  return {ok:true,json:async()=>({template:serverOriginal})};
+ };
+ let src=source.replace(/const SHA="[0-9a-f]+"/,'const SHA="'+digest+'"').replace('v.length!==34984','v.length!=='+template.length).replace('data.template.length!==46648','data.template.length!=='+encoded.length);
+ // Replace only IndexedDB retrieval, so the original shared-template logic runs unchanged.
+ src=src.replace('const c=await cacheGet();','const c=globalThis.testCached;');
+ c.testCached=cached;
+ vm.runInContext(src,c);
+ return c.window.SHEAttendanceWord;
+};
+const noCache=createBrowser(null);
+assert.equal(await noCache.getSharedTemplate(),null);
+const first=createBrowser(template);
+assert.deepEqual(await first.getSharedTemplate(),template);
+assert.equal(seedCalls,1);
+const otherPC=createBrowser(null);
+assert.deepEqual(await otherPC.getSharedTemplate(),template);
+assert.equal(seedCalls,1);
+assert.equal(networkCalls,3);
+await otherPC.getSharedTemplate();assert.equal(networkCalls,3);
+console.log('PASS cached original automatically seeds shared storage; second PC needs no upload and repeated download reuses memory');
