@@ -1021,7 +1021,7 @@ body {background:#fff;}
       $('irisModal').hidden = true;
       $('confirmModal').hidden = true;
       $('batchModal').hidden = true;
-      if(scoped){state.importIndexRef=null;state.importIndexes=null;state.regularMonthlyCache=null;state.batchBaseCache=null;$('eduHistoryScopedRows')?.replaceChildren();state.roster=null;state.rosterReady=false;state.events=[];state.reports=[];state.scheduleDocuments=[];state.ready=false;state.lastScheduleFetch=state.lastRosterFetch=0;state.workerIndex=new Map();state.workerSearch=[];for(const id of ['scheduleList','calendarGrid','batchReportList'])$(id).replaceChildren();}
+      if(scoped){state.statMemo=null;state.importIndexRef=null;state.importIndexes=null;state.regularMonthlyCache=null;state.batchBaseCache=null;$('eduHistoryScopedRows')?.replaceChildren();state.roster=null;state.rosterReady=false;state.events=[];state.reports=[];state.scheduleDocuments=[];state.ready=false;state.lastScheduleFetch=state.lastRosterFetch=0;state.workerIndex=new Map();state.workerSearch=[];for(const id of ['scheduleList','calendarGrid','batchReportList'])$(id).replaceChildren();}
     }
     function clearAccess() {
       $('eduAccessOverlay').hidden = true;
@@ -1649,7 +1649,7 @@ body {background:#fff;}
         return true;
       } catch (error) {
         console.error('교육용 명단 조회 오류',error);
-        if(!automatic){state.rosterReady=false;state.roster=null;renderStatistics();}
+        if(!automatic){state.rosterReady=false;state.roster=null;state.statMemo=null;renderStatistics();}
         updateStatus('rosterStatus','교육 통계 조회 실패 · RPC 정책 확인','error');
         return false;
       }
@@ -2232,6 +2232,7 @@ body {background:#fff;}
     function rebuildWorkerIndex() {
       // An import lookup may retain an entire obsolete roster snapshot; preserve only the current one.
       if(state.importIndexRef!==state.roster){state.importIndexRef=null;state.importIndexes=null;}
+      if(state.statMemo?.source!==state.roster)state.statMemo=null;
       state.workerIndex = new Map(); state.workerSearch = [];
       (state.roster || []).forEach((raw,i) => {
         const w = {...normalizeWorker(raw),__key:attendeeKey(raw,i)};
@@ -2737,7 +2738,11 @@ body {background:#fff;}
     function renderEverything() {renderCalendar();renderScheduleList();renderStatistics();renderBatchList();}
     function debounceParticipant(kind) {
       clearTimeout(state.participantTimer);
-      state.participantTimer=setTimeout(()=>kind==='iris'?renderIrisAttendees():renderAttendeeOptions(),140);
+      state.participantTimer=setTimeout(()=>{
+        state.participantTimer=null;
+        if(kind==='iris'){if(!$('irisModal').hidden)renderIrisAttendees();}
+        else if(!$('eventModal').hidden)renderAttendeeOptions();
+      },140);
     }
     // Keep existing search order; otherwise show every selected participant before other candidates.
     function selectedFirstParticipants(results,draft,search,limit=55){
@@ -3280,7 +3285,11 @@ body {background:#fff;}
       $('batchMemo').readOnly=!canEditEducation();
       $('batchModal').hidden=false;renderBatchOptions();renderBatchMatrix();
     }
-    function closeBatch() {$('batchModal').hidden=true;state.reportEditingId=null;state.batchBaseCache=null;}
+    function closeBatch() {
+      $('batchModal').hidden=true;state.reportEditingId=null;state.batchBaseCache=null;
+      clearTimeout(state.batchTimer);state.batchTimer=null;
+      $('batchMatrix').replaceChildren();
+    }
     function renderBatchOptions() {
       const root=$('batchEventOptions'),frag=document.createDocumentFragment();
       const completed=state.events.filter(e=>e.kind==='education'&&e.status==='completed').sort((a,b)=>-compareEvents(a,b));
@@ -3328,7 +3337,7 @@ body {background:#fff;}
       return cache;
     }
     function renderBatchMatrix() {
-      if($('batchModal').hidden && !state.reportEditingId && state.reportDraftIds.size===0)return;
+      if($('batchModal').hidden)return;
       const base=reportMatrixBase(), indexedEvents=base.items;
       const search=$('batchWorkerSearch').value.trim().toLocaleLowerCase('ko');
       const matched=search?base.people.filter(x=>x.searchText.includes(search)):base.people;
@@ -3819,7 +3828,7 @@ body {background:#fff;}
       });
       $('batchMatrix').addEventListener('change',e=>updateReportNote(e.target));
       $('batchMatrix').addEventListener('input',e=>{if(e.target.dataset.kind==='memo')updateReportNote(e.target);});
-      $('batchWorkerSearch').addEventListener('input',()=>{clearTimeout(state.batchTimer);state.batchTimer=setTimeout(()=>{state.batchPage=0;renderBatchMatrix();},130);});
+      $('batchWorkerSearch').addEventListener('input',()=>{clearTimeout(state.batchTimer);state.batchTimer=setTimeout(()=>{state.batchTimer=null;if($('batchModal').hidden)return;state.batchPage=0;renderBatchMatrix();},130);});
       $('saveBatchBtn').addEventListener('click',saveBatch);$('deleteBatchBtn').addEventListener('click',deleteBatch);
       $('exportBatchBtn').addEventListener('click',exportBatch);
     }

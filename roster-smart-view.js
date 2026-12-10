@@ -289,22 +289,18 @@ function render(){
  updateTransfer();
  if(openUid&&rosterView.byId.has(openUid))detail(openUid);
 }
-function smartSelectable(rec){return Boolean(rec&&!recordState(rec).resigned);}
+function smartSelectable(rec){return Boolean(rec&&!(rosterView.cache.get(rec.uid)?.resigned??rosterCurrentlyResigned(rec)));}
 function pruneSmartSelection(){for(const uid of selected){if(!smartSelectable(rosterView.byId.get(uid)))selected.delete(uid);}}
-function smartPersonCard(rec){
+function smartPersonCard(rec,canTransfer){
   const item=node("article","she-smart-person");
   if(recordState(rec).resigned) item.classList.add("she-roster-resigned");
   const [tag,kind]=status(rec);
-  if(allowedToTransfer()){
+  if(canTransfer){
    const checkbox=node("input","she-smart-check");
    checkbox.type="checkbox";checkbox.disabled=!smartSelectable(rec);checkbox.checked=!checkbox.disabled&&selected.has(rec.uid);
    checkbox.dataset.uid=rec.uid;
    checkbox.setAttribute("aria-label",(rec.name||"근로자")+(checkbox.disabled?" 퇴사자 선택 불가":" 교육 대상 선택"));
    if(checkbox.disabled)checkbox.title="퇴사자는 교육 대상자로 선택할 수 없습니다.";
-   checkbox.addEventListener("change",()=>{
-    if(checkbox.checked&&allowedToTransfer()&&smartSelectable(rosterView.byId.get(rec.uid)))selected.add(rec.uid);else{selected.delete(rec.uid);checkbox.checked=false;}
-    updateTransfer();
-   });
    const hit=node("label","roster-check-hit");
    hit.append(checkbox);item.append(hit);
   }
@@ -321,7 +317,7 @@ function smartPersonCard(rec){
   }
   const health=healthLabel(rec);
   if(health){const badge=node("span","roster-health-badge",health);badge.dataset.state=health==="입사 가능 확인"?"cleared":"hold";main.insertBefore(badge,main.lastElementChild);}
-  main.addEventListener("click",()=>openPersonDetail(rec.uid));
+  main.dataset.uid=rec.uid;
   item.append(main,node("span","she-smart-state "+kind,tag));return item;
 }
 function updateSmartScrollStatus(){
@@ -337,8 +333,8 @@ function appendSmartBatch(count=SMART_BATCH_SIZE){
  const root=q("sheSmartList");
  const end=Math.min(currentResults.length,renderedCount+count);
  if(end>renderedCount){
-  const frag=document.createDocumentFragment();
-  for(let i=renderedCount;i<end;i++)frag.append(smartPersonCard(currentResults[i]));
+  const frag=document.createDocumentFragment(),canTransfer=allowedToTransfer();
+  for(let i=renderedCount;i<end;i++)frag.append(smartPersonCard(currentResults[i],canTransfer));
   root.append(frag);renderedCount=end;
  }
  updateSmartScrollStatus();
@@ -405,11 +401,11 @@ function initSmartSelection(){
 function updateTransfer(){
  pruneSmartSelection();
  updateSmartSelection();
- const eligible=[...selected].filter(uid=>rosterView.byId.has(uid));
- q("sheSmartTransfer").textContent="교육일정 등록 ("+eligible.length+"명)";
- q("sheSmartTransfer").disabled=eligible.length===0||!allowedToTransfer("education");
+ const count=selected.size; // pruneSmartSelection has already removed missing or ineligible UIDs.
+ q("sheSmartTransfer").textContent="교육일정 등록 ("+count+"명)";
+ q("sheSmartTransfer").disabled=count===0||!allowedToTransfer("education");
  const iris=q("sheSmartIrisTransfer");
- if(iris){iris.textContent="홍채일정 등록 ("+eligible.length+"명)";iris.disabled=eligible.length===0||!allowedToTransfer("iris");}
+ if(iris){iris.textContent="홍채일정 등록 ("+count+"명)";iris.disabled=count===0||!allowedToTransfer("iris");}
 
 }
 function transfer(kind="education"){
@@ -428,8 +424,23 @@ function transfer(kind="education"){
  location.href="dashboard.html?from=roster&register="+route+(window.SHESEC?.canWrite(rosterState.user,"education")?"":"&scope="+(route==="iris"?"education_iris":"education_schedule"));
 }
 function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();});}
+// Delegation retains two listeners regardless of how many cards are appended.
+function smartListChange(event){
+ const checkbox=event.target.closest?.(".she-smart-check");
+ if(!checkbox||!q("sheSmartList").contains(checkbox))return;
+ const uid=checkbox.dataset.uid;
+ if(checkbox.checked&&allowedToTransfer()&&smartSelectable(rosterView.byId.get(uid)))selected.add(uid);
+ else{selected.delete(uid);checkbox.checked=false;}
+ updateTransfer();
+}
+function smartListClick(event){
+ const button=event.target.closest?.(".she-smart-person-main");
+ if(button&&q("sheSmartList").contains(button))openPersonDetail(button.dataset.uid);
+}
 function init(){
  initSmartSelection();
+ q("sheSmartList").addEventListener("change",smartListChange);
+ q("sheSmartList").addEventListener("click",smartListClick);
  q("sheSmartMode").addEventListener("click",()=>setMode("smart"));
  q("sheFullMode").addEventListener("click",()=>setMode("full"));
  q("sheSmartSearch").addEventListener("input",()=>{resetScroll=true;schedule();});

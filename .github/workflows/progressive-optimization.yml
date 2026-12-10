@@ -1,0 +1,19 @@
+name: EHS progressive optimization verification
+on:
+  push:
+    branches: [fix/20261210-progressive-optimization]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node tests/progressive-optimization.mjs
+      - run: node tests/cache-lifecycle.mjs
+      - run: node qa/responsive-memory-optimization.mjs
+      - run: node qa/navigation-progressive.mjs
+      - run: node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs
+      - run: node tests/security-regression.mjs && node tests/mobile-export-guard.mjs
+      - run: node qa/virtual-25.mjs && node qa/regular-education-link.mjs
