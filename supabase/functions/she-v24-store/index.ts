@@ -615,6 +615,16 @@ async function putRow(a:Account,input:Record<string,unknown>) {
       !Array.isArray(docs) || !Array.isArray(items) || !Array.isArray(users) ||
       docs.length>2000 || items.length>10000 || users.length>2000)
     throw new ApiError(400,"저장 데이터 형식 오류");
+  // Compatibility writes remain enabled during rollout, but cannot bypass UID validation.
+  if(id==="main_v1_roster_master"){
+    const seen=new Set<string>();
+    for(const item of items){
+      const uid=item&&typeof item==="object"&&!Array.isArray(item)?item.uid:null;
+      if(typeof uid!=="string"||!uid||uid.length>100||seen.has(uid))
+        throw new ApiError(400,"연명부 데이터 식별자 오류");
+      seen.add(uid);
+    }
+  }
   // Atomic compare-and-swap and old-row rollback history are enforced by the
   // service-only PostgreSQL function installed for the V24 TEST project.
   const {data,error}=await db.rpc("she_v24_cas_update_store",{

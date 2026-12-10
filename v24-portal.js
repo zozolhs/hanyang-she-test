@@ -48,10 +48,10 @@ async function api(kind,action,data={}){
   let res;
   try{res=await fetch(API+(kind==="auth"?"she-v24-auth":"she-v24-store"),{
     method:"POST",headers,credentials:"omit",cache:"no-store",body:JSON.stringify({action,...data})
-  });}catch{throw new Error("서버와 연결할 수 없습니다. 네트워크 또는 배포 상태를 확인하세요.");}
+  });}catch{throw Object.assign(new Error("서버와 연결할 수 없습니다. 네트워크 또는 배포 상태를 확인하세요."),{status:503});}
   let payload;
-  try{payload=await res.json();}catch{throw new Error("서버가 올바른 응답을 보내지 않았습니다.");}
-  if(!res.ok)throw new Error(String(payload.error||"요청을 처리하지 못했습니다.").slice(0,240));
+  try{payload=await res.json();}catch{throw Object.assign(new Error("서버가 올바른 응답을 보내지 않았습니다."),{status:503});}
+  if(!res.ok)throw Object.assign(new Error(String(payload.error||"요청을 처리하지 못했습니다.").slice(0,240)),{status:res.status});
   return payload;
 }
 function modeSwitch(value){
@@ -134,6 +134,7 @@ async function getRow(id,force=false){
 }
 async function writeRow(row){
   if(!row?.id)throw new Error("저장할 데이터가 없습니다.");
+  if(row.id==="main_v1_roster_master")throw new Error("연명부는 변경분 저장만 허용됩니다.");
   const out=await api("store","store_put",{
     id:row.id,expected_updated_at:row.updated_at,
     documents:row.documents,items:row.items,users:row.users
@@ -255,8 +256,43 @@ async function roster(){
   }
   render("");
 }
+function rosterEditEqual(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+  if(Array.isArray(a))return a.length===b.length&&a.every((x,i)=>rosterEditEqual(x,b[i]));
+  const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&rosterEditEqual(a[k],b[k]));
+}
+async function writeRosterEdit(index,uid,expected,values){
+  const id="main_v1_roster_master",session=token,actor=account?.id;
+  const active=()=>{if(!session||token!==session||account?.id!==actor||!canEdit("roster"))throw new Error("연명부 수정 권한 또는 로그인 세션이 변경되었습니다.");};
+  active();
+  const got=await api("store","store_get",{id});active();
+  const row=got.row;
+  if(got.roster_delta_v2!==true||row?.id!==id||row.redacted_for_education===true||!Array.isArray(row.items)||!Array.isArray(row.documents)||!Array.isArray(row.users))
+    throw new Error("연명부 변경분 저장을 확인할 수 없습니다. 최신 연명부 화면에서 다시 확인하세요.");
+  if(row.updated_at!==expected||row.items[index]?.uid!==uid)throw new Error("해당 근로자가 변경되었습니다. 연명부를 다시 불러오세요.");
+  const seen=new Set();
+  for(const item of row.items){if(!item||typeof item.uid!=="string"||!item.uid||item.uid.length>100||seen.has(item.uid))throw new Error("연명부 데이터 식별자가 올바르지 않습니다.");seen.add(item.uid);}
+  const item={...row.items[index],...values};
+  if(item.uid!==uid)throw new Error("근로자 식별자는 변경할 수 없습니다.");
+  const delta={id,expected_updated_at:expected,documents:row.documents,users:row.users,item_count:row.items.length,ops:[{kind:"replace",uid,item}]};
+  if(new TextEncoder().encode(JSON.stringify({action:"roster_delta_commit",...delta})).length>900000)throw new Error("저장 크기 제한을 초과했습니다. 최신 연명부 화면에서 확인하세요.");
+  active();
+  try{
+    const res=await api("store","roster_delta_commit",delta);active();
+    if(res?.status!=="ok"||typeof res.updated_at!=="string"||!Number.isFinite(Date.parse(res.updated_at)))throw Object.assign(new Error("저장 결과 확인 실패"),{status:503});
+  }catch(error){
+    active();
+    if(![503,504].includes(error?.status))throw error;
+    let verified=false;
+    try{const check=await api("store","store_get",{id});active();const wanted=row.items.slice();wanted[index]=item;verified=check.roster_delta_v2===true&&check.row?.id===id&&check.row.redacted_for_education!==true&&Date.parse(check.row.updated_at)>=Date.parse(expected)&&rosterEditEqual(check.row.items,wanted)&&rosterEditEqual(check.row.documents,row.documents)&&rosterEditEqual(check.row.users,row.users);}catch{}
+    active();if(!verified)throw new Error("연명부 저장 결과를 확인할 수 없습니다. 최신 서버 상태를 확인하세요. 자동 재저장은 하지 않았습니다.");
+  }
+  rowCache.delete(id);
+}
 function rosterEdit(item,index){
   if(!canEdit("roster")||rosterData.redacted_for_education)return show("인원 수정 권한이 없습니다.","error");
+  const expected=rosterData.updated_at;
   editForm("근로자 연명부 정보 수정",[
     {key:"name",label:"성명",value:item.name,max:100,required:true},
     {key:"company",label:"소속",value:item.company,max:150},
@@ -264,11 +300,7 @@ function rosterEdit(item,index){
     {key:"process",label:"공종",value:item.process,max:150},
     {key:"workerNo",label:"근로자 번호",value:item.workerNo,max:100}
   ],async values=>{
-    const row=await getRow("main_v1_roster_master");
-    const current=row.items[index];
-    if(!current||current.uid!==item.uid)throw new Error("해당 근로자가 변경되었습니다. 연명부를 다시 불러오세요.");
-    row.items[index]={...current,...values};
-    await writeRow(row);clearData();show("근로자 정보 수정 완료. 변경 전 데이터는 서버에 보관했습니다.","ok");
+    await writeRosterEdit(index,item.uid,expected,values);clearData();show("근로자 정보 수정 완료. 변경 전 데이터는 서버에 보관했습니다.","ok");
     await roster();
   });
 }

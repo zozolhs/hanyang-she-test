@@ -813,7 +813,18 @@ function rosterDeltaParts(ops){
 async function sendRosterDeltaV2(delta,epoch,session){
   const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다.",401);};
   active();
-  if(rosterRequestBytes("roster_delta_commit",delta)<=900000)return request("store","roster_delta_commit",delta);
+  const commit=async data=>{
+    try{
+      const res=await request("store","roster_delta_commit",data);
+      if(res?.status!=="ok"||typeof res.updated_at!=="string"||!Number.isFinite(Date.parse(res.updated_at)))
+        throw failure("연명부 저장 응답 확인 실패",503);
+      return res;
+    }catch(error){
+      if([503,504].includes(error?.status))error.rosterCommitUncertain=true;
+      throw error;
+    }
+  };
+  if(rosterRequestBytes("roster_delta_commit",delta)<=900000)return commit(delta);
   const {ops,...metadata}=delta;
   const batch_id=crypto.randomUUID(),parts=rosterDeltaParts(ops);
   if(!parts.length||rosterRequestBytes("roster_delta_commit",{...metadata,batch_id})>1300000)
@@ -831,7 +842,7 @@ async function sendRosterDeltaV2(delta,epoch,session){
     if(sessionEpoch===epoch&&token===session)try{await request("store","roster_delta_abort",{batch_id});}catch{}
     throw error;
   }
-  return request("store","roster_delta_commit",{...metadata,batch_id});
+  return commit({...metadata,batch_id});
 }
 
 function applyReadDelta(base,d,id){
@@ -1112,18 +1123,57 @@ async function writeOne(raw,expectedFromQuery){
     users:raw.users??old.users
   };
   if(deltaKey(id))next=jsonCopy(next);
-  const delta=rosterDeltaV2Rows.has(old)?buildRosterDeltaV2(old,next):null;
+  let delta=null;
+  if(id==="main_v1_roster_master"){
+    if(old.redacted_for_education===true)throw failure("연명부 전체 수정 권한이 필요합니다.",403);
+    if(old.updated_at!==expected)throw failure("다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.",409);
+    if(!rosterUidMap(next.items)||!Array.isArray(next.documents)||!Array.isArray(next.users))
+      throw failure("연명부 데이터 식별자 또는 저장 형식이 올바르지 않습니다.",400);
+    if(!rosterDeltaV2Rows.has(old)){
+      old=await fetchRow(id);
+      if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
+      if(old.redacted_for_education===true)throw failure("연명부 전체 수정 권한이 필요합니다.",403);
+      if(old.updated_at!==expected)throw failure("다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.",409);
+      if(!rosterDeltaV2Rows.has(old))throw failure("연명부 변경분 저장을 지원하는 서버 버전을 확인할 수 없습니다. 최신 화면에서 다시 확인하세요.",503);
+    }
+    delta=buildRosterDeltaV2(old,next);
+    if(!delta)throw failure("연명부 변경분을 안전하게 생성할 수 없습니다. 기존 자료는 변경되지 않았습니다.",400);
+  }
   const patch=delta?null:buildStorePatch(old,next);
   // Never retry a failed/ambiguous write through another path.
-  const res=delta?await sendRosterDeltaV2(delta,epoch,session):patch?await request("store","store_patch",patch):await request("store","store_put",next);
+  let res;
+  if(delta){
+    try{res=await sendRosterDeltaV2(delta,epoch,session);}
+    catch(error){
+      // A final response may be lost after the atomic commit. Only inspect the
+      // current authorized full snapshot; never replay, abort, or switch writes.
+      if(!error?.rosterCommitUncertain||epoch!==sessionEpoch||session!==token)throw error;
+      let verified=null;
+      try{
+        const check=await request("store","store_get",{id});
+        if(epoch===sessionEpoch&&session===token&&check?.roster_delta_v2===true&&
+          check.row?.id===id&&check.row.redacted_for_education!==true&&
+          typeof check.row.updated_at==="string"&&Number.isFinite(Date.parse(check.row.updated_at))&&
+          Date.parse(check.row.updated_at)>=Date.parse(expected)&&
+          equalJson(check.row.items,next.items)&&equalJson(check.row.documents,delta.documents)&&equalJson(check.row.users,next.users))
+          verified=check.row;
+      }catch{}
+      if(!verified)throw failure("연명부 저장 결과를 확인할 수 없습니다. 현재 작업을 보존하고 서버 최신 상태를 확인하세요. 자동 재저장은 하지 않았습니다.",error.status||503);
+      res={status:"ok",updated_at:verified.updated_at,reconciled:true};
+    }
+  }else res=patch?await request("store","store_patch",patch):await request("store","store_put",next);
   if(epoch!==sessionEpoch||session!==token)
     throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);
   if(!res||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
   const updated={...old,documents:delta?delta.documents:patch?patch.documents:next.documents,items:next.items,
     users:next.users,updated_at:res.updated_at};
   if(delta)rosterDeltaV2Rows.add(updated);
-  fullRows.set(id,updated);versions.set(id,res.updated_at);
-  if(id==="main_v1_roster_master")educationRosterCache=null;
+  if(id==="main_v1_roster_master"){
+    // Do not replace a fresher response or a permission-downgraded view.
+    const current=fullRows.get(id);
+    if(current?.redacted_for_education===true)throw failure("연명부 접근 권한이 변경되었습니다.",403);
+    rememberRow(updated);educationRosterCache=null;
+  }else{fullRows.set(id,updated);versions.set(id,res.updated_at);}
   return updated;
 }
 class StoreQuery {

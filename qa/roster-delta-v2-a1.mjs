@@ -5,7 +5,7 @@ import {webcrypto} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {execFileSync} from 'node:child_process';
 const base='3b9baa480291e3570ad18574b49e65b91228ab36';
-const src=fs.readFileSync('she-v24-index.js','utf8');
+const src=execFileSync('git',['show',base+':she-v24-index.js'],{encoding:'utf8'});
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return src.slice(i,j);};
 const id='main_v1_roster_master',v='2026-12-11T00:00:00.000Z';
 const items=Array.from({length:10000},(_,i)=>({uid:'qa-'+i,workerNo:String(i+100000),name:'가상'+i,company:'가상업체'+i%20,job:'배관공',notes:'x'.repeat(480),eduCommon:'2026-11-01 8h',edu13ho:'2026-12-01 4h',employmentHistory:[{type:'rehire',source:'manual'}]}));
@@ -124,6 +124,6 @@ for(const n of [1,100,10000]){
  assert.ok(wire.every(x=>x<=1500000));
 }
 console.log('A1_BASELINE '+JSON.stringify(metrics));
-const diff=execFileSync('git',['diff','--name-only',base,'HEAD'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+const diff=execFileSync('git',['diff','--name-only',base,'b81dc4f3147473b1a83392a133c4b8e5eee7233a'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
 assert.ok(diff.every(p=>['qa/roster-delta-v2-a1.mjs','qa/roster-storage-inventory.mjs','docs/ROSTER_STORAGE_A1.md','.github/workflows/roster-storage-a1.yml'].includes(p)),JSON.stringify(diff));
 console.log('A1_NO_RUNTIME_CHANGE '+JSON.stringify({files:diff,productionRequests:0,productionWrites:0}));

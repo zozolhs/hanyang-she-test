@@ -17,3 +17,6 @@ Measure 30 iterations after 3 warm-ups per 1/100/10k edits; report p50/p95 pure 
 
 ## A2 entry gate
 All regression gates pass, full reference map reviewed, explicit handling of capability loss and invalid input, exact API version compatibility, no forced full-write fallback for roster; preserve domain RPC and existing UI. A2 requires separate approval. Keep main untouched.
+
+## A2 candidate (not deployed)
+Main bridge: roster only uses V2, one authorized capability refresh at unchanged base version, invalid UID/shape rejected; nonroster branches untouched. On uncertain final commit 503/504, a single authorized full read can confirm exact intended state (not request identity); no replay or alternate write. Otherwise original draft remains uncertain. Legacy portal uses a fresh matching version and one UID replace, never full roster store_put. Server Edge compatibility writes validate UIDs; isolated SQL candidate adds same validation at CAS. Existing server old-client write endpoints remain during transition, A3–A7 and deployment approval pending. Durable operation-ID receipts are deferred because they require a separate persistence contract and lifecycle design. No production data/schema changes. Baseline A1 tests pinned to historical commit, A2 tests verify current code. Shared bridge asset version migration across all other pages required before rollout.

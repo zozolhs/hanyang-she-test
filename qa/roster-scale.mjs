@@ -88,7 +88,8 @@ function client(src,initial){
  return {q:c.api.query,server:()=>server,requests,fail:()=>{forceError=true;},unfail:()=>{forceError=false;},external:()=>{server={...server,updated_at:new Date(Date.parse(v)+1000*(++version)).toISOString()};}};
 }
 const small={...row,items:workers.slice(0,100)};
-for(const [src,initial] of [[oldB,small],[newB,small]]){
+const a1Bridge=execFileSync('git',['show','3b9baa480291e3570ad18574b49e65b91228ab36:she-v24-index.js'],{encoding:'utf8'});
+for(const [src,initial] of [[oldB,small],[a1Bridge,small]]){
  const cl=client(src,initial);
  const get=()=>cl.q('select').select('id,items,documents,updated_at').eq('id',id).maybeSingle();
  const first=(await get()).data;
@@ -104,7 +105,7 @@ for(const [src,initial] of [[oldB,small],[newB,small]]){
  const latest=(await get()).data;
  result=await save([...latest.items,{...workers[0],uid:'new-synthetic'}],latest.updated_at);assert.equal(result.error,null);assert.equal(cl.server().items.length,100);
 }
-const large=client(newB,row);
+const large=client(a1Bridge,row);
 const full=(await large.q('select').select('*').eq('id',id).maybeSingle()).data;
 let saved=await large.q('update',{items:next.items,documents:row.documents}).eq('id',id).eq('updated_at',full.updated_at).select('updated_at,documents');
 assert.equal(saved.error,null);assert.equal(large.requests.at(-1),'store_patch');assert.equal(large.server().items[9999].edu13ho,'2026-12-09 8h');
