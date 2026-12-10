@@ -19,11 +19,16 @@ BEGIN
   -- Roster-only defense in depth for legacy service callers.
   IF p_id='main_v1_roster_master' THEN
     IF jsonb_array_length(p_items)>10000 THEN RETURN jsonb_build_object('status','invalid'); END IF;
-    IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_items) x
-      WHERE jsonb_typeof(x) IS DISTINCT FROM 'object' OR jsonb_typeof(x->'uid') IS DISTINCT FROM 'string'
-      OR coalesce(x->>'uid','')='' OR length(x->>'uid')>100)
-      OR (SELECT count(DISTINCT x->>'uid') FROM jsonb_array_elements(p_items) x)<>jsonb_array_length(p_items)
-    THEN RETURN jsonb_build_object('status','invalid'); END IF;
+    -- One expansion of the JSON array; group on UID to retain duplicate detection.
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(p_items) x
+      GROUP BY x->>'uid'
+      HAVING count(*)>1 OR bool_or(
+        jsonb_typeof(x) IS DISTINCT FROM 'object'
+        OR jsonb_typeof(x->'uid') IS DISTINCT FROM 'string'
+        OR coalesce(x->>'uid','')='' OR length(x->>'uid')>100
+      )
+    ) THEN RETURN jsonb_build_object('status','invalid'); END IF;
   END IF;
 
   SELECT to_jsonb(r) INTO prior
