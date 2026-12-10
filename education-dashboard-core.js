@@ -2424,21 +2424,46 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
       return batchPptxLibrary;
     }
     // PPTX model and rendering live in education-dashboard-pptx.js.
+    // The report model is captured before asynchronous loading; slide rendering is optional.
+    let batchPptxRendererPending=null;
+    function ensureBatchPptxRenderer(){
+      if(window.EHSEducationPptxRendererReady==='20261210-edu-split4'&&typeof window.batchPptxBuild==='function')return Promise.resolve();
+      if(batchPptxRendererPending)return batchPptxRendererPending;
+      batchPptxRendererPending=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='./education-dashboard-pptx-renderer.js?v=20261210-edu-split4';
+        script.async=true;
+        let done=false,timer=null;
+        const finish=error=>{
+          if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;
+          if(error){script.remove();reject(error);}else resolve();
+        };
+        script.onload=()=>finish(window.EHSEducationPptxRendererReady==='20261210-edu-split4'&&typeof window.batchPptxBuild==='function'?null:new Error('보고서 생성 모듈 초기화 실패'));
+        script.onerror=()=>finish(new Error('보고서 생성 모듈 로딩 실패'));
+        timer=setTimeout(()=>finish(new Error('보고서 생성 모듈 로딩 시간 초과')),20000);
+        try{document.head.appendChild(script);}catch(error){finish(error);}
+      }).finally(()=>{batchPptxRendererPending=null;});
+      return batchPptxRendererPending;
+    }
     async function exportBatch(){
       if(window.SHEMobileExportGuard?.block("education_batch_csv")||!requireAccess())return;
       if(state.batchExportRunning)return;
       const button=$('exportBatchBtn');state.batchExportRunning=true;
       button.disabled=true;const before=button.textContent;button.textContent='PPTX 생성 중…';
       try{
+        const owner=state.user?.id,token=sessionStorage.getItem('she_v24_opaque_session_test');
+        const sameExportSession=()=>!!token&&token===sessionStorage.getItem('she_v24_opaque_session_test')&&owner===state.user?.id;
         const base=reportMatrixBase();
         if(!base.items.length){notify('다운로드할 완료 교육을 선택하세요.');return;}
         const model=batchPptxModel(base,$('batchTitle').value,$('batchMemo').value,state.reportDraftNotes);
-        const Pptx=await loadBatchPptx();
+        const [Pptx]=await Promise.all([loadBatchPptx(),ensureBatchPptxRenderer()]);
         if(!requireAccess()||window.SHEMobileExportGuard?.block("education_batch_csv"))return;
+        if(!sameExportSession())return;
         const pptx=batchPptxBuild(Pptx,model);
         const fileName='교육결과_'+model.title.replace(/[\/:*?"<>|]/g,'_').slice(0,100)+'_'+todayString()+'.pptx';
         const blob=await pptx.write({outputType:'blob',compression:true});
         if(!requireAccess()||window.SHEMobileExportGuard?.block("education_batch_csv"))return;
+        if(!sameExportSession())return;
         const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;
         a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
       }catch(error){console.error('교육 PPTX 다운로드 실패:',error);notify('PPTX 생성에 실패했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.');}

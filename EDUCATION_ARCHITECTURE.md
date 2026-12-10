@@ -4,3 +4,5 @@ Phase 1: extract original classic dashboard script and three contiguous-in-casca
 Phase 2: isolate PPTX model and slide generation functions in a strict classic script. No event, storage, API, auth, report export control or attendance logic moved. Load before core; no top-level side effects. Current-source reconstruction preserves previous checks.
 
 Phase 3: remove six earlier top-level function declarations shadowed by identical-name later declarations in the same classic script. Preserve all effective implementations, write functions and surrounding declarations. AST comparison proves every retained top-level statement is unchanged. Historical reconstruction is conditioned on exact live allowlist comparison.
+
+Phase 4: defer only the slide renderer, keeping the report model eager and capturing it before asynchronous loading. Coalesce renderer requests, handle 20-second timeout and retry, retain mobile/export permission guards and check the original session before rendering and download. Synthetic PPTX slide XML parity, export guards, and Chromium on-demand request counts are tested. No SQL, Edge Function, operational data or roster source changes.

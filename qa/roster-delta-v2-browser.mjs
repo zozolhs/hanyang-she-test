@@ -122,6 +122,14 @@ try{
    const cal=await context.newPage();cal.on('dialog',d=>{console.log('CALENDAR_DIALOG',d.message());void d.accept();});cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
    await cal.goto(base+'dashboard.html',{waitUntil:'domcontentloaded'});
    await cal.waitForFunction(()=>state.ready&&state.authorized,{},{timeout:30000});
+   if(process.env.EDU_REFACTOR_PHASE4==='1'){
+     assert.equal(await cal.evaluate(()=>typeof window.batchPptxBuild),'undefined');
+     assert.equal(await cal.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('education-dashboard-pptx-renderer.js')).length),0);
+     await cal.evaluate(()=>Promise.all([ensureBatchPptxRenderer(),ensureBatchPptxRenderer()]));
+     assert.equal(await cal.evaluate(()=>typeof window.batchPptxBuild),'function');
+     assert.equal(await cal.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('education-dashboard-pptx-renderer.js')).length),1);
+     console.log('EDU_RENDERER_BROWSER',JSON.stringify({width:cal.viewportSize().width,initialRequests:0,onDemandRequests:1}));
+   }
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    const cell=cal.locator('.cal-cell[aria-label="2026-12-09 일정 9건"]');
    assert.deepEqual(await cal.locator('#eduScopeNav button').allTextContents(),['통합 교육관리','교육일정','홍채일정']);

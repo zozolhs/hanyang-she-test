@@ -22,7 +22,7 @@ jobs:
       - name: Prepare immutable pre-refactor baseline
         run: git worktree add --detach "$RUNNER_TEMP/edu-baseline" 762a59d7eb480227f067fac44cc44f4f92e7637e
       - run: node qa/regular-education-link.mjs && node qa/education-schedule-batch.mjs && node qa/education-response-parity.mjs "$RUNNER_TEMP/edu-baseline" --refactor-no-regression && node qa/education-attendance-word.mjs && node qa/responsive-memory-optimization.mjs
-      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
-      - run: node tests/education-refactor-phase3.mjs
-      - run: node qa/roster-delta-v2-browser.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 pptxgenjs@4.0.0 jszip@3.10.1
+      - run: node tests/education-refactor-phase3.mjs && node tests/education-refactor-phase4.mjs
+      - run: EDU_REFACTOR_PHASE4=1 node qa/roster-delta-v2-browser.mjs
       - run: node qa/optimization-regression.mjs && node qa/virtual-25.mjs

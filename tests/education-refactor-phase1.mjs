@@ -1,3 +1,4 @@
+import {readPhase3} from './education-refactor-phase4-verify.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -6,8 +7,8 @@ import {readEducationSource,educationManifest} from './education-source.mjs';
 const baseline=execFileSync('git',['show','762a59d7eb480227f067fac44cc44f4f92e7637e:dashboard.html'],{encoding:'utf8',maxBuffer:2*1024*1024});
 import {verifyPhase3} from './education-refactor-phase3-verify.mjs';
 const {base,actual:core}=verifyPhase3();
-const pptx=fs.readFileSync('education-dashboard-pptx.js','utf8').slice(14);
+const pptx=readPhase3('education-dashboard-pptx.js').slice(14);
 const marker='    // PPTX model and rendering live in education-dashboard-pptx.js.\n';
-const actual=readEducationSource();const oldCore=base.replace(marker,()=>pptx),newCore=core.replace(marker,()=>pptx);assert.equal(actual.split(newCore).length,2);assert.equal(actual.replace(newCore,()=>oldCore),baseline,'Only proven shadowed declarations may differ from original');
+const actual=readEducationSource(true);const oldCore=base.replace(marker,()=>pptx),newCore=core.replace(marker,()=>pptx);assert.equal(actual.split(newCore).length,2);assert.equal(actual.replace(newCore,()=>oldCore),baseline,'Only proven shadowed declarations may differ from original');
 for(const m of actual.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
 const html=fs.readFileSync('dashboard.html','utf8');console.log('EDU_PHASE1_PARITY',JSON.stringify({before:Buffer.byteLength(baseline),after:Buffer.byteLength(html),assets:educationManifest.reduce((n,x)=>n+fs.statSync(x.path).size,0),linesBefore:baseline.split('\n').length,linesAfter:html.split('\n').length,exact:true}));
