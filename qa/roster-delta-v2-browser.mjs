@@ -285,6 +285,22 @@ try{
    console.log('PASS iris registration without location, zero/one participant count, reload and legacy location preservation');
    await cell.locator('.cal-more').click();
    assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
+   await cal.locator('#dayAgendaCloseBtn').click();
+   await cal.evaluate(()=>{
+     const prototype=state.events.find(e=>e.kind==='education');
+     const rows=[['4차','07:00','D'],['3차','13:00','B'],['10차','07:00','F'],['3차','07:00','A'],['5차','07:00','E'],['4차','13:00','C'],['','06:00','G']];
+     state.events=state.events.concat(rows.map(([educationBatch,startTime,title],i)=>({...prototype,id:'qa-order-'+i,date:'2026-12-21',category:'special',kind:'education',status:'scheduled',educationBatch,startTime,endTime:'15:00',title:'QA-'+title})));
+     renderCalendar();
+   });
+   const orderDay=cal.locator('.cal-cell[aria-label="2026-12-21 일정 7건"]');
+   const expectedOrder=['A','B','C','D','E','F','G'];
+   // D is 4차 07:00 and C is 4차 13:00.
+   expectedOrder.splice(2,2,'D','C');
+   const order=xs=>xs.map(v=>v.match(/QA-([A-G])/)[1]);
+   assert.deepEqual(order(await orderDay.locator('.cal-event').allTextContents()),expectedOrder);
+   await orderDay.locator('.cal-date').click();
+   assert.deepEqual(order(await cal.locator('#dayAgendaList .day-agenda-event h3').allTextContents()),expectedOrder);
+   console.log('PASS actual calendar and day agenda batch-first time-second numeric order');
    await cal.close();
  }
  console.log('PASS real desktop/mobile education calendar: seven events, four group sections, persistent color, three choices and full agenda');
