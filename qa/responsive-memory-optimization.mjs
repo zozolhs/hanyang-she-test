@@ -42,22 +42,23 @@ rows.push({...rows[1],uid:'duplicate'});assert.equal(afterLookup(keys,true).get(
 bench('attendee_lookup_39_of_10000',()=>beforeLookup(),()=>afterLookup(keys));
 console.log('RESP_ALLOCATION participant_candidates_old=10000 new_max_unselected=55; attendee_map_old=10000 new=39');
 const filterNew=part(roster,'function filterTable(','function debounceRosterSearch(');
+const parseCode=part(roster,'const rosterEducationCache = new Map();','function rosterEducationParts('),recordStateCode=part(roster,'let rosterEducationWindow=null;','/* V13:');
 const resignFn=part(roster,'function rosterCurrentlyResigned(record)','// A confirmed manual employment change');
 function setupFilter(code){
  const values={searchInput:{value:''},filterCompany:{value:''},filterBatch:{value:''},filterJob:{value:''},filterProcess:{value:''},filterResign:{value:''},filterDueDate:{value:''},filterEducationHours:{value:''}};
- const view={records:rows,filtered:[],selected:new Set(['u1','u21','u9999']),lastSearchQuery:'',lastFilterSignature:'',lastFilterEpoch:-1,filterEpoch:0,dateSortKey:'',dateSortDirection:1,byIndex:new Map(rows.map((r,i)=>[r.uid,i]))};
+ const view={records:rows,filtered:[],selected:new Set(['u1','u21','u9999']),lastSearchQuery:'',lastFilterSignature:'',lastFilterEpoch:-1,filterEpoch:0,dateSortKey:'',dateSortDirection:1,todayDate:new Date(2026,11,10),cache:new Map(),byIndex:new Map(rows.map((r,i)=>[r.uid,i]))};
  const stub=[
  'const getTodayDate=()=>"2026-12-10",todayString=getTodayDate;',
  'const $=id=>values[id],CLASS_TO_EDU={},EDU_KEYS=codes,rosterView=view;',
  'const rosterBatchValue=v=>v,isWelderJob=v=>v==="용접공",recordSearchText=r=>r.name.toLowerCase();',
  'const hasValidEducationEntry=v=>!!v,matchesEducationHours=(v,h)=>v.endsWith(" "+h+"h");',
- 'const cache=new Map(),reference=strictDate(getTodayDate());let stateCalls=0;',
- 'function recordState(rec){stateCalls++;if(cache.has(rec.uid))return cache.get(rec.uid);const states=codes.map(k=>educationState(rec[k],reference));const x={resigned:rosterCurrentlyResigned(rec),expired:states.some(s=>s.expired),soon:false,month1:false,month2:false,earliestDue:Math.min(...states.filter(s=>s.expired).map(s=>+s.dueDate)),earliestUpcomingDue:Infinity};cache.set(rec.uid,x);return x;}',
+ 'const cache=view.cache,CORE_EDU_KEYS=codes;let stateCalls=0;',
+ parseCode,recordStateCode.replace('function recordState(record) {','function recordState(record) {stateCalls++;'),
  'const document={querySelectorAll:()=>[],dispatchEvent:()=>{}};',
  'const todayCacheInvalidation=()=>{},showRosterPage=()=>{},resetRosterVirtualScroll=()=>{};',
  'const rosterDateSort=(rows,key,dir,byIndex)=>rows.slice().sort((a,b)=>(a[key].localeCompare(b[key])*dir||byIndex.get(a.uid)-byIndex.get(b.uid)));'
  ].join('\n');
- const source=dateCode+resignFn+eduState+stub+code+';return {run(filters){for(const id of Object.keys(values))values[id].value=filters[id]||"";cache.clear();stateCalls=0;view.lastSearchQuery="";filterTable();return {uids:view.filtered.map(r=>r.uid),selected:view.selectedFilteredCount,stateCalls,cache:cache.size};}}';
+ const source=dateCode+resignFn+eduState+stub+code+';return {run(filters){for(const id of Object.keys(values))values[id].value=filters[id]||"";cache.clear();rosterEducationCache.clear();stateCalls=0;view.lastSearchQuery="";filterTable();return {uids:view.filtered.map(r=>r.uid),selected:view.selectedFilteredCount,stateCalls,cache:cache.size};}}';
  return new Function('values','view','codes','performance','Event',source)(values,view,codes,performance,Event);
 }
 const prevFilter=setupFilter(old.filter),nextFilter=setupFilter(filterNew);
