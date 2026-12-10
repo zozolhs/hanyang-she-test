@@ -60,7 +60,11 @@ function fillXml(xml,rows){
   let cellIndex=0;
   return row.replace(/<w:tc(?:\s[^>]*)?>[\s\S]*?<\/w:tc>/g,cell=>{
    const j=cellIndex++;
-   if(j===0&&!cell.includes("<w:t>"+(n%25+1)+"</w:t>"))throw Error("원본 양식 번호 검증 실패");
+   // Word splits a visible number across runs (original page 1: 24, 25).
+   if(j===0){
+    const number=Array.from(cell.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g),m=>m[1]).join("").trim();
+    if(number!==String(n%25+1))throw Error("원본 양식 번호 검증 실패");
+   }
    if(j!==1&&j!==2)return cell;
    if(/<w:r(?:\s|>)/.test(cell)||!cell.includes("</w:p>"))throw Error("원본 입력란 검증 실패");
    const value=rows[n]?.[j===1?"name":"birth"]??"";
@@ -104,5 +108,32 @@ async function cacheGet(){let db;try{db=await dbOpen();return await new Promise(
 async function cachePut(v){let db;try{db=await dbOpen();await new Promise((resolve,reject)=>{const tx=db.transaction("templates","readwrite");tx.objectStore("templates").put(v,KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});return true;}catch{return false;}finally{db?.close();}}
 async function getTemplate(){const c=await cacheGet();if(!c)return null;try{return await verify(bytes(c));}catch{return null;}}
 async function saveTemplate(file){const v=await verify(new Uint8Array(await file.arrayBuffer()));return {template:v,persisted:await cachePut(v)};}
-window.SHEAttendanceWord=Object.freeze({getTemplate,saveTemplate,build});
+// Shared private original: seed the server from the already-verified local blank
+// template on the first request. No worker data is ever included in this request.
+const TEMPLATE_URL="https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-special-form";
+let sharedTemplate=null,sharedPending=null;
+async function requestSharedTemplate(local){
+ const token=sessionStorage.getItem("she_v24_opaque_session_test");
+ if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw Error("로그인이 필요합니다.");
+ const payload=local?{template:btoa(String.fromCharCode(...local))}:{};
+ const response=await fetch(TEMPLATE_URL,{method:"POST",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload)});
+ let data;try{data=await response.json();}catch{throw Error("원본 양식 서버 연결 실패");}
+ if(!response.ok)throw Error(data.error||"공용 양식 조회 실패");
+ if(data.template==null)return null;
+ if(typeof data.template!=="string"||data.template.length!==46648)throw Error("공용 원본 양식 검증 실패");
+ return verify(Uint8Array.from(atob(data.template),c=>c.charCodeAt(0)));
+}
+async function getSharedTemplate(file=null){
+ if(sharedTemplate&&!file)return sharedTemplate;
+ if(sharedPending&&!file)return sharedPending;
+ const work=(async()=>{
+  const local=file?(await saveTemplate(file)).template:await getTemplate();
+  const server=await requestSharedTemplate(local);
+  if(server){sharedTemplate=server;return server;}
+  return null;
+ })();
+ sharedPending=work;
+ try{return await work;}finally{if(sharedPending===work)sharedPending=null;}
+}
+window.SHEAttendanceWord=Object.freeze({getTemplate,saveTemplate,build,getSharedTemplate});
 })();
