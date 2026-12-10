@@ -16,4 +16,6 @@ jobs:
       - run: node qa/navigation-progressive.mjs
       - run: node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs
       - run: node tests/security-regression.mjs && node tests/mobile-export-guard.mjs
+      - run: node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs && node qa/roster-phone-copy.mjs
+      - run: node qa/roster-layout.mjs && node tests/performance-regression.mjs && node tests/mobile-spreadsheet-export.mjs
       - run: node qa/virtual-25.mjs && node qa/regular-education-link.mjs
