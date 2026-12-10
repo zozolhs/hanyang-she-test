@@ -9,8 +9,8 @@ const requestedEntry=new URLSearchParams(location.search).get('view');
 if(requestedEntry==='risk'){location.replace('risk.html'+location.search+location.hash);return;}
 let pendingAdminEntry=requestedEntry==='admin';
 const state={current:null,authorized:false,view:'portal',pagination:null,listObserver:null,tabTimer:null,maintenance:false};
-let permissionDialog=null, riskRefreshBusy=false, lastRiskRefreshAt=0;
-let indexNavReady=false, indexNavRestoring=false, indexNavLastRoute='';
+let permissionDialog=null;
+let indexNavReady=false;
 const mobileHistoryMode=()=>window.matchMedia('(max-width:767px)').matches;
 function recordIndexView(){}
 function closeDetailFromUI(){return false;}
