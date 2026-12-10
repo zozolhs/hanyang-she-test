@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {verifyPhase4,loader,tag4} from './health-refactor-phase4-verify.mjs';
+const {old,actual,asset}=verifyPhase4();const scripts=[],timers=new Map();let seq=0;const window={};
+const context=vm.createContext({window,document:{createElement(){return {remove(){this.removed=true;}};},head:{appendChild(s){scripts.push(s);}}},setTimeout(fn,ms){assert.equal(ms,20000);timers.set(++seq,fn);return seq;},clearTimeout(i){timers.delete(i);}});
+vm.runInContext(loader+'\nthis.ensure=ensureHealthExcelRenderer;',context);
+const first=context.ensure();assert.equal(context.ensure(),first);assert.equal(scripts.length,1);scripts[0].onerror();await assert.rejects(first,/로딩 실패/);assert.equal(scripts[0].removed,true);
+const timeout=context.ensure(),late=scripts[1].onload;[...timers.values()][0]();await assert.rejects(timeout,/시간 초과/);assert.equal(scripts[1].removed,true);
+const retry=context.ensure();late();vm.runInContext(asset,context);scripts[2].onload();assert.equal((await retry).version,tag4);assert.equal(await context.ensure(),window.EHSHealthExcelRenderer);assert.equal(scripts.length,3);assert.equal(timers.size,0);
+console.log('HEALTH_PHASE4_PARITY',JSON.stringify({coreBytesBefore:Buffer.byteLength(old),coreBytesAfter:Buffer.byteLength(actual),initialReduction:Buffer.byteLength(old)-Buffer.byteLength(actual),rendererBytes:Buffer.byteLength(asset),singleFlight:true,timeoutRetry:true,exactWorkbookBuilder:true}));

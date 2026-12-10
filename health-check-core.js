@@ -745,6 +745,23 @@
       if(hcMode==="v2")tbody.querySelectorAll("[data-v2-row]").forEach(b=>b.addEventListener("click",()=>hcShowV2Detail(pageRows[Number(b.dataset.v2Row)])));
     }
 
+    let healthExcelRendererPending=null;
+    function ensureHealthExcelRenderer(){
+      const ready=()=>window.EHSHealthExcelRenderer?.version==='20261211-health-split4'&&typeof window.EHSHealthExcelRenderer.build==='function';
+      if(ready())return Promise.resolve(window.EHSHealthExcelRenderer);
+      if(healthExcelRendererPending)return healthExcelRendererPending;
+      healthExcelRendererPending=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');script.src='./health-check-excel-renderer.js?v=20261211-health-split4';script.async=true;
+        let done=false,timer=null;
+        const finish=error=>{if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();reject(error);}else resolve(window.EHSHealthExcelRenderer);};
+        script.onload=()=>finish(ready()?null:new Error('건강검진 엑셀 양식 초기화 실패'));
+        script.onerror=()=>finish(new Error('건강검진 엑셀 양식 로딩 실패'));
+        timer=setTimeout(()=>finish(new Error('건강검진 엑셀 양식 로딩 시간 초과')),20000);
+        try{document.head.appendChild(script);}catch(error){finish(error);}
+      }).finally(()=>{healthExcelRendererPending=null;});
+      return healthExcelRendererPending;
+    }
+
     async function downloadCompletedExcel() { if (window.SHEMobileExportGuard?.block("health_excel")) return;
       if (!hcRequireWrite()) return;
       if (hcBatchBusy) {
@@ -759,8 +776,11 @@
         return;
       }
 
+      let renderer;
       try {
         await window.EHSLibs.ensure('exceljs');
+        if(!hcWorkCurrent(epoch,true)||hcMode!==mode||window.SHEMobileExportGuard?.block("health_excel"))return;
+        renderer=await ensureHealthExcelRenderer();
       } catch (error) {
         alert('엑셀 생성 도구를 불러오지 못했습니다. '+(error.message||String(error)));
         return;
@@ -772,144 +792,7 @@
         const self=exportRows.filter(r=>r.__v2Confirm).length,excluded=parsedRecords.length-exportRows.length;
         if((self||excluded)&&!confirm("일반검진 "+exportRows.length+"건 출력 / 제외 "+excluded+"건 / 자체 분석 "+self+"건. 자체 분석은 병원 공식 판정이 아닙니다. 해당 결과를 담당자가 원본 및 의료진 확인 후 사내 입력용으로 사용하겠습니까?"))return;
       }
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("Chkup");
-
-      const headers = [
-        "프로젝트코드", "근로자번호", "근로자명", "생년월일", "협력업체명", "업체구분", "취업일자",
-        "입력여부", "건강검진구분 *", "건강검진차수 *", "건강검진일자 *", "검진결과 *", "위험도",
-        "질병소견자여부", "고혈압", "당뇨", "고지혈증", "이상지질", "간장질환",
-        "심전도", "흉부질환", "신장질환", "기타", "소견서여부", "최고혈압수치",
-        "최저혈압수치", "혈당수치", "병원명", "비고사항"
-      ];
-
-      const colWidths = [
-        14, 14, 14, 15, 16, 22, 14,
-        12, 16, 16, 16, 14, 14,
-        16, 12, 12, 12, 12, 12,
-        12, 12, 12, 12, 13, 15,
-        15, 13, 16, 52
-      ];
-
-      ws.columns = colWidths.map((w) => ({ width: w }));
-
-      const thinBorder = {
-        top: { style: "thin", color: { argb: "FF000000" } },
-        left: { style: "thin", color: { argb: "FF000000" } },
-        bottom: { style: "thin", color: { argb: "FF000000" } },
-        right: { style: "thin", color: { argb: "FF000000" } }
-      };
-
-      const purpleFill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FFCCCCFF" }
-      };
-
-      const yellowFill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FFFFFF00" }
-      };
-
-      ws.getCell(1, 1).value = "검진결과";
-      ws.mergeCells(1, 1, 1, 8);
-
-      const topLabels = ["", "정상A", "정상B", "정상C1", "정상C2", "질환D1", "질환D2", "2차검진대상"];
-      const topCodes = ["검진결과", "ML04901", "ML04902", "ML04903", "ML04904", "ML04905", "ML04906", "ML04907"];
-
-      for (let c = 1; c <= 8; c++) {
-        ws.getCell(2, c).value = topLabels[c - 1];
-        ws.getCell(3, c).value = topCodes[c - 1];
-      }
-
-      for (let r = 1; r <= 3; r++) {
-        ws.getRow(r).height = 16.5;
-        for (let c = 1; c <= 8; c++) {
-          const cell = ws.getCell(r, c);
-          const isHeaderArea = r === 1 || c === 1;
-          cell.font = { name: "맑은 고딕", size: 9, bold: isHeaderArea, color: { argb: "FF000000" } };
-          cell.alignment = { vertical: "middle", horizontal: "center" };
-          cell.border = thinBorder;
-          if (isHeaderArea) {
-            cell.fill = purpleFill;
-          }
-        }
-      }
-
-      ws.getRow(4).height = 15;
-
-      ws.getRow(5).height = 14;
-      ws.getRow(6).height = 14;
-
-      for (let c = 1; c <= 29; c++) {
-        ws.getCell(5, c).value = headers[c - 1];
-        ws.mergeCells(5, c, 6, c);
-
-        const isYellowCol = c >= 9 && c <= 13;
-        const headerFill = isYellowCol ? yellowFill : purpleFill;
-
-        for (let r = 5; r <= 6; r++) {
-          const hCell = ws.getCell(r, c);
-          hCell.font = { name: "맑은 고딕", size: 9, bold: true, color: { argb: "FF000000" } };
-          hCell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
-          hCell.fill = headerFill;
-          hCell.border = thinBorder;
-        }
-      }
-
-      let currentRow = 7;
-      for (const pdata of exportRows) {
-        const row = ws.getRow(currentRow);
-        row.height = 16.5;
-
-        const rowValues = [
-          "19VQ",
-          "",
-          pdata.근로자명,
-          pdata.생년월일,
-          "한양이엔지㈜",
-          "P5 FAB1 Ph1 (FAB)",
-          "",
-          "Y",
-          "일반검진",
-          1,
-          pdata.건강검진일자,
-          pdata.검진결과,
-          pdata.위험도,
-          pdata.질병소견자여부,
-          pdata.고혈압,
-          pdata.당뇨,
-          pdata.고지혈증,
-          pdata.이상지질,
-          pdata.간장질환,
-          pdata.심전도,
-          pdata.흉부질환,
-          pdata.신장질환,
-          pdata.기타,
-          pdata.소견서여부,
-          pdata.최고혈압수치,
-          pdata.최저혈압수치,
-          pdata.혈당수치,
-          pdata.병원명,
-          pdata.비고사항
-        ];
-
-        for (let c = 1; c <= 29; c++) {
-          const cell = row.getCell(c);
-          cell.value = rowValues[c - 1];
-          cell.font = { name: "맑은 고딕", size: 9, bold: false, color: { argb: "FF000000" } };
-          cell.alignment = {
-            vertical: "middle",
-            horizontal: c === 29 ? "left" : "center",
-            wrapText: false
-          };
-          cell.border = thinBorder;
-        }
-
-        currentRow++;
-      }
-
+      const wb = renderer.build(ExcelJS,exportRows);
       const outBuffer = await wb.xlsx.writeBuffer();
       if(!hcWorkCurrent(epoch,true)||hcMode!==mode||exportRows.some(r=>!parsedRecords.includes(r))||window.SHEMobileExportGuard?.block("health_excel"))return;
       const blob = new Blob([outBuffer], {
