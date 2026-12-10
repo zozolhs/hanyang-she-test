@@ -62,9 +62,21 @@ function hide(){
  if(focusReturn?.isConnected)focusReturn.focus();
  focusReturn=null;
 }
-function rosterLookup(keys,strict=false){
+function rosterLookup(keys=null,strict=false){
  const map=new Map();
- if(!Array.isArray(state.roster)||!keys.size)return map;
+ if(!Array.isArray(state.roster)||(keys&&!keys.size))return map;
+ // A dense request uses the original full-map path. Do not pay an extra
+ // membership check per record or allocate a second dense key set.
+ if(keys&&keys.size*4>state.roster.length)keys=null;
+ if(!keys&&!strict){
+  state.roster.forEach((raw,index)=>{
+   if(!raw||typeof raw!=="object")return;
+   const key=typeof attendeeKey==="function"?attendeeKey(raw,index):
+    (raw.workerNo?"worker:"+String(raw.workerNo).trim():raw.uid?"uid:"+String(raw.uid).trim():"legacy:"+index);
+   if(!map.has(key))map.set(key,raw);
+  });
+  return map;
+ }
  // Index only participants of this event; preserve first-match display and
  // fail-closed duplicate detection for Word export.
  for(let index=0;index<state.roster.length;index++){
@@ -72,9 +84,9 @@ function rosterLookup(keys,strict=false){
   if(!raw||typeof raw!=="object")continue;
   const key=typeof attendeeKey==="function"?attendeeKey(raw,index):
    (raw.workerNo?"worker:"+String(raw.workerNo).trim():raw.uid?"uid:"+String(raw.uid).trim():"legacy:"+index);
-  if(!keys.has(key))continue;
+  if(keys&&!keys.has(key))continue;
   if(!map.has(key))map.set(key,raw);else if(strict)map.set(key,null);
-  if(!strict&&map.size===keys.size)break;
+  if(!strict&&keys&&map.size===keys.size)break;
  }
  return map;
 }
@@ -83,7 +95,7 @@ function attendeeRows(event){
  const guests=Array.isArray(event.guests)?event.guests:[];
  const confirmed=Array.isArray(event.confirmedKeys)?new Set(event.confirmedKeys):null;
  const completed=event.status==="completed";
- const workers=rosterLookup(new Set(registered));
+ const workers=rosterLookup(registered.length*4<=(state.roster?.length||0)?new Set(registered):null);
  const outcomes=event.attendeeOutcomes || {};
  const statusText={attended:"참석·이수",partial:"부분 이수(조퇴)",absent:"미참석",postponed:"연기",cancelled:"취소"};
  const reasonText={personal:"개인사정",company:"업체 요청",work:"현장 업무 복귀",health:"건강상 사유",no_notice:"사전 연락 없음",other:"기타"};
