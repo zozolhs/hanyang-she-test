@@ -13,6 +13,10 @@
     let hcMode = "legacy", hcExportBusy = false;
     const hcModes = {legacy:null,v2:null};
     function hcClearModeData(){
+      hcAccessEpoch++;clearTimeout(hcSearchTimer);hcSearchTimer=null;currentSearch='';
+      const search=document.getElementById('hcSearchInput');if(search)search.value='';
+      const progress=document.getElementById('hcProgressLabel');if(progress)progress.textContent='변환 준비 중';
+      const fill=document.getElementById('hcProgressFill');if(fill)fill.style.width='0%';
       parsedRecords=[];hcModes.legacy=hcModes.v2=null;hcStatsMemo=hcFilterMemo=null;hcPage=0;
       hcV21Render();
       const detail=document.getElementById("hcV2Detail");
@@ -180,6 +184,10 @@
     const SHE_USER_SESSION = "hy_logged_user_session_v15";
     const SHE_HEALTH_SESSION = "hy_health_manager_verified";
     const hcAccess = { allowed: false, writable: false, super: false, checking: false, lastChecked: 0 };
+    let hcAccessEpoch=0,hcVerifiedToken=null,hcVerifiedAccount=null;
+    function hcToken(){try{return sessionStorage.getItem('she_v24_opaque_session_test');}catch{return null;}}
+    function hcWorkCurrent(epoch,write=false){return epoch===hcAccessEpoch&&hcAccess.allowed&&!!hcVerifiedToken&&hcVerifiedToken===hcToken()&&(!write||hcAccess.writable);}
+    function hcAssertWorkCurrent(epoch,write=false){if(!hcWorkCurrent(epoch,write))throw Error('보건 접근 권한 또는 로그인 세션이 변경되었습니다.');}
     const hcSupabase = window.SHESEC.client;
 
     function hcSessionUser() {
@@ -218,7 +226,7 @@
 
     function hcShowBlock(title, message, isMaintenance = false) {
       hcAccess.allowed = false;
-      hcAccess.writable = false;
+      hcAccess.writable = false;hcAccess.super=false;hcVerifiedToken=null;hcVerifiedAccount=null;
       hcClearModeData();
       const followup=document.getElementById("hcFollowupBtn");if(followup){followup.hidden=true;followup.style.display="none";}
       document.documentElement.classList.add("hc-locked");
@@ -231,10 +239,16 @@
     }
 
     async function hcVerifyAccess(silent = false) {
-      if (hcAccess.checking) return hcAccess.allowed;
+      if (hcAccess.checking) return hcWorkCurrent(hcAccessEpoch);
+      const token=hcToken();
+      if(!token){hcShowBlock('🔒 HEALTH 접속 제한','메인 포털에서 로그인하세요.');return false;}
+      if(hcVerifiedToken&&hcVerifiedToken!==token)hcShowBlock('🔒 HEALTH 세션 변경','다시 확인 중입니다.');
+      const epoch=hcAccessEpoch;
       hcAccess.checking = true;
       try {
         const result = await window.SHESEC.guard('health', true);
+        if(epoch!==hcAccessEpoch)return false;
+        if(token!==hcToken()){hcShowBlock('🔒 HEALTH 세션 변경','다시 로그인해 주세요.');return false;}
         if (!result.ok) {
           hcShowBlock(result.reason === 'maintenance' ? '🔧 서버 점검 중' : '🔒 HEALTH 접속 제한',
             result.reason === 'maintenance' ? '현재 서버 점검 중입니다.' :
@@ -242,8 +256,12 @@
           return false;
         }
         const p = result.profile;
+        const writable=window.SHESEC.canWrite(p,'health');
+        if(hcVerifiedAccount!==null&&hcVerifiedAccount!==p.id)hcClearModeData();
+        if(hcAccess.writable&&!writable)hcAccessEpoch++;
+        hcVerifiedToken=token;hcVerifiedAccount=p.id;
         hcAccess.allowed = true;
-        hcAccess.writable = window.SHESEC.canWrite(p,'health');
+        hcAccess.writable = writable;
         hcAccess.super = p.role === 'super_admin';
         const followup=document.getElementById("hcFollowupBtn");followup.hidden=false;followup.style.display="";
         ['hcSelectPdfBtn','hcDownloadExcelBtn','hcResetBtn'].forEach(id=>{
@@ -258,6 +276,7 @@
         document.documentElement.classList.remove('hc-locked');
         return true;
       } catch (err) {
+        if(epoch!==hcAccessEpoch)return false;
         if (!silent) console.error('HEALTH 서버 검증 실패', err);
         hcShowBlock('⚠️ 인증 실패','로그인 정보를 확인한 뒤 다시 시도해 주세요.');
         return false;
@@ -265,7 +284,8 @@
     }
 
     function hcRequireAccess() {
-      if (!hcAccess.allowed) {
+      if (!hcWorkCurrent(hcAccessEpoch)) {
+        if(hcAccess.allowed)hcShowBlock('🔒 HEALTH 세션 변경','다시 로그인해 주세요.');
         alert("🔒 HEALTH 모듈 접속 권한을 확인할 수 없습니다.");
         return false;
       }
@@ -291,21 +311,25 @@
       if (e.persisted) hcVerifyAccess(true);
     });
 
-    async function extractPagesTextFromPdf(arrayBuffer, onProgress) {
+    async function extractPagesTextFromPdf(arrayBuffer, onProgress, epoch=hcAccessEpoch) {
       let pdf = null;
       let loadingTask = null;
       const pagesText = [];
       try {
         // PDF는 브라우저 내에서만 처리하며 서버에 업로드하지 않는다.
         const pdfjsLib = await window.EHSLibs.ensure("pdfjs");
+        hcAssertWorkCurrent(epoch,true);
         pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
         loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
         pdf = await loadingTask.promise;
+        hcAssertWorkCurrent(epoch,true);
         for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
-          if (!hcAccess.allowed) throw new Error("처리 중 HEALTH 접근 권한이 회수되었습니다.");
+          hcAssertWorkCurrent(epoch,true);
           const page = await pdf.getPage(pNum);
           try {
+            hcAssertWorkCurrent(epoch,true);
             const textContent = await page.getTextContent();
+            hcAssertWorkCurrent(epoch,true);
             const items = textContent.items || [];
             const lines = [];
             for (const item of items) {
@@ -330,10 +354,12 @@
             // 각 페이지 변환 직후 PDF.js 페이지 리소스 반환
             page.cleanup();
           }
+          hcAssertWorkCurrent(epoch,true);
           if (onProgress) onProgress(pNum, pdf.numPages);
           // UI 업데이트 기회 제공. 대용량 다중 PDF 처리시 화면 멈춤 최소화
           await new Promise(resolve => setTimeout(resolve, 0));
         }
+        hcAssertWorkCurrent(epoch,true);
         return pagesText;
       } finally {
         // 성공·파싱 실패와 무관하게 PDF 문서/워커 메모리를 매 파일 반환
@@ -551,7 +577,8 @@
 
     async function handlePdfFiles(fileList) {
       if (!hcRequireWrite()) return;
-      if (hcBatchBusy || (hcMode==="v2"&&hcExportBusy)) return;
+      if (hcBatchBusy || hcExportBusy) return;
+      const epoch=hcAccessEpoch;
       const files = Array.from(fileList).filter(f => /\.pdf$/i.test(f.name));
       if (files.length === 0) {
         alert("⚠️ PDF 파일(.pdf)만 업로드할 수 있습니다.");
@@ -568,16 +595,19 @@
       let success = 0;
       try {
         for (let i = 0; i < files.length; i++) {
-          if (!hcAccess.allowed) throw new Error("HEALTH 권한이 회수되어 변환을 중지했습니다.");
+          hcAssertWorkCurrent(epoch,true);
           const file = files[i];
           hcSetProgress(`[${i + 1}/${files.length}] ${file.name} · 읽는 중`, (i / files.length) * 100);
           try {
             const buffer = await file.arrayBuffer();
+            hcAssertWorkCurrent(epoch,true);
             const pagesText = await extractPagesTextFromPdf(buffer, (done, total) => {
+              hcAssertWorkCurrent(epoch,true);
               const pct = Math.round((done / total) * 100);
               hcSetProgress(`[${i + 1}/${files.length}] ${file.name} · ${done}/${total}페이지 (${pct}%)`,
                 ((i + done / total) / files.length) * 100);
-            });
+            },epoch);
+            hcAssertWorkCurrent(epoch,true);
             if (!pagesText.some(txt => txt.trim())) {
               throw new Error("텍스트가 없는 이미지형 PDF입니다. OCR 처리가 필요합니다.");
             }
@@ -587,9 +617,11 @@
             if (!record.근로자명) throw new Error("근로자 성명을 추출하지 못했습니다.");
             if (record.__gradeUncertain) record.비고사항 =
               `[결과 판정 확인 필요] ${record.비고사항 || ""}`;
+            hcAssertWorkCurrent(epoch,true);
             parsedRecords.push(record);
             success++;
           } catch (err) {
+            if(!hcWorkCurrent(epoch,true))throw err;
             failed.push(`${file.name}: ${err.message || String(err)}`);
             console.error("PDF 처리 실패:", file.name, err);
           }
@@ -599,15 +631,15 @@
       } catch (err) {
         failed.push(`일괄 작업 중지: ${err.message || String(err)}`);
       } finally {
-        selectBtn.disabled = false;
+        selectBtn.disabled = !hcWorkCurrent(hcAccessEpoch,true);
         selectBtn.textContent = "📁 검진 PDF 파일 선택하기";
         hcBatchBusy = false;
-        if (failed.length) {
+        if (hcWorkCurrent(epoch,true)&&failed.length) {
           errorBox.style.display = "block";
           errorBox.textContent = `⚠️ 변환 실패 ${failed.length}건\n${failed.join("\n")}`;
         }
-        if (!hcAccess.allowed) hcClearModeData();
-        updateStatsAndTable();
+        if (!hcWorkCurrent(hcAccessEpoch)) hcClearModeData();
+        if(hcWorkCurrent(hcAccessEpoch))updateStatsAndTable();
       }
     }
 
@@ -720,6 +752,8 @@
         return;
       }
       if(hcMode==="v2"&&!parsedRecords.some(r=>r.__v2Export)){alert("출력 가능한 일반검진 자료가 없습니다. 확인 필요 및 배치전·특수검진은 제외됩니다.");return;}
+      const epoch=hcAccessEpoch;
+      const mode=hcMode;
       if (parsedRecords.length === 0) {
         alert("변환된 데이터가 없습니다. 먼저 PDF 파일을 업로드해 주세요.");
         return;
@@ -731,8 +765,8 @@
         alert('엑셀 생성 도구를 불러오지 못했습니다. '+(error.message||String(error)));
         return;
       }
-      if(hcMode==="v2"&&!hcRequireWrite())return;
-      const exportRows=hcMode==="v2"?parsedRecords.filter(r=>r.__v2Export):parsedRecords;
+      if(!hcWorkCurrent(epoch,true)||hcMode!==mode||window.SHEMobileExportGuard?.block("health_excel"))return;
+      const exportRows=hcMode==="v2"?parsedRecords.filter(r=>r.__v2Export):parsedRecords.slice();
       if(hcMode==="v2"){
         if(!exportRows.length)return;
         const self=exportRows.filter(r=>r.__v2Confirm).length,excluded=parsedRecords.length-exportRows.length;
@@ -877,7 +911,7 @@
       }
 
       const outBuffer = await wb.xlsx.writeBuffer();
-      if(hcMode==="v2"&&(!hcRequireWrite()||exportRows.some(r=>!parsedRecords.includes(r))))return;
+      if(!hcWorkCurrent(epoch,true)||hcMode!==mode||exportRows.some(r=>!parsedRecords.includes(r))||window.SHEMobileExportGuard?.block("health_excel"))return;
       const blob = new Blob([outBuffer], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       });
@@ -965,6 +999,6 @@
     document.addEventListener("she:permission-hint",()=>void hcVerifyAccess(true));
 document.addEventListener("she:session-reset",()=>hcShowBlock("🔒 HEALTH 세션 변경","다시 로그인해 주세요."));
     window.addEventListener("pagehide", () => {
-      hcClearModeData();
+      hcShowBlock('🔒 HEALTH 화면 종료','다시 확인 중입니다.');
     });
   

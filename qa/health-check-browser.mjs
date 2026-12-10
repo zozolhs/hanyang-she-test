@@ -13,7 +13,7 @@ const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument(){return {pro
 async function scenario(file,width,role){
  const c=await browser.newContext({viewport:{width,height:900},acceptDownloads:true});
  let pdfRequests=0,excelRequests=0,external=0;
- await c.addInitScript(()=>{window.__cleanups=0;window.__destroyed=0;window.__guardDelay=0;window.__guardOk=true;});
+ await c.addInitScript(()=>{window.__cleanups=0;window.__destroyed=0;window.__guardDelay=0;window.__guardOk=true;sessionStorage.setItem('she_v24_opaque_session_test','fixture-token');});
  await c.route('**/she-v24-index.js*',r=>r.fulfill({contentType:'application/javascript',body:'window.SHESEC={client:{},guard:async()=>{await new Promise(r=>setTimeout(r,window.__guardDelay));return window.__guardOk?{ok:true,profile:{id:"qa",name:"가상검증",role:'+JSON.stringify(role)+'}}:{ok:false,reason:"login"};},canWrite:p=>p.role==="super_admin"};'}));
  await c.route('https://**/*',r=>{const u=r.request().url();if(u.includes('/pdf.js/')){pdfRequests++;return r.fulfill({contentType:'application/javascript',body:mockPdf});}if(u.includes('/exceljs/')){excelRequests++;return r.fulfill({contentType:'application/javascript',path:require.resolve('exceljs/dist/exceljs.min.js')});}external++;return r.abort();});
  const p=await c.newPage(),errors=[];p.on('dialog',d=>void d.accept());p.on('pageerror',e=>errors.push(e.message));await p.goto(base+file);await p.waitForFunction(()=>!document.documentElement.classList.contains('hc-locked'));
@@ -23,6 +23,23 @@ async function scenario(file,width,role){
  const record=await p.evaluate(()=>JSON.parse(JSON.stringify(parsedRecords)));assert.equal(record.length,1);assert.equal(record[0].근로자명,'가상검증');assert.equal(record[0].검진결과,'질환D2');assert.equal(record[0].위험도,'고위험');assert.equal(await p.evaluate(()=>window.__cleanups),2);assert.equal(await p.evaluate(()=>window.__destroyed),1);assert.equal(pdfRequests,1);
  let xml={};
  if(width===1440){const [d]=await Promise.all([p.waitForEvent('download'),p.locator('#hcDownloadExcelBtn').click()]);const z=await JSZip.loadAsync(await fs.readFile(await d.path()));for(const n of Object.keys(z.files).filter(n=>n.startsWith('xl/')&&!z.files[n].dir).sort())xml[n]=await z.file(n).async('string');assert.ok(Object.keys(xml).length>=5);assert.equal(excelRequests,1);}
+ if(file==='health_check.html'&&width===1440){
+  const race=await p.evaluate(async()=>{
+   const rec=parsedRecords[0],Original=window.ExcelJS.Workbook;let clicked=0;const oldClick=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){clicked++;};
+   try{
+    window.ExcelJS.Workbook=class extends Original{constructor(){super();const x=this.xlsx,write=x.writeBuffer.bind(x);x.writeBuffer=async(...args)=>{const bytes=await write(...args);document.dispatchEvent(new Event('she:session-reset'));return bytes;};}};
+    await downloadCompletedExcel();const blockedDownload=clicked===0&&parsedRecords.length===0;
+    window.ExcelJS.Workbook=Original;await hcVerifyAccess(true);parsedRecords.push(rec);
+    window.__guardDelay=40;const pending=hcVerifyAccess(true);document.dispatchEvent(new Event('she:session-reset'));const verified=await pending;window.__guardDelay=0;
+    const staleGuardBlocked=!verified&&!hcAccess.allowed&&document.documentElement.classList.contains('hc-locked')&&parsedRecords.length===0;
+    await hcVerifyAccess(true);
+    const orig=extractPagesTextFromPdf;extractPagesTextFromPdf=async()=>{document.dispatchEvent(new Event('she:session-reset'));return ['수검자성명 가상검증\nD2 고혈압'];};
+    try{await handlePdfFiles([new File(['synthetic'],'late.pdf',{type:'application/pdf'})]);}finally{extractPagesTextFromPdf=orig;}
+    return {blockedDownload,staleGuardBlocked,blockedParse:parsedRecords.length===0&&!hcAccess.allowed,searchCleared:document.getElementById('hcSearchInput').value==='',progressCleared:!document.getElementById('hcProgressLabel').textContent.includes('late.pdf')};
+   }finally{window.ExcelJS.Workbook=Original;HTMLAnchorElement.prototype.click=oldClick;}
+  });assert.deepEqual(race,{blockedDownload:true,staleGuardBlocked:true,blockedParse:true,searchCleared:true,progressCleared:true});console.log('HEALTH_ACCESS_RACE',JSON.stringify(race));
+ }
  await p.evaluate(()=>document.dispatchEvent(new Event('she:session-reset')));assert.equal(await p.evaluate(()=>parsedRecords.length),0);assert.equal(await p.locator('#hcAccessOverlay').isVisible(),true);assert.deepEqual(errors,[]);
  console.log('HEALTH_BROWSER',JSON.stringify({file,width,role,pdfRequests,excelRequests,xmlParts:Object.keys(xml).length,synthetic:true}));await c.close();return {record,xml};
 }
