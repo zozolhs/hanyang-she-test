@@ -38,6 +38,8 @@ function dom(){
  };
  return {readyState:"loading",getElementById,addEventListener(){},querySelectorAll(){return []}};
 }
+const rosterSource=load('roster.html');
+const rosterSelectionNotice=new Function(rosterSource.slice(rosterSource.indexOf('function rosterSelectionNotice('),rosterSource.indexOf('function applyDateToSelected('))+';return rosterSelectionNotice')();
 const required=["eduCommon","edu13ho","edu38ho","edu4ho","edu35ho"];
 const worker=(uid,workerNo,overrides={})=>({
  uid,workerNo,name:"Test Worker",company:"Test Company",job:"배관공",
@@ -53,6 +55,7 @@ function rosterFixture(){
   matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn(),
   recordState:r=>r._status||{resigned:false,expired:false,soon:false,welding:false},
   parseEducation:v=>({completed:/8h/.test(v||""),expired:false,soon:false}),
+  rosterSelectionNotice,rosterCurrentlyResigned:r=>Boolean(r._status?.resigned),confirm:m=>{alerts.push(m);return true;},
   alert:m=>alerts.push(m),
   console,Map,Set,Date,Math,String,Array,Number,JSON};
  const ux=loadExports("roster-smart-view.js","status,matches,transfer,selected,allowedToTransfer",ctx);
@@ -67,7 +70,7 @@ await test("Smart roster statuses use the existing education-completion rules",(
 });
 await test("Selection handoff never includes worker name, only stable IDs",()=>{
  const r=rosterFixture(),w=worker("u1","1001");
- r.rosterView.byId.set(w.uid,w);
+ r.rosterView.byId.set(w.uid,w);r.rosterView.records.push(w);
  r.ux.selected.add(w.uid);
  r.ux.transfer();
  const raw=r.sessionStorage.getItem("she_education_selected_workers_v1");
@@ -77,6 +80,14 @@ await test("Selection handoff never includes worker name, only stable IDs",()=>{
  assert.equal(raw.includes("Test Worker"),false);
  assert.equal(data.kind,"education");
  assert.equal(r.location.href,"dashboard.html?from=roster&register=education");
+});
+await test('Hidden selected worker prompts before transfer while preserving selected IDs',()=>{
+ const r=rosterFixture(),w=worker('u1','1001'),v=worker('u2','1002',{company:'Other'});
+ for(const x of [w,v]){r.rosterView.byId.set(x.uid,x);r.rosterView.records.push(x);r.ux.selected.add(x.uid);}
+ r.ux.transfer();assert.equal(r.alerts.length,0);
+ // An additional selected record absent from the current results is still a valid selected UID.
+ r.rosterView.records=[w];r.ux.transfer();assert.match(r.alerts[0],/범위 밖 선택 1명/);
+ assert.deepEqual(JSON.parse(r.sessionStorage.getItem('she_education_selected_workers_v1')).keys,['worker:1001','worker:1002']);
 });
 await test("Roster viewer without education edit permissions cannot handoff",()=>{
  const r=rosterFixture(),w=worker("u1","1001");

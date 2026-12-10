@@ -17,6 +17,15 @@ focused=true;assert.ok(!valid());focused=false;rosterState.saving=true;assert.ok
 rosterState.authorized=false;assert.ok(!valid());rosterState.authorized=true;rosterState.user.id='B';assert.ok(!valid());
 assert.equal(rosterSelectionNotice(10000,10000),'');assert.match(rosterSelectionNotice(50,20),/30명/);
 `,{assert});
+const loadRoster=part(r,'function rosterReadStillCurrent','async function saveRoster');
+await vm.runInNewContext('(async()=>{'+loadRoster+`
+let pending=[];const rosterState={authorized:true,readSerial:0,revision:1,serverTimestamp:'v1',user:{id:'A'},saving:false,importing:false,hasServerRow:true,dirty:true,client:{from(){return {select(){return this},eq(){return this},maybeSingle(){return new Promise(resolve=>pending.push(resolve));}}}}};
+const rosterView={pendingEducationParts:new Map()};let focused=false;function rosterFocusedDraft(){return focused;}function rosterAutoSyncSafe(){return true;}function verifyRosterAccess(){return true;}function setSaveStatus(){}const ROSTER_CONFIG={table:'t',rosterRow:'r'};
+const read=loadRoster(true);rosterState.revision++;pending.shift()({data:{updated_at:'v2'}});assert.equal(await read,false);assert.equal(rosterState.dirty,true);assert.equal(rosterState.serverTimestamp,'v1');
+const a=loadRoster(true),b=loadRoster(true);const old=pending.shift(),newest=pending.shift();old({data:{updated_at:'v2'}});assert.equal(await a,false);rosterState.authorized=false;newest({data:{updated_at:'v3'}});assert.equal(await b,false);assert.equal(rosterState.serverTimestamp,'v1');
+rosterState.authorized=true;const missing=loadRoster(true);pending.shift()({data:null});await assert.rejects(missing,/화면 자료를 유지/);assert.equal(rosterState.dirty,true);
+})()
+`,{assert});
 const refresh=part(d,'async function refreshAll(','function showReport()');
 await vm.runInNewContext('(async()=>{'+refresh+`
 const state={dirty:true,revision:1,savePaused:true,authorized:true},calls=[],notices=[];
