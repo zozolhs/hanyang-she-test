@@ -4,7 +4,7 @@ assert os.environ.get("A5_DISPOSABLE_DB")=="rosterqa"
 def run(sql):
     return subprocess.check_output(["psql","-X","-h","127.0.0.1","-U","postgres","-d","rosterqa","-Atq","-v","ON_ERROR_STOP=1","-c",sql],text=True).strip()
 def snapshot():
-    return run("""select md5((items-0)::text),items->0->>'uid',items->0->>'workerNo',jsonb_array_length(items),(select count(*) from public.she_v24_store_history),md5((items->0-'notes'::text)::text) from public.hanyang_safety_store where id='main_v1_roster_master'""").split("|")
+    return run("""select md5((items-0)::text),items->0->>'uid',items->0->>'workerNo',jsonb_array_length(items),(select count(*) from public.she_v24_store_history),md5(((items->0)-'notes'::text)::text) from public.hanyang_safety_store where id='main_v1_roster_master'""").split("|")
 initial=snapshot()
 allrows=[]
 for i in range(3):
