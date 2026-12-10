@@ -280,20 +280,26 @@ function openModule(module){
   location.href=urls[module];
  }
 }
-function setupSecureAdmin(){
+let portalAdminTemplatePending=null;
+function ensurePortalAdminTemplates(){
+ const ready=()=>{const t=window.EHSPortalAdminTemplates;return t?.version==='20261211-main-split4'&&['panel','maintenance','access'].every(k=>typeof t[k]==='string');};
+ if(ready())return Promise.resolve(window.EHSPortalAdminTemplates);
+ if(portalAdminTemplatePending)return portalAdminTemplatePending;
+ portalAdminTemplatePending=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='./portal-admin-templates.js?v=20261211-main-split4';script.async=true;
+  let done=false,timer=null;
+  const finish=err=>{if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;if(err){script.remove();reject(err);}else resolve(window.EHSPortalAdminTemplates);};
+  script.onload=()=>finish(ready()?null:new Error('설정 화면 초기화 실패'));
+  script.onerror=()=>finish(new Error('설정 화면 로딩 실패'));
+  timer=setTimeout(()=>finish(new Error('설정 화면 로딩 시간 초과')),20000);
+  try{document.head.appendChild(script);}catch(err){finish(err);}
+ }).finally(()=>{portalAdminTemplatePending=null;});
+ return portalAdminTemplatePending;
+}
+function setupSecureAdmin(templates){
  const div=document.createElement('div');div.id='sheSecureAdmin';div.hidden=true;
  div.style.cssText='position:fixed;inset:0;z-index:100050;background:#fff;padding:0;overflow:auto';
- div.innerHTML=`<div class="she-admin-panel">
- <div style="display:flex;align-items:center;justify-content:space-between;gap:15px"><h2 id="sheSettingsTitle" style="font-size:21px;font-weight:850">설정</h2><button id="sheSecureClose" type="button" style="padding:8px 15px;background:#16286e;color:white;border-radius:9px">닫기</button></div>
- <div id="sheSettingsCards" class="she-settings-cards"><button id="sheSettingsApproval" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-11 2 2 4-4"/></svg><strong>승인</strong><span>계정 가입 요청 처리</span></button><button id="sheSettingsPermission" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6zM8 12l3 3 5-6"/></svg><strong>권한</strong><span>승인 계정 권한 관리</span></button><button id="sheSettingsServer" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.1M7 17.5h.1"/></svg><strong>서버</strong><span id="sheSettingsServerStatus">정상 운영 중</span></button></div><section id="sheSettingsApprovePanel" hidden><h3>계정 가입 승인 및 인사정보</h3><div class="she-settings-actions" style="justify-content:flex-start;margin:12px 0"><button id="sheApprovalPendingTab" type="button" class="she-settings-primary" aria-pressed="true">승인 대기</button><button id="sheApprovalApprovedTab" type="button" aria-pressed="false">승인 완료</button><input id="sheApprovalSearch" type="search" placeholder="성명 · 부서 검색" aria-label="성명 및 부서 검색" style="padding:9px 12px;border:1px solid #c5d6ee;border-radius:7px;min-width:130px;flex:1"></div><div class="she-settings-approval-wrap"><table class="she-settings-approval-table"><thead><tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th><th id="sheApprovalPresenceHeader" hidden>접속 상태</th></tr></thead><tbody id="sheSettingsPending"></tbody></table></div><div id="sheSettingsApprovalEditor" hidden></div></section><p id="sheSettingsPermInfo" style="margin:12px 0;font-size:12px;color:#475569">승인된 계정의 시스템 역할 및 업무 권한을 관리합니다. <label><input id="sheSettingsIncludeBlocked" type="checkbox"> 차단 계정 포함</label></p>
- <p id="sheSettingsPermHelp" style="font-size:12px;color:#475569;margin:8px 0">계정별 권한 요약 · 세부 설정에서 대분류 권한과 프리셋을 적용합니다. 수정 권한에는 열람 권한이 필요합니다. 교육이력·정기안전교육은 열람 전용이며 기존 통합 권한은 호환됩니다.</p>
- <div class="she-admin-table-wrap"><div class="perm-v2-filter"><input id="permV2Search" type="search" placeholder="성명 · 부서 검색" aria-label="계정 검색"><select id="permV2Role" aria-label="역할 필터"><option value="">전체 역할</option><option value="admin">관리자</option><option value="viewer_admin">조회관리자</option><option value="worker">일반 사용자</option><option value="super_admin">최고관리자</option></select><select id="permV2Module" aria-label="모듈별 권한 필터"><option value="">전체 모듈</option><option value="safety">안전</option><option value="health">보건</option><option value="roster">연명부</option><option value="education">교육</option><option value="performance">실적</option></select><select id="permV2Level" aria-label="권한 종류"><option value="">모든 권한</option><option value="열람">열람</option><option value="수정">수정</option><option value="제한">제한</option></select><span id="permV2Count" role="status"></span></div><table class="she-admin-mobile-table perm-v2-table"><colgroup>
- <col style="width:11%"><col class="she-perm-department"><col class="she-perm-role"><col class="she-perm-status">
- <col span="5"><col style="width:24%">
- </colgroup><thead>
- <tr><th>성명</th><th>부서</th><th>역할</th><th>상태</th><th>안전</th><th>보건</th><th>연명부</th><th>교육</th><th>실적</th><th>동작</th></tr></thead>
- <tbody id="sheSecureUsers"></tbody></table></div>
- <p id="sheSecureMsg" class="she-admin-table-note" role="status" aria-live="polite"></p></div>`;
+ div.innerHTML=templates.panel;
  const panel=div.querySelector('.she-admin-panel');const shell=document.createElement('div');shell.className='she-settings-shell';const header=document.createElement('header');header.className='she-settings-header';header.textContent='한양EHS | EHS 통합 플랫폼';const sidebar=document.createElement('aside');sidebar.className='she-settings-sidebar';const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent='WORKSPACE';const original=document.querySelector('[data-ehs-workspace="risk"]');if(original){const nav=original.cloneNode(true);nav.dataset.ehsWorkspace='admin';details.append(summary,nav);}else details.append(summary);sidebar.append(details);shell.append(sidebar,panel);div.append(header,shell);document.body.appendChild(div);
  const signupBar=document.createElement('div');
  signupBar.id='sheSettingsSignupBar';signupBar.style.cssText='padding:12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;margin:14px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
@@ -315,11 +321,11 @@ function setupSecureAdmin(){
  const maintenanceBox=document.createElement('section');
  maintenanceBox.id='sheAdminMaintenancePanel';
  maintenanceBox.style.cssText='border:1px solid #fbbf24;background:#fffbeb;border-radius:12px;padding:14px;margin:12px 0 16px';
- maintenanceBox.innerHTML='<div style="display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap"><div><strong style="font-size:14px;color:#92400e">🔧 서버 점검 관리 · 최고관리자 전용</strong><p style="font-size:12px;color:#92400e;margin-top:6px">점검을 켜면 최고관리자를 제외한 사용자의 데이터 접근이 차단됩니다. 실수 방지를 위해 확인 문구를 입력해야 합니다.</p><span id="sheAdminMaintenanceStatus" role="status" style="font-size:12px;font-weight:800;color:#475569">현재 상태 확인 중</span></div><button id="sheAdminMaintenanceButton" type="button" style="padding:10px 14px;background:#fff;border:1px solid #d97706;border-radius:9px;color:#92400e;font-size:13px;font-weight:800">상태 변경</button></div>';
+ maintenanceBox.innerHTML=templates.maintenance;
  signupBar.insertAdjacentElement('afterend',maintenanceBox);
  const accessBox=document.createElement('section');accessBox.id='sheAdminAccessPanel';accessBox.hidden=true;
  accessBox.style.cssText='margin:14px 0;padding:14px;border:1px solid #dce7f6;border-radius:12px;background:#fff';
- accessBox.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="font-size:17px;font-weight:800;color:#16286e">계정별 최근 접속 시간</h3><button type="button" id="sheAdminAccessRefresh" class="she-settings-primary" style="padding:9px 12px;border-radius:8px">새로고침</button></div><p style="font-size:12px;color:#64748b;margin:10px 0">최고관리자 전용 · 미접속 인원의 최근 활동 기록(KST) · 화면 진입 및 새로고침 시에만 조회합니다.</p><label style="display:flex;gap:7px;align-items:center;margin:10px 0"><input type="checkbox" id="sheAdminOfflineOnly"> 미접속 인원만 보기</label><p id="sheAdminAccessStatus" role="status" style="font-size:13px;color:#475569;margin:8px 0"></p><div class="she-settings-approval-wrap" style="overflow-x:auto"><table class="she-settings-approval-table"><thead><tr><th>성명</th><th>부서</th><th>접속 상태</th><th>최근 접속 (KST)</th></tr></thead><tbody id="sheAdminAccessRows"></tbody></table></div>';
+ accessBox.innerHTML=templates.access;
  maintenanceBox.insertAdjacentElement('afterend',accessBox);
  $('sheAdminAccessRefresh').onclick=()=>void refreshAdminAccess();
  $('sheAdminOfflineOnly').onchange=paintAdminAccess;
@@ -465,7 +471,16 @@ function setupSecurityMonitor(admin,anchor,trigger){
 }
 async function openSecureAdmin(){
  if(!canControlUsers())return;
- if(!$('sheSecureAdmin'))setupSecureAdmin();
+ if(!$('sheSecureAdmin')){
+  const serial=settingsSerial,transition=authTransition,account=state.current?.id;
+  let token;try{token=sessionStorage.getItem('she_v24_opaque_session_test');}catch{return;}
+  const current=()=>canControlUsers()&&settingsSerial===serial&&authTransition===transition&&state.current?.id===account&&!!token&&sessionStorage.getItem('she_v24_opaque_session_test')===token;
+  try{
+   const templates=await ensurePortalAdminTemplates();
+   if(!current())return;
+   if(!$('sheSecureAdmin'))setupSecureAdmin(templates);
+  }catch(err){if(current())alert('설정 화면을 열지 못했습니다. 다시 시도하세요. '+(err.message||String(err)));return;}
+ }
  $('sheSecureAdmin').hidden=false;stopUserTimer();
  setSettingsView('home');window.SHEWorkspace?.apply(state.current);updateAdminMaintenanceUI();
  // Presence starts only inside the approved-account tab.

@@ -21,5 +21,6 @@ jobs:
       - run: node tests/performance-regression.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs && node tests/mobile-export-guard.mjs && node tests/mobile-spreadsheet-export.mjs
       - run: node tests/law-workspace-navigation.mjs && node qa/regular-education-link.mjs && node qa/responsive-memory-optimization.mjs && node --expose-gc qa/roster-scale.mjs
       - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
-      - run: node tests/portal-refactor-phase3.mjs
+      - run: node tests/portal-refactor-phase3.mjs && node tests/portal-refactor-phase4.mjs
+      - run: node qa/portal-refactor-browser.mjs
       - run: node qa/optimization-regression.mjs && node qa/roster-delta-v2-browser.mjs && node qa/virtual-25.mjs
