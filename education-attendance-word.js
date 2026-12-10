@@ -66,7 +66,16 @@ function fillXml(xml,rows){
    const value=rows[n]?.[j===1?"name":"birth"]??"";
    if(!value)return cell;
    if(/[\x00-\x1f\x7f]/.test(value)||Array.from(value).length>24)throw Error("성명 또는 생년월일 길이 확인이 필요합니다.");
-   // Use the empty paragraph's exact run properties; all existing XML stays byte-for-byte.
+   // All target cells have vertical centering in the exact original template.
+   // Three original paragraphs lack explicit horizontal centering; normalize
+   // only the populated name/birth cells, preserving all other properties.
+   if(!/<w:tcPr>[\s\S]*?<w:vAlign w:val="center"\/>[\s\S]*?<\/w:tcPr>/.test(cell))throw Error("원본 세로 정렬 확인 실패");
+   if(!/<w:pPr>[\s\S]*?<\/w:pPr>/.test(cell))throw Error("원본 문단 정보 확인 실패");
+   cell=cell.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/,p=>{
+    if(/<w:jc\b[^>]*\/>/.test(p))return p.replace(/<w:jc\b[^>]*\/>/,'<w:jc w:val="center"/>');
+    return p.replace("<w:rPr>",'<w:jc w:val="center"/><w:rPr>');
+   });
+   // Preserve the exact original run properties and only insert the text.
    const props=cell.match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
    if(!props)throw Error("원본 글꼴 정보 확인 실패");
    return cell.replace("</w:p>",()=>"<w:r>"+props[0]+'<w:t xml:space="preserve">'+xmlEscape(value)+"</w:t></w:r></w:p>");
