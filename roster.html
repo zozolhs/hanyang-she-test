@@ -953,6 +953,7 @@ const rosterState = {
   autosavePaused: false,
   debounceTimer: null,
   serverDataLoaded: false,
+  readSerial:0, reloadInProgress:false, exportInProgress:false,
   serverEducationOver8: new Map()
 };
 const $ = (id) => document.getElementById(id);
@@ -1786,13 +1787,22 @@ function rosterFocusedDraft(){
   return String(input.value??'')!==stored;
 }
 function rosterAutoSyncSafe(){
-  return rosterState.authorized&&rosterState.ready&&!rosterView.pendingEducationParts.size&&!rosterState.dirty&&!rosterState.saving&&!rosterState.importing&&!rosterState.autosavePaused&&
+  return rosterState.authorized&&rosterState.ready&&!rosterState.reloadInProgress&&!rosterView.pendingEducationParts.size&&!rosterState.dirty&&!rosterState.saving&&!rosterState.importing&&!rosterState.autosavePaused&&
     !document.querySelector('dialog[open]:not(#rosterPersonPopup)')&&!rosterFocusedDraft();
+}
+function rosterReadStillCurrent(serial,revision,base,owner,drafts){
+  return rosterState.authorized&&rosterState.readSerial===serial&&rosterState.revision===revision&&
+    rosterState.serverTimestamp===base&&rosterState.user?.id===owner&&!rosterState.saving&&!rosterState.importing&&
+    !rosterFocusedDraft()&&JSON.stringify([...rosterView.pendingEducationParts])===drafts;
 }
 async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   if (automatic&&!rosterAutoSyncSafe()) return false;
-  const revision=rosterState.revision,base=rosterState.serverTimestamp;
+  if(rosterState.saving||rosterState.importing)return false;
+  const serial=++rosterState.readSerial,revision=rosterState.revision,base=rosterState.serverTimestamp;
+  const drafts=JSON.stringify([...rosterView.pendingEducationParts]);
   if (!accessAlreadyVerified && !(await verifyRosterAccess(true))) return false;
+  const owner=rosterState.user?.id;
+  if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (!automatic) setSaveStatus('서버 연명부 불러오는 중…');
   const query=rosterState.client.from(ROSTER_CONFIG.table)
     .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow);
@@ -1801,6 +1811,7 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   // A local edit can start while a server read is in flight. Never apply it then.
+  if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (automatic&&(!rosterAutoSyncSafe()||rosterState.revision!==revision||rosterState.serverTimestamp!==base)) return false;
   if (automatic&&data?.updated_at===base) {rosterLastCatchup=Date.now();return true;}
   if (automatic&&!data) throw Error('서버 연명부를 확인할 수 없어 화면 자료를 유지합니다.');
@@ -1929,9 +1940,18 @@ async function saveRoster(manual = true) {
 }
 
 async function reloadRoster() {
-  if ((rosterState.dirty||rosterView.pendingEducationParts.size) && !confirm('저장되지 않은 변경사항이 있습니다. 서버 데이터를 다시 불러오면 해당 변경사항이 사라집니다. 계속할까요?')) return;
-  try { await loadRoster(); void refreshRosterHealth(true); }
-  catch (error) { showSaveError(error); alert('서버 새로고침 실패: ' + (error.message || String(error))); }
+  if(rosterState.reloadInProgress||rosterState.saving||rosterState.importing)return;
+  if ((rosterState.dirty||rosterView.pendingEducationParts.size||rosterFocusedDraft()) && !confirm('저장되지 않은 변경사항이 있습니다. 서버 데이터를 다시 불러오면 해당 변경사항이 사라집니다. 계속할까요?')) return;
+  rosterState.reloadInProgress=true;
+  try {
+    if(await loadRoster())void refreshRosterHealth(true);
+    else if(rosterState.authorized)setSaveStatus('새로고침 미반영 · 현재 입력 및 화면 유지','pending');
+  } catch (error) { showSaveError(error); alert('서버 새로고침 실패: ' + (error.message || String(error))); }
+  finally{rosterState.reloadInProgress=false;}
+}
+function rosterSelectionNotice(total,visible){
+  const outside=Math.max(0,total-visible);
+  return outside?'현재 조회 범위 밖 선택 '+outside+'명 포함 (조회 내 '+visible+'명 / 전체 '+total+'명)\n':'';
 }
 
 function applyDateToSelected(className) {
@@ -1941,6 +1961,8 @@ function applyDateToSelected(className) {
   if (!key) return;
   const targets = [...rosterView.selected].map(uid => rosterView.byId.get(uid)).filter(Boolean);
   if (!targets.length) return alert('교육을 일괄 입력할 작업자를 먼저 선택해 주세요.');
+  const notice=rosterSelectionNotice(targets.length,rosterView.selectedFilteredCount);
+  if(notice&&!confirm(notice+'선택된 전체 인원에게 교육값을 입력하시겠습니까?'))return;
   const hour = $('quickHourSelect').value || '8h';
   const value = `${getTodayDate()} ${hour}`;
   let applied = 0, excluded = 0;
@@ -1971,7 +1993,7 @@ function deleteSelectedRows() {
   if (!requireRosterEdit()) return;
   const count = rosterView.selected.size;
   if (!count) return alert('삭제할 인원을 선택해 주세요.');
-  if (!confirm(`선택한 ${count}명의 근로자 정보를 삭제하시겠습니까?`)) return;
+  if (!confirm(rosterSelectionNotice(count,rosterView.selectedFilteredCount)+`선택한 ${count}명의 근로자 정보를 삭제하시겠습니까?`)) return;
   for(const k of rosterView.pendingEducationParts.keys())if(rosterView.selected.has(k.split('::')[0]))rosterView.pendingEducationParts.delete(k);
   rosterView.records = rosterView.records.filter(rec => !rosterView.selected.has(rec.uid));
   rosterView.selected.clear();
@@ -2302,7 +2324,11 @@ async function writeRosterDownloadWorkbook(workbook,records,onProgress=()=>{}){
 async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("roster_excel")) return;
   if(!requireAccess()) return;
   if(rosterView.pendingEducationParts.size)return alert('교육일자·시간 미완성 입력을 먼저 확인하세요.');
+  if(rosterState.exportInProgress)return;
+  const notice=rosterSelectionNotice(rosterView.selected.size,rosterView.selectedFilteredCount);
+  if(notice&&!confirm(notice+'선택된 전체 인원을 다운로드하시겠습니까?'))return;
   const button=$('excelDownloadButton');
+  rosterState.exportInProgress=true;
   button.disabled=true;
   button.textContent='↻ 엑셀 도구 불러오는 중…';
   const exportAccount=rosterState.user?.id;
@@ -2329,6 +2355,7 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
     console.error('ROSTER 엑셀 다운로드 오류:',error);
     alert('엑셀 다운로드에 실패했습니다. '+(error.message||String(error)));
   } finally {
+    rosterState.exportInProgress=false;
     button.disabled=false;
     button.textContent='📥 엑셀 다운로드';
   }
@@ -3408,7 +3435,7 @@ window.addEventListener('beforeunload',event => {
 });
 
 </script>
-<script src="./roster-smart-view.js?v=20261210-ime1"></script>
+<script src="./roster-smart-view.js?v=20261210-state1"></script>
 <script src="./roster-person-popup.js?v=20261209-msds"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>

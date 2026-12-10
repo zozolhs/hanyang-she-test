@@ -25,7 +25,7 @@ function smartSearchText(rec){
  }
  return normalizedSmartSearch(rec);
 }
-document.addEventListener("she:session-reset",()=>{smartMemo=null;});
+document.addEventListener("she:session-reset",()=>{smartMemo=null;selected.clear();currentResults=[];renderedCount=0;lastAccount=null;resetScroll=true;hideDetail();q("sheSmartList").replaceChildren();try{sessionStorage.removeItem(transferKey);sessionStorage.removeItem(irisTransferKey);}catch{}});
 let mode="",quick="active",openUid=null,pending=false,lastAccount=null;
 let currentResults=[],renderedCount=0,resetScroll=true,scrollPending=false;
 let mobileDetailReturn=null;
@@ -415,6 +415,9 @@ function transfer(kind="education"){
     : rec.uid?"uid:"+rec.uid:null).filter(Boolean);
  if(!keys.length)return alert("근로번호 또는 고유 식별값이 있는 재직자를 선택해 주세요.");
  if(keys.length>150)return alert("한 번에 150명 이하를 선택해 주세요.");
+ const visible=smartSelectionState(selected,currentSmartResults()).count;
+ const notice=rosterSelectionNotice(keys.length,visible);
+ if(notice&&!confirm(notice+"선택된 전체 인원을 전송하시겠습니까?"))return;
  const route=kind==="iris"?"iris":"education";
  sessionStorage.removeItem(transferKey);
  sessionStorage.removeItem(irisTransferKey);

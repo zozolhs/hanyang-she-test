@@ -46,6 +46,6 @@ debounceParticipant("iris");cb();assert.equal(iris,0);nodes.irisModal.hidden=fal
 closeBatch();assert.equal(state.batchTimer,null);assert.equal(state.batchBaseCache,null);assert.equal(nodes.batchMatrix.clears,1);assert.equal(state.reportDraftIds.size,1);assert.ok(cancelled.includes(2));
 `,{assert});
 assert.match(edu,/function renderBatchMatrix\(\)\s*\{\s*if\(\$\('batchModal'\)\.hidden\)return;/);
-assert.match(roster,/roster-smart-view\.js\?v=20261210-(?:progressive2|ime1)/);
+assert.match(roster,/roster-smart-view\.js\?v=20261210-(?:progressive2|ime1|state1)/);
 assert.match(read("risk.html"),/loading="lazy" decoding="async" width="96" height="64"/);
 console.log("PASS 10k selection parity and zero extra education calculations; 2 delegated handlers; hidden modal timer/DOM cleanup; image attributes; inline syntax");
