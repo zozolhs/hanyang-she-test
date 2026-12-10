@@ -1,7 +1,8 @@
+import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
-const roster=readFileSync(new URL("../roster.html",import.meta.url),"utf8"), edu=readFileSync(new URL("../dashboard.html",import.meta.url),"utf8");
+const roster=readFileSync(new URL("../roster.html",import.meta.url),"utf8"), edu=readEducationSource();
 for(const [name,html] of [["roster",roster],["education",edu]]) for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)) new vm.Script(m[1],{filename:name});
 function section(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return src.slice(a,b);}
 const trim=section(roster,"function trimRosterDerivedCache(cache)","function parseEducation(");

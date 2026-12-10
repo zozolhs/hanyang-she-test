@@ -1,3 +1,4 @@
+import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {dirname,resolve} from "node:path";
@@ -8,7 +9,7 @@ import vm from "node:vm";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const bridge=readFileSync(resolve(root,"she-v24-index.js"),"utf8");
 const storeSource=readFileSync(resolve(root,"supabase/functions/she-v24-store/index.ts"),"utf8");
-const dashboard=readFileSync(resolve(root,"dashboard.html"),"utf8");
+const dashboard=readEducationSource();
 const ISO="2026-11-21T09:00:00.000Z";
 let requests=[];
 let rows=new Map([

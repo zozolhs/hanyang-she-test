@@ -1,0 +1,53 @@
+
+/* Same native disclosure and white workspace as health_menu. */
+#app.container {padding:0;}
+#app > .edu-portal-topbar {margin:0;}
+#app > .edu-workspace-layout {display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px);background:#fff;}
+#app .edu-workspace {min-width:0;max-width:none;width:100%;padding:12px 16px 36px;}
+#app .edu-workspace > .edu-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+#app .edu-workspace > .edu-breadcrumb a {color:#526d8a;text-decoration:none;}
+#app .edu-workspace > .statusbar {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+#app .edu-workspace > .statusbar span {line-height:1.4;overflow-wrap:anywhere;}
+#app .edu-sidebar {background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0;}
+#app .sidebar-caption {font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
+#app .edu-sidebar nav {display:grid;gap:6px;}
+#app .edu-sidebar nav a,#app .edu-sidebar .side-current {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none;}
+#app .edu-sidebar nav svg {width:21px;height:21px;flex:none;}
+#app .edu-sidebar nav a:hover {background:#edf4fc;color:#0b478e;}
+#app .edu-sidebar .side-current {background:#16286e;color:#fff;}
+#app .edu-sidebar a:focus-visible,#app .edu-breadcrumb a:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+#app .sidebar-footer {margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;}
+#app .sidebar-footer small {font-size:9px;letter-spacing:.8px;color:#8497ad;}
+#app .workspace-disclosure {display:flex;flex-direction:column;flex:1;min-width:0;}
+#app .workspace-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;}
+#app .workspace-toggle::-webkit-details-marker {display:none;}
+#app .workspace-toggle::marker {content:"";}
+#app .workspace-toggle .sidebar-caption {display:block;margin:0;white-space:nowrap;}
+#app .workspace-toggle:hover {background:#edf4fc;}
+#app .workspace-toggle:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
+#app .workspace-chevron {width:21px;height:21px;flex:none;}
+#app .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(180deg);}
+#app .workspace-disclosure:not([open]) .workspace-toggle {margin-bottom:0;}
+#app .workspace-disclosure:not([open])>.sidebar-footer,#app .workspace-disclosure:not([open])>nav {display:none;}
+@media(min-width:901px) {#app .edu-sidebar {position:sticky;top:0;align-self:start;min-height:calc(100vh - 56px);}}
+@media(max-width:900px) {#app > .edu-workspace-layout {grid-template-columns:190px minmax(0,1fr);}}
+@media(min-width:651px) {
+  #app > .edu-workspace-layout:has(.workspace-disclosure:not([open])) {grid-template-columns:58px minmax(0,1fr);}
+  #app .edu-workspace-layout:has(.workspace-disclosure:not([open])) .edu-sidebar {padding:17px 7px;}
+  #app .workspace-disclosure:not([open]) .workspace-toggle {justify-content:center;padding:7px 0;}
+  #app .workspace-disclosure:not([open]) .sidebar-caption {display:none;}
+}
+@media(max-width:650px) {
+  #app > .edu-workspace-layout {display:block;}
+  #app .edu-workspace {padding:12px 12px 28px;}
+  #app .edu-sidebar {padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1;}
+  #app .edu-sidebar nav {grid-template-columns:1fr 1fr;gap:8px;}
+  #app .edu-sidebar nav a,#app .edu-sidebar .side-current {min-height:38px;padding:6px 10px;font-size:13px;gap:8px;}
+  #app .edu-sidebar nav svg {width:17px;height:17px;}
+  #app .sidebar-footer {display:none;}
+  #app .workspace-toggle {padding:5px 10px;min-height:32px;margin-bottom:4px;}
+  #app .workspace-chevron {width:17px;height:17px;transform:rotate(90deg);}
+  #app .workspace-disclosure:not([open]) .workspace-chevron {transform:rotate(-90deg);}
+  #app .workspace-toggle .sidebar-caption {font-size:11px;}
+  #app .edu-workspace > .statusbar {font-size:12px;gap:5px 8px;}
+}

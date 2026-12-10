@@ -1,0 +1,31 @@
+
+/* Education presentation only. Match health_menu's white shell and exact hero palette. */
+body {background:#fff;}
+@media screen and (min-width:1101px) and (hover:hover) and (pointer:fine) {html {zoom:.9;}}
+#app.container {width:100%;max-width:none;padding:12px 16px 36px;}
+#app > .edu-portal-topbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;color:#16286e;border-bottom:1px solid #16286e;min-height:56px;padding:10px clamp(14px,2vw,30px);margin:-12px -16px 12px;}
+#app .portal-brand {display:flex;align-items:center;gap:18px;min-width:0;color:#16286e;}
+#app .brand-lockup {display:flex;align-items:center;gap:10px;white-space:nowrap;}
+#app .portal-logo {width:32px;height:28px;flex:none;display:block;}
+#app .portal-brand strong {font-size:23px;line-height:1;letter-spacing:-.03em;font-family:Pretendard,'Arial Black',sans-serif;font-weight:800;}
+#app .brand-divider {width:1px;background:#b6c6db;height:24px;flex:none;}
+#app .portal-name {color:#16286e;font-size:15px;font-weight:700;white-space:nowrap;}
+#app .dashboard-header-actions {display:flex;justify-content:flex-end;align-items:center;gap:7px;flex-wrap:wrap;margin-left:auto;max-width:100%;}
+#app .dashboard-header-actions .auth-badge {padding:5px 9px;line-height:1.35;border-radius:99px;color:#16286e;background:#eef5fe;border-color:#d4e0ee;}
+#app .dashboard-header-actions .btn {white-space:nowrap;min-height:34px;padding:7px 12px;border-radius:7px;font-size:13px;}
+#app .dashboard-header-actions .btn-outline {background:#fff;color:#16286e;border-color:#d4e0ee;}
+#app .dashboard-header-actions .btn-primary {background:#16286e;color:#fff;}
+#app > .edu-breadcrumb {display:flex;align-items:center;gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750;color:#16286e;}
+#app > .edu-breadcrumb a {color:#526d8a;text-decoration:none;}
+#app .dashboard-header {position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;min-height:clamp(235px,24vw,355px);padding:26px clamp(22px,4vw,64px) 34px;gap:8px;margin-bottom:0;background:radial-gradient(ellipse at 12% 48%,#fff 0%,#f0f6fd 35%,#c4e1fb 100%);border:1px solid #dce9f8;border-radius:16px;box-shadow:0 2px 8px #16286e08;}
+#app .edu-heading-lockup {min-width:0;position:relative;z-index:1;padding:0;}
+#app .dashboard-title {font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;word-break:keep-all;}
+#app .dashboard-sub {font-size:clamp(15px,1.7vw,25px);font-weight:650;color:#435871;letter-spacing:-.02em;line-height:1.6;margin:12px 0 0;word-break:keep-all;}
+#app .edu-header-wave {position:absolute;inset:auto 0 0;width:100%;height:28%;z-index:0;pointer-events:none;}
+#app .edu-portal-art {height:auto;max-height:282px;width:100%;overflow:visible;display:block;position:relative;z-index:1;justify-self:center;pointer-events:none;}
+#app > .statusbar {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
+#app > .statusbar span {line-height:1.4;overflow-wrap:anywhere;}
+/* Neutral panel surfaces only. Calendar, event, button and semantic status colors remain original. */
+#app .card,#app .she-ux-panel {background:#fff;border-color:#dce7f6;border-radius:12px;box-shadow:0 3px 9px #15286e10;}
+@media(max-width:900px) {#app .dashboard-header {min-height:210px;padding:22px 20px 34px;}#app .edu-portal-art {max-height:190px;}}
+@media(max-width:650px) {#app.container {padding:12px 12px 28px;}#app > .edu-portal-topbar {margin:-12px -12px 12px;padding:10px 12px;gap:8px;}#app .portal-brand {gap:8px;}#app .portal-brand strong {font-size:19px;}#app .portal-logo {width:25px;height:23px;}#app .brand-divider,#app .portal-name {display:none;}#app .dashboard-header-actions {width:100%;gap:6px;}#app .dashboard-header-actions .btn {min-height:38px;padding:8px 6px;font-size:12px;}#app .dashboard-header {grid-template-columns:1fr;min-height:0;padding:22px 18px 17px;gap:12px;}#app .dashboard-title {font-size:28px;}#app .dashboard-sub {font-size:14px;margin-top:6px;}#app .edu-portal-art {max-height:140px;}#app > .statusbar {font-size:12px;gap:5px 8px;}}

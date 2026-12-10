@@ -1,0 +1,25 @@
+name: Education refactor stage gates
+on:
+  push:
+    branches: [fix/20261210-education-refactor]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/education-refactor-phase1.mjs
+      - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/state-integrity.mjs
+      - run: node tests/cache-lifecycle.mjs && node tests/progressive-optimization.mjs && node tests/measured-low-risk.mjs
+      - run: node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs && node tests/mobile-export-guard.mjs && node tests/mobile-spreadsheet-export.mjs && node tests/mobile-c-lunch.mjs
+      - run: node qa/regular-education-link.mjs && node qa/education-schedule-batch.mjs && node qa/education-response-parity.mjs && node qa/education-attendance-word.mjs && node qa/responsive-memory-optimization.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
+      - run: node qa/roster-delta-v2-browser.mjs
+      - run: node qa/optimization-regression.mjs && node qa/virtual-25.mjs

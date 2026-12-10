@@ -1,7 +1,8 @@
+import {readEducationSource} from '../tests/education-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const html=fs.readFileSync('dashboard.html','utf8');
+const html=readEducationSource();
 const sql=fs.readFileSync('supabase/regular-education-link.sql','utf8');
 const flow=fs.readFileSync('education-workflow.js','utf8');
 for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){if(match[1].trim())new vm.Script(match[1]);}

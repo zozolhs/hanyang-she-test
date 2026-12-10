@@ -1,5 +1,6 @@
+import {readEducationSource} from '../tests/education-source.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const s=fs.readFileSync('dashboard.html','utf8');
+const s=readEducationSource();
 const start=s.indexOf('    function normalizeEducationBatch('),end=s.indexOf('    function normalizeEvent(',start);
 assert.ok(start>=0&&end>start);
 const ctx=vm.createContext({});vm.runInContext(s.slice(start,end)+';globalThis.normalize=normalizeEducationBatch',ctx);

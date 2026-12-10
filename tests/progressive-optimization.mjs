@@ -1,7 +1,8 @@
+import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
-const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const read=p=>p==="dashboard.html"?readEducationSource():readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const smart=read("roster-smart-view.js"),edu=read("dashboard.html"),roster=read("roster.html");
 function part(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j);}
 for(const p of ["roster.html","dashboard.html","risk.html","index.html","health_check.html"])for(const m of read(p).matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1],{filename:p});

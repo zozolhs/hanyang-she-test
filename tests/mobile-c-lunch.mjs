@@ -1,6 +1,7 @@
+import {readEducationSource} from './education-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const html=fs.readFileSync('dashboard.html','utf8');
+const html=readEducationSource();
 const start=html.indexOf('    function timeMinutes(time)');
 const end=html.indexOf('    function validateEvent(data)',start);
 const a=html.indexOf('    function educationLunchEndpointAllowed('),b=html.indexOf('    function bindEducationTimeInputs()',a);

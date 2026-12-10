@@ -1,3 +1,4 @@
+import {readEducationSource} from '../tests/education-source.mjs';
 import fs from "node:fs/promises";
 import {createRequire} from "node:module";
 import vm from "node:vm";
@@ -48,7 +49,7 @@ for(const n of [0,1,24,150,5285,10000]){
  }
 }
 check("smart_company_snapshot",roster.includes("const company=companyInput.value;\n const result=all.filter(rec=>matches(rec,term,company));"));
-const dashboard=await read("dashboard.html");check("scoped_read_version",dashboard.includes("educationScoped.read(scoped,state.ready&&!discardDirty?state.scheduleTimestamp:null)"));check("scoped_roster_view_version",dashboard.includes("educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null,cached?state.roster:null)"));check("scoped_revision_guard",dashboard.includes("if(!current()||state.dirty&&!discardDirty||state.revision!==revision||state.scheduleTimestamp!==base||discardDirty&&state.saving)return false;"));
+const dashboard=readEducationSource();check("scoped_read_version",dashboard.includes("educationScoped.read(scoped,state.ready&&!discardDirty?state.scheduleTimestamp:null)"));check("scoped_roster_view_version",dashboard.includes("educationScoped.roster(scoped,cached?state.rosterVersion:null,cached?state.rosterView:null,cached?state.roster:null)"));check("scoped_revision_guard",dashboard.includes("if(!current()||state.dirty&&!discardDirty||state.revision!==revision||state.scheduleTimestamp!==base||discardDirty&&state.saving)return false;"));
 const old=await read("index.html");check("forced_postlogin_check_preserved",old.includes("if(!await checkAccess(true)&&!state.maintenance"));
 let browser;
 try{

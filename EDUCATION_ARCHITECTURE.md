@@ -1,0 +1,3 @@
+# Education dashboard refactoring
+Baseline: 762a59d7eb480227f067fac44cc44f4f92e7637e.
+Phase 1: extract original classic dashboard script and three contiguous-in-cascade large CSS sections. Preserve blocking script order, CSS cascade and stylesheet IDs. The smaller critical CSS remains inline. All production data and APIs, SQL, Edge Functions and roster code remain untouched. Existing source tests expand the live local files at their actual HTML positions; the new reconstruction test checks byte-for-byte equality with the baseline. Browser and database tests use isolated synthetic fixtures. No deployment until all four stage gates pass.

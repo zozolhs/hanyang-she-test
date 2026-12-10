@@ -1,3 +1,4 @@
+import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
@@ -6,7 +7,7 @@ import {fileURLToPath} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const read=name=>readFileSync(resolve(root,name),"utf8");
-const roster=read("roster.html"),education=read("dashboard.html");
+const roster=read("roster.html"),education=readEducationSource();
 const smart=read("roster-smart-view.js"),edu=read("education-workflow.js");
 const css=read("she-ux2026.css");
 let passes=0;
