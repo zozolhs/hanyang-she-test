@@ -6,7 +6,13 @@ const html=fs.readFileSync('roster.html','utf8');
 const get=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return src.slice(i,j)};
 const helpers=get('let mobileDetailReturn=null;','const eduFields=');
 const hide=src.match(/function hideDetail\(returnToList=false\)\{[^\n]*\}/)[0];
-assert.match(src,/main\.addEventListener\("click",\(\)=>openPersonDetail\(rec\.uid\)\)/);
+assert.match(src,/main\.dataset\.uid=rec\.uid/);
+assert.match(src,/addEventListener\("click",smartListClick\)/);
+const delegate=get('function smartListClick(event){','function init(){');
+let clicked=null;const button={dataset:{uid:'worker-7'}};
+const target={closest(selector){assert.equal(selector,'.she-smart-person-main');return button;}};
+const delegation=new Function('q','openPersonDetail',delegate+';return smartListClick;')(()=>({contains:n=>n===button}),uid=>{clicked=uid;});
+delegation({target});assert.equal(clicked,'worker-7');
 assert.match(src,/if\(openUid&&rosterView\.byId\.has\(openUid\)\)detail\(openUid\)/);
 assert.match(html,/roster-smart-view\.js\?v=[\w-]+/);
 for(const mobile of [true,false]){
