@@ -1,6 +1,7 @@
+import {readPortalSource} from './portal-source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const page=fs.readFileSync('index.html','utf8'),client=fs.readFileSync('she-v24-index.js','utf8'),edge=fs.readFileSync('supabase/functions/she-v24-auth/index.ts','utf8'),sql=fs.readFileSync('supabase/migrations/20261206232307_admin_access_snapshot.sql','utf8');
+const page=readPortalSource(),client=fs.readFileSync('she-v24-index.js','utf8'),edge=fs.readFileSync('supabase/functions/she-v24-auth/index.ts','utf8'),sql=fs.readFileSync('supabase/migrations/20261206232307_admin_access_snapshot.sql','utf8');
 const branch=edge.slice(edge.indexOf('case "presence_users"'),edge.indexOf('case "logout"'));
 assert.ok(branch.indexOf('await requireAccount(req,true)')<branch.indexOf('she_v24_admin_access_snapshot'));
 assert.match(branch,/body\.include_last_access===true/);

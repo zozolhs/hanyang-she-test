@@ -1,5 +1,6 @@
+import {readPortalSource} from './portal-source.mjs';
 import fs from "node:fs";import assert from "node:assert/strict";
-const html=fs.readFileSync("index.html","utf8"),css=fs.readFileSync("ehs-mobile-c.css","utf8");
+const html=readPortalSource(),css=fs.readFileSync("ehs-mobile-c.css","utf8");
 const el={textContent:"",hidden:true},state={authorized:false,current:null};
 const fn=new Function("$","state",html.slice(html.indexOf("function paintMobileGreeting()"),html.indexOf("function reconcileHeader()"))+";return paintMobileGreeting;")(()=>el,state);
 fn();assert.equal(el.hidden,true);assert.equal(el.textContent,"");

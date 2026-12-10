@@ -1,3 +1,4 @@
+import {readPortalSource} from './portal-source.mjs';
 import {readRosterSource} from './roster-source.mjs';
 import {readEducationSource} from './education-source.mjs';
 import assert from "node:assert/strict";
@@ -15,7 +16,7 @@ const bridge = load("she-v24-index.js");
 const roster = readRosterSource();
 const health = load("health_check.html");
 const education = readEducationSource();
-const index = load("index.html");
+const index = readPortalSource();
 let passed = 0;
 function test(name, fn) {
   try { fn(); console.log("PASS", name); passed++; }

@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/portal-refactor-phase1.mjs
+      - run: node tests/portal-refactor-phase1.mjs && node tests/portal-refactor-phase2.mjs
       - run: node tests/security-regression.mjs && node tests/admin-access-snapshot.mjs && node tests/mobile-portal-greeting.mjs && node tests/mobile-c-lunch.mjs && node tests/community-announcements.mjs
       - run: node tests/cache-lifecycle.mjs && node tests/state-integrity.mjs && node tests/progressive-optimization.mjs && node tests/measured-low-risk.mjs && node qa/navigation-progressive.mjs
       - run: node tests/performance-regression.mjs && node tests/ux-education-roster-regression.mjs && node tests/ux-workflow-behavior.mjs && node tests/mobile-export-guard.mjs && node tests/mobile-spreadsheet-export.mjs

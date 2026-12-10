@@ -1,3 +1,4 @@
+import {readPortalSource} from '../tests/portal-source.mjs';
 import {readRosterSource} from '../tests/roster-source.mjs';
 import {readEducationSource} from '../tests/education-source.mjs';
 import fs from "node:fs/promises";
@@ -6,7 +7,7 @@ import vm from "node:vm";
 const require=createRequire(process.env.RUNNER_TEMP+"/ehsqa/package.json"),{chromium}=require("playwright-core");
 let count=0,failed=0;
 function check(name,v){console.log("OPT_CHECK",name,v?"PASS":"FAIL");count++;if(!v)failed++;}
-const read=n=>fs.readFile(n,"utf8");
+const read=n=>n==="index.html"?Promise.resolve(readPortalSource()):fs.readFile(n,"utf8");
 function between(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw Error("anchor "+a);return s.slice(i,j);}
 const files=["index.html","risk.html","roster.html","dashboard.html","health_menu.html","health_followup.html","health_check.html","safety_menu.html","nonconformity.html","recurrence.html","community.html","site-standards.html","notices.html","ehs-preview.html"];
 for(const n of files){const s=n==="roster.html"?readRosterSource():n==="dashboard.html"?readEducationSource():await read(n);try{for(const m of s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);check(n+"_syntax",true);}catch{check(n+"_syntax",false);}}
