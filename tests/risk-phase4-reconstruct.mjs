@@ -14,6 +14,7 @@ export function verifyPhase4(){
  assert.equal(read('risk-excel-parser.js'),parser+rules.ready);
  let imp=once(original('risk-import.js'),rules.oldReader,rules.newReader);
  imp=once(imp,'    function cancelExcelMapper() {\n','    function cancelExcelMapper() {\n      invalidateRiskExcelRead();\n');
+ imp=once(imp,'      if (files.length === 0) return;\n','      if (files.length === 0) return;\n      invalidateRiskExcelRead(); // Any new file selection supersedes pending Excel analysis.\n');
  assert.equal(read('risk-import.js'),imp);
  let core=once(original('risk-core.js'),'    function closeAdminModal() {\n','    function closeAdminModal() {\n      invalidateRiskExcelRead();\n');
  core=once(core,'    function switchAdminTab(tabName) {\n',"    function switchAdminTab(tabName) {\n      if(tabName!=='excel')invalidateRiskExcelRead();\n");

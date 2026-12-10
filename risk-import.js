@@ -6,6 +6,7 @@
       if (!requireServerAdmin()) return;
       const files = Array.from(event.target.files || []);
       if (files.length === 0) return;
+      invalidateRiskExcelRead(); // Any new file selection supersedes pending Excel analysis.
 
       const firstFile = files[0];
       const ext = firstFile.name.split('.').pop().toLowerCase();

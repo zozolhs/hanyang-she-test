@@ -18,4 +18,8 @@ await context.upload({name:'revoked.xlsx'});allowed=false;readers[2].onload({tar
 await context.upload({name:'reset.xlsx'});events['she:session-reset']();readers[3].onload({target:{result:new ArrayBuffer(0)}});assert.deepEqual(opened,['new.xlsx']);
 await context.upload({name:'hidden.xlsx'});hidden=true;readers[4].onload({target:{result:new ArrayBuffer(0)}});assert.deepEqual(opened,['new.xlsx']);hidden=false;
 await context.upload({name:'different-token.xlsx'});token='b';readers[5].onload({target:{result:new ArrayBuffer(0)}});assert.deepEqual(opened,['new.xlsx']);
+token='a';await context.upload({name:'pending.xlsx'});
+const handlerStart=imp.indexOf('    function handleUnifiedFileUpload('),handlerEnd=imp.indexOf('    // The legacy standalone workplace-image upload route');
+assert.ok(handlerStart>=0&&handlerEnd>handlerStart);vm.runInContext(imp.slice(handlerStart,handlerEnd)+`\nfunction handlePdfFileUpload(){};this.pick=handleUnifiedFileUpload;`,context);
+context.pick({target:{files:[{name:'replacement.pdf'}],value:'replacement.pdf'}});readers[6].onload({target:{result:new ArrayBuffer(0)}});assert.deepEqual(opened,['new.xlsx']);
 assert.equal(scripts.length,2);console.log('RISK_PHASE4_LOADER_PARITY coalescing, timeout, retry, latest file, permission, reset, hidden modal, token PASS');
