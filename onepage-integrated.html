@@ -597,6 +597,7 @@ async function runOnepageExcel(write,work){
   try{
     if(!window.XLSX)toast('엑셀 처리 기능 불러오는 중…',25000);
     const XLSX=await window.EHSLibs.ensure('xlsx');
+    if($('toast').textContent==='엑셀 처리 기능 불러오는 중…'){clearTimeout(toast.t);$('toast').style.display='none';}
     if(!onepageExcelCurrent(write))return;
     await work(XLSX);
   }catch(error){toast(error?.message||'엑셀 처리 중 오류가 발생했습니다.');}
