@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const baseline=execFileSync('git',['show','1fbadab982ac6ed9ef8e0116bd1343a8c87ef292:risk.html'],{encoding:'utf8',maxBuffer:2*1024*1024});
-const html=fs.readFileSync('risk.html','utf8');
+import {reconstructPhase1} from './risk-phase2-reconstruct.mjs';
+const phase1=reconstructPhase1();
+const html=phase1['risk.html'];
 const manifest=[
   {
     "path": "risk-core.js",
@@ -77,7 +79,7 @@ const manifest=[
 let rebuilt=html;
 let assetBytes=0;
 for(const item of manifest){
- const code=fs.readFileSync(item.path,'utf8');
+ const code=phase1[item.path]??fs.readFileSync(item.path,'utf8');
  assetBytes+=Buffer.byteLength(code);
  assert.equal(rebuilt.split(item.tag).length,2,item.path);
  if(item.styles){

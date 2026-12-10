@@ -1,7 +1,7 @@
 name: EHS risk structural parity
 on:
   push:
-    branches: [fix/20261210-risk-split]
+    branches: [fix/20261210-risk-split, fix/20261210-risk-phase2]
     paths: ['risk.html','risk-*.js','risk-*.css','tests/risk-split-parity.mjs','qa/risk-split-browser.mjs','RISK_ARCHITECTURE.md','.github/workflows/risk-split.yml']
   workflow_dispatch:
 permissions:
@@ -21,5 +21,6 @@ jobs:
       - run: node tests/mobile-spreadsheet-export.mjs && node tests/mobile-export-guard.mjs && node tests/progressive-optimization.mjs
       - run: node tests/security-regression.mjs && node tests/performance-regression.mjs && node tests/state-integrity.mjs && node tests/measured-low-risk.mjs
       - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
+      - run: node tests/risk-phase2-parity.mjs
       - run: node qa/risk-split-browser.mjs
       - run: node qa/optimization-regression.mjs && node qa/virtual-25.mjs

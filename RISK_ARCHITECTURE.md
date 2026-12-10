@@ -13,3 +13,12 @@ Baseline: `1fbadab982ac6ed9ef8e0116bd1343a8c87ef292` (2026-12-10). Phase 1 extra
 | risk-responsive.css | Original later responsive and interaction styles |
 
 The three scripts are deliberately classic parser-blocking scripts in their original positions; do not add defer/async or convert to modules without a separate dependency and browser parity review. CSS is loaded in its original cascade order. Small entry and mobile styles remain inline. The HTML reduction is not a reduction of total cold-load bytes. No legacy code was deleted. For a future split, map globals and late overrides before extracting individual functions. Run tests/risk-split-parity.mjs with the baseline commit available and the browser regression before deployment.
+
+## Phase 2 — functional extraction
+
+- `risk-excel.js`: original worksheet and source-field extraction functions; the sheet extractor still reads the existing forward-fill checkbox.
+- `risk-import.js`: mapper state, PDF and spreadsheet import workflow, template export. Existing classic global handlers remain callable. No lazy-loading change in this phase.
+- `risk-search.js`: pure search, scoped deduplication, field projection and sorting with explicit input state. UI retains authorization and DOM rendering. No direct server or DOM access in search.
+- `risk-core.js`: remaining editor and UI. `risk-server-compat.js`: unchanged. `risk-v24-ui.js`: uses pure search API; preserves existing authorization, pagination and rendering.
+
+Load order: core → Excel helpers → import workflow → existing server compatibility → search → V24 UI. The phase-2 reverse extraction test reconstructs the exact phase-1 source; independent real XLSX and search-result parity tests check behavior. No legacy deletion or authorization/storage rewrite. Do not introduce defer/async without a separate proof of execution order.

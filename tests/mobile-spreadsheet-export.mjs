@@ -70,7 +70,7 @@ test("PDF, photo and unsaved backups remain available",()=>{
   }
 });
 test("Desktop export and server-saving functions remain implemented",()=>{
-  const roster=load("roster.html"),index=load("risk-core.js"),
+  const roster=load("roster.html"),index=load("risk-import.js"),
     health=load("health_check.html"),onepage=load("onepage-integrated.html");
   assert.match(roster,/async function exportRosterExcel\(\)/);
   assert.match(index,/function downloadTemplateExcel\(\)/);
