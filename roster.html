@@ -1634,8 +1634,9 @@ function resetRosterVirtualScroll(){rosterView.virtualStart=0;rosterView.virtual
 function rosterVirtualOffsets(){
   const mobile=matchMedia('(max-width:767px)').matches;
   if(rosterView.virtualMobile!==mobile){rosterView.virtualMobile=mobile;rosterView.virtualHeights.clear();}
-  const guess=mobile?132:62,a=[0];
-  for(const r of rosterView.filtered)a.push(a.at(-1)+(rosterView.virtualHeights.get(r.uid)||guess));
+  const guess=mobile?132:62,rows=rosterView.filtered,a=new Array(rows.length+1);
+  a[0]=0;let total=0;
+  for(let i=0;i<rows.length;i++){total+=rosterView.virtualHeights.get(rows[i].uid)||guess;a[i+1]=total;}
   rosterView.virtualOffsets=a;rosterView.virtualSource=rosterView.filtered;
 }
 function rosterVirtualIndex(y){
@@ -2085,8 +2086,9 @@ function filterTable(resetPage = true) {
     rosterView.lastFilterEpoch === rosterView.filterEpoch);
   const source = progressive ? rosterView.filtered : rosterView.records;
   const checkEducation = eduFilters.length > 0;
-  const checkState = Boolean(resign || due);
+  const checkState = Boolean(due);
   const matches = [];
+  let selectedCount=0;
   for (const rec of source) {
     if (company && rec.company !== company) continue;
     if(batch && (batch==='__empty'?Boolean(rosterBatchValue(rec.educationBatch)):rosterBatchValue(rec.educationBatch)!==batch))continue;
@@ -2112,10 +2114,13 @@ function filterTable(resetPage = true) {
       if (!EDU_KEYS.some(key =>
           !(welding && key === 'eduCrane') && matchesEducationHours(rec[key],selectedHour))) continue;
     }
+    // Resignation-only filtering must not populate the per-worker education cache.
+    if(resign==='active'||resign==='resigned'){
+      const resigned=rosterCurrentlyResigned(rec);
+      if(resign==='active'?resigned:!resigned)continue;
+    }
     if (checkState) {
       const state = recordState(rec);
-      if (resign === 'active' && state.resigned) continue;
-      if (resign === 'resigned' && !state.resigned) continue;
       if (due === 'expired' && !state.expired) continue;
       if (due === 'soon' && !state.soon) continue;
       if (due === 'month1' && !state.month1) continue;
@@ -2123,13 +2128,14 @@ function filterTable(resetPage = true) {
       if (due === 'active' && state.expired) continue;
     }
     matches.push(rec);
+    if(rosterView.selected.has(rec.uid))selectedCount++;
   }
   if (['expired','soon','month1','month2'].includes(due)) {
     const dateField = due === 'month1' || due === 'month2' ? 'earliestUpcomingDue' : 'earliestDue';
     matches.sort((a,b) => recordState(a)[dateField] - recordState(b)[dateField]);
   }
   rosterView.filtered = rosterView.dateSortKey ? rosterDateSort(matches,rosterView.dateSortKey,rosterView.dateSortDirection,rosterView.byIndex) : matches;
-  rosterView.selectedFilteredCount = matches.reduce((count, rec) => count + Number(rosterView.selected.has(rec.uid)), 0);
+  rosterView.selectedFilteredCount = selectedCount;
   rosterView.lastSearchQuery = query;
   rosterView.lastFilterSignature = signature;
   rosterView.lastFilterEpoch = rosterView.filterEpoch;
