@@ -1273,6 +1273,19 @@ body {background:#fff;}
       const match=text.match(/^([1-9]\d{0,3})\s*차?$/);
       return match?match[1]+'차':'';
     }
+    // Presentation only: numbered education batches first, then start time.
+    // Keep the persisted event order and the existing category sections unchanged.
+    function calendarBatchOrder(e){
+      const batch=e.kind==='iris'||e.category==='regular'?'':normalizeEducationBatch(e.educationBatch);
+      return batch?Number.parseInt(batch,10):Infinity;
+    }
+    function compareCalendarEvents(a,b){
+      const x=calendarBatchOrder(a),y=calendarBatchOrder(b);
+      if(x!==y)return x<y?-1:1;
+      return String(a.startTime||'').localeCompare(String(b.startTime||''))||
+        String(a.title||'').localeCompare(String(b.title||''),'ko')||
+        String(a.id||'').localeCompare(String(b.id||''));
+    }
     function normalizeRegularDetail(value){return value==='supervisor'||value==='worker'?value:'';}
     function normalizeCalendarGroupKey(value){
       return value==='regular:supervisor'||value==='regular:worker'?value:normalizeEducationBatch(value);
@@ -1383,7 +1396,7 @@ body {background:#fff;}
       for (let i = 0; i < cells; i++) {
         const day = new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
         const key = formatDate(day);
-        const dayEvents = (eventsByDay.get(key) || []).sort(compareEvents);
+        const dayEvents = (eventsByDay.get(key) || []).sort(compareCalendarEvents);
         const cell = el('div','cal-cell');
         if (day.getMonth() !== month) cell.classList.add('is-other-month');
         if (dayEvents.length) cell.classList.add('has-event');
@@ -2365,7 +2378,7 @@ body {background:#fff;}
       const weekdays = ['일','월','화','수','목','금','토'];
       $('dayAgendaTitle').textContent = '' + date.getFullYear() + '년 ' + (date.getMonth()+1) + '월 ' +
         date.getDate() + '일 (' + weekdays[date.getDay()] + ')';
-      const events = state.events.filter(e => e.date === dateKey).sort(compareEvents);
+      const events = state.events.filter(e => e.date === dateKey).sort(compareCalendarEvents);
       $('dayAgendaCount').textContent = '등록된 일정 ' + events.length + '건 (교육·홍채등록 포함)';
       const frag = document.createDocumentFragment();
       if (!events.length) {
@@ -2668,7 +2681,7 @@ body {background:#fff;}
       const tracks=calendarGroupTracks(dateKeys,byDate,groupPref);
       for(let i=0;i<days;i++) {
         const day=new Date(from.getFullYear(),from.getMonth(),from.getDate()+i),key=dateKeys[i];
-        const events=(byDate.get(key)||[]).sort(compareEvents),cell=el('div','cal-cell');
+        const events=(byDate.get(key)||[]).sort(compareCalendarEvents),cell=el('div','cal-cell');
         if(day.getMonth()!==month)cell.classList.add('is-other-month');
         if(events.length)cell.classList.add('has-event');
         if(key===currentTime.date)cell.classList.add('is-today');
