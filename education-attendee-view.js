@@ -136,7 +136,7 @@ async function loadWordModule(){
  if(window.SHEAttendanceWord)return window.SHEAttendanceWord;
  await new Promise((resolve,reject)=>{
   const script=document.createElement("script");
-  script.src="./education-attendance-word.js?v=20261210-font10";
+  script.src="./education-attendance-word.js?v=20261210-date5";
   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error("Word 다운로드 모듈 로딩 실패"));};document.head.append(script);
  });
  if(!window.SHEAttendanceWord)throw Error("Word 다운로드 모듈을 확인할 수 없습니다.");
@@ -163,8 +163,7 @@ async function download(file){
   if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
   const missing=rows.filter(r=>!r.birth).length;
   if(missing&&!window.confirm("생년월일이 없는 수강자 "+missing+"명은 해당 칸을 공란으로 다운로드합니다. 계속하시겠습니까?"))return;
-  const name=("특별교육_수강확인서_"+event.date+"_"+event.title).replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,100);
-  const result=await mod.build(template,rows,name);
+  const result=await mod.build(template,rows,event);
   if(!current()||!await verifyAccess(true)||!current())return;
   const url=URL.createObjectURL(new Blob([result.blob],{type:result.type})),a=document.createElement("a");
   a.href=url;a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
