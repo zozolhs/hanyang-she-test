@@ -282,6 +282,9 @@ try{
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cal.locator('.cal-cell[aria-label="2026-12-18 일정 1건"] .cal-event').textContent(),'홍채일정 (1명)');
    assert.equal(await cal.evaluate(()=>state.events.find(e=>e.id==='cal-6').location),'가상 교육장');
+   assert.equal(await cal.locator('.cal-cell[aria-label="2026-12-18 일정 1건"] .iris-event').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(242, 155, 109)');
+   assert.equal(await cal.locator('.cal-cell[aria-label="2026-12-18 일정 1건"] .iris-event').evaluate(e=>getComputedStyle(e).color),'rgb(23, 35, 59)');
+   console.log('PASS fixed iris scheduled background RGB 242 155 109');
    console.log('PASS iris registration without location, zero/one participant count, reload and legacy location preservation');
    await cell.locator('.cal-more').click();
    assert.equal(await cal.locator('#dayAgendaModal').isVisible(),true);
