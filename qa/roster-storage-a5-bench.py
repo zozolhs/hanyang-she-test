@@ -1,4 +1,4 @@
-from roster_a5_common import compare, json, order, run, variants
+from roster_a5_common import compare, json, order, run, variants, verify_apply_parity
 def snapshot():
     return run("""select md5(to_jsonb(s)::text),jsonb_array_length(items),(select count(*) from public.she_v24_store_history),(select count(*) from public.she_v24_roster_delta_parts) from public.hanyang_safety_store s where id='main_v1_roster_master';""")
 before=snapshot()
@@ -15,7 +15,8 @@ begin
  select count(*) into h from public.she_v24_store_history;
  select jsonb_agg(jsonb_build_object('kind','replace','uid',x->>'uid','item',x||'{"notes":"A5 benchmark changed"}') order by ord) into ops
  from jsonb_array_elements(base_row.items) with ordinality e(x,ord) where ord<=__N__;
- expected:=public.she_v24_roster_apply_delta_v2(base_row.items,ops,null,10000);
+ select jsonb_agg(case when ord<=__N__ then x||'{"notes":"A5 benchmark changed"}'::jsonb else x end order by ord)
+ into expected from jsonb_array_elements(base_row.items) with ordinality e(x,ord);
  if expected is null then raise exception 'invalid fixture';end if;
  if __N__=10000 then
   total:=20;
@@ -52,6 +53,7 @@ rollback;
 """.replace("__N__",str(n))
     return json.loads(run(sql)[-1])
 
+verify_apply_parity()
 failures = []
 try:
     for n, repetitions in ((1,100),(100,100),(10000,30)):

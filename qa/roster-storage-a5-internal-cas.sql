@@ -37,7 +37,7 @@ BEGIN
   [{"kind":"replace","uid":"c","item":{"uid":"c"}},{"kind":"replace","uid":"c","item":{"uid":"c"}}]
  ]') LOOP
   UPDATE public.hanyang_safety_store SET items=base WHERE id='main_v1_roster_master' RETURNING * INTO row_before;
-  expected:=public.she_v24_roster_apply_delta_v2(base,ops,null,3);
+  expected:=CASE WHEN ops->0->>'uid'='b' THEN '[{"uid":"c","notes":"2"},{"uid":"a"},{"uid":"b","notes":"1"}]'::jsonb ELSE null END;
   r:=public.she_v24_roster_commit_v2('10000000-0000-4000-8000-000000000001',repeat('a',64),row_before.updated_at,row_before.documents,row_before.users,ops,null,3,null);
   IF r->>'status' IS DISTINCT FROM (CASE WHEN expected IS NULL THEN 'invalid' ELSE 'ok' END)
     OR (SELECT items FROM public.hanyang_safety_store WHERE id=row_before.id) IS DISTINCT FROM coalesce(expected,base)

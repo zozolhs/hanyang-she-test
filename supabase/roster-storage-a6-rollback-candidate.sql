@@ -95,4 +95,46 @@ REVOKE ALL ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,js
 GRANT EXECUTE ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid), public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid) TO service_role;
 DROP FUNCTION she_v24_internal.cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid);
 DROP SCHEMA she_v24_internal RESTRICT;
+create or replace function public.she_v24_roster_apply_delta_v2(p_base jsonb,p_ops jsonb,p_order jsonb,p_count integer)
+returns jsonb language plpgsql immutable set search_path='' as $fn$
+declare n integer; result jsonb;
+begin
+ if jsonb_typeof(p_base) is distinct from 'array' or jsonb_typeof(p_ops) is distinct from 'array'
+ or p_count is null or p_count not between 0 and 10000 then return null;end if;
+ if jsonb_array_length(p_base)>10000 or jsonb_array_length(p_ops)>20000 then return null;end if;
+ if exists(select 1 from jsonb_array_elements(p_base) b where jsonb_typeof(b) is distinct from 'object' or
+    jsonb_typeof(b->'uid') is distinct from 'string' or length(b->>'uid') not between 1 and 100)
+ or (select count(distinct b->>'uid') from jsonb_array_elements(p_base)b)<>jsonb_array_length(p_base) then return null;end if;
+ if exists(select 1 from jsonb_array_elements(p_ops) o where jsonb_typeof(o) is distinct from 'object'
+    or jsonb_typeof(o->'uid') is distinct from 'string' or length(o->>'uid') not between 1 and 100
+    or coalesce(o->>'kind','') not in ('add','replace','delete')
+    or (o->>'kind'='delete' and o ? 'item')
+    or (o->>'kind' in ('add','replace') and (jsonb_typeof(o->'item') is distinct from 'object'
+      or jsonb_typeof(o->'item'->'uid') is distinct from 'string' or o->'item'->>'uid' is distinct from o->>'uid')))
+ or (select count(distinct o->>'uid') from jsonb_array_elements(p_ops)o)<>jsonb_array_length(p_ops) then return null;end if;
+ if exists(with b as (select x->>'uid' uid from jsonb_array_elements(p_base)x)
+   select 1 from jsonb_array_elements(p_ops)o left join b on b.uid=o->>'uid'
+   where (o->>'kind'='add' and b.uid is not null) or (o->>'kind' in ('replace','delete') and b.uid is null))
+ then return null;end if;
+ -- Rebuild once in original relative order; additions append in operation order.
+ with b as (select value item,ord,value->>'uid' uid from jsonb_array_elements(p_base) with ordinality as e(value,ord)),
+ o as (select value op,ord,value->>'uid' uid from jsonb_array_elements(p_ops) with ordinality as e(value,ord)),
+ merged as (
+   select case when o.op->>'kind'='replace' then o.op->'item' else b.item end item,b.ord
+   from b left join o using(uid) where o.op->>'kind' is distinct from 'delete'
+   union all select o.op->'item',jsonb_array_length(p_base)+o.ord from o where o.op->>'kind'='add'
+ )
+ select count(*),coalesce(jsonb_agg(item order by ord),'[]'::jsonb) into n,result from merged;
+ if n<>p_count then return null;end if;
+ if p_order is not null and p_order<>'null'::jsonb then
+  if jsonb_typeof(p_order) is distinct from 'array' then return null;end if;
+  if jsonb_array_length(p_order)<>n or exists(select 1 from jsonb_array_elements(p_order)x where jsonb_typeof(x)<>'string')
+  or (select count(distinct x) from jsonb_array_elements(p_order)x)<>n then return null;end if;
+  with b as (select x item,x->>'uid' uid from jsonb_array_elements(result)x),
+   o as (select value#>>'{}' uid,ord from jsonb_array_elements(p_order) with ordinality e(value,ord))
+  select count(*),coalesce(jsonb_agg(b.item order by o.ord),'[]'::jsonb) into n,result from o join b using(uid);
+  if n<>p_count then return null;end if;
+ end if;
+ return result;
+end $fn$;
 COMMIT;
