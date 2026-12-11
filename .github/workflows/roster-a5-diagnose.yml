@@ -1,41 +1,38 @@
-name: A5 isolated contention diagnosis
+name: A5 independent module verification
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
 permissions:
   contents: read
 jobs:
-  gate:
+  module-paths:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: test-only-password
-          POSTGRES_DB: rosterqa
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: bd2f04bd018ece19fae5a54acbbac3a62572102a
           fetch-depth: 0
-      - name: Profile isolated database before candidate selection
-        env:
-          A5_DISPOSABLE_DB: rosterqa
-          PGPASSWORD: test-only-password
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1 pptxgenjs@4.0.0
+      - name: Risk assessment and workplace risk photos, PDF and spreadsheets
         run: |
-          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do
-            psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$f"
-          done
-          test "$(psql -XAt -h 127.0.0.1 -U postgres -d rosterqa -c "select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master'")" = 10000
-          export PGHOST=127.0.0.1 PGUSER=postgres PGDATABASE=rosterqa
-          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
-          psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
-          psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
-
+          node qa/risk-split-browser.mjs
+          node qa/risk-phase4-browser.mjs
+          node qa/onepage-photo-pdf.mjs
+          node qa/onepage-deferred-xlsx.mjs
+      - name: Education completion, iris registration and cross-module links
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/edu-baseline" 762a59d7eb480227f067fac44cc44f4f92e7637e
+          node qa/education-response-parity.mjs "$RUNNER_TEMP/edu-baseline" --refactor-no-regression
+          node qa/regular-education-link.mjs
+          EDU_REFACTOR_PHASE4=1 node qa/roster-delta-v2-browser.mjs
+      - name: Health, medical screening, accident, penalty and authorization
+        run: |
+          node qa/health-check-browser.mjs
+          node qa/performance-browser.mjs
+          node qa/statistics.mjs
+          node tests/security-regression.mjs
+          node tests/state-integrity.mjs
