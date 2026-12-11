@@ -1,30 +1,13 @@
 -- Read-only performance functions. Preserve input validation, ACLs and response schema.
 begin;
+SET LOCAL search_path TO '';
 CREATE OR REPLACE FUNCTION public.she_v24_risk_batch_conditional(p_ids text[], p_versions jsonb)
  RETURNS jsonb
- LANGUAGE plpgsql
+ LANGUAGE sql
  STABLE
  SET search_path TO ''
-AS $function$
-DECLARE markers jsonb; changed_ids text[]; changed_rows jsonb;
-BEGIN
- IF cardinality(p_ids) BETWEEN 1 AND 30 AND jsonb_typeof(p_versions)='object' AND p_versions<>'{}'::jsonb
-    AND NOT EXISTS(SELECT 1 FROM unnest(p_ids) i WHERE i IS NULL OR i !~ '^main_v10_(meta|chunk_[0-9]+)$') THEN
-   WITH meta AS MATERIALIZED (
-     SELECT r.id,r.updated_at,coalesce(p_versions->r.id=to_jsonb(r.updated_at),false) AS same
-     FROM public.hanyang_safety_store r WHERE r.id=ANY(p_ids)
-   )
-   SELECT jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at)) FILTER(WHERE same),
-          array_agg(id) FILTER(WHERE NOT same)
-   INTO markers,changed_ids FROM meta;
-   IF changed_ids IS NOT NULL THEN
-     SELECT jsonb_agg(jsonb_build_object('id',id,'documents',documents,'items',items,'users',users,'updated_at',updated_at))
-     INTO changed_rows FROM public.hanyang_safety_store WHERE id=ANY(changed_ids);
-   END IF;
-   RETURN jsonb_build_object('rows',coalesce(changed_rows,'[]'::jsonb),
-                             'not_modified',coalesce(markers,'[]'::jsonb));
- END IF;
- RETURN (SELECT jsonb_build_object(
+BEGIN ATOMIC
+SELECT jsonb_build_object(
  'rows',coalesce(jsonb_agg(jsonb_build_object('id',id,'documents',documents,'items',items,'users',users,'updated_at',updated_at)) FILTER(WHERE NOT same),'[]'::jsonb),
  'not_modified',coalesce(jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at)) FILTER(WHERE same),'[]'::jsonb))
 FROM (
@@ -35,10 +18,8 @@ FROM (
  AND cardinality(p_ids) BETWEEN 1 AND 30
  AND NOT EXISTS(SELECT 1 FROM unnest(p_ids) i WHERE i IS NULL OR i !~ '^main_v10_(meta|chunk_[0-9]+)$')
  AND jsonb_typeof(p_versions)='object'
-) matched);
-END
-$function$
-;
+) matched;
+END;
 CREATE OR REPLACE FUNCTION she_v24_internal.stats_report_a5(p_actor uuid, p_month text)
  RETURNS jsonb
  LANGUAGE plpgsql

@@ -1,4 +1,4 @@
-name: A5 lightweight statistics admission prior to full report compilation
+name: A5 parse risk query at definition and isolate report startup
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
