@@ -27,9 +27,9 @@ for index, (tag, body) in enumerate([("original",original),("astra",candidate),(
         sampler.stdin.write("select jsonb_object_agg(w,n) from (select coalesce(wait_event_type||':'||wait_event,'running') w,count(*) n from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and state='active' group by 1)s;\n\\watch 0.05\n")
         sampler.stdin.flush()
         try:
-            proc=subprocess.run([sys.executable,"qa/scale-db-concurrency.py"],env={**os.environ,"A5_LOAD_DB":db},text=True,capture_output=True,check=True)
+            proc=subprocess.run([sys.executable,"qa/scale-db-concurrency.py"],env={**os.environ,"A5_LOAD_DB":db},text=True,capture_output=True,check=True,timeout=90)
         finally:
-            sampler.terminate()
+            sampler.kill()
             waits=sampler.communicate()[0]
         print("DIAG",index,tag,before,resources(),waits.splitlines(),proc.stdout.splitlines()[-1],flush=True)
     finally:
