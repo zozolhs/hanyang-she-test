@@ -1,4 +1,4 @@
-name: A5 independent module verification
+name: A5 nested health query attribution
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -8,31 +8,28 @@ jobs:
   module-paths:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: rosterqa
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
           ref: bd2f04bd018ece19fae5a54acbbac3a62572102a
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1 pptxgenjs@4.0.0
-      - name: Risk assessment and workplace risk photos, PDF and spreadsheets
+      - name: Time health count inside a mixed request with identical-code controls
+        env:
+          A5_DISPOSABLE_DB: rosterqa
+          PGPASSWORD: test-only-password
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: rosterqa
         run: |
-          node qa/risk-split-browser.mjs
-          node qa/risk-phase4-browser.mjs
-          node qa/onepage-photo-pdf.mjs
-          node qa/onepage-deferred-xlsx.mjs
-      - name: Education completion, iris registration and cross-module links
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/edu-baseline" 762a59d7eb480227f067fac44cc44f4f92e7637e
-          node qa/education-response-parity.mjs "$RUNNER_TEMP/edu-baseline" --refactor-no-regression
-          node qa/regular-education-link.mjs
-          EDU_REFACTOR_PHASE4=1 node qa/roster-delta-v2-browser.mjs
-      - name: Health, medical screening, accident, penalty and authorization
-        run: |
-          node qa/health-check-browser.mjs
-          node qa/performance-browser.mjs
-          node qa/statistics.mjs
-          node tests/security-regression.mjs
-          node tests/state-integrity.mjs
+          set -euo pipefail
+          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done
+          git show "$GITHUB_SHA:qa/roster-a5-health-trace.py" > qa/roster-a5-health-trace.py
+          python3 qa/roster-a5-health-trace.py
