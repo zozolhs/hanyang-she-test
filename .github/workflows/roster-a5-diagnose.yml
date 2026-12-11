@@ -1,4 +1,4 @@
-name: A5 cold and warm per-session timings on four revisions
+name: A5 process-level backend and client runqueue attribution
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -36,7 +36,10 @@ jobs:
           git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          python3 -m pip install --target "$RUNNER_TEMP/a5-driver" psycopg2-binary==2.9.10
-          export PYTHONPATH="$RUNNER_TEMP/a5-driver"
-          for f in qa/roster-a5-first-call.py qa/roster_a5_common.py; do git show "$GITHUB_SHA:$f" > "$f"; done
-          A5_COMPARE_PREVIOUS=1 python3 qa/roster-a5-first-call.py
+          git show "$GITHUB_SHA:qa/roster-a5-runqueue.py" > qa/roster-a5-runqueue.py
+          python3 qa/roster-a5-runqueue.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scheduler-attribution
+          path: /tmp/a5-runqueue.jsonl
