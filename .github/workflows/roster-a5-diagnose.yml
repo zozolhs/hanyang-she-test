@@ -1,0 +1,35 @@
+name: A5 isolated contention diagnosis
+on:
+  push:
+    branches: [qa/20261211-a5-diagnosis]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: rosterqa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Profile isolated database before candidate selection
+        env:
+          A5_DISPOSABLE_DB: rosterqa
+          PGPASSWORD: test-only-password
+        run: |
+          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do
+            psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$f"
+          done
+          python3 qa/roster-a5-diagnose.py
