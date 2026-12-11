@@ -1,0 +1,98 @@
+-- Candidate rollback ONLY after explicit operational approval; tested in disposable CI.
+-- Preflight must confirm schema did not preexist and live function definitions match expected.
+-- Restore original public functions and original grants before removing the private helper.
+BEGIN;
+CREATE OR REPLACE FUNCTION public.she_v24_cas_update_store(p_id text, p_expected_updated_at timestamp with time zone, p_documents jsonb, p_items jsonb, p_users jsonb, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE
+  prior jsonb;
+  previous_time timestamptz;
+  new_time timestamptz;
+BEGIN
+  IF p_id IS NULL OR p_expected_updated_at IS NULL OR p_actor IS NULL
+     OR jsonb_typeof(p_documents) IS DISTINCT FROM 'array'
+     OR jsonb_typeof(p_items) IS DISTINCT FROM 'array'
+     OR jsonb_typeof(p_users) IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('status','invalid');
+  END IF;
+
+  SELECT to_jsonb(r) INTO prior
+  FROM public.hanyang_safety_store r
+  WHERE r.id = p_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','not_found');
+  END IF;
+  previous_time := (prior->>'updated_at')::timestamptz;
+  IF previous_time IS DISTINCT FROM p_expected_updated_at THEN
+    RETURN jsonb_build_object('status','conflict');
+  END IF;
+
+  -- Preserve optimistic concurrency checks even for a no-op.
+  -- A byte-equivalent logical state needs no new revision or recovery copy.
+  IF prior->'documents' = p_documents AND prior->'items' = p_items AND prior->'users' = p_users THEN
+    RETURN jsonb_build_object('status','ok','id',p_id,'updated_at',previous_time,'unchanged',true);
+  END IF;
+
+  INSERT INTO public.she_v24_store_history (store_id, actor_id, previous_row)
+    VALUES (p_id, p_actor, prior);
+
+  UPDATE public.hanyang_safety_store SET
+    documents = p_documents,
+    items = p_items,
+    users = p_users,
+    updated_at = greatest(clock_timestamp(), previous_time + interval '1 microsecond')
+  WHERE id = p_id RETURNING updated_at INTO new_time;
+
+  RETURN jsonb_build_object('status','ok','id',p_id,'updated_at',new_time);
+END;
+$function$
+;
+
+create or replace function public.she_v24_roster_commit_v2(p_actor uuid,p_session text,p_expected timestamptz,p_documents jsonb,p_users jsonb,p_ops jsonb,p_order jsonb,p_count integer,p_batch uuid)
+returns jsonb language plpgsql set search_path='' as $fn$
+declare base_items jsonb; base_time timestamptz; next_items jsonb; result jsonb; n integer; total integer;
+begin
+ if p_actor is null or p_expected is null or p_session is null or p_session !~ '^[a-f0-9]{64}$'
+ or jsonb_typeof(p_documents) is distinct from 'array' or jsonb_typeof(p_users) is distinct from 'array'
+ or p_count is null or p_count not between 0 and 10000 then return jsonb_build_object('status','invalid');end if;
+ if jsonb_array_length(p_documents)>2000 or jsonb_array_length(p_users)>2000 then return jsonb_build_object('status','invalid');end if;
+ if p_batch is not null then
+  if p_ops is not null then return jsonb_build_object('status','invalid');end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_actor::text,240912));
+  -- Single locked snapshot: expiry cleanup cannot remove a checked chunk
+  -- between completeness verification and aggregation.
+  with parts as materialized (
+    select part_index,part_count,ops from public.she_v24_roster_delta_parts
+    where actor_id=p_actor and batch_id=p_batch and session_hash=p_session and expected_at=p_expected and expires_at>clock_timestamp()
+    order by part_index for update
+  )
+  select (select count(*) from parts),(select max(part_count) from parts),
+   (select coalesce(jsonb_agg(o.value order by p.part_index,o.ord),'[]'::jsonb)
+    from parts p cross join lateral jsonb_array_elements(p.ops) with ordinality o(value,ord))
+  into n,total,p_ops;
+  if n=0 or n<>total then return jsonb_build_object('status','incomplete');end if;
+ else
+  if jsonb_typeof(p_ops) is distinct from 'array' then return jsonb_build_object('status','invalid');end if;
+  if octet_length(p_ops::text)>1400000 then return jsonb_build_object('status','invalid');end if;
+ end if;
+ select items,updated_at into base_items,base_time from public.hanyang_safety_store where id='main_v1_roster_master' for update;
+ if not found then return jsonb_build_object('status','not_found');end if;
+ if base_time is distinct from p_expected then return jsonb_build_object('status','conflict');end if;
+ next_items:=public.she_v24_roster_apply_delta_v2(base_items,p_ops,p_order,p_count);
+ if next_items is null then return jsonb_build_object('status','invalid');end if;
+ result:=public.she_v24_cas_update_store('main_v1_roster_master',p_expected,p_documents,next_items,p_users,p_actor);
+ if result->>'status'='ok' and p_batch is not null then
+  delete from public.she_v24_roster_delta_parts where actor_id=p_actor and batch_id=p_batch and session_hash=p_session;
+ end if;
+ return result;
+end $fn$;
+
+
+REVOKE ALL ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid), public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid), public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid) TO service_role;
+DROP FUNCTION she_v24_internal.cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid);
+DROP SCHEMA she_v24_internal RESTRICT;
+COMMIT;

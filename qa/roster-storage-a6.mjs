@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+const base='78c5f5d3bc75b05f5b5c335c04cdfabfcbc02944';
+const old=p=>execFileSync('git',['show',base+':'+p],{encoding:'utf8',maxBuffer:8*1024*1024});
+const files=execFileSync('git',['ls-files','*.html'],{encoding:'utf8'}).trim().split('\n');
+let count=0;
+for(const p of files){
+ const previous=old(p),next=fs.readFileSync(p,'utf8');
+ const expected=previous.replace(/(she-v24-index|v24-portal)\.js\?v=[A-Za-z0-9-]+/g,'$1.js?v=20261211-roster-a6');
+ assert.equal(next,expected,p);
+ if(next!==previous)count++;
+}
+assert.equal(count,20);
+const diff=execFileSync('git',['diff','--name-only',base,'HEAD'],{encoding:'utf8'}).trim().split('\n');
+assert.ok(diff.every(p=>files.includes(p)||['.github/workflows/roster-storage-a1.yml','docs/ROSTER_STORAGE_A1.md','docs/ROSTER_STORAGE_A6_RELEASE.md','qa/roster-storage-a6.mjs','qa/roster-storage-a6-edge.mjs','qa/roster-storage-a6-rollback.sql','qa/roster-storage-a6-wire.sql','supabase/roster-storage-a6-rollback-candidate.sql'].includes(p)),JSON.stringify(diff));
+console.log('A6_CACHE_SCOPE_PASS '+JSON.stringify({pages:count,exactHtmlExceptVersion:true,runtimeJsUnchanged:true,productionRequests:0}));
