@@ -2,23 +2,34 @@
 begin;
 CREATE OR REPLACE FUNCTION public.she_v24_risk_batch_conditional(p_ids text[], p_versions jsonb)
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
-WITH matched AS MATERIALIZED (
+DECLARE markers jsonb; changed boolean;
+BEGIN
+ IF cardinality(p_ids) BETWEEN 1 AND 30 AND jsonb_typeof(p_versions)='object' AND p_versions<>'{}'::jsonb
+    AND NOT EXISTS(SELECT 1 FROM unnest(p_ids) i WHERE i IS NULL OR i !~ '^main_v10_(meta|chunk_[0-9]+)$') THEN
+   SELECT jsonb_agg(jsonb_build_object('id',r.id,'updated_at',r.updated_at)),
+          bool_or((p_versions->r.id) IS DISTINCT FROM to_jsonb(r.updated_at))
+   INTO markers,changed FROM public.hanyang_safety_store r WHERE r.id=ANY(p_ids);
+   IF NOT coalesce(changed,false) THEN
+     RETURN jsonb_build_object('rows','[]'::jsonb,'not_modified',coalesce(markers,'[]'::jsonb));
+   END IF;
+ END IF;
+ RETURN (SELECT jsonb_build_object(
+ 'rows',coalesce(jsonb_agg(jsonb_build_object('id',id,'documents',documents,'items',items,'users',users,'updated_at',updated_at)) FILTER(WHERE NOT same),'[]'::jsonb),
+ 'not_modified',coalesce(jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at)) FILTER(WHERE same),'[]'::jsonb))
+FROM (
  SELECT r.id,r.documents,r.items,r.users,r.updated_at,
-   coalesce(p_versions->r.id = to_jsonb(r.updated_at),false) AS same
+   coalesce(p_versions->>r.id = (to_jsonb(r.updated_at)#>>'{}'),false) AS same
  FROM public.hanyang_safety_store r
  WHERE r.id=ANY(p_ids)
  AND cardinality(p_ids) BETWEEN 1 AND 30
  AND NOT EXISTS(SELECT 1 FROM unnest(p_ids) i WHERE i IS NULL OR i !~ '^main_v10_(meta|chunk_[0-9]+)$')
  AND jsonb_typeof(p_versions)='object'
-)
-SELECT jsonb_build_object(
- 'rows',coalesce(jsonb_agg(jsonb_build_object('id',id,'documents',documents,'items',items,'users',users,'updated_at',updated_at)) FILTER(WHERE NOT same),'[]'::jsonb),
- 'not_modified',coalesce(jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at)) FILTER(WHERE same),'[]'::jsonb))
-FROM matched
+) matched);
+END
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.she_v24_statistics(p_actor uuid, p_month text)
