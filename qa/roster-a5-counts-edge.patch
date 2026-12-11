@@ -1,0 +1,20 @@
+diff --git a/supabase/functions/she-v24-store/index.ts b/supabase/functions/she-v24-store/index.ts
+--- a/supabase/functions/she-v24-store/index.ts
++++ b/supabase/functions/she-v24-store/index.ts
+@@ -558,6 +558,16 @@
+   // reusing an older, unredacted roster cache.
+   const view=scope==="roster" && a.role!=="super_admin" &&
+     a.permissions?.roster!==true ? "education_redacted" : "full";
++  if(counts && id==="main_v1_roster_master" && view==="full"){
++    const {data,error}=await db.rpc("she_v24_roster_counts_v1");
++    if(!error){
++      if(!data)throw new ApiError(404,"해당 업무 데이터가 없습니다.");
++      if(data.invalid)throw new ApiError(503,"저장 데이터 형식 오류");
++      return {id:data.id,scope,updated_at:data.updated_at,documents_count:data.documents_count,
++        items_count:data.items_count,users_count:data.users_count,redacted_for_education:false};
++    }
++    if(error.code!=="PGRST202" && error.code!=="42883")throw new ApiError(503,"업무 데이터 조회 실패");
++  }
+   if(!counts && typeof input.if_updated_at==="string" &&
+      input.if_updated_at.length<=64 && input.if_view===view){
+     const {data:revision,error:versionError}=await db.from("hanyang_safety_store")

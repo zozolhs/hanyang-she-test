@@ -1,4 +1,4 @@
-name: A5 mixed CPU contention with scoped roster codec and two report slots
+name: A5 full-permission roster counts transport, ACLs and rollback fallback
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -6,10 +6,6 @@ permissions:
   contents: read
 jobs:
   module-paths:
-    strategy:
-      fail-fast: false
-      matrix:
-        bulk: ["0", "1"]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -37,24 +33,13 @@ jobs:
           set -euo pipefail
           git show "$GITHUB_SHA:supabase/roster-storage-a2-candidate.sql" > supabase/roster-storage-a2-candidate.sql
           for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done
-          git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
-          psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
-          psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
-          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
-          git show "$GITHUB_SHA:qa/roster-a5-priority-pilot.py" > qa/roster-a5-priority-pilot.py
-          for path in qa/scale-db-concurrency.py qa/roster-a5-bulk-mixed.sql; do git show "$GITHUB_SHA:$path" > "$path"; done
-          psql -XAt -c "select proconfig,prosrc from pg_proc where oid='public.she_perf_worker_key(jsonb)'::regprocedure"
-          git show "$GITHUB_SHA:qa/roster-a5-plan-detail.py" > qa/roster-a5-plan-detail.py
-          python3 qa/roster-a5-plan-detail.py
-          git show "$GITHUB_SHA:qa/roster-a5-report-slots.py" > qa/roster-a5-report-slots.py
-          python3 qa/roster-a5-report-slots.py
-          git show 976c6021b6af18595093915dd290ca3ba0a72495:supabase/scale-read-a5-candidate.sql | sed -n '/^CREATE OR REPLACE FUNCTION public.she_v24_risk_batch_conditional/,/^;$/p' | sed 's/public.she_v24_risk_batch_conditional/public.qa_astra_risk/g' | psql -X -v ON_ERROR_STOP=1
-          git show "$GITHUB_SHA:qa/roster-a5-risk-detail.sql" | psql -X -v ON_ERROR_STOP=1
-          git show "$GITHUB_SHA:qa/roster_a5_common.py" > qa/roster_a5_common.py
-          A5_CODEC_TRIAL=1 A5_COMPARE_PREVIOUS=1 A5_BULK_COMMIT=${{ matrix.bulk }} python3 qa/roster-a5-priority-pilot.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pilot-raw-${{ matrix.bulk }}
-          path: /tmp/a5-pilot.jsonl
+          for path in supabase/roster-counts-a5-candidate.sql qa/roster-a5-counts.sql qa/roster-a5-counts-edge.mjs qa/roster-a5-counts-edge.patch; do git show "$GITHUB_SHA:$path" > "$path"; done
+          psql -X -v ON_ERROR_STOP=1 -f supabase/roster-counts-a5-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-counts.sql
+          git apply --check qa/roster-a5-counts-edge.patch
+          git apply qa/roster-a5-counts-edge.patch
+          npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.3
+          node qa/roster-a5-counts-edge.mjs
+          git apply -R qa/roster-a5-counts-edge.patch
+          psql -X -v ON_ERROR_STOP=1 -c 'drop function public.she_v24_roster_counts_v1()'
+          node qa/roster-delta-v2-edge.mjs
