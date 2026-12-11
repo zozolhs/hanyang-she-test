@@ -113,14 +113,14 @@ CREATE OR REPLACE FUNCTION public.she_v24_statistics(p_actor uuid, p_month text)
  SET search_path TO ''
 AS $function$
 DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date;
-        roster_bytes integer; busy_peers integer;
+        roster_bytes integer; busy_peers integer; preferred_slot integer;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.she_v24_accounts WHERE id=p_actor AND status='approved' AND (role='super_admin' OR NOT EXISTS(SELECT 1 FROM public.she_settings WHERE maintenance_mode IS TRUE))) THEN RETURN jsonb_build_object('code',403); END IF;
  IF p_month IS NULL OR p_month !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN RETURN jsonb_build_object('code',400); END IF;
  first_day=(p_month||'-01')::date;
  IF first_day>today THEN RETURN jsonb_build_object('code',400);END IF;
  SELECT pg_column_size(items) INTO roster_bytes FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
- -- Serialize only expensive reports with a bounded wait on writable servers.
+ -- Limit concurrent expensive reports with a bounded wait on writable servers.
  -- The previous 75 ms burst budget expired before a single 10k report finished.
  -- Preserve a caller's lock budget and short statement deadline.
  IF roster_bytes>=65536 AND NOT pg_is_in_recovery() AND current_setting('lock_timeout')='0'
@@ -129,7 +129,9 @@ BEGIN
              AND clock_timestamp()-statement_timestamp()+interval '2 seconds'<current_setting('statement_timeout')::interval))
     AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
     AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
-   IF pg_try_advisory_xact_lock(1732450105,0) THEN
+   preferred_slot:=pg_backend_pid()%2;
+   IF pg_try_advisory_xact_lock(1732450105,preferred_slot)
+      OR pg_try_advisory_xact_lock(1732450105,1-preferred_slot) THEN
      -- Leave headroom for runnable peers at burst onset. Sample only activity
      -- already visible to the invoker; no query text or elevated privileges.
      SELECT count(*) INTO busy_peers FROM pg_catalog.pg_stat_activity
@@ -140,8 +142,8 @@ BEGIN
      END IF;
    ELSE
      BEGIN
-       PERFORM set_config('lock_timeout','900ms',true);
-       PERFORM pg_advisory_xact_lock(1732450105,0);
+       PERFORM set_config('lock_timeout','300ms',true);
+       PERFORM pg_advisory_xact_lock(1732450105,preferred_slot);
        PERFORM set_config('lock_timeout','0',true);
      EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
        NULL;
