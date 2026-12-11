@@ -1,20 +1,37 @@
 """Fixed 48-round crossover. Keep both elapsed clocks and all client results."""
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 from roster_a5_common import compare, order, read_variants, run, variants
 
 db = "rosterqa_a5_load"
 samples = {tag: [] for tag in variants}
-for index in range(48):
+bulk = os.environ.get('A5_BULK_COMMIT') == '1'
+for index in range(30 if bulk else 48):
     for tag in order(index):
         run("create database rosterqa_a5_load template rosterqa")
         try:
             run(variants[tag] + read_variants[tag], db)
+            if bulk:
+                run(Path("qa/roster-a5-bulk-mixed.sql").read_text(), db)
+                history = int(run("select count(*) from public.she_v24_store_history",db)[0])
             out = subprocess.check_output([sys.executable, "qa/scale-db-concurrency.py"],
                       env={**os.environ, "A5_LOAD_DB": db}, text=True, timeout=90)
             rows = json.loads(out.splitlines()[-1])["results"]
+            if bulk:
+                winner, = [r["client"] for r in rows if r["operation"]=="write" and r["result"]=="ok"]
+                verified = run(f"""select s.items = (select jsonb_agg(x||jsonb_build_object('notes','writer-{winner}') order by ord)
+                    from jsonb_array_elements(h.previous_row->'items') with ordinality e(x,ord)),
+                    s.documents=h.previous_row->'documents',s.users=h.previous_row->'users',
+                    (select count(*) from public.she_v24_store_history)={history}+1,
+                    (select count(*) from public.she_v24_roster_delta_parts)=20
+                    from public.hanyang_safety_store s cross join lateral
+                    (select previous_row from public.she_v24_store_history where store_id=s.id order by history_id desc limit 1) h
+                    where s.id='main_v1_roster_master'""",db)
+                if verified != ["t|t|t|t|t"]:
+                    raise ValueError(f"bulk data parity failed {index} {tag} {verified}")
             samples[tag].extend(rows)
             with open("/tmp/a5-pilot.jsonl","a") as f:
                 print(json.dumps([index+1,tag,rows]),file=f)
