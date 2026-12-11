@@ -26,7 +26,7 @@ CREATE OR REPLACE FUNCTION public.she_v24_statistics(p_actor uuid, p_month text)
  STABLE
  SET search_path TO ''
 AS $function$
-DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date; r jsonb; ev jsonb; edu jsonb; roster jsonb; safety jsonb; health jsonb; perf jsonb; roster_companies text[];
+DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date; r jsonb; ev jsonb; edu jsonb; roster jsonb; safety jsonb; health jsonb; perf jsonb; roster_companies text[]; use_worker_expression boolean;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.she_v24_accounts WHERE id=p_actor AND status='approved' AND (role='super_admin' OR NOT EXISTS(SELECT 1 FROM public.she_settings WHERE maintenance_mode IS TRUE))) THEN RETURN jsonb_build_object('code',403); END IF;
  IF p_month IS NULL OR p_month !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN RETURN jsonb_build_object('code',400); END IF;
@@ -35,30 +35,25 @@ BEGIN
  SELECT jsonb_build_object('new_cases',count(*) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'new_workers',count(DISTINCT worker_uid) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'closed_cases',count(*) FILTER(WHERE closed_on>=first_day AND closed_on<next_day),'active_cases',count(*) FILTER(WHERE status NOT IN ('entered','closed')),'findings_available',false) INTO health FROM public.she_v24_health_followup_cases;
  SELECT jsonb_build_object('accident_cases',(SELECT count(*) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'accident_workers',(SELECT count(DISTINCT worker_key) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'penalty_cases',count(*),'penalty_workers',count(DISTINCT worker_key),'out1_cases',count(*) FILTER(WHERE level='1OUT'),'out1_workers',count(DISTINCT worker_key) FILTER(WHERE level='1OUT'),'out2_cases',count(*) FILTER(WHERE level='2OUT'),'out2_workers',count(DISTINCT worker_key) FILTER(WHERE level='2OUT')) INTO perf FROM public.she_v24_penalties WHERE NOT source_cancelled AND issued_on>=first_day AND issued_on<next_day;
  SELECT items INTO r FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
- -- Serialize only expensive reports with a bounded wait on writable servers.
- -- The previous 75 ms burst budget expired before a single 10k report finished.
- -- Preserve a caller's lock budget and short statement deadline.
- IF pg_column_size(r)>=65536 AND NOT pg_is_in_recovery() AND current_setting('lock_timeout')='0'
-    AND (current_setting('statement_timeout')='0'
-         OR current_setting('statement_timeout')::interval>=interval '8 seconds')
-    AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
-    AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
-   IF NOT pg_try_advisory_xact_lock(1732450105,0) THEN
-     BEGIN
-       PERFORM set_config('lock_timeout','900ms',true);
-       PERFORM pg_advisory_xact_lock(1732450105,0);
-       PERFORM set_config('lock_timeout','0',true);
-     EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
-       NULL;
-     END;
-   END IF;
- END IF;
  SELECT items INTO ev FROM public.hanyang_safety_store WHERE id='main_v1_edu_schedule';
  IF jsonb_typeof(r)='array' THEN
+ -- Keep the established helper as the fallback on definition or ACL changes.
+ -- The normal immutable expression runs in this function's empty search path.
+ SELECT p.prosrc=$worker_key$
+ SELECT CASE WHEN btrim(coalesce(w->>'workerNo',''))<>'' THEN 'worker:'||btrim(w->>'workerNo')
+ WHEN btrim(coalesce(w->>'uid',w->>'_uid',w->>'id',''))<>'' THEN 'uid:'||btrim(coalesce(w->>'uid',w->>'_uid',w->>'id','')) END
+$worker_key$
+    AND l.lanname='sql' AND p.provolatile='i' AND NOT p.prosecdef AND NOT p.proretset
+    AND p.proconfig=ARRAY['search_path=""']::text[]
+    AND has_function_privilege(current_user,p.oid,'EXECUTE')
+ INTO use_worker_expression
+ FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+ WHERE p.oid='public.she_perf_worker_key(jsonb)'::regprocedure;
  -- Extract only report inputs once. Company discovery includes unnamed and duplicate rows.
  WITH projected AS MATERIALIZED (
    SELECT ord, btrim(coalesce(x->>'name',''))<>'' AS named,
-          coalesce(public.she_perf_worker_key(x),'legacy:'||(ord-1)::text) AS k,
+          coalesce(CASE WHEN use_worker_expression THEN (CASE WHEN btrim(coalesce(x->>'workerNo',''))<>'' THEN 'worker:'||btrim(x->>'workerNo')
+ WHEN btrim(coalesce(x->>'uid',x->>'_uid',x->>'id',''))<>'' THEN 'uid:'||btrim(coalesce(x->>'uid',x->>'_uid',x->>'id','')) END) ELSE public.she_perf_worker_key(x) END,'legacy:'||(ord-1)::text) AS k,
           btrim(x->>'company') AS company, btrim(coalesce(x->>'resignDate','')) AS resigned,
           x->>'rehireDate' AS rehired, x->>'samsungStartDate' AS entered,
           ARRAY[btrim(coalesce(x->>'eduCommon','')),
