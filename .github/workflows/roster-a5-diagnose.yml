@@ -1,20 +1,46 @@
-name: A5 replay of matched requests and client queue time
+name: A5 roster aggregation and mixed contention trial
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
 permissions:
-  actions: read
   contents: read
 jobs:
-  replay:
+  module-paths:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: rosterqa
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 48702080505
-          name: a5-raw-measurements
-          path: raw
-      - name: Apply both clocks and retain all measurements
-        run: python3 qa/roster-a5-replay.py raw/a5-load.jsonl
+          ref: 976c6021b6af18595093915dd290ca3ba0a72495
+          fetch-depth: 0
+      - name: Check result parity, lock lifetime and mixed requests
+        env:
+          A5_DISPOSABLE_DB: rosterqa
+          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
+          PGPASSWORD: test-only-password
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: rosterqa
+        run: |
+          set -euo pipefail
+          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done
+          git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
+          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
+          git show "$GITHUB_SHA:qa/roster-a5-priority-pilot.py" > qa/roster-a5-priority-pilot.py
+          python3 qa/roster-a5-priority-pilot.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-raw
+          path: /tmp/a5-pilot.jsonl

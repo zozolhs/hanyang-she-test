@@ -32,26 +32,8 @@ BEGIN
  IF p_month IS NULL OR p_month !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN RETURN jsonb_build_object('code',400); END IF;
  first_day=(p_month||'-01')::date; next_day=(first_day+interval '1 month')::date;
  IF first_day>today THEN RETURN jsonb_build_object('code',400);END IF;
- -- Concurrent reports decompress the same large roster. Admit two immediately.
- -- Under a burst, wait at most 75ms for a report slot, then run normally.
- -- Transaction-scoped locks release on commit, rollback or disconnect. A
- -- caller with its own lock budget keeps the unmodified execution path.
- IF current_setting('lock_timeout')='0'
-    AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
-    AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
-   IF NOT pg_try_advisory_xact_lock(1732450105,pg_backend_pid()%2) THEN
-     IF NOT pg_try_advisory_xact_lock(1732450105,1-pg_backend_pid()%2) THEN
-       BEGIN
-         PERFORM set_config('lock_timeout','75ms',true);
-         PERFORM pg_advisory_xact_lock(1732450105,pg_backend_pid()%2);
-         PERFORM set_config('lock_timeout','0',true);
-       EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
-         -- PostgreSQL restores the local setting on subtransaction rollback.
-         NULL;
-       END;
-     END IF;
-   END IF;
- END IF;
+ SELECT jsonb_build_object('new_cases',count(*) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'new_workers',count(DISTINCT worker_uid) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'closed_cases',count(*) FILTER(WHERE closed_on>=first_day AND closed_on<next_day),'active_cases',count(*) FILTER(WHERE status NOT IN ('entered','closed')),'findings_available',false) INTO health FROM public.she_v24_health_followup_cases;
+ SELECT jsonb_build_object('accident_cases',(SELECT count(*) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'accident_workers',(SELECT count(DISTINCT worker_key) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'penalty_cases',count(*),'penalty_workers',count(DISTINCT worker_key),'out1_cases',count(*) FILTER(WHERE level='1OUT'),'out1_workers',count(DISTINCT worker_key) FILTER(WHERE level='1OUT'),'out2_cases',count(*) FILTER(WHERE level='2OUT'),'out2_workers',count(DISTINCT worker_key) FILTER(WHERE level='2OUT')) INTO perf FROM public.she_v24_penalties WHERE NOT source_cancelled AND issued_on>=first_day AND issued_on<next_day;
  SELECT items INTO r FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
  SELECT items INTO ev FROM public.hanyang_safety_store WHERE id='main_v1_edu_schedule';
  IF jsonb_typeof(r)='array' THEN
@@ -78,7 +60,7 @@ BEGIN
  passed_values AS MATERIALIZED (
    SELECT coalesce(jsonb_object_agg(value,true) FILTER (WHERE
      coalesce(((regexp_match(value, '(?:^|[[:space:]])([0-9]+(?:[.][0-9]+)?)[[:space:]]*h\y','i'))[1])::numeric >= 8,false)), '{}'::jsonb) passed
-   FROM (SELECT DISTINCT v AS value FROM active CROSS JOIN LATERAL unnest(courses) AS c(v)) distinct_values
+   FROM (SELECT DISTINCT v AS value FROM (SELECT DISTINCT courses FROM active) combinations CROSS JOIN LATERAL unnest(courses) AS c(v)) distinct_values
  ), course_flags AS (
    SELECT coalesce(company,'') AS company,
    passed ? courses[1] f0,
@@ -102,8 +84,6 @@ BEGIN
  SELECT jsonb_build_object('nonconformity',(SELECT count(*) FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day),'work_stopped',(SELECT count(*) FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day AND work_stopped),'recurrence',(SELECT count(*) FROM public.she_v24_recurrence_documents WHERE status='ready' AND incident_date>=first_day AND incident_date<next_day)) INTO safety;
  WITH names AS (SELECT unnest(roster_companies) AS company UNION SELECT btrim(company) FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day UNION SELECT btrim(company) FROM public.she_v24_recurrence_documents WHERE status='ready' AND incident_date>=first_day AND incident_date<next_day), nc AS (SELECT btrim(company) company,count(*) nonconformity,count(*) FILTER(WHERE work_stopped) work_stopped FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day GROUP BY btrim(company)), rp AS (SELECT btrim(company) company,count(*) recurrence FROM public.she_v24_recurrence_documents WHERE status='ready' AND incident_date>=first_day AND incident_date<next_day GROUP BY btrim(company))
  SELECT safety||jsonb_build_object('companies',coalesce(jsonb_agg(jsonb_build_object('company',n.company,'nonconformity',coalesce(nc.nonconformity,0),'work_stopped',coalesce(nc.work_stopped,0),'recurrence',coalesce(rp.recurrence,0)) ORDER BY coalesce(nc.nonconformity,0) DESC,n.company) FILTER(WHERE n.company<>'' AND n.company<>'한양이엔지'),'[]'::jsonb),'unassigned_recurrence',coalesce(max(rp.recurrence) FILTER(WHERE n.company=''),0),'unassigned_nonconformity',coalesce(max(nc.nonconformity) FILTER(WHERE n.company=''),0)) INTO safety FROM names n LEFT JOIN nc USING(company) LEFT JOIN rp USING(company);
- SELECT jsonb_build_object('new_cases',count(*) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'new_workers',count(DISTINCT worker_uid) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'closed_cases',count(*) FILTER(WHERE closed_on>=first_day AND closed_on<next_day),'active_cases',count(*) FILTER(WHERE status NOT IN ('entered','closed')),'findings_available',false) INTO health FROM public.she_v24_health_followup_cases;
- SELECT jsonb_build_object('accident_cases',(SELECT count(*) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'accident_workers',(SELECT count(DISTINCT worker_key) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'penalty_cases',count(*),'penalty_workers',count(DISTINCT worker_key),'out1_cases',count(*) FILTER(WHERE level='1OUT'),'out1_workers',count(DISTINCT worker_key) FILTER(WHERE level='1OUT'),'out2_cases',count(*) FILTER(WHERE level='2OUT'),'out2_workers',count(DISTINCT worker_key) FILTER(WHERE level='2OUT')) INTO perf FROM public.she_v24_penalties WHERE NOT source_cancelled AND issued_on>=first_day AND issued_on<next_day;
  RETURN jsonb_build_object('code',200,'month',p_month,'as_of',today,'safety',safety,'health',health,'roster',roster,'education',edu,'performance',perf);
 END $function$
 ;
