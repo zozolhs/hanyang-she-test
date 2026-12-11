@@ -1,4 +1,4 @@
-name: A5 independent full qualification of typed CAS and roster aggregation
+name: A5 independent full qualification of one-row delta and roster aggregation
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
