@@ -13,7 +13,7 @@ ACTORS = [f"10000000-0000-4000-8000-{i:012d}" for i in (1, 2)]
 BATCHES = [f"20000000-0000-4000-8000-{i:012d}" for i in (1, 2)]
 SESSION = "a" * 64
 STAGE = "select public.she_v24_roster_stage_v2(%s,%s,%s,%s,%s,20,%s)->>'status'"
-COMMIT = "select public.she_v24_roster_commit_v2(%s,%s,%s,%s,%s,%s,null,null,10000,%s)->>'status'"
+COMMIT = "select public.she_v24_roster_commit_v2(%s,%s,%s,%s,%s,null,null,10000,%s)->>'status'"
 READS = {
     "stats": ("select public.she_v24_statistics(%s,'2025-11')->>'code'", (ACTORS[0],), "200"),
     "risk": ("""select jsonb_array_length(public.she_v24_risk_batch_conditional(
