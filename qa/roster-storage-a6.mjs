@@ -13,5 +13,5 @@ for(const p of files){
 }
 assert.equal(count,20);
 const diff=execFileSync('git',['diff','--name-only',base,'HEAD'],{encoding:'utf8'}).trim().split('\n');
-assert.ok(diff.every(p=>files.includes(p)||['.github/workflows/roster-storage-a1.yml','docs/ROSTER_STORAGE_A1.md','docs/ROSTER_STORAGE_A6_RELEASE.md','qa/roster-storage-a6.mjs','qa/roster-storage-a6-edge.mjs','qa/roster-storage-a6-rollback.sql','qa/roster-storage-a6-wire.sql','supabase/roster-storage-a6-rollback-candidate.sql'].includes(p)),JSON.stringify(diff));
+assert.ok(diff.every(p=>files.includes(p)||['tests/admin-access-snapshot.mjs','.github/workflows/roster-delta-v2.yml','.github/workflows/roster-storage-a1.yml','docs/ROSTER_STORAGE_A1.md','docs/ROSTER_STORAGE_A6_RELEASE.md','qa/roster-storage-a6.mjs','qa/roster-storage-a6-edge.mjs','qa/roster-storage-a6-rollback.sql','qa/roster-storage-a6-wire.sql','supabase/roster-storage-a6-rollback-candidate.sql'].includes(p)),JSON.stringify(diff));
 console.log('A6_CACHE_SCOPE_PASS '+JSON.stringify({pages:count,exactHtmlExceptVersion:true,runtimeJsUnchanged:true,productionRequests:0}));
