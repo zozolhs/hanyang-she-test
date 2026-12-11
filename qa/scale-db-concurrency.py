@@ -49,6 +49,32 @@ def connected_request(query):
         finally:
             session.stdin.close()
 
+def native_request(query):
+    import psycopg2
+    # Same server, session startup options, role and SQL as the psql path.
+    with_native = psycopg2.connect(host="127.0.0.1",user="postgres",dbname=db,
+                                   options=env["PGOPTIONS"],connect_timeout=10)
+    try:
+        with_native.autocommit = True
+        with with_native.cursor() as cursor:
+            cursor.execute("set role service_role")
+            cursor.execute("select pg_backend_pid()")
+            if not isinstance(cursor.fetchone()[0], int):
+                raise RuntimeError("native session not ready")
+            barrier.wait(timeout=60)
+            start=time.monotonic()
+            cursor.execute(query)
+            value=str(cursor.fetchone()[0])
+            elapsed=(time.monotonic()-start)*1000
+            dispatch=(start-release_time[0])*1000
+            barrier.wait(timeout=60)
+            return value,round(elapsed,2),round(dispatch,2)
+    except BaseException:
+        barrier.abort()
+        raise
+    finally:
+        with_native.close()
+
 def worker(i):
     if i<2:
         q=f"""select public.she_v24_roster_commit_v2('{actor}',repeat('a',64),'{version}',(select documents from public.hanyang_safety_store where id='main_v1_roster_master'),'[]',jsonb_build_array(jsonb_build_object('kind','replace','uid','w1','item',(select items->0 from public.hanyang_safety_store where id='main_v1_roster_master')||jsonb_build_object('notes','writer-{i}'))),null,10000,null)->>'status';"""
@@ -66,7 +92,7 @@ def worker(i):
     else:
         q="select count(*) from public.she_v24_health_followup_cases;";typ="health"
     if db=="rosterqa_a5_load":
-        value,ms,dispatch_ms=connected_request(q)
+        value,ms,dispatch_ms=(native_request if os.environ.get("A5_CLIENT")=="native" else connected_request)(q)
     else:
         barrier.wait(timeout=60)
         value,ms=run(q)
