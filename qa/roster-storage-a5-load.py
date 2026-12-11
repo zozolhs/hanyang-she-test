@@ -44,7 +44,7 @@ for operation in ("write","stats","risk","roster","health"):
         group=[r for r in rows if r["operation"]==operation]
         worst=sorted(enumerate(group),key=lambda pair:pair[1]["ms"],reverse=True)[:5]
         clients_per_round=len(group)//336
-        print("A5_TAIL",operation,tag,[(i//clients_per_round+1,r["ms"]) for i,r in worst],flush=True)
+        print("A5_TAIL",operation,tag,[(i//clients_per_round+1,r["ms"],r["dispatch_ms"]) for i,r in worst],flush=True)
     if not detail["passed"]:
         failures.append(operation)
     print("A5_LOAD_OPERATION",operation,json.dumps(detail),flush=True)

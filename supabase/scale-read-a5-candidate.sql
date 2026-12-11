@@ -40,22 +40,29 @@ BEGIN
  FROM jsonb_array_elements(r) WITH ORDINALITY AS t(x,ord) WHERE btrim(coalesce(x->>'name',''))<>''
  ), workers AS (SELECT DISTINCT ON(k) k,x FROM raw ORDER BY k,ord),
  active AS(SELECT * FROM workers WHERE btrim(coalesce(x->>'resignDate',''))=''),
- -- Workers with identical education inputs and company contribute identical
- -- course outcomes. Keep their exact multiplicity for all reported counts.
- profiles AS MATERIALIZED (
-   SELECT row_number() over () k, company, fields, n FROM (
-     SELECT btrim(coalesce(x->>'company','')) company,
-            x - ARRAY['company','resignDate','rehireDate','samsungStartDate'] fields,
-            count(*) n FROM active GROUP BY 1,2
-   ) groups
+ -- Resolve each distinct display value once. Keep one narrow outcome row per worker.
+ passed_values AS MATERIALIZED (
+   SELECT coalesce(jsonb_object_agg(value,true) FILTER (WHERE
+     coalesce(((regexp_match(value, '(?:^|[[:space:]])([0-9]+(?:[.][0-9]+)?)[[:space:]]*h\y','i'))[1])::numeric >= 8,false)), '{}'::jsonb) passed
+   FROM (SELECT DISTINCT btrim(coalesce(x->>field,'')) value FROM active CROSS JOIN
+         unnest(ARRAY['eduCommon','edu13ho','edu38ho','edu4ho','edu35ho','eduClosed','edu2ho','eduCrane']) field) distinct_values
+ ), course_flags AS (
+   SELECT btrim(coalesce(x->>'company','')) company,
+   passed ? btrim(coalesce(x->>'eduCommon','')) f0,
+   passed ? btrim(coalesce(x->>'edu13ho','')) f1,
+   passed ? btrim(coalesce(x->>'edu38ho','')) f2,
+   passed ? btrim(coalesce(x->>'edu4ho','')) f3,
+   passed ? btrim(coalesce(x->>'edu35ho','')) f4,
+   passed ? btrim(coalesce(x->>'eduClosed','')) f5,
+   passed ? btrim(coalesce(x->>'edu2ho','')) f6,
+   passed ? btrim(coalesce(x->>'eduCrane','')) f7
+   FROM active CROSS JOIN passed_values
+ ), progress AS MATERIALIZED (
+   SELECT *, (f0 AND f1 AND f2 AND f3 AND f4) done FROM course_flags
  ),
- course_values AS MATERIALIZED (SELECT k,field,btrim(coalesce(fields->>field,'')) value FROM profiles CROSS JOIN unnest(ARRAY['eduCommon','edu13ho','edu38ho','edu4ho','edu35ho','eduClosed','edu2ho','eduCrane']) field),
- course_parsed AS MATERIALIZED (SELECT value,coalesce(((regexp_match(value, '(?:^|[[:space:]])([0-9]+(?:[.][0-9]+)?)[[:space:]]*h\y','i'))[1])::numeric>=8,false) done FROM (SELECT DISTINCT value FROM course_values) d),
- courses AS (SELECT v.k,v.field,p.done FROM course_values v JOIN course_parsed p USING(value)),
- complete AS(SELECT k,bool_and(done) FILTER(WHERE field IN ('eduCommon','edu13ho','edu38ho','edu4ho','edu35ho')) done FROM courses GROUP BY k),
  regular AS(SELECT DISTINCT key FROM jsonb_array_elements(CASE WHEN jsonb_typeof(ev)='array' THEN ev ELSE '[]'::jsonb END) e CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(e->'confirmedKeys')='array' THEN e->'confirmedKeys' ELSE '[]'::jsonb END) key WHERE coalesce(e->>'kind','education')='education' AND e->>'category'='regular' AND e->>'status'='completed' AND coalesce(e->>'confirmedAt','')<>'' AND left(e->>'date',7)=p_month)
  SELECT jsonb_build_object('total',(SELECT count(*) FROM workers),'active',(SELECT count(*) FROM active),'entries',(SELECT count(*) FROM workers WHERE x->>'samsungStartDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND left(x->>'samsungStartDate',7)=p_month),'rehired',(SELECT count(*) FROM workers WHERE x->>'rehireDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND left(x->>'rehireDate',7)=p_month),'resigned',(SELECT count(*) FROM workers WHERE btrim(coalesce(x->>'resignDate','')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND left(btrim(x->>'resignDate'),7)=p_month)) ,
- jsonb_build_object('active',(SELECT count(*) FROM active),'five_complete',(SELECT coalesce(sum(n),0) FROM complete JOIN profiles USING(k) WHERE done),'five_incomplete',(SELECT coalesce(sum(n),0) FROM complete JOIN profiles USING(k) WHERE NOT done),'five_scope',(SELECT jsonb_build_object('target',coalesce(sum(n),0),'complete',coalesce(sum(n) FILTER(WHERE c.done),0),'incomplete',coalesce(sum(n) FILTER(WHERE NOT c.done),0),'unassigned',coalesce(sum(n) FILTER(WHERE company=''),0)) FROM profiles JOIN complete c USING(k) WHERE company<>'한양이엔지'),'five_course_counts',(SELECT coalesce(jsonb_object_agg(field,n),'{}'::jsonb) FROM(SELECT c.field,coalesce(sum(p.n) FILTER(WHERE c.done),0) n FROM courses c JOIN profiles p USING(k) WHERE c.field IN ('eduCommon','edu13ho','edu38ho','edu4ho','edu35ho') AND p.company<>'한양이엔지' GROUP BY c.field) z),'courses',(SELECT coalesce(jsonb_object_agg(field,n),'{}'::jsonb) FROM(SELECT field,coalesce(sum(p.n) FILTER(WHERE done),0) n FROM courses JOIN profiles p USING(k) GROUP BY field) z),'companies',(SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.total DESC,c.company),'[]'::jsonb) FROM (SELECT company,sum(n) total,coalesce(sum(n) FILTER(WHERE c.done),0) done FROM profiles JOIN complete c USING(k) WHERE company<>'' AND company<>'한양이엔지' GROUP BY company) c),'company_unassigned',(SELECT count(*) FROM active WHERE btrim(coalesce(x->>'company',''))=''),'regular_available',coalesce(jsonb_typeof(ev)='array',false),'regular_complete',CASE WHEN jsonb_typeof(ev)='array' THEN (SELECT count(*) FROM active JOIN regular ON regular.key=active.k) ELSE NULL END)
+ jsonb_build_object('active',(SELECT count(*) FROM active),'five_complete',(SELECT count(*) FROM progress WHERE done),'five_incomplete',(SELECT count(*) FROM progress WHERE NOT done),'five_scope',(SELECT jsonb_build_object('target',count(*),'complete',count(*) FILTER(WHERE done),'incomplete',count(*) FILTER(WHERE NOT done),'unassigned',count(*) FILTER(WHERE company='')) FROM progress WHERE company<>'한양이엔지'),'five_course_counts',(SELECT CASE WHEN count(*)=0 THEN '{}'::jsonb ELSE jsonb_build_object('eduCommon',count(*) FILTER (WHERE f0),'edu13ho',count(*) FILTER (WHERE f1),'edu38ho',count(*) FILTER (WHERE f2),'edu4ho',count(*) FILTER (WHERE f3),'edu35ho',count(*) FILTER (WHERE f4)) END FROM progress WHERE company<>'한양이엔지'),'courses',(SELECT CASE WHEN count(*)=0 THEN '{}'::jsonb ELSE jsonb_build_object('eduCommon',count(*) FILTER (WHERE f0),'edu13ho',count(*) FILTER (WHERE f1),'edu38ho',count(*) FILTER (WHERE f2),'edu4ho',count(*) FILTER (WHERE f3),'edu35ho',count(*) FILTER (WHERE f4),'eduClosed',count(*) FILTER (WHERE f5),'edu2ho',count(*) FILTER (WHERE f6),'eduCrane',count(*) FILTER (WHERE f7)) END FROM progress),'companies',(SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.total DESC,c.company),'[]'::jsonb) FROM (SELECT company,count(*) total,count(*) FILTER(WHERE done) done FROM progress WHERE company<>'' AND company<>'한양이엔지' GROUP BY company) c),'company_unassigned',(SELECT count(*) FROM active WHERE btrim(coalesce(x->>'company',''))=''),'regular_available',coalesce(jsonb_typeof(ev)='array',false),'regular_complete',CASE WHEN jsonb_typeof(ev)='array' THEN (SELECT count(*) FROM active JOIN regular ON regular.key=active.k) ELSE NULL END)
  INTO roster,edu;
  END IF;
  SELECT jsonb_build_object('nonconformity',(SELECT count(*) FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day),'work_stopped',(SELECT count(*) FROM public.she_v24_nonconformities WHERE registered_date>=first_day AND registered_date<next_day AND work_stopped),'recurrence',(SELECT count(*) FROM public.she_v24_recurrence_documents WHERE status='ready' AND incident_date>=first_day AND incident_date<next_day)) INTO safety;

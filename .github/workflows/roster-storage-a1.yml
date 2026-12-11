@@ -71,6 +71,16 @@ jobs:
           done
           echo A6_ROLLBACK_REAPPLY_PARITY_PASS
       - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1
+      - name: Compare exact results across roster distributions
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: rosterqa
+          PGPASSWORD: test-only-password
+        run: |
+          set -euo pipefail
+          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
       - name: Revalidate pinned A7 closure against this QA checkout
         run: |
           a7=2b3f69dc6ab94bfa4b9d8593e2e75fa482a67865

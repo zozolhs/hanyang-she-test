@@ -11,7 +11,10 @@ def run(sql):
 version=run("select updated_at from public.hanyang_safety_store where id='main_v1_roster_master';")[0]
 datetime.fromisoformat(version)  # Reject missing fixtures before launching any worker.
 actor="10000000-0000-4000-8000-000000000001"
-barrier=threading.Barrier(25)
+release_time=[0.0]
+def mark_release():
+    release_time[0]=time.monotonic()
+barrier=threading.Barrier(25,action=mark_release)
 def response(session):
     if not select.select([session.stdout],[],[],55)[0]:
         raise TimeoutError("database worker response timed out")
@@ -29,6 +32,7 @@ def connected_request(query):
                 raise RuntimeError("database session did not become ready")
             barrier.wait(timeout=60)
             start=time.monotonic()
+            dispatch_ms=(start-release_time[0])*1000
             session.stdin.write(query+"\n")
             session.stdin.flush()
             result=response(session)
@@ -37,7 +41,7 @@ def connected_request(query):
                 raise RuntimeError("missing database response")
             # Avoid contention from disconnects while other requests are running.
             barrier.wait(timeout=60)
-            return result,round(elapsed,2)
+            return result,round(elapsed,2),round(dispatch_ms,2)
         except BaseException:
             session.kill()
             barrier.abort()
@@ -58,11 +62,12 @@ def worker(i):
     else:
         q="select count(*) from public.she_v24_health_followup_cases;";typ="health"
     if db=="rosterqa_a5_load":
-        value,ms=connected_request(q)
+        value,ms,dispatch_ms=connected_request(q)
     else:
         barrier.wait(timeout=60)
         value,ms=run(q)
-    return {"client":i,"operation":typ,"result":value,"ms":ms,"sql_bytes":len(q.encode()),"result_bytes":len(value.encode())}
+        dispatch_ms=None
+    return {"client":i,"operation":typ,"result":value,"ms":ms,"dispatch_ms":dispatch_ms,"sql_bytes":len(q.encode()),"result_bytes":len(value.encode())}
 with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
     rows=list(pool.map(worker,range(25)))
 assert sorted(x["result"] for x in rows if x["operation"]=="write")==["conflict","ok"],rows
