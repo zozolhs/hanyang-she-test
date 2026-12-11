@@ -30,6 +30,10 @@ for index in range(10):
         finally:
             run("drop database rosterqa_a5_load")
 metrics = compare({tag:[r["ms"] for r in rows] for tag,rows in samples.items()})
+for operation in ("write","stats","risk","roster","health"):
+    detail=compare({tag:[r["ms"] for r in rows if r["operation"]==operation]
+                    for tag,rows in samples.items()})
+    print("A5_LOAD_OPERATION",operation,json.dumps(detail),flush=True)
 print("A5_LOAD_GATE",json.dumps(metrics),flush=True)
 assert run(snapshot)[0].split("|")==initial
 if not metrics["passed"]:

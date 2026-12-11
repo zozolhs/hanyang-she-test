@@ -2,7 +2,7 @@ import subprocess, threading, concurrent.futures, time, os, json
 env={**os.environ,"PGOPTIONS":"-c work_mem=3500kB -c statement_timeout=45000"}
 db=os.environ.get("A5_LOAD_DB","rosterqa")
 assert db in ("rosterqa","rosterqa_a5_load")
-base=["psql","-h","127.0.0.1","-U","postgres","-d",db,"-At","-v","ON_ERROR_STOP=1","-c"]
+base=["psql","-X","-h","127.0.0.1","-U","postgres","-d",db,"-At","-v","ON_ERROR_STOP=1","-c"]
 def run(sql):
     t=time.monotonic()
     p=subprocess.run(base+["set role service_role;"+sql],env=env,capture_output=True,text=True,check=True)
@@ -10,8 +10,34 @@ def run(sql):
 version=run("select updated_at from public.hanyang_safety_store where id='main_v1_roster_master';")[0]
 actor="10000000-0000-4000-8000-000000000001"
 barrier=threading.Barrier(25)
+def connected_request(query):
+    # One live backend per worker. The readiness marker is emitted only after
+    # the service_role session has already executed a query successfully.
+    with subprocess.Popen(base[:-1]+["-q"],env=env,stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE,text=True,bufsize=1) as session:
+        try:
+            session.stdin.write("set role service_role;select pg_backend_pid();\n")
+            session.stdin.flush()
+            if not session.stdout.readline().strip().isdigit():
+                raise RuntimeError("database session did not become ready")
+            barrier.wait(timeout=60)
+            start=time.monotonic()
+            session.stdin.write(query+"\n")
+            session.stdin.flush()
+            result=session.stdout.readline().strip()
+            elapsed=(time.monotonic()-start)*1000
+            if not result:
+                raise RuntimeError("missing database response")
+            # Avoid contention from disconnects while other requests are running.
+            barrier.wait(timeout=60)
+            return result,round(elapsed,2)
+        except BaseException:
+            barrier.abort()
+            raise
+        finally:
+            session.stdin.close()
+
 def worker(i):
-    barrier.wait()
     if i<2:
         q=f"""select public.she_v24_roster_commit_v2('{actor}',repeat('a',64),'{version}',(select documents from public.hanyang_safety_store where id='main_v1_roster_master'),'[]',jsonb_build_array(jsonb_build_object('kind','replace','uid','w1','item',(select items->0 from public.hanyang_safety_store where id='main_v1_roster_master')||jsonb_build_object('notes','writer-{i}'))),null,10000,null)->>'status';"""
         typ="write"
@@ -23,7 +49,11 @@ def worker(i):
         q="select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master';";typ="roster"
     else:
         q="select count(*) from public.she_v24_health_followup_cases;";typ="health"
-    value,ms=run(q)
+    if db=="rosterqa_a5_load":
+        value,ms=connected_request(q)
+    else:
+        barrier.wait(timeout=60)
+        value,ms=run(q)
     return {"client":i,"operation":typ,"result":value,"ms":ms}
 with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
     rows=list(pool.map(worker,range(25)))
