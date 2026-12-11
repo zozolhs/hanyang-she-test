@@ -14,6 +14,17 @@ for index in range(48 if os.environ.get('A5_COMPARE_PREVIOUS')=='1' else (30 if 
         run("create database rosterqa_a5_load template rosterqa")
         try:
             run(variants[tag] + read_variants[tag], db)
+            if os.environ.get("A5_CODEC_TRIAL")=="1":
+                codec="lz4" if tag=="candidate" else "pglz"
+                marker="select md5(to_jsonb(s)::text),pg_column_size(items),pg_column_compression(items) from public.hanyang_safety_store s where id='main_v1_roster_master'"
+                initial=run(marker,db)[0].split("|")
+                run(f"begin;set local default_toast_compression='{codec}';update public.hanyang_safety_store set items=items::text::jsonb where id='main_v1_roster_master';commit",db)
+                hydrated=run(marker,db)[0].split("|")
+                if hydrated[0]!=initial[0] or hydrated[2]!=codec:
+                    raise ValueError("roster storage re-encoding changed logical data")
+                if tag=="candidate":
+                    run("alter function public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid) set default_toast_compression='lz4'",db)
+                if index==0: print("STORAGE",tag,hydrated[1:],flush=True)
             if bulk:
                 run(Path("qa/roster-a5-bulk-mixed.sql").read_text(), db)
                 history = int(run("select count(*) from public.she_v24_store_history",db)[0])
@@ -32,6 +43,10 @@ for index in range(48 if os.environ.get('A5_COMPARE_PREVIOUS')=='1' else (30 if 
                     where s.id='main_v1_roster_master'""",db)
                 if verified != ["t|t|t|t|t"]:
                     raise ValueError(f"bulk data parity failed {index} {tag} {verified}")
+            if os.environ.get("A5_CODEC_TRIAL")=="1":
+                encoded=run("select pg_column_compression(items),(select pg_column_compression(previous_row) from public.she_v24_store_history order by history_id desc limit 1) from public.hanyang_safety_store where id='main_v1_roster_master'",db)
+                if encoded != [f"{codec}|{codec}"]:
+                    raise ValueError(f"unexpected post-commit codecs {encoded}")
             samples[tag].extend(rows)
             with open("/tmp/a5-pilot.jsonl","a") as f:
                 print(json.dumps([index+1,tag,rows]),file=f)
