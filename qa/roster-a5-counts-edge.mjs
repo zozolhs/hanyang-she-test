@@ -56,7 +56,7 @@ for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functio
   let r=await call({action:'roster_delta_part',batch_id:batch,expected_updated_at:v,part_index:0,part_count:2,ops:[{kind:'delete',uid:'qa-1'}]});assert.equal(r.status,200);
   r=await call({action:'roster_delta_abort',batch_id:batch});assert.equal(r.status,200);
   r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops});assert.equal(r.status,200);
-  assert.ok(requests.filter(x=>x.name.startsWith('she_v24_roster_')&&x.args.p_actor).every(x=>/^[a-f0-9]{64}$/.test(x.args.p_session)));
+  assert.ok(requests.filter(x=>x.name.startsWith('she_v24_roster_')&&x.args?.p_actor).every(x=>/^[a-f0-9]{64}$/.test(x.args.p_session)));
   assert.equal(requests.filter(x=>x.name==='she_v24_sync_targets').length,0);
   role='viewer_admin';permissions={roster:true};
   r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:[]});assert.equal(r.status,403);
