@@ -7,10 +7,11 @@ declare original jsonb; candidate jsonb; items_before jsonb; scenario text; t ti
 begin
  select items into strict items_before from public.hanyang_safety_store where id='main_v1_roster_master';
  if jsonb_array_length(items_before)<>10000 then raise exception 'wrong distribution fixture'; end if;
- foreach scenario in array array['empty','heterogeneous','typical','unique'] loop
+ foreach scenario in array array['empty','heterogeneous','unlisted-companies','typical','unique'] loop
    update public.hanyang_safety_store set items=case scenario
     when 'typical' then items_before
     when 'empty' then '[]'::jsonb
+    when 'unlisted-companies' then '[{"name":"","company":"unnamed-only"},{"workerNo":"s","name":"First","company":"first-company"},{"workerNo":"s","name":"Second","company":"duplicate-only"},{"uid":"odd","name":"Odd","company":["x"],"eduCommon":{"legacy":"8h"}},null]'::jsonb
     when 'heterogeneous' then '[{"uid":"a","workerNo":"A","name":"A","company":null,"eduCommon":null},{"uid":"b","workerNo":"A","name":"B","company":" A ","eduCommon":"bad"},{"uid":"c","name":"C","company":"한양이엔지","eduCommon":{}},{"uid":"d","name":"D","company":"","eduCommon":[]},{"uid":"e","name":"E","company":" A ","eduCommon":"8h"},{"uid":"f","name":"F","company":" A ","eduCommon":"8h"}]'::jsonb
     else (select jsonb_agg(x||jsonb_build_object('eduCommon','record-'||ord||' 8h') order by ord)
             from jsonb_array_elements(items_before) with ordinality e(x,ord)) end
