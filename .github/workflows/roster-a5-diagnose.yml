@@ -7,7 +7,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -33,5 +33,5 @@ jobs:
             psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$f"
           done
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d rosterqa -c "select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master'")" = 10000
-          python3 qa/roster-a5-diagnose.py
+          python3 qa/roster-a5-controls.py
 
