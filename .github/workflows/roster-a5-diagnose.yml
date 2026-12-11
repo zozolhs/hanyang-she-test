@@ -1,41 +1,20 @@
-name: A5 synthetic compression cost and contention trial
+name: A5 replay of matched requests and client queue time
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
 permissions:
+  actions: read
   contents: read
 jobs:
-  module-paths:
+  replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: test-only-password
-          POSTGRES_DB: rosterqa
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          ref: 976c6021b6af18595093915dd290ca3ba0a72495
-          fetch-depth: 0
-      - name: Check result parity, lock lifetime and mixed requests
-        env:
-          A5_DISPOSABLE_DB: rosterqa
-          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
-          PGPASSWORD: test-only-password
-          PGHOST: 127.0.0.1
-          PGUSER: postgres
-          PGDATABASE: rosterqa
-        run: |
-          set -euo pipefail
-          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done
-          git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
-          git show "$GITHUB_SHA:qa/roster-a5-report-slots.py" > qa/roster-a5-report-slots.py
-          psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
-          psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          python3 qa/roster-a5-report-slots.py
-          git show "$GITHUB_SHA:qa/roster-a5-codec-pilot.py" > qa/roster-a5-codec-pilot.py
-          python3 qa/roster-a5-codec-pilot.py
+          github-token: ${{ github.token }}
+          run-id: 48702080505
+          name: a5-raw-measurements
+          path: raw
+      - name: Apply both clocks and retain all measurements
+        run: python3 qa/roster-a5-replay.py raw/a5-load.jsonl
