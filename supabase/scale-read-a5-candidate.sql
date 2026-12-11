@@ -39,47 +39,19 @@ FROM (
 END
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.she_v24_statistics(p_actor uuid, p_month text)
+CREATE OR REPLACE FUNCTION she_v24_internal.stats_report_a5(p_actor uuid, p_month text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
-DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date; r jsonb; ev jsonb; edu jsonb; roster jsonb; safety jsonb; health jsonb; perf jsonb; roster_companies text[]; use_worker_expression boolean; busy_peers integer;
+DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date; r jsonb; ev jsonb; edu jsonb; roster jsonb; safety jsonb; health jsonb; perf jsonb; roster_companies text[]; use_worker_expression boolean;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.she_v24_accounts WHERE id=p_actor AND status='approved' AND (role='super_admin' OR NOT EXISTS(SELECT 1 FROM public.she_settings WHERE maintenance_mode IS TRUE))) THEN RETURN jsonb_build_object('code',403); END IF;
  IF p_month IS NULL OR p_month !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN RETURN jsonb_build_object('code',400); END IF;
  first_day=(p_month||'-01')::date; next_day=(first_day+interval '1 month')::date;
  IF first_day>today THEN RETURN jsonb_build_object('code',400);END IF;
  SELECT items INTO r FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
- -- Serialize only expensive reports with a bounded wait on writable servers.
- -- The previous 75 ms burst budget expired before a single 10k report finished.
- -- Preserve a caller's lock budget and short statement deadline.
- IF pg_column_size(r)>=65536 AND NOT pg_is_in_recovery() AND current_setting('lock_timeout')='0'
-    AND (current_setting('statement_timeout')='0'
-         OR (current_setting('statement_timeout')::interval>=interval '8 seconds'
-             AND clock_timestamp()-statement_timestamp()+interval '2 seconds'<current_setting('statement_timeout')::interval))
-    AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
-    AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
-   IF pg_try_advisory_xact_lock(1732450105,0) THEN
-     -- Leave headroom for runnable peers at burst onset. Sample only activity
-     -- already visible to the invoker; no query text or elevated privileges.
-     SELECT count(*) INTO busy_peers FROM pg_catalog.pg_stat_activity
-      WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'
-        AND state='active' AND wait_event IS NULL;
-     IF busy_peers>=3 THEN
-       PERFORM pg_sleep(least(busy_peers,12)::double precision/1000);
-     END IF;
-   ELSE
-     BEGIN
-       PERFORM set_config('lock_timeout','900ms',true);
-       PERFORM pg_advisory_xact_lock(1732450105,0);
-       PERFORM set_config('lock_timeout','0',true);
-     EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
-       NULL;
-     END;
-   END IF;
- END IF;
  SELECT jsonb_build_object('new_cases',count(*) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'new_workers',count(DISTINCT worker_uid) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'closed_cases',count(*) FILTER(WHERE closed_on>=first_day AND closed_on<next_day),'active_cases',count(*) FILTER(WHERE status NOT IN ('entered','closed')),'findings_available',false) INTO health FROM public.she_v24_health_followup_cases;
  SELECT jsonb_build_object('accident_cases',(SELECT count(*) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'accident_workers',(SELECT count(DISTINCT worker_key) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'penalty_cases',count(*),'penalty_workers',count(DISTINCT worker_key),'out1_cases',count(*) FILTER(WHERE level='1OUT'),'out1_workers',count(DISTINCT worker_key) FILTER(WHERE level='1OUT'),'out2_cases',count(*) FILTER(WHERE level='2OUT'),'out2_workers',count(DISTINCT worker_key) FILTER(WHERE level='2OUT')) INTO perf FROM public.she_v24_penalties WHERE NOT source_cancelled AND issued_on>=first_day AND issued_on<next_day;
  SELECT items INTO ev FROM public.hanyang_safety_store WHERE id='main_v1_edu_schedule';
@@ -151,6 +123,54 @@ $worker_key$
  RETURN jsonb_build_object('code',200,'month',p_month,'as_of',today,'safety',safety,'health',health,'roster',roster,'education',edu,'performance',perf);
 END $function$
 ;
+REVOKE ALL ON FUNCTION she_v24_internal.stats_report_a5(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION she_v24_internal.stats_report_a5(uuid,text) TO service_role;
+CREATE OR REPLACE FUNCTION public.she_v24_statistics(p_actor uuid, p_month text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+DECLARE first_day date; next_day date; today date=(statement_timestamp() AT TIME ZONE 'Asia/Seoul')::date;
+        roster_bytes integer; busy_peers integer;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.she_v24_accounts WHERE id=p_actor AND status='approved' AND (role='super_admin' OR NOT EXISTS(SELECT 1 FROM public.she_settings WHERE maintenance_mode IS TRUE))) THEN RETURN jsonb_build_object('code',403); END IF;
+ IF p_month IS NULL OR p_month !~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN RETURN jsonb_build_object('code',400); END IF;
+ first_day=(p_month||'-01')::date;
+ IF first_day>today THEN RETURN jsonb_build_object('code',400);END IF;
+ SELECT pg_column_size(items) INTO roster_bytes FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
+ -- Serialize only expensive reports with a bounded wait on writable servers.
+ -- The previous 75 ms burst budget expired before a single 10k report finished.
+ -- Preserve a caller's lock budget and short statement deadline.
+ IF roster_bytes>=65536 AND NOT pg_is_in_recovery() AND current_setting('lock_timeout')='0'
+    AND (current_setting('statement_timeout')='0'
+         OR (current_setting('statement_timeout')::interval>=interval '8 seconds'
+             AND clock_timestamp()-statement_timestamp()+interval '2 seconds'<current_setting('statement_timeout')::interval))
+    AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
+    AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
+   IF pg_try_advisory_xact_lock(1732450105,0) THEN
+     -- Leave headroom for runnable peers at burst onset. Sample only activity
+     -- already visible to the invoker; no query text or elevated privileges.
+     SELECT count(*) INTO busy_peers FROM pg_catalog.pg_stat_activity
+      WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'
+        AND state='active' AND wait_event IS NULL;
+     IF busy_peers>=3 THEN
+       PERFORM pg_sleep(least(busy_peers,12)::double precision/1000);
+     END IF;
+   ELSE
+     BEGIN
+       PERFORM set_config('lock_timeout','900ms',true);
+       PERFORM pg_advisory_xact_lock(1732450105,0);
+       PERFORM set_config('lock_timeout','0',true);
+     EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
+       NULL;
+     END;
+   END IF;
+ END IF;
+ RETURN she_v24_internal.stats_report_a5(p_actor,p_month);
+END $function$
+;
+
 revoke all on function public.she_v24_risk_batch_conditional(text[],jsonb),public.she_v24_statistics(uuid,text) from public,anon,authenticated;
 grant execute on function public.she_v24_risk_batch_conditional(text[],jsonb),public.she_v24_statistics(uuid,text) to service_role;
 commit;
