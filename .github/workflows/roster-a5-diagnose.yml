@@ -1,4 +1,4 @@
-name: A5 stream narrow worker projection and measure temp I/O
+name: A5 front-load report admission and share risk version checks
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -47,6 +47,8 @@ jobs:
           psql -XAt -c "select proconfig,prosrc from pg_proc where oid='public.she_perf_worker_key(jsonb)'::regprocedure"
           git show "$GITHUB_SHA:qa/roster-a5-plan-detail.py" > qa/roster-a5-plan-detail.py
           python3 qa/roster-a5-plan-detail.py
+          git show "$GITHUB_SHA:qa/roster-a5-report-slots.py" > qa/roster-a5-report-slots.py
+          python3 qa/roster-a5-report-slots.py
           A5_BULK_COMMIT=${{ matrix.bulk }} python3 qa/roster-a5-priority-pilot.py
       - uses: actions/upload-artifact@v4
         if: always()
