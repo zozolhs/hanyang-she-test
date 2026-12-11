@@ -140,6 +140,21 @@ begin
  if jsonb_typeof(p_base) is distinct from 'array' or jsonb_typeof(p_ops) is distinct from 'array'
  or p_count is null or p_count not between 0 and 10000 then return null;end if;
  if jsonb_array_length(p_base)>10000 or jsonb_array_length(p_ops)>20000 then return null;end if;
+ -- An ordered full replacement can compare input pairs directly. Unordered
+ -- and mixed changes still go through the general membership/order checks.
+ if p_count>1 and (p_order is null or p_order='null'::jsonb)
+    and jsonb_array_length(p_base)=p_count and jsonb_array_length(p_ops)=p_count
+    and p_base->0->'uid'=p_ops->0->'uid' and p_base->(-1)->'uid'=p_ops->(-1)->'uid' then
+  select jsonb_agg(o->'item' order by ord),count(distinct (b->>'uid')),
+         bool_and(coalesce(jsonb_typeof(b)='object' and jsonb_typeof(b->'uid')='string'
+              and length(b->>'uid') between 1 and 100 and jsonb_typeof(o)='object'
+              and o->>'kind'='replace' and b->'uid'=o->'uid'
+              and jsonb_typeof(o->'item')='object' and o->'item'->'uid'=b->'uid',false))
+    into result,unique_base,base_valid
+    from rows from(jsonb_array_elements(p_base),jsonb_array_elements(p_ops)) with ordinality e(b,o,ord);
+  if base_valid and unique_base=p_count then return result;end if;
+  result:=null;
+ end if;
  -- For same-size replacements, index operations once, then traverse the base
  -- in order once. Mixed changes and explicit ordering retain the original path.
  if (p_order is null or p_order='null'::jsonb) and jsonb_array_length(p_base)=p_count and jsonb_array_length(p_ops) between 1 and p_count then

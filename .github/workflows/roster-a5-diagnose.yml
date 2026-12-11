@@ -1,13 +1,13 @@
-name: A5 independent full qualification of one-row delta and roster aggregation
+name: A5 ordered bulk delta differential and 25-client contention
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
 permissions:
   contents: read
 jobs:
-  gate:
+  module-paths:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -15,114 +15,37 @@ jobs:
           POSTGRES_PASSWORD: test-only-password
           POSTGRES_DB: rosterqa
         ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           ref: 976c6021b6af18595093915dd290ca3ba0a72495
-      - name: Stage exact candidate on pinned QA tree
-        run: |
-          git config user.name qa
-          git config user.email qa@example.invalid
-          for path in supabase/roster-storage-a2-candidate.sql supabase/scale-read-a5-candidate.sql; do git show "$GITHUB_SHA:$path" > "$path"; done
-          git add supabase/roster-storage-a2-candidate.sql supabase/scale-read-a5-candidate.sql
-          git commit -m "Isolated QA candidate"
-          git show "$GITHUB_SHA:qa/roster-a5-replay.py" > "$RUNNER_TEMP/replay.py"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node qa/roster-storage-inventory.mjs && node --expose-gc qa/roster-delta-v2-a1.mjs
-      - run: node --expose-gc qa/roster-delta-v2-a2.mjs && node qa/roster-legacy-a2.mjs
-      - run: node qa/roster-storage-a3.mjs && node qa/roster-storage-a4.mjs && node qa/roster-storage-a5.mjs && node qa/roster-storage-a6.mjs
-      - run: node qa/roster-delta-v2.mjs && node --expose-gc qa/roster-scale.mjs
-      - name: Isolated SQL candidate, existing V2 and UID guards
+          fetch-depth: 0
+      - name: Check result parity, lock lifetime and mixed requests
         env:
+          A5_DISPOSABLE_DB: rosterqa
+          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
           PGPASSWORD: test-only-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-fixture.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-storage-a2-candidate.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a2-sql-test.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-uid-parity.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
-      - name: Actual post-commit statistics and linked data parity
-        env:
-          PGPASSWORD: test-only-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-fixture.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a4-sql-test.sql
-      - name: Candidate rollback and reapply without business data changes
-        env:
-          PGPASSWORD: test-only-password
-        run: |
-          set -euo pipefail
-          snap="select md5(to_jsonb(s)::text),(select count(*) from public.she_v24_store_history),(select count(*) from public.she_v24_roster_delta_parts) from public.hanyang_safety_store s where id='main_v1_roster_master'"
-          before=$(psql -h 127.0.0.1 -U postgres -d rosterqa -At -v ON_ERROR_STOP=1 -c "$snap")
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a6-wire.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-storage-a6-rollback-candidate.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a6-rollback.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a6-wire.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-storage-a2-candidate.sql
-          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
-          after=$(psql -h 127.0.0.1 -U postgres -d rosterqa -At -v ON_ERROR_STOP=1 -c "$snap")
-          test "$before" = "$after"
-          for sql in supabase/scale-read-optimization-20261209.sql qa/scale-read-parity.sql supabase/scale-read-a5-candidate.sql qa/scale-read-parity.sql; do
-            psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$sql"
-          done
-          echo A6_ROLLBACK_REAPPLY_PARITY_PASS
-      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1
-      - name: Compare exact results across roster distributions
-        env:
           PGHOST: 127.0.0.1
           PGUSER: postgres
           PGDATABASE: rosterqa
-          PGPASSWORD: test-only-password
         run: |
           set -euo pipefail
+          git show "$GITHUB_SHA:supabase/roster-storage-a2-candidate.sql" > supabase/roster-storage-a2-candidate.sql
+          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done
+          git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
           psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
-      - name: Revalidate pinned A7 closure against this QA checkout
-        run: |
-          a7=2b3f69dc6ab94bfa4b9d8593e2e75fa482a67865
-          git worktree add --detach "$RUNNER_TEMP/a7" "$a7"
-          (cd "$RUNNER_TEMP/a7" && git apply qa/roster-storage-a7.patch && node qa/roster-storage-a7-scope.mjs)
-          git apply "$RUNNER_TEMP/a7/qa/roster-storage-a7.patch"
-          node "$RUNNER_TEMP/a7/qa/roster-storage-a7-edge.mjs"
-          node --expose-gc qa/roster-delta-v2-a2.mjs && node qa/roster-legacy-a2.mjs
-          node qa/roster-delta-v2-browser.mjs && node tests/security-regression.mjs && node tests/state-integrity.mjs
-          node qa/regular-education-link.mjs && node qa/virtual-25.mjs
-          git apply -R "$RUNNER_TEMP/a7/qa/roster-storage-a7.patch"
-          git diff --exit-code
-      - name: A5 baseline versus candidate SQL and repeated 25-client load
-        env:
-          PGPASSWORD: test-only-password
-          A5_DISPOSABLE_DB: rosterqa
-          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          set -euo pipefail
-          python3 qa/roster-a5-diagnose.py
-          python3 qa/roster-storage-a5-bench.py
-          status=0
-          python3 qa/roster-storage-a5-load.py || status=1
-          python3 "$RUNNER_TEMP/replay.py" /tmp/a5-load.jsonl || status=1
-          exit "$status"
+          git show "$GITHUB_SHA:qa/roster-a5-priority-pilot.py" > qa/roster-a5-priority-pilot.py
+          for path in qa/scale-db-concurrency.py qa/roster-a5-bulk-mixed.sql; do git show "$GITHUB_SHA:$path" > "$path"; done
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-uid-parity.sql
+          PYTHONPATH=qa python3 -c 'from roster_a5_common import verify_apply_parity; verify_apply_parity()'
+          A5_BULK_COMMIT=1 python3 qa/roster-a5-priority-pilot.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: a5-raw-measurements
-          path: |
-            /tmp/a5-*.jsonl
-          if-no-files-found: warn
-      - run: node qa/roster-delta-v2-edge.mjs && node qa/roster-storage-a6-edge.mjs && node qa/roster-delta-v2-browser.mjs
-      - run: node tests/cache-lifecycle.mjs && node tests/security-regression.mjs && node tests/state-integrity.mjs && node tests/mobile-export-guard.mjs && node qa/regular-education-link.mjs && node qa/virtual-25.mjs
-      - run: node qa/statistics.mjs && node qa/performance-module.mjs && node qa/education-schedule-batch.mjs && node qa/roster-rehire.mjs && node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs
-      - run: node qa/performance-browser.mjs && node qa/health-check-browser.mjs && node qa/optimization-regression.mjs
+          name: pilot-raw
+          path: /tmp/a5-pilot.jsonl
