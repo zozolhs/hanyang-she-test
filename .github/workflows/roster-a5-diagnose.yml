@@ -1,4 +1,4 @@
-name: A5 bounded report scheduling preflight
+name: A5 request timing attribution
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -36,6 +36,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           python3 qa/roster-a5-report-slots.py
-          # A fixed 42 pilot rounds before allocating a full 336-round run.
-          sed 's/range(336)/range(42)/;s/len(group)\/\/336/len(group)\/\/42/' qa/roster-storage-a5-load.py > qa/slot-pilot.py
-          python3 qa/slot-pilot.py
+          git show "$GITHUB_SHA:qa/roster-a5-wire-trace.py" > qa/roster-a5-wire-trace.py
+          python3 qa/roster-a5-wire-trace.py
