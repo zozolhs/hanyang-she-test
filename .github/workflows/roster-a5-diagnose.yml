@@ -1,4 +1,4 @@
-name: A5 ordered bulk delta differential and 25-client contention
+name: A5 nested statistics operator cost and temporary I/O
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -36,16 +36,10 @@ jobs:
           git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
-          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
-          git show "$GITHUB_SHA:qa/roster-a5-priority-pilot.py" > qa/roster-a5-priority-pilot.py
-          for path in qa/scale-db-concurrency.py qa/roster-a5-bulk-mixed.sql; do git show "$GITHUB_SHA:$path" > "$path"; done
-          psql -X -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
-          psql -X -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-uid-parity.sql
-          PYTHONPATH=qa python3 -c 'from roster_a5_common import verify_apply_parity; verify_apply_parity()'
-          A5_BULK_COMMIT=1 python3 qa/roster-a5-priority-pilot.py
+          git show "$GITHUB_SHA:qa/roster-a5-plan-detail.py" > qa/roster-a5-plan-detail.py
+          python3 qa/roster-a5-plan-detail.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pilot-raw
-          path: /tmp/a5-pilot.jsonl
+          name: nested-roster-plans
+          path: /tmp/a5-nested-*.json
