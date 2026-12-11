@@ -25,6 +25,8 @@ with subprocess.Popen(base,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
         holder.stdin.flush()
         if holder.stdout.readline().strip()!="|" or holder.stdout.readline().strip()!="HELD":
             raise RuntimeError("failed to reserve both report slots")
+        check(f"begin;set local role service_role;set local statement_timeout='9s';select {report}->>'code';"
+              f"select current_setting('lock_timeout'),{own_slots};commit;",["200","0|0"])
         check(f"begin;set local role service_role;set local statement_timeout='4s';select {report}->>'code';"
               f"select current_setting('lock_timeout'),{own_slots};commit;",["200","0|0"])
     finally:

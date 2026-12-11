@@ -35,6 +35,24 @@ BEGIN
  SELECT jsonb_build_object('new_cases',count(*) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'new_workers',count(DISTINCT worker_uid) FILTER(WHERE opened_on>=first_day AND opened_on<next_day),'closed_cases',count(*) FILTER(WHERE closed_on>=first_day AND closed_on<next_day),'active_cases',count(*) FILTER(WHERE status NOT IN ('entered','closed')),'findings_available',false) INTO health FROM public.she_v24_health_followup_cases;
  SELECT jsonb_build_object('accident_cases',(SELECT count(*) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'accident_workers',(SELECT count(DISTINCT worker_key) FROM public.she_v24_accidents WHERE deleted_at IS NULL AND occurred_on>=first_day AND occurred_on<next_day),'penalty_cases',count(*),'penalty_workers',count(DISTINCT worker_key),'out1_cases',count(*) FILTER(WHERE level='1OUT'),'out1_workers',count(DISTINCT worker_key) FILTER(WHERE level='1OUT'),'out2_cases',count(*) FILTER(WHERE level='2OUT'),'out2_workers',count(DISTINCT worker_key) FILTER(WHERE level='2OUT')) INTO perf FROM public.she_v24_penalties WHERE NOT source_cancelled AND issued_on>=first_day AND issued_on<next_day;
  SELECT items INTO r FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
+ -- Serialize only expensive reports with a bounded wait on writable servers.
+ -- The previous 75 ms burst budget expired before a single 10k report finished.
+ -- Preserve a caller's lock budget and short statement deadline.
+ IF pg_column_size(r)>=65536 AND NOT pg_is_in_recovery() AND current_setting('lock_timeout')='0'
+    AND (current_setting('statement_timeout')='0'
+         OR current_setting('statement_timeout')::interval>=interval '8 seconds')
+    AND has_function_privilege(current_user,'pg_catalog.pg_try_advisory_xact_lock(integer,integer)','execute')
+    AND has_function_privilege(current_user,'pg_catalog.pg_advisory_xact_lock(integer,integer)','execute') THEN
+   IF NOT pg_try_advisory_xact_lock(1732450105,0) THEN
+     BEGIN
+       PERFORM set_config('lock_timeout','900ms',true);
+       PERFORM pg_advisory_xact_lock(1732450105,0);
+       PERFORM set_config('lock_timeout','0',true);
+     EXCEPTION WHEN lock_not_available OR deadlock_detected THEN
+       NULL;
+     END;
+   END IF;
+ END IF;
  SELECT items INTO ev FROM public.hanyang_safety_store WHERE id='main_v1_edu_schedule';
  IF jsonb_typeof(r)='array' THEN
  -- Extract only report inputs once. Company discovery includes unnamed and duplicate rows.

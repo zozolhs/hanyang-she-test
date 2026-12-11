@@ -1,4 +1,4 @@
-name: A5 nested statistics operator cost and temporary I/O
+name: A5 bounded contention control under mixed and bulk workloads
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   module-paths:
+    strategy:
+      fail-fast: false
+      matrix:
+        bulk: ["0", "1"]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -36,10 +40,14 @@ jobs:
           git show "$GITHUB_SHA:supabase/scale-read-a5-candidate.sql" > supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
-          git show "$GITHUB_SHA:qa/roster-a5-plan-detail.py" > qa/roster-a5-plan-detail.py
-          python3 qa/roster-a5-plan-detail.py
+          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
+          git show "$GITHUB_SHA:qa/roster-a5-priority-pilot.py" > qa/roster-a5-priority-pilot.py
+          for path in qa/scale-db-concurrency.py qa/roster-a5-bulk-mixed.sql qa/roster-a5-report-slots.py; do git show "$GITHUB_SHA:$path" > "$path"; done
+          python3 qa/roster-a5-report-slots.py
+          A5_BULK_COMMIT=${{ matrix.bulk }} python3 qa/roster-a5-priority-pilot.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nested-roster-plans
-          path: /tmp/a5-nested-*.json
+          name: pilot-raw-${{ matrix.bulk }}
+          path: /tmp/a5-pilot.jsonl
