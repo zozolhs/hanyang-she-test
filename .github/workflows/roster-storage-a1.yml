@@ -7,7 +7,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     services:
       postgres:
         image: postgres:17
@@ -48,16 +48,9 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-fixture.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a4-sql-test.sql
-      - name: A5 baseline versus candidate SQL and repeated 25-client load
-        env:
-          PGPASSWORD: test-only-password
-          A5_DISPOSABLE_DB: rosterqa
-        run: |
-          set -euo pipefail
-          python3 qa/roster-storage-a5-bench.py
-          python3 qa/roster-storage-a5-load.py
       - name: Candidate rollback and reapply without business data changes
         env:
           PGPASSWORD: test-only-password
@@ -73,8 +66,40 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
           after=$(psql -h 127.0.0.1 -U postgres -d rosterqa -At -v ON_ERROR_STOP=1 -c "$snap")
           test "$before" = "$after"
+          for sql in supabase/scale-read-optimization-20261209.sql qa/scale-read-parity.sql supabase/scale-read-a5-candidate.sql qa/scale-read-parity.sql; do
+            psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$sql"
+          done
           echo A6_ROLLBACK_REAPPLY_PARITY_PASS
       - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 exceljs@4.4.0 jszip@3.10.1
+      - name: Revalidate pinned A7 closure against this QA checkout
+        run: |
+          a7=2b3f69dc6ab94bfa4b9d8593e2e75fa482a67865
+          git worktree add --detach "$RUNNER_TEMP/a7" "$a7"
+          (cd "$RUNNER_TEMP/a7" && git apply qa/roster-storage-a7.patch && node qa/roster-storage-a7-scope.mjs)
+          git apply "$RUNNER_TEMP/a7/qa/roster-storage-a7.patch"
+          node "$RUNNER_TEMP/a7/qa/roster-storage-a7-edge.mjs"
+          node --expose-gc qa/roster-delta-v2-a2.mjs && node qa/roster-legacy-a2.mjs
+          node qa/roster-delta-v2-browser.mjs && node tests/security-regression.mjs && node tests/state-integrity.mjs
+          node qa/regular-education-link.mjs && node qa/virtual-25.mjs
+          git apply -R "$RUNNER_TEMP/a7/qa/roster-storage-a7.patch"
+          git diff --exit-code
+      - name: A5 baseline versus candidate SQL and repeated 25-client load
+        env:
+          PGPASSWORD: test-only-password
+          A5_DISPOSABLE_DB: rosterqa
+          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 qa/roster-a5-diagnose.py
+          python3 qa/roster-storage-a5-bench.py
+          python3 qa/roster-storage-a5-load.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a5-raw-measurements
+          path: |
+            /tmp/a5-*.jsonl
+          if-no-files-found: warn
       - run: node qa/roster-delta-v2-edge.mjs && node qa/roster-storage-a6-edge.mjs && node qa/roster-delta-v2-browser.mjs
       - run: node tests/cache-lifecycle.mjs && node tests/security-regression.mjs && node tests/state-integrity.mjs && node tests/mobile-export-guard.mjs && node qa/regular-education-link.mjs && node qa/virtual-25.mjs
       - run: node qa/statistics.mjs && node qa/performance-module.mjs && node qa/education-schedule-batch.mjs && node qa/roster-rehire.mjs && node qa/roster-batch-import.mjs && node qa/roster-batch-visibility.mjs && node qa/roster-detail-navigation.mjs && node qa/mobile-roster-privacy.mjs

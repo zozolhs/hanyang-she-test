@@ -56,7 +56,7 @@ rollback;
 verify_apply_parity()
 failures = []
 try:
-    for n, repetitions in ((1,100),(100,100),(10000,30)):
+    for n, repetitions in ((1,102),(100,102),(10000,30)):
         samples = {tag: [] for tag in variants}
         for index in range(-1,repetitions):
             for tag in order(index):
@@ -64,7 +64,8 @@ try:
                 result = measure(n)
                 if index >= 0:
                     samples[tag].append(result)
-                    print("A5_SAMPLE", n, index+1, tag, json.dumps(result), flush=True)
+                    with open("/tmp/a5-writes.jsonl","a") as raw:
+                        print(json.dumps([n,index+1,tag,result]),file=raw)
         assert snapshot() == before
         metrics = compare({tag:[r["total_ms"] for r in rows] for tag,rows in samples.items()})
         metrics["mean_wal_bytes"] = {tag:sum(r["wal_bytes"] for r in rows)/repetitions

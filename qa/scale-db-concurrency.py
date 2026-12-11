@@ -1,4 +1,5 @@
-import subprocess, threading, concurrent.futures, time, os, json
+import subprocess, threading, concurrent.futures, time, os, json, select
+from datetime import datetime
 env={**os.environ,"PGOPTIONS":"-c work_mem=3500kB -c statement_timeout=45000"}
 db=os.environ.get("A5_LOAD_DB","rosterqa")
 assert db in ("rosterqa","rosterqa_a5_load")
@@ -8,8 +9,14 @@ def run(sql):
     p=subprocess.run(base+["set role service_role;"+sql],env=env,capture_output=True,text=True,check=True)
     return p.stdout.strip().splitlines()[-1],round((time.monotonic()-t)*1000,2)
 version=run("select updated_at from public.hanyang_safety_store where id='main_v1_roster_master';")[0]
+datetime.fromisoformat(version)  # Reject missing fixtures before launching any worker.
 actor="10000000-0000-4000-8000-000000000001"
 barrier=threading.Barrier(25)
+def response(session):
+    if not select.select([session.stdout],[],[],55)[0]:
+        raise TimeoutError("database worker response timed out")
+    return session.stdout.readline().strip()
+
 def connected_request(query):
     # One live backend per worker. The readiness marker is emitted only after
     # the service_role session has already executed a query successfully.
@@ -18,13 +25,13 @@ def connected_request(query):
         try:
             session.stdin.write("set role service_role;select pg_backend_pid();\n")
             session.stdin.flush()
-            if not session.stdout.readline().strip().isdigit():
+            if not response(session).isdigit():
                 raise RuntimeError("database session did not become ready")
             barrier.wait(timeout=60)
             start=time.monotonic()
             session.stdin.write(query+"\n")
             session.stdin.flush()
-            result=session.stdout.readline().strip()
+            result=response(session)
             elapsed=(time.monotonic()-start)*1000
             if not result:
                 raise RuntimeError("missing database response")
@@ -32,6 +39,7 @@ def connected_request(query):
             barrier.wait(timeout=60)
             return result,round(elapsed,2)
         except BaseException:
+            session.kill()
             barrier.abort()
             raise
         finally:
@@ -54,7 +62,7 @@ def worker(i):
     else:
         barrier.wait(timeout=60)
         value,ms=run(q)
-    return {"client":i,"operation":typ,"result":value,"ms":ms}
+    return {"client":i,"operation":typ,"result":value,"ms":ms,"sql_bytes":len(q.encode()),"result_bytes":len(value.encode())}
 with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
     rows=list(pool.map(worker,range(25)))
 assert sorted(x["result"] for x in rows if x["operation"]=="write")==["conflict","ok"],rows
