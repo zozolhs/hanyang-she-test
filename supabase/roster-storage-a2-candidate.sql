@@ -135,7 +135,7 @@ REVOKE ALL ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,js
 GRANT EXECUTE ON FUNCTION public.she_v24_cas_update_store(text,timestamptz,jsonb,jsonb,jsonb,uuid), public.she_v24_roster_commit_v2(uuid,text,timestamptz,jsonb,jsonb,jsonb,jsonb,integer,uuid) TO service_role;
 create or replace function public.she_v24_roster_apply_delta_v2(p_base jsonb,p_ops jsonb,p_order jsonb,p_count integer)
 returns jsonb language plpgsql immutable set search_path='' as $fn$
-declare n integer; result jsonb; replacements jsonb; matched integer; unique_base integer; base_valid boolean;
+declare n integer; result jsonb; replacements jsonb; matched integer; unique_base integer; base_valid boolean; replacement_index integer; replacement_uid text;
 begin
  if jsonb_typeof(p_base) is distinct from 'array' or jsonb_typeof(p_ops) is distinct from 'array'
  or p_count is null or p_count not between 0 and 10000 then return null;end if;
@@ -149,6 +149,19 @@ begin
     and jsonb_typeof(o->'uid')='string' and length(o->>'uid') between 1 and 100
     and jsonb_typeof(o->'item')='object' and o->'item'->'uid'=o->'uid'
   having count(*)=jsonb_array_length(p_ops) and count(distinct (o->>'uid'))=count(*);
+ end if;
+ -- A single replacement only needs the matching ordinal. Preserve the full
+ -- roster validation before changing an element at its existing position.
+ if replacements is not null and jsonb_array_length(p_ops)=1 then
+  replacement_uid:=p_ops->0->>'uid';
+  select (min(ord) filter(where b->>'uid'=replacement_uid))::integer-1,
+         count(distinct (b->>'uid')),
+         bool_and(jsonb_typeof(b)='object' and jsonb_typeof(b->'uid') is not distinct from 'string'
+                  and length(b->>'uid') between 1 and 100)
+    into replacement_index,unique_base,base_valid
+    from jsonb_array_elements(p_base) with ordinality e(b,ord);
+  if replacement_index is null or base_valid is distinct from true or unique_base<>p_count then return null;end if;
+  return jsonb_set(p_base,array[replacement_index::text],p_ops->0->'item',false);
  end if;
  if replacements is not null then
   select jsonb_agg(coalesce(replacements->(b->>'uid'),b) order by ord),
