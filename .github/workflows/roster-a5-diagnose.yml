@@ -29,7 +29,9 @@ jobs:
           A5_DISPOSABLE_DB: rosterqa
           PGPASSWORD: test-only-password
         run: |
-          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do
+          for f in qa/roster-delta-v2-fixture.sql supabase/roster-delta-v2-20261209.sql supabase/roster-storage-a2-candidate.sql qa/roster-delta-v2-test.sql qa/scale-read-fixture.sql supabase/scale-read-optimization-20261209.sql; do
             psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$f"
           done
+          test "$(psql -XAt -h 127.0.0.1 -U postgres -d rosterqa -c "select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master'")" = 10000
           python3 qa/roster-a5-diagnose.py
+
