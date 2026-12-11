@@ -33,5 +33,8 @@ jobs:
             psql -X -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f "$f"
           done
           test "$(psql -XAt -h 127.0.0.1 -U postgres -d rosterqa -c "select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master'")" = 10000
-          python3 qa/roster-a5-controls.py
+          export PGHOST=127.0.0.1 PGUSER=postgres PGDATABASE=rosterqa
+          git show d51e32617ca43a09d6600695c7fbb623717cee89:supabase/scale-read-optimization-20261209.sql | sed 's/public.she_v24_statistics/public.qa_astra_stats/g' | psql -X -v ON_ERROR_STOP=1
+          git show fd611231b60ddd66f6b72ee795af8292a788e7e2:supabase/scale-read-a5-candidate.sql | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f qa/roster-a5-distribution.sql
 
