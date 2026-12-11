@@ -1,4 +1,4 @@
-name: A5 request timing attribution
+name: A5 paired client and server CPU attribution
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -24,6 +24,7 @@ jobs:
       - name: Check result parity, lock lifetime and mixed requests
         env:
           A5_DISPOSABLE_DB: rosterqa
+          A5_DB_CONTAINER: ${{ job.services.postgres.id }}
           PGPASSWORD: test-only-password
           PGHOST: 127.0.0.1
           PGUSER: postgres
@@ -36,5 +37,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           python3 qa/roster-a5-report-slots.py
-          git show "$GITHUB_SHA:qa/roster-a5-wire-trace.py" > qa/roster-a5-wire-trace.py
-          python3 qa/roster-a5-wire-trace.py
+          git show "$GITHUB_SHA:qa/roster-a5-cpu-attribution.py" > qa/roster-a5-cpu-attribution.py
+          python3 qa/roster-a5-cpu-attribution.py
