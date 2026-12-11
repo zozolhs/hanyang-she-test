@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION she_v24_internal.cas_update_store(p_id text, p_expect
  SET search_path TO ''
 AS $function$
 DECLARE
-  prior jsonb;
+  prior public.hanyang_safety_store%rowtype;
   previous_time timestamptz;
   new_time timestamptz;
 BEGIN
@@ -25,25 +25,25 @@ BEGIN
     RETURN jsonb_build_object('status','invalid');
   END IF;
 
-  SELECT to_jsonb(r) INTO prior
+  SELECT r.* INTO prior
   FROM public.hanyang_safety_store r
   WHERE r.id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status','not_found');
   END IF;
-  previous_time := (prior->>'updated_at')::timestamptz;
+  previous_time := prior.updated_at;
   IF previous_time IS DISTINCT FROM p_expected_updated_at THEN
     RETURN jsonb_build_object('status','conflict');
   END IF;
 
   -- Preserve optimistic concurrency checks even for a no-op.
   -- A byte-equivalent logical state needs no new revision or recovery copy.
-  IF prior->'documents' = p_documents AND prior->'items' = p_items AND prior->'users' = p_users THEN
+  IF prior.documents = p_documents AND prior.users = p_users AND prior.items = p_items THEN
     RETURN jsonb_build_object('status','ok','id',p_id,'updated_at',previous_time,'unchanged',true);
   END IF;
 
   INSERT INTO public.she_v24_store_history (store_id, actor_id, previous_row)
-    VALUES (p_id, p_actor, prior);
+    VALUES (p_id, p_actor, to_jsonb(prior));
 
   UPDATE public.hanyang_safety_store SET
     documents = p_documents,
