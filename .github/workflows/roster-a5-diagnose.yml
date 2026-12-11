@@ -1,4 +1,4 @@
-name: A5 paired client and server CPU attribution
+name: A5 synthetic compression cost and contention trial
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -37,5 +37,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/scale-read-a5-candidate.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/scale-read-parity.sql
           python3 qa/roster-a5-report-slots.py
-          git show "$GITHUB_SHA:qa/roster-a5-cpu-attribution.py" > qa/roster-a5-cpu-attribution.py
-          python3 qa/roster-a5-cpu-attribution.py
+          git show "$GITHUB_SHA:qa/roster-a5-codec-pilot.py" > qa/roster-a5-codec-pilot.py
+          python3 qa/roster-a5-codec-pilot.py
