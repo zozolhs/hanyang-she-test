@@ -1,6 +1,8 @@
 import subprocess, threading, concurrent.futures, time, os, json
 env={**os.environ,"PGOPTIONS":"-c work_mem=3500kB -c statement_timeout=45000"}
-base=["psql","-h","127.0.0.1","-U","postgres","-d","rosterqa","-At","-v","ON_ERROR_STOP=1","-c"]
+db=os.environ.get("A5_LOAD_DB","rosterqa")
+assert db in ("rosterqa","rosterqa_a5_load")
+base=["psql","-h","127.0.0.1","-U","postgres","-d",db,"-At","-v","ON_ERROR_STOP=1","-c"]
 def run(sql):
     t=time.monotonic()
     p=subprocess.run(base+["set role service_role;"+sql],env=env,capture_output=True,text=True,check=True)

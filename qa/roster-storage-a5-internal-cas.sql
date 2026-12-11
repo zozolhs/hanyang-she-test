@@ -26,4 +26,22 @@ BEGIN
  IF r->>'status' IS DISTINCT FROM 'ok' OR r->>'unchanged' IS DISTINCT FROM 'true' OR (SELECT count(*) FROM public.she_v24_store_history)<>n THEN RAISE EXCEPTION 'V2 no-op changed state';END IF;
  RAISE NOTICE 'A5_INTERNAL_CAS_PASS public legacy invalid blocked, validated V2 invalid blocked, no-op/history and private role privileges preserved';
 END $$;
+-- Reference oracle for replacements with non-prefix, reversed, missing and duplicate keys.
+DO $$
+DECLARE base jsonb:='[{"uid":"c"},{"uid":"a"},{"uid":"b"}]'; ops jsonb; expected jsonb;
+ row_before public.hanyang_safety_store%rowtype; r jsonb;
+BEGIN
+ FOR ops IN SELECT value FROM jsonb_array_elements('[
+  [{"kind":"replace","uid":"b","item":{"uid":"b","notes":"1"}},{"kind":"replace","uid":"c","item":{"uid":"c","notes":"2"}}],
+  [{"kind":"replace","uid":"missing","item":{"uid":"missing"}}],
+  [{"kind":"replace","uid":"c","item":{"uid":"c"}},{"kind":"replace","uid":"c","item":{"uid":"c"}}]
+ ]') LOOP
+  UPDATE public.hanyang_safety_store SET items=base WHERE id='main_v1_roster_master' RETURNING * INTO row_before;
+  expected:=public.she_v24_roster_apply_delta_v2(base,ops,null,3);
+  r:=public.she_v24_roster_commit_v2('10000000-0000-4000-8000-000000000001',repeat('a',64),row_before.updated_at,row_before.documents,row_before.users,ops,null,3,null);
+  IF r->>'status' IS DISTINCT FROM (CASE WHEN expected IS NULL THEN 'invalid' ELSE 'ok' END)
+    OR (SELECT items FROM public.hanyang_safety_store WHERE id=row_before.id) IS DISTINCT FROM coalesce(expected,base)
+    THEN RAISE EXCEPTION 'replacement parity failure'; END IF;
+ END LOOP;
+END $$;
 ROLLBACK;

@@ -7,7 +7,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17
@@ -55,6 +55,7 @@ jobs:
           PGPASSWORD: test-only-password
           A5_DISPOSABLE_DB: rosterqa
         run: |
+          set -euo pipefail
           python3 qa/roster-storage-a5-bench.py
           python3 qa/roster-storage-a5-load.py
       - name: Candidate rollback and reapply without business data changes

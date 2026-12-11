@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION she_v24_internal.cas_update_store(p_id text, p_expect
  SET search_path TO ''
 AS $function$
 DECLARE
-  prior jsonb;
+  prior public.hanyang_safety_store%rowtype;
   previous_time timestamptz;
   new_time timestamptz;
 BEGIN
@@ -25,25 +25,25 @@ BEGIN
     RETURN jsonb_build_object('status','invalid');
   END IF;
 
-  SELECT to_jsonb(r) INTO prior
+  SELECT r.* INTO prior
   FROM public.hanyang_safety_store r
   WHERE r.id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status','not_found');
   END IF;
-  previous_time := (prior->>'updated_at')::timestamptz;
+  previous_time := prior.updated_at;
   IF previous_time IS DISTINCT FROM p_expected_updated_at THEN
     RETURN jsonb_build_object('status','conflict');
   END IF;
 
   -- Preserve optimistic concurrency checks even for a no-op.
   -- A byte-equivalent logical state needs no new revision or recovery copy.
-  IF prior->'documents' = p_documents AND prior->'items' = p_items AND prior->'users' = p_users THEN
+  IF prior.documents = p_documents AND prior.items = p_items AND prior.users = p_users THEN
     RETURN jsonb_build_object('status','ok','id',p_id,'updated_at',previous_time,'unchanged',true);
   END IF;
 
   INSERT INTO public.she_v24_store_history (store_id, actor_id, previous_row)
-    VALUES (p_id, p_actor, prior);
+    VALUES (p_id, p_actor, to_jsonb(prior));
 
   UPDATE public.hanyang_safety_store SET
     documents = p_documents,
@@ -93,6 +93,7 @@ $function$
 create or replace function public.she_v24_roster_commit_v2(p_actor uuid,p_session text,p_expected timestamptz,p_documents jsonb,p_users jsonb,p_ops jsonb,p_order jsonb,p_count integer,p_batch uuid)
 returns jsonb language plpgsql set search_path='' as $fn$
 declare base_items jsonb; base_time timestamptz; next_items jsonb; result jsonb; n integer; total integer;
+ replacements jsonb; matched integer; unique_base integer; base_valid boolean;
 begin
  if p_actor is null or p_expected is null or p_session is null or p_session !~ '^[a-f0-9]{64}$'
  or jsonb_typeof(p_documents) is distinct from 'array' or jsonb_typeof(p_users) is distinct from 'array'
@@ -120,7 +121,28 @@ begin
  select items,updated_at into base_items,base_time from public.hanyang_safety_store where id='main_v1_roster_master' for update;
  if not found then return jsonb_build_object('status','not_found');end if;
  if base_time is distinct from p_expected then return jsonb_build_object('status','conflict');end if;
- next_items:=public.she_v24_roster_apply_delta_v2(base_items,p_ops,p_order,p_count);
+ -- For same-size replacements, index operations once, then traverse the base
+ -- in order once. Mixed changes and explicit ordering retain the original path.
+ if (p_order is null or p_order='null'::jsonb) and case when jsonb_typeof(base_items)='array' then jsonb_array_length(base_items)=p_count else false end and jsonb_array_length(p_ops) between 1 and p_count then
+  select jsonb_object_agg(o->>'uid',o->'item') into replacements
+  from jsonb_array_elements(p_ops) o
+  where jsonb_typeof(o)='object' and o->>'kind'='replace'
+    and jsonb_typeof(o->'uid')='string' and length(o->>'uid') between 1 and 100
+    and jsonb_typeof(o->'item')='object' and o->'item'->'uid'=o->'uid'
+  having count(*)=jsonb_array_length(p_ops) and count(distinct (o->>'uid'))=count(*);
+ end if;
+ if replacements is null then
+  next_items:=public.she_v24_roster_apply_delta_v2(base_items,p_ops,p_order,p_count);
+ else
+  select jsonb_agg(coalesce(replacements->(b->>'uid'),b) order by ord),
+         count(*) filter (where replacements ? (b->>'uid')), count(distinct (b->>'uid')),
+         bool_and(jsonb_typeof(b)='object' and jsonb_typeof(b->'uid') is not distinct from 'string'
+                  and length(b->>'uid') between 1 and 100)
+    into next_items,matched,unique_base,base_valid
+    from jsonb_array_elements(base_items) with ordinality e(b,ord);
+  if base_valid is distinct from true or unique_base<>p_count or matched<>jsonb_array_length(p_ops)
+  then return jsonb_build_object('status','invalid');end if;
+ end if;
  if next_items is null then return jsonb_build_object('status','invalid');end if;
  result:=she_v24_internal.cas_update_store('main_v1_roster_master',p_expected,p_documents,next_items,p_users,p_actor);
  if result->>'status'='ok' and p_batch is not null then
