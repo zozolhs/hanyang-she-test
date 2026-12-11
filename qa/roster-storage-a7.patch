@@ -1,0 +1,19 @@
+diff --git a/supabase/functions/she-v24-store/index.ts b/supabase/functions/she-v24-store/index.ts
+--- a/supabase/functions/she-v24-store/index.ts
++++ b/supabase/functions/she-v24-store/index.ts
+@@ -606,6 +606,7 @@
+ async function putRow(a:Account,input:Record<string,unknown>) {
+   const {id,scope}=requireId(input.id);
+   if (!canWrite(a,scope))throw new ApiError(403,"해당 데이터의 수정 권한이 없습니다.");
++  if(scope==="roster")throw new ApiError(426,"연명부 저장 방식이 변경되었습니다. 작성 중인 자료를 보존하고 최신 화면에서 다시 확인하세요.");
+   // Safety metadata and chunks must be written together via validated CAS batch.
+   if(scope==="safety")throw new ApiError(409,"안전 자료는 전체 검증된 일괄 저장만 허용됩니다.");
+   const expected=input.expected_updated_at;
+@@ -643,6 +644,7 @@
+ async function patchRow(a:Account,input:Record<string,unknown>) {
+   const {id,scope}=requireId(input.id);
+   if (!canWrite(a,scope))throw new ApiError(403,"해당 데이터의 수정 권한이 없습니다.");
++  if(scope==="roster")throw new ApiError(426,"연명부 저장 방식이 변경되었습니다. 작성 중인 자료를 보존하고 최신 화면에서 다시 확인하세요.");
+   if(id!=="main_v1_roster_master"&&id!=="main_v1_edu_schedule")
+     throw new ApiError(400,"변경분 저장 대상이 아닙니다.");
+   const expected=input.expected_updated_at,docs=input.documents,users=input.users,changes=input.changes,count=input.item_count;

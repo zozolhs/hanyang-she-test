@@ -1,0 +1,69 @@
+name: Roster storage A7 isolated closure candidate
+on:
+  push:
+    branches: [qa/20261211-roster-storage-a7]
+permissions:
+  contents: read
+jobs:
+  edge-and-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3
+      - name: A6 compatibility baseline retained
+        run: node qa/roster-storage-a6-edge.mjs && node qa/roster-delta-v2-edge.mjs
+      - name: Apply isolated A7 patch only to disposable checkout
+        run: |
+          git apply --check qa/roster-storage-a7.patch
+          git apply qa/roster-storage-a7.patch
+          node qa/roster-storage-a7-scope.mjs
+          node qa/roster-storage-a7-edge.mjs
+      - name: Frontend and security regression with closure candidate
+        run: |
+          node --expose-gc qa/roster-delta-v2-a2.mjs
+          node qa/roster-legacy-a2.mjs
+          node qa/roster-delta-v2-browser.mjs
+          node tests/security-regression.mjs
+          node tests/state-integrity.mjs
+          node qa/regular-education-link.mjs
+          node qa/virtual-25.mjs
+      - name: Revert isolated patch and verify no runtime source changes remain
+        run: |
+          git apply -R qa/roster-storage-a7.patch
+          git diff --exit-code
+  sql-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: rosterqa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-storage-a2-candidate.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a2-sql-test.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a5-internal-cas.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/scale-read-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/scale-read-optimization-20261209.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-storage-a4-sql-test.sql
+          python3 qa/scale-db-concurrency.py
