@@ -37,6 +37,9 @@ BEGIN
  SELECT items INTO r FROM public.hanyang_safety_store WHERE id='main_v1_roster_master';
  SELECT items INTO ev FROM public.hanyang_safety_store WHERE id='main_v1_edu_schedule';
  IF jsonb_typeof(r)='array' THEN
+ -- Keep one detoasted array in this invocation. Project a single worker per
+ -- ordinal so the SRF cannot spool 10k full-width worker documents to disk.
+ r:=r||'[]'::jsonb;
  -- Keep the established helper as the fallback on definition or ACL changes.
  -- The normal immutable expression runs in this function's empty search path.
  SELECT p.prosrc=$worker_key$
@@ -64,7 +67,8 @@ $worker_key$
                 btrim(coalesce(x->>'eduClosed','')),
                 btrim(coalesce(x->>'edu2ho','')),
                 btrim(coalesce(x->>'eduCrane',''))] AS courses
-   FROM jsonb_array_elements(r) WITH ORDINALITY t(x,ord)
+   FROM generate_series(1,jsonb_array_length(r)) t(ord)
+   CROSS JOIN LATERAL (SELECT r->(ord-1) AS x OFFSET 0) item
  ), workers AS (
    SELECT DISTINCT ON(k) k,company,resigned,rehired,entered,courses
    FROM projected WHERE named ORDER BY k,ord

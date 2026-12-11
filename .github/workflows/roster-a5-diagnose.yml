@@ -1,4 +1,4 @@
-name: A5 worker key SQL overhead and mixed-operation gates
+name: A5 stream narrow worker projection and measure temp I/O
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
