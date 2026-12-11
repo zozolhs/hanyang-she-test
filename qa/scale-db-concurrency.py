@@ -75,7 +75,7 @@ def native_request(query):
     finally:
         with_native.close()
 
-def worker(i):
+def query_for(i):
     if i<2:
         q=f"""select public.she_v24_roster_commit_v2('{actor}',repeat('a',64),'{version}',(select documents from public.hanyang_safety_store where id='main_v1_roster_master'),'[]',jsonb_build_array(jsonb_build_object('kind','replace','uid','w1','item',(select items->0 from public.hanyang_safety_store where id='main_v1_roster_master')||jsonb_build_object('notes','writer-{i}'))),null,10000,null)->>'status';"""
         typ="write"
@@ -91,6 +91,10 @@ def worker(i):
         q="select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master';";typ="roster"
     else:
         q="select count(*) from public.she_v24_health_followup_cases;";typ="health"
+    return typ,q
+
+def worker(i):
+    typ,q=query_for(i)
     if db=="rosterqa_a5_load":
         value,ms,dispatch_ms=(native_request if os.environ.get("A5_CLIENT")=="native" else connected_request)(q)
     else:
@@ -98,8 +102,12 @@ def worker(i):
         value,ms=run(q)
         dispatch_ms=None
     return {"client":i,"operation":typ,"result":value,"ms":ms,"dispatch_ms":dispatch_ms,"sql_bytes":len(q.encode()),"result_bytes":len(value.encode())}
-with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
-    rows=list(pool.map(worker,range(25)))
+if os.environ.get("A5_CLIENT")=="event" and db=="rosterqa_a5_load":
+    from roster_a5_event import event_requests
+    rows=event_requests(db,env["PGOPTIONS"],[query_for(i) for i in range(25)],int(os.environ["A5_BLOCK"]))
+else:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=25) as pool:
+        rows=list(pool.map(worker,range(25)))
 assert sorted(x["result"] for x in rows if x["operation"]=="write")==["conflict","ok"],rows
 assert all(x["result"]=={"stats":"200","risk":"15","roster":"10000","health":"200"}[x["operation"]] for x in rows if x["operation"]!="write"),rows
 assert run("select jsonb_array_length(items) from public.hanyang_safety_store where id='main_v1_roster_master';")[0]=="10000"

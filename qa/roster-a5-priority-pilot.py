@@ -9,7 +9,7 @@ from roster_a5_common import compare, order, read_variants, run, variants
 db = "rosterqa_a5_load"
 samples = {tag: [] for tag in variants}
 bulk = os.environ.get('A5_BULK_COMMIT') == '1'
-for index in range(30 if bulk else 48):
+for index in range(48 if os.environ.get('A5_COMPARE_PREVIOUS')=='1' else (30 if bulk else 48)):
     for tag in order(index):
         run("create database rosterqa_a5_load template rosterqa")
         try:
@@ -18,7 +18,7 @@ for index in range(30 if bulk else 48):
                 run(Path("qa/roster-a5-bulk-mixed.sql").read_text(), db)
                 history = int(run("select count(*) from public.she_v24_store_history",db)[0])
             out = subprocess.check_output([sys.executable, "qa/scale-db-concurrency.py"],
-                      env={**os.environ, "A5_LOAD_DB": db}, text=True, timeout=90)
+                      env={**os.environ, "A5_LOAD_DB": db, "A5_BLOCK": str(index)}, text=True, timeout=90)
             rows = json.loads(out.splitlines()[-1])["results"]
             if bulk:
                 winner, = [r["client"] for r in rows if r["operation"]=="write" and r["result"]=="ok"]

@@ -1,4 +1,4 @@
-name: A5 risk metadata partition and complete mixed-operation crossovers
+name: A5 four-way event-driven burst attribution with original per-operation limits
 on:
   push:
     branches: [qa/20261211-a5-diagnosis]
@@ -51,7 +51,10 @@ jobs:
           python3 qa/roster-a5-report-slots.py
           git show 976c6021b6af18595093915dd290ca3ba0a72495:supabase/scale-read-a5-candidate.sql | sed -n '/^CREATE OR REPLACE FUNCTION public.she_v24_risk_batch_conditional/,/^;$/p' | sed 's/public.she_v24_risk_batch_conditional/public.qa_astra_risk/g' | psql -X -v ON_ERROR_STOP=1
           git show "$GITHUB_SHA:qa/roster-a5-risk-detail.sql" | psql -X -v ON_ERROR_STOP=1
-          A5_BULK_COMMIT=${{ matrix.bulk }} python3 qa/roster-a5-priority-pilot.py
+          for path in qa/roster_a5_common.py qa/roster_a5_event.py; do git show "$GITHUB_SHA:$path" > "$path"; done
+          python3 -m pip install --target "$RUNNER_TEMP/a5-driver" psycopg2-binary==2.9.10
+          export PYTHONPATH="$RUNNER_TEMP/a5-driver"
+          A5_COMPARE_PREVIOUS=1 A5_CLIENT=event A5_BULK_COMMIT=${{ matrix.bulk }} python3 qa/roster-a5-priority-pilot.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
