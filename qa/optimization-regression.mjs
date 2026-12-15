@@ -110,12 +110,13 @@ try{
    #qaMap{position:absolute;inset:69px 620px 0 0}
    #qaLayers{position:absolute;top:16px;left:16px;width:280px;height:180px}
    #qaSite{position:absolute;left:50%;top:50%}
-   footer{display:none}
+   #qaPanel{position:absolute;inset:69px 0 0 auto;width:620px;overflow-y:auto}
    @media(max-width:1023px){
     #qaMap{right:0;bottom:90px}
-    footer{display:block;position:absolute;bottom:0;height:90px}
+    #qaPanel{inset:auto 0 0;width:100%;height:90px}
    }
-  </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside><span id="qaSite"></span></main><footer>기상 메뉴</footer>
+  </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside><span id="qaSite"></span></main>
+  <aside id="qaPanel"><p>기상 예보</p><div style="height:1500px">시간별 예보</div></aside>
   <script>
    const map=document.getElementById("qaMap"),site=document.getElementById("qaSite");
    let mobileMapSize=0;
@@ -188,11 +189,29 @@ try{
  await wide.click();
  check("weather_landscape_map_fills_viewport",await landscapeFit()&&await mapFillsViewport()
   &&await weatherPage.locator("#weatherViewport").evaluate(element=>element.clientHeight===element.closest(".weather-stage").clientHeight));
+ const mapSize=await frame.evaluate(element=>[element.clientWidth,element.clientHeight].join("x"));
  await view.click();
- check("weather_details_toggle",await provider.locator("footer").isVisible()&&await landscapeFit()
-  &&await frame.evaluate(element=>element.clientWidth===element.parentElement.clientWidth&&!element.hasAttribute("tabindex")));
+ const panelFit=async()=>{
+  const {x,width,scale,view,verticalFit}=await frame.evaluate(element=>{
+   const frameBox=element.getBoundingClientRect(),viewport=element.parentElement.getBoundingClientRect();
+   return {x:frameBox.left-viewport.left,width:element.clientWidth,scale:frameBox.width/element.clientWidth,view:viewport.width,
+    verticalFit:Math.abs(frameBox.top-viewport.top)<2&&Math.abs(frameBox.bottom-viewport.bottom)<2};
+  });
+  const panel=await provider.locator("#qaPanel").evaluate(element=>({left:element.offsetLeft,width:element.clientWidth,scrolls:element.scrollHeight>element.clientHeight}));
+  return verticalFit&&Math.abs(x+width*scale-view)<2&&x+panel.left*scale>=view*.55
+   &&panel.width*scale>=180&&panel.scrolls;
+ };
+ check("weather_info_docked_beside_map",await landscapeFit()&&await panelFit()
+  &&await frame.getAttribute("data-instance")==="first");
+ check("weather_dock_leaves_map_interactive",await frame.evaluate(element=>document.elementFromPoint(250,150)===element));
+ const layers=weatherPage.locator("#weatherLayers");
+ await layers.click();
+ check("weather_layers_keep_map_visible",await frame.evaluate(element=>element.offsetLeft===0)&&await frame.getAttribute("data-instance")==="first");
+ await layers.click();
+ check("weather_info_dock_restored",await panelFit());
  await view.click();
- check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first");
+ check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first"
+  &&await frame.evaluate(element=>[element.clientWidth,element.clientHeight].join("x"))===mapSize);
  await exit.click();
  await weatherPage.setViewportSize({width:360,height:740});
  await wide.click();
