@@ -71,5 +71,19 @@ document.addEventListener("pointerover",hintNavigation,{passive:true});
 document.addEventListener("focusin",hintNavigation);
 document.addEventListener("she:session-reset",()=>{prefetchLink?.remove();prefetchLink=null;});
 window.SHEWorkspace=Object.freeze({apply,clear});
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",paint,{once:true});else paint();
+function initializeWorkspace(){
+ // Collapse once on phones. Subsequent permission refreshes respect the user's choice.
+ if(window.matchMedia?.("(max-width:600px)")?.matches){
+  for(const menu of document.querySelectorAll("details.workspace-disclosure[open]")){
+   const toggle=menu.querySelector("summary.workspace-toggle");
+   if(!toggle||!menu.querySelector("[data-ehs-workspace]"))continue;
+   menu.open=false;
+   const label=toggle.querySelector(".sidebar-caption");
+   if(label)label.textContent="업무 메뉴";
+   toggle.setAttribute("aria-label","업무 메뉴 펼치기 또는 접기");
+  }
+ }
+ paint();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initializeWorkspace,{once:true});else initializeWorkspace();
 })();
