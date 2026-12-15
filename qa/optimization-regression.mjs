@@ -109,12 +109,21 @@ try{
    header{height:69px}
    #qaMap{position:absolute;inset:69px 620px 0 0}
    #qaLayers{position:absolute;top:16px;left:16px;width:280px;height:180px}
+   #qaSite{position:absolute;left:calc(50% + var(--mobile-map-half,0px));top:calc(50% + var(--mobile-map-half,0px))}
    footer{display:none}
    @media(max-width:1023px){
     #qaMap{right:0;bottom:90px}
     footer{display:block;position:absolute;bottom:0;height:90px}
    }
-  </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside></main><footer>기상 메뉴</footer>`
+  </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside><span id="qaSite"></span></main><footer>기상 메뉴</footer>
+  <script>
+   // Match where the provider projects the previous mobile center after moving the map to its desktop panel.
+   function rememberMobileMapSize(){
+    if(innerWidth<1024)document.documentElement.style.setProperty("--mobile-map-half",(innerWidth-28)/2+"px");
+   }
+   rememberMobileMapSize();
+   window.addEventListener("resize",rememberMobileMapSize);
+  </script>`
  }));
  await weatherPage.addInitScript(origin=>{
   if(location.origin===origin)sessionStorage.setItem("she_v24_opaque_session_test","qa-session");
@@ -145,19 +154,23 @@ try{
    return left>=-1&&top>=-1&&right<=innerWidth+1&&bottom<=innerHeight+1;
   });
  });
- const mapFillsViewport=async()=>{
+ const mapFillsViewport=async(checkSite=false)=>{
   const crop=await weatherPage.locator("#weatherViewport").evaluate(element=>{
    const iframe=element.querySelector("iframe");
    return {left:-iframe.offsetLeft,top:-iframe.offsetTop,width:element.clientWidth,height:element.clientHeight};
   });
-  return provider.locator("#qaMap").evaluate((element,visible)=>{
+  return provider.locator("#qaMap").evaluate((element,{visible,checkSite})=>{
    const map=element.getBoundingClientRect();
    const layers=element.querySelector("#qaLayers").getBoundingClientRect();
-   return layers.right<=visible.left&&map.left<=visible.left&&map.top<=visible.top
+   const fills=layers.right<=visible.left&&map.left<=visible.left&&map.top<=visible.top
     &&map.right>=visible.left+visible.width&&map.bottom>=visible.top+visible.height;
-  },crop);
+   if(!checkSite)return fills;
+   const site=element.querySelector("#qaSite").getBoundingClientRect();
+   return fills&&Math.abs(site.left-visible.left-visible.width/2)<16&&Math.abs(site.top-visible.top-visible.height/2)<16;
+  },{visible:crop,checkSite});
  };
  check("weather_portrait_to_wide",await landscapeFit()&&await mapFillsViewport());
+ check("weather_portrait_site_stays_centered",await mapFillsViewport(true));
  await weatherPage.setViewportSize({width:844,height:390});
  check("weather_landscape_map_fills_viewport",await landscapeFit()&&await mapFillsViewport()
   &&await weatherPage.locator("#weatherViewport").evaluate(element=>element.clientHeight===element.closest(".weather-stage").clientHeight));

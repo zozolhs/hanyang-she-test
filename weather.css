@@ -124,14 +124,16 @@ html.weather-wide, html.weather-wide body {
 
 /* Frame the provider's desktop map with room for its header, layer controls and side panel outside the viewport. */
 #weatherFrame.wide.map-focus iframe {
-  --provider-header: 80px;
-  --provider-layer: 320px;
+  --provider-shift: var(--provider-map-shift, 0px);
+  --provider-top: calc(80px + var(--provider-shift));
+  --provider-left: max(320px, calc(var(--provider-shift) + 24px));
+  --provider-right: calc(var(--provider-left) - var(--provider-shift));
   --provider-panel: 620px;
   position: absolute;
-  top: calc(-1 * var(--provider-header));
-  left: calc(-1 * var(--provider-layer));
-  width: calc(100% + 2 * var(--provider-layer) + var(--provider-panel));
-  height: calc(100% + var(--provider-header));
+  top: calc(-1 * var(--provider-top));
+  left: calc(-1 * var(--provider-left));
+  width: calc(100% + var(--provider-left) + var(--provider-right) + var(--provider-panel));
+  height: calc(100% + var(--provider-top));
 }
 
 #weatherFrame.wide.map-focus .weather-attribution {

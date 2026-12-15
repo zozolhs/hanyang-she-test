@@ -4,11 +4,19 @@ let generation=0,pending=null,authorized=false;
 const host=$("weatherFrame"),viewport=$("weatherViewport"),wideButton=$("weatherWide"),viewButton=$("weatherView");
 let wide=false,entry=0,lockedOrientation=false;
 function setMapFocus(focused){
+  const frame=viewport.querySelector("iframe");
+  if(focused&&frame){
+    // The provider reparents its square map when crossing the desktop breakpoint.
+    // Frame its existing center using the mobile map size before the resize.
+    const mobileMapSize=frame.clientWidth<1024?Math.max(0,frame.clientWidth-28):0;
+    viewport.style.setProperty("--provider-map-shift",mobileMapSize+"px");
+    frame.setAttribute("tabindex","-1");
+  }else{
+    viewport.style.removeProperty("--provider-map-shift");
+    frame?.removeAttribute("tabindex");
+  }
   host.classList.toggle("map-focus",focused);
   viewButton.textContent=focused?"기상정보":"지도만 보기";
-  const frame=viewport.querySelector("iframe");
-  if(focused)frame?.setAttribute("tabindex","-1");
-  else frame?.removeAttribute("tabindex");
 }
 function releaseOrientation(){
   if(lockedOrientation){
@@ -31,8 +39,8 @@ async function enterWide(){
   if(wide||!authorized||!viewport.querySelector("iframe"))return;
   const id=++entry;
   wide=true;
-  host.classList.add("wide");
   setMapFocus(true);
+  host.classList.add("wide");
   document.documentElement.classList.add("weather-wide");
   wideButton.setAttribute("aria-expanded","true");
   $("weatherExit").focus({preventScroll:true});
