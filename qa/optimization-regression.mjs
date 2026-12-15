@@ -81,7 +81,7 @@ try{
   const v=await p.evaluate(()=>{const b=document.querySelector("#sheAuthOverlay .she-gate-box").getBoundingClientRect();return {left:b.left,right:b.right,w:innerWidth,mode:getComputedStyle(document.getElementById("sheGateModeWrap")).display};});
   check("login_width_"+width,v.left>=-1&&v.right<=v.w+1&&(width<901?v.mode==="none":v.mode!=="none"));
  }
- for(const [file,num] of [["nonconformity.html",8],["recurrence.html",5],["notices.html",3],["community.html",6]]){
+ for(const [file,num] of [["nonconformity.html",8],["recurrence.html",5],["community.html",6]]){
   try{
    await p.setViewportSize({width:390,height:844});await p.goto(site+file,{waitUntil:"domcontentloaded",timeout:25000});
    const setup=await p.evaluate(n=>{const t=document.querySelector("table.ehs-mobile-list");if(!t)return false;for(let e=t;e;e=e.parentElement){e.hidden=false;if(getComputedStyle(e).display==="none")e.style.display="block";}const body=t.tBodies[0]||t.createTBody();body.replaceChildren();const tr=body.insertRow();for(let i=0;i<n;i++){const td=tr.insertCell();td.textContent="가상 시험 데이터 "+i+" · 긴 자료명";}return true;},num);
@@ -91,6 +91,42 @@ try{
    await p.setViewportSize({width:1440,height:900});const desktop=await p.evaluate(()=>getComputedStyle(document.querySelector("table.ehs-mobile-list tbody tr")).display);check(file+"_desktop_table",desktop==="table-row");
   }catch(e){check(file+"_layout",false);console.log("LAYOUT_ERROR",file,String(e.message).slice(0,140));}
  }
+ await p.goto(site+"notices.html",{waitUntil:"domcontentloaded"});await p.waitForURL("**/ehs-preview.html?module=library");check("retired_notice_redirect",true);
+ await p.goto(site+"weather.html",{waitUntil:"domcontentloaded"});check("weather_no_unauthorized_frame",await p.locator("#weatherFrame iframe").count()===0);
+ await import("../tests/law-workspace-navigation.mjs");
+ check("library_home_weather", (await read("index.html")).includes("현장기준 · 기상안전관리 · 산업안전보건법"));
+ // Use the real session client with isolated auth responses and a local frame fixture.
+ const weatherPage=await context.newPage();
+ weatherPage.setDefaultTimeout(8000);
+ let approved=true;
+ await weatherPage.route("https://ahmqthuympannqsrszvv.supabase.co/**",route=>route.fulfill({
+  json:{account:{id:"qa",role:"user",status:approved?"approved":"blocked",permissions:{}}}
+ }));
+ await weatherPage.route("https://endearing-cendol-87a590.netlify.app/weather",route=>route.fulfill({contentType:"text/html",body:"<main>QA weather</main>"}));
+ await weatherPage.addInitScript(origin=>{
+  if(location.origin===origin)sessionStorage.setItem("she_v24_opaque_session_test","qa-session");
+ },new URL(site).origin);
+ await weatherPage.goto(site+"ehs-preview.html?module=library");
+ await weatherPage.locator('a[href*="weather.html"]').click();
+ const frame=weatherPage.locator("#weatherFrame iframe");
+ await frame.waitFor();
+ await frame.scrollIntoViewIfNeeded();
+ await weatherPage.frameLocator("#weatherFrame iframe").getByText("QA weather").waitFor();
+ check("weather_approved_lazy",await frame.getAttribute("loading")==="lazy"&&await frame.getAttribute("src")===await weatherPage.locator("#weatherFallback").getAttribute("href"));
+ for(const width of [320,390,768,1440]){
+  await weatherPage.setViewportSize({width,height:844});
+  const box=await frame.boundingBox();
+  check("weather_width_"+width,box&&box.width>0&&box.x>=-1&&box.x+box.width<=width+1);
+ }
+ approved=false;
+ await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:permission-hint")));
+ await frame.waitFor({state:"detached"});
+ check("weather_revoked",await weatherPage.locator("#access").isVisible()&&!await weatherPage.locator("#weatherFallback").getAttribute("href"));
+ approved=true;
+ await weatherPage.reload();
+ await frame.waitFor();
+ await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:session-reset")));
+ check("weather_session_reset",await frame.count()===0&&await weatherPage.locator("#app").isHidden());
  await context.close();
 }catch(e){check("browser_execution",false);console.log("BROWSER_ERROR",String(e.message).slice(0,180));}finally{if(browser)await browser.close();}
 console.log("OPT_TOTAL",count-failed,count);if(failed)process.exitCode=1;
