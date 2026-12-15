@@ -93,6 +93,39 @@ try{
  }
  await p.goto(site+"notices.html",{waitUntil:"domcontentloaded"});await p.waitForURL("**/ehs-preview.html?module=library");check("retired_notice_redirect",true);
  await p.goto(site+"weather.html",{waitUntil:"domcontentloaded"});check("weather_no_unauthorized_frame",await p.locator("#weatherFrame iframe").count()===0);
+ check("library_home_weather", (await read("index.html")).includes("현장기준 · 기상안전관리 · 산업안전보건법"));
+ // Use the real session client with isolated auth responses and a local frame fixture.
+ const weatherPage=await context.newPage();
+ weatherPage.setDefaultTimeout(8000);
+ let approved=true;
+ await weatherPage.route("https://ahmqthuympannqsrszvv.supabase.co/**",route=>route.fulfill({
+  json:{account:{id:"qa",role:"user",status:approved?"approved":"blocked",permissions:{}}}
+ }));
+ await weatherPage.route("https://endearing-cendol-87a590.netlify.app/weather",route=>route.fulfill({contentType:"text/html",body:"<main>QA weather</main>"}));
+ await weatherPage.addInitScript(origin=>{
+  if(location.origin===origin)sessionStorage.setItem("she_v24_opaque_session_test","qa-session");
+ },new URL(site).origin);
+ await weatherPage.goto(site+"ehs-preview.html?module=library");
+ await weatherPage.locator('a[href*="weather.html"]').click();
+ const frame=weatherPage.locator("#weatherFrame iframe");
+ await frame.waitFor();
+ await frame.scrollIntoViewIfNeeded();
+ await weatherPage.frameLocator("#weatherFrame iframe").getByText("QA weather").waitFor();
+ check("weather_approved_lazy",await frame.getAttribute("loading")==="lazy"&&await frame.getAttribute("src")===await weatherPage.locator("#weatherFallback").getAttribute("href"));
+ for(const width of [320,390,768,1440]){
+  await weatherPage.setViewportSize({width,height:844});
+  const box=await frame.boundingBox();
+  check("weather_width_"+width,box&&box.width>0&&box.x>=-1&&box.x+box.width<=width+1);
+ }
+ approved=false;
+ await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:permission-hint")));
+ await frame.waitFor({state:"detached"});
+ check("weather_revoked",await weatherPage.locator("#access").isVisible()&&!await weatherPage.locator("#weatherFallback").getAttribute("href"));
+ approved=true;
+ await weatherPage.reload();
+ await frame.waitFor();
+ await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:session-reset")));
+ check("weather_session_reset",await frame.count()===0&&await weatherPage.locator("#app").isHidden());
  await context.close();
 }catch(e){check("browser_execution",false);console.log("BROWSER_ERROR",String(e.message).slice(0,180));}finally{if(browser)await browser.close();}
 console.log("OPT_TOTAL",count-failed,count);if(failed)process.exitCode=1;
