@@ -124,16 +124,29 @@ html.weather-wide, html.weather-wide body {
 
 /* Frame the provider's desktop map with room for its header, layer controls and side panel outside the viewport. */
 #weatherFrame.wide.map-focus iframe {
-  --provider-shift: var(--provider-map-shift, 0px);
-  --provider-top: calc(80px + var(--provider-shift));
-  --provider-left: max(320px, calc(var(--provider-shift) + 24px));
-  --provider-right: calc(var(--provider-left) - var(--provider-shift));
+  --provider-mobile: var(--provider-mobile-map, 0px);
+  --provider-header: 69px;
   --provider-panel: 620px;
+  --provider-width: max(calc(100% + var(--provider-panel) + 640px), calc(1410px + var(--provider-mobile)));
+  --provider-height: max(calc(100% + 92px), calc(124px + var(--provider-mobile)));
   position: absolute;
-  top: calc(-1 * var(--provider-top));
-  left: calc(-1 * var(--provider-left));
-  width: calc(100% + var(--provider-left) + var(--provider-right) + var(--provider-panel));
-  height: calc(100% + var(--provider-top));
+  top: calc((100% - var(--provider-height) - var(--provider-header)) / 2);
+  left: calc((100% - var(--provider-width) + var(--provider-panel)) / 2);
+  width: var(--provider-width);
+  height: var(--provider-height);
+}
+
+#weatherFrame.wide.map-sizing iframe {
+  inset: 0 auto auto 0;
+  width: calc(var(--provider-width) - var(--provider-mobile));
+  height: calc(var(--provider-height) - var(--provider-mobile));
+}
+
+#weatherFrame.wide.map-sizing .weather-viewport::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #e8edf2;
 }
 
 #weatherFrame.wide.map-focus .weather-attribution {

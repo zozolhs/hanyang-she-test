@@ -3,20 +3,29 @@ const $=id=>document.getElementById(id),url="https://endearing-cendol-87a590.net
 let generation=0,pending=null,authorized=false;
 const host=$("weatherFrame"),viewport=$("weatherViewport"),wideButton=$("weatherWide"),viewButton=$("weatherView");
 let wide=false,entry=0,lockedOrientation=false;
+let mapResizeTimer;
 function setMapFocus(focused){
+  clearTimeout(mapResizeTimer);
   const frame=viewport.querySelector("iframe");
+  const previousWidth=frame?.clientWidth??0;
+  host.classList.toggle("map-focus",focused);
+  host.classList.remove("map-sizing");
+  viewButton.textContent=focused?"기상정보":"지도만 보기";
+  viewport.style.removeProperty("--provider-mobile-map");
   if(focused&&frame){
-    // The provider reparents its square map when crossing the desktop breakpoint.
-    // Frame its existing center using the mobile map size before the resize.
-    const mobileMapSize=frame.clientWidth<1024?Math.max(0,frame.clientWidth-28):0;
-    viewport.style.setProperty("--provider-map-shift",mobileMapSize+"px");
     frame.setAttribute("tabindex","-1");
+    if(previousWidth>0&&previousWidth<1024){
+      // Give the provider one resize to move its mobile map into the desktop layout.
+      // The final resize expands around the projected center without moving the map.
+      const mobilePadding=previousWidth<=380?26:34;
+      const mobileMapSize=Math.min(718,Math.max(0,previousWidth-mobilePadding));
+      viewport.style.setProperty("--provider-mobile-map",mobileMapSize+"px");
+      host.classList.add("map-sizing");
+      mapResizeTimer=setTimeout(()=>host.classList.remove("map-sizing"),150);
+    }
   }else{
-    viewport.style.removeProperty("--provider-map-shift");
     frame?.removeAttribute("tabindex");
   }
-  host.classList.toggle("map-focus",focused);
-  viewButton.textContent=focused?"기상정보":"지도만 보기";
 }
 function releaseOrientation(){
   if(lockedOrientation){

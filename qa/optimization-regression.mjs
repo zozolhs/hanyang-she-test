@@ -109,7 +109,7 @@ try{
    header{height:69px}
    #qaMap{position:absolute;inset:69px 620px 0 0}
    #qaLayers{position:absolute;top:16px;left:16px;width:280px;height:180px}
-   #qaSite{position:absolute;left:calc(50% + var(--mobile-map-half,0px));top:calc(50% + var(--mobile-map-half,0px))}
+   #qaSite{position:absolute;left:50%;top:50%}
    footer{display:none}
    @media(max-width:1023px){
     #qaMap{right:0;bottom:90px}
@@ -117,12 +117,19 @@ try{
    }
   </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside><span id="qaSite"></span></main><footer>기상 메뉴</footer>
   <script>
-   // Match where the provider projects the previous mobile center after moving the map to its desktop panel.
-   function rememberMobileMapSize(){
-    if(innerWidth<1024)document.documentElement.style.setProperty("--mobile-map-half",(innerWidth-28)/2+"px");
+   const map=document.getElementById("qaMap"),site=document.getElementById("qaSite");
+   let mobileMapSize=0;
+   function projectSite(){
+    if(innerWidth<1024){
+     mobileMapSize=Math.min(718,innerWidth-(innerWidth<=380?26:34));
+    }else if(mobileMapSize){
+     site.style.left=(map.clientWidth+mobileMapSize)/2+"px";
+     site.style.top=(map.clientHeight+mobileMapSize)/2+"px";
+     mobileMapSize=0;
+    }
    }
-   rememberMobileMapSize();
-   window.addEventListener("resize",rememberMobileMapSize);
+   projectSite();
+   window.addEventListener("resize",projectSite);
   </script>`
  }));
  await weatherPage.addInitScript(origin=>{
@@ -155,6 +162,7 @@ try{
   });
  });
  const mapFillsViewport=async(checkSite=false)=>{
+  await weatherPage.locator("#weatherFrame.map-sizing").waitFor({state:"detached"});
   const crop=await weatherPage.locator("#weatherViewport").evaluate(element=>{
    const iframe=element.querySelector("iframe");
    return {left:-iframe.offsetLeft,top:-iframe.offsetTop,width:element.clientWidth,height:element.clientHeight};
@@ -166,12 +174,18 @@ try{
     &&map.right>=visible.left+visible.width&&map.bottom>=visible.top+visible.height;
    if(!checkSite)return fills;
    const site=element.querySelector("#qaSite").getBoundingClientRect();
-   return fills&&Math.abs(site.left-visible.left-visible.width/2)<16&&Math.abs(site.top-visible.top-visible.height/2)<16;
+   const nearCenter=(x,y)=>Math.abs(x-visible.left-visible.width/2)<16&&Math.abs(y-visible.top-visible.height/2)<16;
+   return fills&&nearCenter(site.left,site.top)&&nearCenter(map.left+map.width/2,map.top+map.height/2);
   },{visible:crop,checkSite});
  };
  check("weather_portrait_to_wide",await landscapeFit()&&await mapFillsViewport());
  check("weather_portrait_site_stays_centered",await mapFillsViewport(true));
+ await exit.click();
+ await weatherPage.waitForFunction(()=>!document.fullscreenElement);
+ check("weather_wide_restore",await exit.isHidden()&&await frame.getAttribute("data-instance")==="first");
+ await weatherPage.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
  await weatherPage.setViewportSize({width:844,height:390});
+ await wide.click();
  check("weather_landscape_map_fills_viewport",await landscapeFit()&&await mapFillsViewport()
   &&await weatherPage.locator("#weatherViewport").evaluate(element=>element.clientHeight===element.closest(".weather-stage").clientHeight));
  await view.click();
@@ -180,9 +194,6 @@ try{
  await view.click();
  check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first");
  await exit.click();
- await weatherPage.waitForFunction(()=>!document.fullscreenElement);
- check("weather_wide_restore",await exit.isHidden()&&await frame.getAttribute("data-instance")==="first");
- await weatherPage.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
  await weatherPage.setViewportSize({width:360,height:740});
  await wide.click();
  check("weather_wide_fallback",await landscapeFit()&&await mapFillsViewport()&&await exit.isVisible());
