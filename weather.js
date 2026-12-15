@@ -1,31 +1,40 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),url="https://endearing-cendol-87a590.netlify.app/weather";
 let generation=0,pending=null,authorized=false;
-const host=$("weatherFrame"),viewport=$("weatherViewport"),wideButton=$("weatherWide"),viewButton=$("weatherView");
+const host=$("weatherFrame"),viewport=$("weatherViewport"),stage=viewport.parentElement;
+const wideButton=$("weatherWide"),viewButton=$("weatherView"),layersButton=$("weatherLayers");
 let wide=false,entry=0,lockedOrientation=false;
 let mapResizeTimer;
-function setMapFocus(focused){
-  clearTimeout(mapResizeTimer);
+function updateInfoScale(){
+  if(!wide)return;
+  const scale=Math.min(.62,Math.max(.3,viewport.clientWidth*.43/620));
+  stage.style.setProperty("--weather-info-scale",String(scale));
+}
+const viewportObserver=window.ResizeObserver?new ResizeObserver(updateInfoScale):null;
+if(!viewportObserver)window.addEventListener("resize",updateInfoScale);
+
+function setInfoView(open){
+  host.classList.toggle("weather-info",open);
+  host.classList.remove("weather-layer-view");
+  const label=open?"지도만 보기":"기상정보";
+  viewButton.firstElementChild.textContent=label;
+  viewButton.title=label;
+  viewButton.setAttribute("aria-label",label);
+  viewButton.setAttribute("aria-expanded",String(open));
+  layersButton.textContent="위험 레이어";
+  layersButton.hidden=!open;
   const frame=viewport.querySelector("iframe");
-  const previousWidth=frame?.clientWidth??0;
-  host.classList.toggle("map-focus",focused);
-  host.classList.remove("map-sizing");
-  viewButton.textContent=focused?"기상정보":"지도만 보기";
-  viewport.style.removeProperty("--provider-mobile-map");
-  if(focused&&frame){
-    frame.setAttribute("tabindex","-1");
-    if(previousWidth>0&&previousWidth<1024){
-      // Give the provider one resize to move its mobile map into the desktop layout.
-      // The final resize expands around the projected center without moving the map.
-      const mobilePadding=previousWidth<=380?26:34;
-      const mobileMapSize=Math.min(718,Math.max(0,previousWidth-mobilePadding));
-      viewport.style.setProperty("--provider-mobile-map",mobileMapSize+"px");
-      host.classList.add("map-sizing");
-      mapResizeTimer=setTimeout(()=>host.classList.remove("map-sizing"),150);
-    }
-  }else{
-    frame?.removeAttribute("tabindex");
-  }
+  if(wide&&!open)frame?.setAttribute("tabindex","-1");
+  else frame?.removeAttribute("tabindex");
+}
+function prepareMap(previousWidth){
+  if(previousWidth<=0||previousWidth>=1024)return;
+  // Let the provider move its mobile map to the desktop layout before the final resize.
+  const mobilePadding=previousWidth<=380?26:34;
+  const mobileMapSize=Math.min(718,Math.max(0,previousWidth-mobilePadding));
+  viewport.style.setProperty("--provider-mobile-map",mobileMapSize+"px");
+  host.classList.add("map-sizing");
+  mapResizeTimer=setTimeout(()=>host.classList.remove("map-sizing"),150);
 }
 function releaseOrientation(){
   if(lockedOrientation){
@@ -37,20 +46,28 @@ function leaveWide(restore=true){
   if(!wide)return;
   wide=false;entry++;
   releaseOrientation();
-  setMapFocus(false);
-  host.classList.remove("wide");
+  clearTimeout(mapResizeTimer);
+  viewportObserver?.disconnect();
+  setInfoView(false);
+  host.classList.remove("wide","map-sizing");
+  viewport.style.removeProperty("--provider-mobile-map");
+  stage.style.removeProperty("--weather-info-scale");
   document.documentElement.classList.remove("weather-wide");
   wideButton.setAttribute("aria-expanded","false");
   if(document.fullscreenElement===host)document.exitFullscreen().catch(()=>{});
   if(restore&&authorized)wideButton.focus({preventScroll:true});
 }
 async function enterWide(){
-  if(wide||!authorized||!viewport.querySelector("iframe"))return;
+  const frame=viewport.querySelector("iframe");
+  if(wide||!authorized||!frame)return;
   const id=++entry;
   wide=true;
-  setMapFocus(true);
+  prepareMap(frame.clientWidth);
+  setInfoView(false);
   host.classList.add("wide");
   document.documentElement.classList.add("weather-wide");
+  updateInfoScale();
+  viewportObserver?.observe(viewport);
   wideButton.setAttribute("aria-expanded","true");
   $("weatherExit").focus({preventScroll:true});
   // Preserve the live iframe. CSS rotates the stage if the browser cannot lock orientation.
@@ -70,7 +87,12 @@ async function enterWide(){
 }
 wideButton.addEventListener("click",enterWide);
 viewButton.addEventListener("click",()=>{
-  if(wide)setMapFocus(!host.classList.contains("map-focus"));
+  if(wide)setInfoView(!host.classList.contains("weather-info"));
+});
+layersButton.addEventListener("click",()=>{
+  if(!wide||!host.classList.contains("weather-info"))return;
+  const layers=host.classList.toggle("weather-layer-view");
+  layersButton.textContent=layers?"기상정보":"위험 레이어";
 });
 $("weatherExit").addEventListener("click",()=>leaveWide());
 document.addEventListener("fullscreenchange",()=>{if(wide&&!document.fullscreenElement)leaveWide();});

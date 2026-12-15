@@ -57,6 +57,11 @@ html.weather-wide, html.weather-wide body {
 }
 
 #weatherFrame.wide .weather-stage {
+  --provider-header: 69px;
+  --provider-panel: 620px;
+  --weather-info-scale: .52;
+  --weather-info-width: calc(var(--provider-panel) * var(--weather-info-scale));
+  --weather-header-height: calc(var(--provider-header) * var(--weather-info-scale));
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -69,7 +74,7 @@ html.weather-wide, html.weather-wide body {
   height: 100%;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   box-sizing: border-box;
 }
 
@@ -81,19 +86,16 @@ html.weather-wide, html.weather-wide body {
   background: #e8edf2;
 }
 
-#weatherFrame.wide iframe {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-}
-
 #weatherFrame.wide .weather-actions {
+  position: absolute;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   z-index: 1;
   display: flex;
-  justify-self: end;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: 6px;
-  margin: 6px 8px;
+  padding: 6px 8px;
+  pointer-events: none;
 }
 
 .weather-actions button {
@@ -101,6 +103,7 @@ html.weather-wide, html.weather-wide body {
   background: #0d2347;
   box-shadow: 0 1px 5px #0d234752;
   font-size: 14px;
+  pointer-events: auto;
 }
 
 #weatherExit {
@@ -112,34 +115,73 @@ html.weather-wide, html.weather-wide body {
 
 #weatherWide:active, .weather-actions button:active { filter: brightness(.85); }
 
-#weatherFrame.wide.map-focus .weather-stage {
-  grid-template-rows: minmax(0, 1fr);
-}
-
-#weatherFrame.wide.map-focus .weather-actions {
-  position: absolute;
-  top: var(--safe-top);
-  right: var(--safe-right);
-}
-
-/* Frame the provider's desktop map with room for its header, layer controls and side panel outside the viewport. */
-#weatherFrame.wide.map-focus iframe {
+/* Keep the live provider in its desktop layout while framing the map and its own information panel. */
+#weatherFrame.wide iframe {
   --provider-mobile: var(--provider-mobile-map, 0px);
-  --provider-header: 69px;
-  --provider-panel: 620px;
   --provider-width: max(calc(100% + var(--provider-panel) + 640px), calc(1410px + var(--provider-mobile)));
-  --provider-height: max(calc(100% + 92px), calc(124px + var(--provider-mobile)));
+  --provider-height: max(calc(100% / var(--weather-info-scale)), calc(124px + var(--provider-mobile)));
   position: absolute;
   top: calc((100% - var(--provider-height) - var(--provider-header)) / 2);
   left: calc((100% - var(--provider-width) + var(--provider-panel)) / 2);
   width: var(--provider-width);
   height: var(--provider-height);
+  min-height: 0;
+  margin: 0;
+}
+
+#weatherFrame.wide.weather-info iframe {
+  --provider-visible-width: calc(100% / var(--weather-info-scale));
+  inset: 0 0 auto auto;
+  width: max(calc(var(--provider-visible-width) + 320px), calc((var(--provider-width) + var(--provider-visible-width)) / 2));
+  height: calc(100% / var(--weather-info-scale));
+  transform: scale(var(--weather-info-scale));
+  transform-origin: top right;
+}
+
+#weatherFrame.wide.weather-layer-view iframe {
+  --layer-zoom: 1.35;
+  inset: calc(-1 * var(--layer-zoom) * var(--weather-header-height)) auto auto 0;
+  transform: scale(calc(var(--layer-zoom) * var(--weather-info-scale)));
+  transform-origin: top left;
+}
+
+#weatherFrame.wide.weather-info .weather-actions {
+  justify-content: flex-start;
+  padding-top: calc(var(--weather-header-height) + 6px);
+}
+
+#weatherFrame.wide.weather-layer-view .weather-actions {
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+/* The collapse control sits at the map edge, over the provider's desktop expand handle. */
+#weatherFrame.wide.weather-info:not(.weather-layer-view) #weatherView {
+  position: absolute;
+  top: calc((100% + var(--weather-header-height)) / 2);
+  right: calc(var(--weather-info-width) - 22px);
+  transform: translateY(-50%);
+  width: 44px;
+  padding: 0;
+}
+
+#weatherFrame.wide.weather-info:not(.weather-layer-view) #weatherView span {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#weatherFrame.wide.weather-info:not(.weather-layer-view) #weatherView::after {
+  content: "›";
+  font-size: 25px;
+  line-height: 1;
 }
 
 #weatherFrame.wide.map-sizing iframe {
   inset: 0 auto auto 0;
   width: calc(var(--provider-width) - var(--provider-mobile));
   height: calc(var(--provider-height) - var(--provider-mobile));
+  transform: none;
 }
 
 #weatherFrame.wide.map-sizing .weather-viewport::after {
@@ -149,7 +191,7 @@ html.weather-wide, html.weather-wide body {
   background: #e8edf2;
 }
 
-#weatherFrame.wide.map-focus .weather-attribution {
+#weatherFrame.wide .weather-attribution {
   display: block;
   position: absolute;
   bottom: 4px;
