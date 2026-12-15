@@ -131,8 +131,16 @@ try{
  // Exercise the real calendar DOM on both desktop and mobile, using the same isolated transport.
  for(const context of [x.c,y.c]){
    const cal=await context.newPage();cal.on('dialog',d=>{console.log('CALENDAR_DIALOG',d.message());void d.accept();});cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
+   const openDetailedCalendar=async()=>{
+     if(cal.viewportSize().width<=767){
+       await cal.locator('#monthCompact .mv-day').first().waitFor({state:'visible'});
+       await cal.locator('#monthMode').click();
+     }
+     await cal.locator('#calendarGrid').waitFor({state:'visible'});
+   };
    await cal.goto(base+'dashboard.html',{waitUntil:'domcontentloaded'});
    await cal.waitForFunction(()=>state.ready&&state.authorized,{},{timeout:30000});
+   await openDetailedCalendar();
    if(process.env.EDU_REFACTOR_PHASE4==='1'){
      assert.equal(await cal.evaluate(()=>typeof window.batchPptxBuild),'undefined');
      assert.equal(await cal.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('education-dashboard-pptx-renderer.js')).length),0);
@@ -201,6 +209,7 @@ try{
    await cal.waitForFunction(()=>!state.dirty&&!state.saving&&state.events.some(e=>e.title==='검증 차수 색상 등록'));
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await openDetailedCalendar();
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cell.locator('.cal-event.has-batch').first().evaluate(e=>e.style.getPropertyValue('--batch-color')),'#123456');
    await cal.locator('#calendarDisplaySettings summary').click();
@@ -237,6 +246,7 @@ try{
      }
    }
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await openDetailedCalendar();
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    await cal.locator('#calendarDisplaySettings summary').click();
    await cal.locator('#calendarGroupMode').selectOption('all');
@@ -267,6 +277,7 @@ try{
    assert.equal(await targetDate.locator('.cal-event').evaluate(e=>getComputedStyle(e).color),'rgb(18, 52, 86)');
    assert.equal(await cell.locator('.cal-event').first().evaluate(e=>getComputedStyle(e).color),originalEventColor);
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await openDetailedCalendar();
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cal.locator('.cal-batch-track').first().evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
    assert.equal(await targetDate.locator('.cal-event').evaluate(e=>getComputedStyle(e).color),'rgb(18, 52, 86)');
@@ -298,6 +309,7 @@ try{
      assert.equal(await irisCell.locator('.cal-event').textContent(),'홍채일정 ('+count+'명)');
    }
    await cal.reload({waitUntil:'domcontentloaded'});await cal.waitForFunction(()=>state.ready&&state.authorized);
+   await openDetailedCalendar();
    await cal.evaluate(()=>{state.calendarMonth=new Date(2026,11,1);renderCalendar();});
    assert.equal(await cal.locator('.cal-cell[aria-label="2026-12-18 일정 1건"] .cal-event').textContent(),'홍채일정 (1명)');
    assert.equal(await cal.evaluate(()=>state.events.find(e=>e.id==='cal-6').location),'가상 교육장');
@@ -343,3 +355,7 @@ try{
  console.log('PASS real desktop/mobile education calendar: seven events, four group sections, persistent color, three choices and full agenda');
  await x.c.close();await y.c.close();
 }finally{await b.close();server.close();}
+
+// Also exercise touch gestures and the read-only mobile overview in an isolated context.
+const {execFileSync}=await import('node:child_process');
+execFileSync(process.execPath,['qa/education-mobile.cjs'],{stdio:'inherit'});

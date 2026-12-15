@@ -61,3 +61,22 @@ header.top .brand::before,.hc-logo-badge::before{float:left;margin-right:9px}
 #shePortal .she-mobile-greeting:not([hidden]){display:inline!important;overflow-wrap:anywhere;word-break:keep-all}
 #shePortal .she-mobile-greeting:not([hidden])+.she-portal-default-title{display:none!important}
 }
+
+/* Touch sizing only. Keep existing visibility, permissions and export rules. */
+@media screen and (max-width:767px){
+  #shePortal .she-modules>.she-module{padding-inline:4px!important}
+  #shePortal .she-module .she-module-label{font-size:clamp(13px,3.7vw,16px)!important;line-height:1.4}
+  #menu .module>.description,#cards>.card p{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+  :is(.toolbar,.stats-toolbar,.modal-actions,.dashboard-header-actions,.roster-header-actions,.she-smart-quick,.she-ux-panel) :is(button,.btn,select),
+  .she-smart-action,.hc-nav-btn,#sheAuthOverlay :is(button,input:not([type=checkbox],[type=radio])){min-height:44px}
+  :is(.toolbar,.stats-toolbar,.roster-header-actions,.dashboard-header-actions,.modal-actions){flex-wrap:wrap;row-gap:8px}
+  :is(.toolbar,.stats-toolbar,.modal-card,.she-ux-panel,#sheAuthOverlay) :is(input[type=text],input[type=search],input[type=password],input[type=tel],select,textarea){font-size:16px;max-width:100%;min-width:0}
+  :is(.modal-card,.she-smart-detail,.she-ux-panel){overscroll-behavior-y:contain;scroll-padding-block:12px}
+  :is(.toolbar,.modal-actions,.ehs-workspace-nav,.she-smart-quick) button:not(:disabled):active{filter:brightness(.92)}
+  :is(.btn,.she-smart-action,.ehs-workspace-link,.hc-nav-btn){touch-action:manipulation}
+  @media(max-width:359px){#shePortal .she-modules{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+}
+@media screen and (max-width:600px){
+  details.workspace-disclosure>summary.workspace-toggle{min-height:44px!important;touch-action:manipulation}
+  details.workspace-disclosure>summary.workspace-toggle .sidebar-caption{font-size:14px;letter-spacing:0;color:#264573}
+}

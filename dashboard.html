@@ -22,14 +22,14 @@
 <link rel="stylesheet" id="eduDashboardHeaderDesign20261130" href="./education-dashboard-header.css?v=20261210-edu-split1">
 <link rel="stylesheet" id="eduWorkspace20261201" href="./education-dashboard-workspace.css?v=20261210-edu-split1">
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2">
-<script src="./ehs-workspace.js?v=20261207-announcements"></script>
+<script src="./ehs-workspace.js?v=20261215-menu"></script>
 <style id="ehsQuietEntry20261201">
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 #eduAccessOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
 <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#app .edu-workspace,#app .dashboard-grid,#app .card,#app .report-scroll,#app #eduHistoryScopedRows{min-width:0;max-width:100%;box-sizing:border-box}#app .report-scroll,#app #eduHistoryScopedRows{overflow:auto;overscroll-behavior-x:contain}#eduScopeNav button,.schedule-item-actions button,.calendar-toolbar .btn,.participant-list .btn{min-height:44px}#eduScopeNav{display:flex;flex-wrap:wrap;gap:6px}#app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea{font-size:16px}.schedule-item-actions{flex-wrap:wrap}.schedule-info{min-width:0;overflow-wrap:anywhere}.calendar-grid{min-width:0}.cal-cell{min-width:0;overflow-wrap:anywhere}.cal-cell .cal-date{min-height:30px}.report-table th,.report-table td{white-space:nowrap}}</style>
-<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261215-c2" media="screen and (max-width: 767px)">
 <style id="education-calendar-enlarged">
 #app .calendar-card[aria-labelledby="calendarTitle"] #calendarTitle{font-size:24px;font-weight:900;color:#16286e}
 #app .calendar-card[aria-labelledby="calendarTitle"] .month-title{font-size:20px;font-weight:900;min-width:130px}
@@ -156,6 +156,8 @@
  #eventForm #eventBatchColorHint{grid-column:1/-1}
 }
 </style>
+<link rel="stylesheet" href="./education-mobile.css?v=20261215-1">
+<script defer src="./education-mobile.js?v=20261215-1"></script>
 </head>
 <body>
   <div data-ehs-entry-pending id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -215,6 +217,7 @@
 
     <!-- UX work queue: original calendar, course editor and reports stay below. -->
     <div id="eduScopeHeading" class="card-title" style="margin:12px 0"></div><nav id="eduScopeNav" aria-label="교육 세부 메뉴" class="calendar-toolbar" style="flex-wrap:wrap;margin:0 0 12px"></nav>
+    <button type="button" hidden class="btn btn-primary" id="monthShortcut" aria-haspopup="dialog">월간 일정 전체보기</button>
     <section class="she-ux-panel" id="sheEduWorkQueue" aria-label="오늘 처리할 교육 업무">
       <div class="she-ux-top">
         <div>
@@ -238,6 +241,7 @@
       <section class="card calendar-card" aria-labelledby="calendarTitle">
         <div class="card-header">
           <h2 id="calendarTitle" class="card-title" style="margin:0">월간 교육 일정 캘린더</h2>
+          <button type="button" hidden id="monthExpand" class="btn btn-primary" aria-haspopup="dialog">⛶ 전체보기</button>
           <div class="calendar-toolbar">
             <button id="prevMonthBtn" class="btn btn-outline" type="button">‹ 이전달</button>
             <span id="monthLabel" class="month-title">-</span>
@@ -261,6 +265,8 @@
             </div>
           </div>
         </details>
+        <button type="button" hidden id="monthMode" class="btn btn-outline">상세 달력 보기</button>
+        <div id="monthCompact" hidden></div>
         <div class="calendar-scroll" tabindex="0" role="region" aria-label="월간 교육 일정 · 좁은 화면에서 좌우 스크롤"><div id="calendarGrid" class="calendar-grid" aria-label="월간 교육 일정"></div></div>
         <div id="calendarHolidayNote" class="cal-holiday-note" aria-live="polite"></div>
         <div class="card-footnote">날짜 또는 일정 배지를 누르면 해당 날짜에 등록된 교육·홍채등록을 확인할 수 있습니다. 일정별 상세 확인·수정 및 신규 등록도 가능합니다.</div>
@@ -348,6 +354,23 @@
   </div>
 
 
+  <dialog id="monthViewer" aria-labelledby="viewerMonth">
+    <div class="mv-bar">
+      <button type="button" data-move="prev" aria-label="이전 달">‹</button>
+      <strong id="viewerMonth" aria-live="polite"></strong>
+      <button type="button" data-move="next" aria-label="다음 달">›</button>
+      <button type="button" data-move="today">이번 달</button>
+      <button type="button" id="mvClose" aria-label="전체보기 닫기" autofocus>×</button>
+    </div>
+    <div id="mvWindow" tabindex="0" aria-label="월간 일정 확대 영역"><div id="mvSheet"></div></div>
+    <div class="mv-tools">
+      <button type="button" id="mvMinus" aria-label="축소">−</button>
+      <output id="mvScale">100%</output>
+      <button type="button" id="mvPlus" aria-label="확대">＋</button>
+      <button type="button" id="mvFit">화면 맞춤</button>
+    </div>
+    <p>두 손가락으로 확대·축소하고 날짜를 눌러 일정을 확인하세요.</p>
+  </dialog>
   <div id="dayAgendaModal" class="modal-scrim" hidden>
     <div class="modal-card day-agenda-dialog" role="dialog" aria-modal="true" aria-labelledby="dayAgendaTitle" tabindex="-1">
       <div class="modal-head">
