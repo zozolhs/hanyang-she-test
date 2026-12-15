@@ -1,0 +1,1 @@
+.weather-panel{background:#fff;border:1px solid #dce7f6;border-radius:12px;padding:12px;min-width:0}.weather-panel iframe{display:block;width:100%;height:75vh;height:75dvh;min-height:420px;border:0;margin-top:12px}.weather-panel a{color:#1555a5}@media(max-width:767px){.weather-panel{padding:6px}.weather-panel iframe{height:78dvh;min-height:360px}}
