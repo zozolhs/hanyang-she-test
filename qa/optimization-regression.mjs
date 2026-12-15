@@ -93,6 +93,7 @@ try{
  }
  await p.goto(site+"notices.html",{waitUntil:"domcontentloaded"});await p.waitForURL("**/ehs-preview.html?module=library");check("retired_notice_redirect",true);
  await p.goto(site+"weather.html",{waitUntil:"domcontentloaded"});check("weather_no_unauthorized_frame",await p.locator("#weatherFrame iframe").count()===0);
+ await import("../tests/law-workspace-navigation.mjs");
  check("library_home_weather", (await read("index.html")).includes("현장기준 · 기상안전관리 · 산업안전보건법"));
  // Use the real session client with isolated auth responses and a local frame fixture.
  const weatherPage=await context.newPage();
