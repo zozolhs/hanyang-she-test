@@ -118,10 +118,32 @@ try{
   const box=await frame.boundingBox();
   check("weather_width_"+width,box&&box.width>0&&box.x>=-1&&box.x+box.width<=width+1);
  }
+ // Use the same iframe through native fullscreen, rotation and CSS-only fallback.
+ await weatherPage.setViewportSize({width:390,height:844});
+ await frame.evaluate(e=>e.dataset.instance="first");
+ const wide=weatherPage.locator("#weatherWide"),exit=weatherPage.locator("#weatherExit");
+ await wide.click();
+ await exit.waitFor();
+ const landscapeFit=async()=>weatherPage.evaluate(()=>{
+  const f=document.querySelector("#weatherFrame iframe"),r=f.getBoundingClientRect(),x=document.querySelector("#weatherExit").getBoundingClientRect();
+  return f.clientWidth>f.clientHeight&&Math.min(r.left,r.top,x.top,x.left)>=-1&&Math.max(x.right,r.right)<=innerWidth+1&&Math.max(x.bottom,r.bottom)<=innerHeight+1;
+ });
+ await weatherPage.waitForTimeout(250);
+ check("weather_portrait_to_wide",await landscapeFit());
+ await weatherPage.setViewportSize({width:844,height:390});
+ check("weather_landscape_fit",await landscapeFit());
+ await exit.click();
+ await weatherPage.waitForFunction(()=>!document.fullscreenElement);
+ check("weather_wide_restore",await exit.isHidden()&&await frame.getAttribute("data-instance")==="first");
+ await weatherPage.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
+ await weatherPage.setViewportSize({width:360,height:740});
+ await wide.click();
+ check("weather_wide_fallback",await landscapeFit()&&await exit.isVisible());
  approved=false;
  await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:permission-hint")));
  await frame.waitFor({state:"detached"});
  check("weather_revoked",await weatherPage.locator("#access").isVisible()&&!await weatherPage.locator("#weatherFallback").getAttribute("href"));
+ check("weather_wide_revoke",await exit.isHidden()&&await weatherPage.evaluate(()=>!document.documentElement.classList.contains("weather-wide")));
  approved=true;
  await weatherPage.reload();
  await frame.waitFor();

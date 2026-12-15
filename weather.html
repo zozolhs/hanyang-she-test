@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="./ehs-preview.css?v=20261207-lawhub">
 <script src="./she-v24-index.js?v=20261207-announcements"></script>
 
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2"><script src="./ehs-workspace.js?v=20261207-announcements" defer></script><link rel="stylesheet" href="./community-workspace.css?v=20261202-leftedge1"><script src="./weather.js?v=20261215-1" defer></script><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
-<link rel="stylesheet" href="./weather.css?v=20261215-1"></head><body>
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2"><script src="./ehs-workspace.js?v=20261207-announcements" defer></script><link rel="stylesheet" href="./community-workspace.css?v=20261202-leftedge1"><script src="./weather.js?v=20261215-wide1" defer></script><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./weather.css?v=20261215-wide1"></head><body>
 <header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 44 36" aria-hidden="true"><path d="M2 10C2 8.5 3.5 8 5 9C11 13 17.5 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10ZM42 10C42 8.5 40.5 8 39 9C33 13 26.5 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10ZM13.5 4.5C13.2 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.8 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="currentColor"/></svg><strong>HANYANG ENG</strong><span>EHS 통합 플랫폼</span></a><a class="home" href="index.html">EHS 메인으로</a></header>
 <main>
 <section id="access" class="access" hidden role="alert"><h1>접속 제한</h1><p id="accessMessage"></p><a class="home" href="index.html">EHS 메인으로</a></section>
@@ -22,6 +22,11 @@
   </nav><div class="sidebar-footer"><span>HANYANG EHS</span><small>COMMUNITY</small></div></details></aside><div class="community-content">
 <nav class="crumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><a id="parent" hidden></a><span id="separator" hidden aria-hidden="true">›</span><span id="location" aria-current="page"></span></nav>
 <section class="hero"><div><p id="previewEyebrow" class="eyebrow">HANYANG EHS · 최고관리자 개발 전용</p><h1 id="title"></h1><p id="description"></p></div><div class="hero-symbol" id="symbol" aria-hidden="true"></div></section>
-<section class="weather-panel"><p>외부 기상정보 서비스입니다. 화면이 표시되지 않으면 원본 사이트를 이용하세요.</p><a id="weatherFallback" target="_blank" rel="noopener noreferrer" hidden>원본 사이트 열기</a><div id="weatherFrame"></div></section>
+<section class="weather-panel"><p>외부 기상정보 서비스입니다. 화면이 표시되지 않으면 원본 사이트를 이용하세요.</p><a id="weatherFallback" target="_blank" rel="noopener noreferrer" hidden>원본 사이트 열기</a><button id="weatherWide" type="button" aria-controls="weatherFrame" aria-expanded="false">⛶ 가로 전체화면</button>
+<div id="weatherFrame">
+  <div class="weather-stage">
+    <button type="button" id="weatherExit" aria-label="전체화면 닫기">×</button>
+  </div>
+</div></section>
 <p id="previewNote" class="note">개발 기간에는 최고관리자만 접근할 수 있습니다. 일반 계정의 권한 부여와 접속 개방은 별도 확정 후 적용합니다.</p>
 </div></div></main></body></html>
