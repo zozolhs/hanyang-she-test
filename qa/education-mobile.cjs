@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const {chromium}=require('playwright-core');
+const {chromium}=(process.env.RUNNER_TEMP?require('node:module').createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json'):require)('playwright-core');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
