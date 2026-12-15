@@ -119,7 +119,7 @@ html.weather-wide, html.weather-wide body {
 #weatherFrame.wide iframe {
   --provider-mobile: var(--provider-mobile-map, 0px);
   --provider-width: max(calc(100% + var(--provider-panel) + 640px), calc(1410px + var(--provider-mobile)));
-  --provider-height: max(calc(100% / var(--weather-info-scale)), calc(124px + var(--provider-mobile)));
+  --provider-height: max(calc(100% + 92px), calc(124px + var(--provider-mobile)));
   position: absolute;
   top: calc((100% - var(--provider-height) - var(--provider-header)) / 2);
   left: calc((100% - var(--provider-width) + var(--provider-panel)) / 2);

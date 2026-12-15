@@ -189,6 +189,7 @@ try{
  await wide.click();
  check("weather_landscape_map_fills_viewport",await landscapeFit()&&await mapFillsViewport()
   &&await weatherPage.locator("#weatherViewport").evaluate(element=>element.clientHeight===element.closest(".weather-stage").clientHeight));
+ const mapSize=await frame.evaluate(element=>[element.clientWidth,element.clientHeight].join("x"));
  await view.click();
  const panelFit=async()=>{
   const {x,width,scale,view,verticalFit}=await frame.evaluate(element=>{
@@ -209,7 +210,8 @@ try{
  await layers.click();
  check("weather_info_dock_restored",await panelFit());
  await view.click();
- check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first");
+ check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first"
+  &&await frame.evaluate(element=>[element.clientWidth,element.clientHeight].join("x"))===mapSize);
  await exit.click();
  await weatherPage.setViewportSize({width:360,height:740});
  await wide.click();
