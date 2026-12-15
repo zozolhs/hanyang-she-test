@@ -1,22 +1,162 @@
-.weather-panel{background:#fff;border:1px solid #dce7f6;border-radius:12px;padding:12px;min-width:0}.weather-panel iframe{display:block;width:100%;height:75vh;height:75dvh;min-height:420px;border:0;margin-top:12px}.weather-panel a{color:#1555a5}@media(max-width:767px){.weather-panel{padding:6px}.weather-panel iframe{height:78dvh;min-height:360px}}
-#weatherWide,#weatherExit{display:none;border:0;border-radius:10px;background:#1355b7;color:#fff;font:bold 16px system-ui;cursor:pointer;min-height:44px}
-@media(max-width:1024px),(pointer:coarse){
-  #weatherWide{display:block;width:100%;margin:12px 0 0}
-  .weather-panel p{font-size:14px;line-height:1.5}
+.weather-panel {
+  background: #fff;
+  border: 1px solid #dce7f6;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
 }
-html.weather-wide,html.weather-wide body{overflow:hidden;overscroll-behavior:none}
-#weatherFrame.wide{position:fixed;inset:0;z-index:2147483646;background:#0d2347;overflow:hidden;width:100%;height:100vh;height:100dvh}
-#weatherFrame.wide .weather-stage{
-  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  display:grid;grid-template-columns:minmax(0,1fr) 46px;grid-template-rows:minmax(0,1fr);box-sizing:border-box
+
+.weather-panel iframe {
+  display: block;
+  width: 100%;
+  height: 75vh;
+  height: 75dvh;
+  min-height: 420px;
+  border: 0;
+  margin-top: 12px;
 }
-#weatherFrame.wide iframe{grid-column:1;grid-row:1;width:100%;height:100%;min-height:0;margin:0;background:white}
-#weatherFrame.wide #weatherExit{display:block;grid-column:2;grid-row:1;align-self:start;width:46px;font-size:28px;background:transparent}
-#weatherExit:active,#weatherWide:active{filter:brightness(.85)}
-@media(orientation:portrait){
-  #weatherFrame.wide .weather-stage{
-    width:100vh;width:100dvh;height:100vw;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);
-    padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)
+
+.weather-panel a { color: #1555a5; }
+
+#weatherWide, .weather-actions, .weather-attribution { display: none; }
+
+#weatherWide, .weather-actions button {
+  border: 0;
+  border-radius: 10px;
+  background: #1355b7;
+  color: #fff;
+  font: bold 16px system-ui;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+@media (max-width: 767px) {
+  .weather-panel { padding: 6px; }
+  .weather-panel iframe { height: 78dvh; min-height: 360px; }
+}
+
+@media (max-width: 1024px), (pointer: coarse) {
+  #weatherWide { display: block; width: 100%; margin: 12px 0 0; }
+  .weather-panel p { font-size: 14px; line-height: 1.5; }
+}
+
+html.weather-wide, html.weather-wide body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#weatherFrame.wide {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: #0d2347;
+  overflow: hidden;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+#weatherFrame.wide .weather-stage {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  box-sizing: border-box;
+}
+
+#weatherFrame.wide .weather-viewport {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  background: #e8edf2;
+}
+
+#weatherFrame.wide iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+#weatherFrame.wide .weather-actions {
+  z-index: 1;
+  display: flex;
+  justify-self: end;
+  gap: 6px;
+  margin: 6px 8px;
+}
+
+.weather-actions button {
+  padding: 0 12px;
+  background: #0d2347;
+  box-shadow: 0 1px 5px #0d234752;
+  font-size: 14px;
+}
+
+#weatherExit {
+  width: 44px;
+  padding: 0;
+  font-size: 25px;
+  line-height: 1;
+}
+
+#weatherWide:active, .weather-actions button:active { filter: brightness(.85); }
+
+#weatherFrame.wide.map-focus .weather-stage {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+#weatherFrame.wide.map-focus .weather-actions {
+  position: absolute;
+  top: var(--safe-top);
+  right: var(--safe-right);
+}
+
+/* Frame the provider's desktop map with room for its header, layer controls and side panel outside the viewport. */
+#weatherFrame.wide.map-focus iframe {
+  --provider-header: 80px;
+  --provider-layer: 320px;
+  --provider-panel: 620px;
+  position: absolute;
+  top: calc(-1 * var(--provider-header));
+  left: calc(-1 * var(--provider-layer));
+  width: calc(100% + 2 * var(--provider-layer) + var(--provider-panel));
+  height: calc(100% + var(--provider-header));
+}
+
+#weatherFrame.wide.map-focus .weather-attribution {
+  display: block;
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #fffe;
+  color: #172336;
+  font: 11px system-ui;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  #weatherFrame.wide .weather-stage {
+    --safe-top: env(safe-area-inset-right, 0px);
+    --safe-right: env(safe-area-inset-bottom, 0px);
+    --safe-bottom: env(safe-area-inset-left, 0px);
+    --safe-left: env(safe-area-inset-top, 0px);
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
   }
 }

@@ -102,43 +102,77 @@ try{
  await weatherPage.route("https://ahmqthuympannqsrszvv.supabase.co/**",route=>route.fulfill({
   json:{account:{id:"qa",role:"user",status:approved?"approved":"blocked",permissions:{}}}
  }));
- await weatherPage.route("https://endearing-cendol-87a590.netlify.app/weather",route=>route.fulfill({contentType:"text/html",body:"<main>QA weather</main>"}));
+ await weatherPage.route("https://endearing-cendol-87a590.netlify.app/weather",route=>route.fulfill({
+  contentType:"text/html",
+  body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+   body{margin:0}
+   header{height:69px}
+   #qaMap{position:absolute;inset:69px 620px 0 0}
+   #qaLayers{position:absolute;top:16px;left:16px;width:280px;height:180px}
+   footer{display:none}
+   @media(max-width:1023px){
+    #qaMap{right:0;bottom:90px}
+    footer{display:block;position:absolute;bottom:0;height:90px}
+   }
+  </style><header>QA weather</header><main id="qaMap"><aside id="qaLayers">위험 레이어</aside></main><footer>기상 메뉴</footer>`
+ }));
  await weatherPage.addInitScript(origin=>{
   if(location.origin===origin)sessionStorage.setItem("she_v24_opaque_session_test","qa-session");
  },new URL(site).origin);
  await weatherPage.goto(site+"ehs-preview.html?module=library");
  await weatherPage.locator('a[href*="weather.html"]').click();
  const frame=weatherPage.locator("#weatherFrame iframe");
+ const provider=weatherPage.frameLocator("#weatherFrame iframe");
  await frame.waitFor();
  await frame.scrollIntoViewIfNeeded();
- await weatherPage.frameLocator("#weatherFrame iframe").getByText("QA weather").waitFor();
+ await provider.getByText("QA weather").waitFor();
  check("weather_approved_lazy",await frame.getAttribute("loading")==="lazy"&&await frame.getAttribute("src")===await weatherPage.locator("#weatherFallback").getAttribute("href"));
  for(const width of [320,390,768,1440]){
   await weatherPage.setViewportSize({width,height:844});
   const box=await frame.boundingBox();
   check("weather_width_"+width,box&&box.width>0&&box.x>=-1&&box.x+box.width<=width+1);
  }
- // Use the same iframe through native fullscreen, rotation and CSS-only fallback.
+ // The provider's map fills the visible area and the live frame survives every view change.
  await weatherPage.setViewportSize({width:390,height:844});
  await frame.evaluate(e=>e.dataset.instance="first");
- const wide=weatherPage.locator("#weatherWide"),exit=weatherPage.locator("#weatherExit");
+ const wide=weatherPage.locator("#weatherWide"),exit=weatherPage.locator("#weatherExit"),view=weatherPage.locator("#weatherView");
  await wide.click();
  await exit.waitFor();
- const landscapeFit=async()=>weatherPage.evaluate(()=>{
-  const f=document.querySelector("#weatherFrame iframe"),r=f.getBoundingClientRect(),x=document.querySelector("#weatherExit").getBoundingClientRect();
-  return f.clientWidth>f.clientHeight&&Math.min(r.left,r.top,x.top,x.left)>=-1&&Math.max(x.right,r.right)<=innerWidth+1&&Math.max(x.bottom,r.bottom)<=innerHeight+1;
+ const landscapeFit=()=>weatherPage.evaluate(()=>{
+  const viewport=document.getElementById("weatherViewport");
+  return viewport.clientWidth>viewport.clientHeight&&[viewport,document.getElementById("weatherView"),document.getElementById("weatherExit")].every(element=>{
+   const {left,top,right,bottom}=element.getBoundingClientRect();
+   return left>=-1&&top>=-1&&right<=innerWidth+1&&bottom<=innerHeight+1;
+  });
  });
- await weatherPage.waitForTimeout(250);
- check("weather_portrait_to_wide",await landscapeFit());
+ const mapFillsViewport=async()=>{
+  const crop=await weatherPage.locator("#weatherViewport").evaluate(element=>{
+   const iframe=element.querySelector("iframe");
+   return {left:-iframe.offsetLeft,top:-iframe.offsetTop,width:element.clientWidth,height:element.clientHeight};
+  });
+  return provider.locator("#qaMap").evaluate((element,visible)=>{
+   const map=element.getBoundingClientRect();
+   const layers=element.querySelector("#qaLayers").getBoundingClientRect();
+   return layers.right<=visible.left&&map.left<=visible.left&&map.top<=visible.top
+    &&map.right>=visible.left+visible.width&&map.bottom>=visible.top+visible.height;
+  },crop);
+ };
+ check("weather_portrait_to_wide",await landscapeFit()&&await mapFillsViewport());
  await weatherPage.setViewportSize({width:844,height:390});
- check("weather_landscape_fit",await landscapeFit());
+ check("weather_landscape_map_fills_viewport",await landscapeFit()&&await mapFillsViewport()
+  &&await weatherPage.locator("#weatherViewport").evaluate(element=>element.clientHeight===element.closest(".weather-stage").clientHeight));
+ await view.click();
+ check("weather_details_toggle",await provider.locator("footer").isVisible()&&await landscapeFit()
+  &&await frame.evaluate(element=>element.clientWidth===element.parentElement.clientWidth&&!element.hasAttribute("tabindex")));
+ await view.click();
+ check("weather_map_toggle",await mapFillsViewport()&&await frame.getAttribute("data-instance")==="first");
  await exit.click();
  await weatherPage.waitForFunction(()=>!document.fullscreenElement);
  check("weather_wide_restore",await exit.isHidden()&&await frame.getAttribute("data-instance")==="first");
  await weatherPage.evaluate(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false,configurable:true}));
  await weatherPage.setViewportSize({width:360,height:740});
  await wide.click();
- check("weather_wide_fallback",await landscapeFit()&&await exit.isVisible());
+ check("weather_wide_fallback",await landscapeFit()&&await mapFillsViewport()&&await exit.isVisible());
  approved=false;
  await weatherPage.evaluate(()=>document.dispatchEvent(new Event("she:permission-hint")));
  await frame.waitFor({state:"detached"});
