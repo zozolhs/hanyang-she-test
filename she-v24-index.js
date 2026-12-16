@@ -463,6 +463,7 @@ function normalize(a){
 function reset(){
   stopPresence();
   sessionEpoch++;authorizationEpoch++;ongoing=null;inFlightReads.clear();
+  void riskCacheClear();
   setToken(null);profile=null;verifiedAt=0;notifiedToken=null;versions.clear();fullRows.clear();
   pendingRows.clear();pendingBatches.clear();
   educationRosterCache=null;educationRosterPending=null;
@@ -517,7 +518,7 @@ async function refresh(force=false){
       if(profile&&next&&(profile.id!==next.id||profile.role!==next.role||profile.status!==next.status||
         profile.maintenance!==next.maintenance||!equalJson(profile.permissions,next.permissions))){
         authorizationEpoch++;inFlightReads.clear();
-        versions.clear();fullRows.clear();pendingRows.clear();pendingBatches.clear();
+        versions.clear();fullRows.clear();pendingRows.clear();pendingBatches.clear();void riskCacheClear();
         educationRosterCache=null;educationRosterPending=null;
       }
       profile=next;
@@ -569,6 +570,7 @@ async function login(login_id,password){
   if(!result.token||result.account?.status!=="approved")
     throw failure("로그인 세션을 발급받지 못했습니다.",403);
   setToken(result.token);
+  void riskCacheClear();
   profile=normalize(result.account);
   startPresence(result,true);
   verifiedAt=Date.now();
@@ -673,7 +675,7 @@ function buildStorePatch(old,next){
   const key=deltaKey(next.id);
   if(!key||!old||old.redacted_for_education===true||old.updated_at!==next.expected_updated_at||
      !Array.isArray(old.items)||!Array.isArray(next.items)||old.items.length!==next.items.length||
-     old.items.length>10000||!Array.isArray(next.documents)||!Array.isArray(next.users))return null;
+     old.items.length>20000||!Array.isArray(next.documents)||!Array.isArray(next.users))return null;
   const changes=[],seen=new Set();
   for(let i=0;i<next.items.length;i++){
     const before=old.items[i],after=next.items[i],id=before?.[key];
@@ -720,6 +722,70 @@ function selectColumns(row,cols){
     .filter(s=>Object.hasOwn(row,s)).map(s=>[s,row[s]]));
   return deltaKey(row.id)?jsonCopy(result):result;
 }
+// Risk-assessment cache across page loads (IndexedDB). A cached row is only a
+// candidate: it is used solely after the server's conditional batch confirms the
+// exact same updated_at for this account, so the latest server data always wins.
+// Cleared on logout, session reset and permission change; entries expire after 8 h.
+const RISK_CACHE_DB="ehs-risk-cache-v1",RISK_CACHE_TTL_MS=8*3600000;
+const RISK_ID=/^main_v10_(meta|chunk_[0-9]+)$/;
+let riskCacheDb=null,riskCacheGeneration=0;
+const riskCandidates=new Map();
+function riskCacheOpen(){
+  if(riskCacheDb)return riskCacheDb;
+  riskCacheDb=new Promise(resolve=>{
+    try{
+      if(typeof indexedDB==="undefined")return resolve(null);
+      const req=indexedDB.open(RISK_CACHE_DB,1);
+      req.onupgradeneeded=()=>{try{req.result.createObjectStore("rows");}catch{}};
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null);
+    }catch{resolve(null);}
+  });
+  return riskCacheDb;
+}
+function riskCacheTx(mode,fn){
+  return riskCacheOpen().then(db=>new Promise(resolve=>{
+    if(!db)return resolve(null);
+    try{
+      const tx=db.transaction("rows",mode),store=tx.objectStore("rows");
+      let out=null;const r=fn(store);
+      if(r)r.onsuccess=()=>{out=r.result;};
+      tx.oncomplete=()=>resolve(out);tx.onerror=tx.onabort=()=>resolve(null);
+    }catch{resolve(null);}
+  })).catch(()=>null);
+}
+function riskCacheKey(id){return typeof profile?.id==="string"&&profile.id?profile.id+"\u0000"+id:null;}
+function riskCacheClear(){
+  riskCacheGeneration++;riskCandidates.clear();
+  return riskCacheTx("readwrite",store=>store.clear());
+}
+function riskCachePut(row){
+  const key=riskCacheKey(row?.id);
+  if(!key||!RISK_ID.test(row.id)||typeof row.updated_at!=="string"||
+     ![row.documents,row.items,row.users].every(Array.isArray))return;
+  const gen=riskCacheGeneration;
+  const value={account:profile.id,saved_at:Date.now(),row:{id:row.id,documents:row.documents,items:row.items,users:row.users,updated_at:row.updated_at}};
+  void riskCacheTx("readwrite",store=>gen===riskCacheGeneration?store.put(value,key):null);
+}
+async function riskCacheLoad(ids){
+  const account=profile?.id,gen=riskCacheGeneration;
+  if(typeof account!=="string"||!account)return;
+  const want=ids.filter(id=>RISK_ID.test(id)&&!fullRows.has(id)&&!riskCandidates.has(id));
+  if(!want.length)return;
+  const timeout=new Promise(resolve=>setTimeout(()=>resolve(null),1500));
+  const found=await Promise.race([riskCacheTx("readonly",store=>store.getAll()),timeout]);
+  if(gen!==riskCacheGeneration||profile?.id!==account||!Array.isArray(found))return;
+  const now=Date.now(),stale=[];
+  for(const v of found){
+    const row=v?.row;
+    if(v?.account!==account||!(now-Number(v.saved_at)<RISK_CACHE_TTL_MS&&now>=Number(v.saved_at))){
+      if(row?.id)stale.push((v?.account||"")+"\u0000"+row.id);continue;
+    }
+    if(want.includes(row?.id)&&typeof row.updated_at==="string"&&[row.documents,row.items,row.users].every(Array.isArray))
+      riskCandidates.set(row.id,row);
+  }
+  if(stale.length)void riskCacheTx("readwrite",store=>{for(const k of stale)store.delete(k);return null;});
+}
 function rememberRow(row){
   const existing=fullRows.get(row.id);
   // A slower response must never overwrite a newer successful local save.
@@ -739,7 +805,7 @@ function markRosterDeltaV2(row,res){
   return row;
 }
 function rosterUidMap(items){
-  if(!Array.isArray(items)||items.length>10000)return null;
+  if(!Array.isArray(items)||items.length>20000)return null;
   const map=new Map();
   for(const item of items){
     const uid=item?.uid;
@@ -774,8 +840,8 @@ function applyRosterDeltaV2(base,d,id){
   if(id!=="main_v1_roster_master"||!base||base.redacted_for_education===true||d?.id!==id||d.protocol!==2||
     d.base_updated_at!==base.updated_at||typeof d.updated_at!=="string"||!Number.isFinite(Date.parse(d.updated_at))||
     Date.parse(d.updated_at)<Date.parse(base.updated_at)||d.updated_at===base.updated_at||
-    d.base_count!==base.items?.length||!Number.isInteger(d.item_count)||d.item_count<0||d.item_count>10000||
-    !Array.isArray(d.ops)||d.ops.length>20000)return null;
+    d.base_count!==base.items?.length||!Number.isInteger(d.item_count)||d.item_count<0||d.item_count>20000||
+    !Array.isArray(d.ops)||d.ops.length>40000)return null;
   const map=rosterUidMap(base.items),seen=new Set();
   if(!map)return null;
   for(const op of d.ops){
@@ -915,17 +981,23 @@ async function findRows(filter,columns,single=false){
             // Only risk chunks may use the conditional batch protocol. Keep the
             // same in-memory cache and fresh server permission check on every request.
             const riskOnly=ids.every(id=>/^main_v10_(meta|chunk_[0-9]+)$/.test(id));
+            if(riskOnly)await riskCacheLoad(ids);
+            if(sessionEpoch!==epoch||token!==session)
+              throw failure("로그인 세션이 변경되었습니다.",401);
+            // Server-confirmed rows only: an in-memory row first, else a persisted candidate.
+            const candidate=id=>fullRows.get(id)||riskCandidates.get(id);
             const if_versions=riskOnly?Object.fromEntries(ids.flatMap(id=>{
-              const cached=fullRows.get(id);
+              const cached=candidate(id);
               return typeof cached?.updated_at==="string"?[[id,cached.updated_at]]:[];
             })):{};
+            const sent=Object.fromEntries(ids.map(id=>[id,candidate(id)]));
             let res=await request("store","store_get_batch",{ids,...(Object.keys(if_versions).length?{if_versions}:{})});
             if(sessionEpoch!==epoch||token!==session)
               throw failure("로그인 세션이 변경되었습니다.",401);
             const markers=Array.isArray(res.not_modified)?res.not_modified:[];
             const reusable=markers.every(marker=>riskOnly&&ids.includes(marker.id)&&
               typeof marker.updated_at==="string"&&if_versions[marker.id]===marker.updated_at&&
-              fullRows.get(marker.id)?.updated_at===marker.updated_at);
+              (fullRows.get(marker.id)||sent[marker.id])?.updated_at===marker.updated_at);
             if(!reusable){
               // A concurrent write/reset may have invalidated a cached chunk.
               // Re-fetch one complete snapshot; never combine a stale/missing row.
@@ -936,10 +1008,17 @@ async function findRows(filter,columns,single=false){
                 throw failure("서버 일괄 자료를 다시 확인할 수 없습니다.",503);
             }
             const rows=new Map();
-            if(reusable)for(const marker of markers)rows.set(marker.id,fullRows.get(marker.id));
+            if(reusable)for(const marker of markers){
+              const live=fullRows.get(marker.id);
+              rows.set(marker.id,live?.updated_at===marker.updated_at?live:rememberRow(sent[marker.id]));
+            }
+            for(const id of ids)riskCandidates.delete(id);
+
             for(const row of res.rows||[]){
               if(!ids.includes(row.id))continue;
-              rows.set(row.id,rememberRow(row));
+              const kept=rememberRow(row);
+              rows.set(row.id,kept);
+              if(riskOnly&&kept===row)riskCachePut(row);
             }
             return rows;
           })();
@@ -996,7 +1075,7 @@ async function importSafetyDocument(opts,onProgress){
       fullRows.delete(key);versions.delete(key);pendingRows.delete(key);
     }
   }
-  pendingBatches.clear();
+  pendingBatches.clear();void riskCacheClear();
   return result;
 }
 
@@ -1037,7 +1116,7 @@ async function saveSafetySnapshot(opts,onProgress){
       fullRows.delete(key);versions.delete(key);pendingRows.delete(key);
     }
   }
-  pendingBatches.clear();
+  pendingBatches.clear();void riskCacheClear();
   return result;
 }
 
@@ -1069,7 +1148,7 @@ async function deleteSafetyDocument(documentId,expectedTitle){
       fullRows.delete(key);versions.delete(key);pendingRows.delete(key);
     }
   }
-  pendingBatches.clear();
+  pendingBatches.clear();void riskCacheClear();
   return result;
 }
 
@@ -1092,7 +1171,7 @@ async function writeSafetyBatch(raws){
     if(!item)continue;
     const current={id:item.id,documents:item.documents,items:item.items,
       users:item.users,updated_at:r.updated_at};
-    versions.set(item.id,r.updated_at);fullRows.set(item.id,current);
+    versions.set(item.id,r.updated_at);fullRows.set(item.id,current);riskCandidates.delete(item.id);riskCachePut(current);
   }
   return (res.rows||[]).map(r=>fullRows.get(r.id));
 }
