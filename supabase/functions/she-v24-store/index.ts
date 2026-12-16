@@ -613,7 +613,7 @@ async function putRow(a:Account,input:Record<string,unknown>) {
   if (typeof expected!=="string" || expected.length>60 ||
       !Number.isFinite(Date.parse(expected)) ||
       !Array.isArray(docs) || !Array.isArray(items) || !Array.isArray(users) ||
-      docs.length>2000 || items.length>10000 || users.length>2000)
+      docs.length>2000 || items.length>20000 || users.length>2000)
     throw new ApiError(400,"저장 데이터 형식 오류");
   // Atomic compare-and-swap and old-row rollback history are enforced by the
   // service-only PostgreSQL function installed for the V24 TEST project.
@@ -638,7 +638,7 @@ async function patchRow(a:Account,input:Record<string,unknown>) {
   const expected=input.expected_updated_at,docs=input.documents,users=input.users,changes=input.changes,count=input.item_count;
   if(typeof expected!=="string"||expected.length>60||!Number.isFinite(Date.parse(expected))||
      !Array.isArray(docs)||docs.length>2000||!Array.isArray(users)||users.length>2000||
-     !Array.isArray(changes)||changes.length>100||typeof count!=="number"||!Number.isInteger(count)||count<0||count>10000)
+     !Array.isArray(changes)||changes.length>100||typeof count!=="number"||!Number.isInteger(count)||count<0||count>20000)
     throw new ApiError(400,"변경분 저장 데이터 형식 오류");
   const {data,error}=await db.rpc("she_v24_cas_patch_store",{
     p_id:id,p_expected_updated_at:expected,p_documents:docs,p_users:users,
@@ -686,9 +686,9 @@ async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Requ
   const count=input.item_count,batch=input.batch_id;
   if(input.id!=="main_v1_roster_master"||!rosterVersion(input.expected_updated_at)||
     !Array.isArray(input.documents)||input.documents.length>2000||!Array.isArray(input.users)||input.users.length>2000||
-    typeof count!=="number"||!Number.isInteger(count)||count<0||count>10000||
+    typeof count!=="number"||!Number.isInteger(count)||count<0||count>20000||
     (Object.hasOwn(input,"order")&&(!Array.isArray(input.order)||input.order.length!==count))||
-    (batch===undefined?(!Array.isArray(input.ops)||input.ops.length>20000):(!rosterBatchId(batch)||Object.hasOwn(input,"ops"))))
+    (batch===undefined?(!Array.isArray(input.ops)||input.ops.length>40000):(!rosterBatchId(batch)||Object.hasOwn(input,"ops"))))
     throw new ApiError(400,"연명부 변경분 형식 오류");
   const {data,error}=await db.rpc("she_v24_roster_commit_v2",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
     p_expected:input.expected_updated_at,p_documents:input.documents,p_users:input.users,p_ops:input.ops??null,p_order:input.order??null,
