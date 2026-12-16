@@ -180,10 +180,10 @@ async function measured(label, fn) {
     disk_write_mb: +((counter(m1, "node_disk_written_bytes_total") - counter(m0, "node_disk_written_bytes_total")) / 1048576).toFixed(1),
     net_tx_mb: +((counter(m1, "node_network_transmit_bytes_total") - counter(m0, "node_network_transmit_bytes_total")) / 1048576).toFixed(1),
     net_rx_mb: +((counter(m1, "node_network_receive_bytes_total") - counter(m0, "node_network_receive_bytes_total")) / 1048576).toFixed(1),
-    metrics_status: m1?.status, db: s.db, top: s.top.slice(0, 8), secs };
+    metrics_status: m1?.status, db: s.db, db_delta: Object.fromEntries(Object.keys(r0.db || {}).map((k) => [k, Number(s.db[k]) - Number(r0.db[k])])), top: s.top.slice(0, 8), secs };
   const row = { label, ...res, server };
   out.results.push(row); writeFileSync("perf-lab-result.json", JSON.stringify(out, null, 1));
-  log(label, JSON.stringify({ n: res.n, rps: res.rps, overall: res.overall, cpu: server.cpu, mem: server.mem_avail_mb, wal: s.db?.wal_bytes }));
+  log(label, JSON.stringify({ n: res.n, rps: res.rps, overall: res.overall, cpu: server.cpu, mem: server.mem_avail_mb, wal_mb: +((Number(s.db?.wal_bytes) - Number(r0.db?.wal_bytes)) / 1048576).toFixed(1) }));
   return row;
 }
 

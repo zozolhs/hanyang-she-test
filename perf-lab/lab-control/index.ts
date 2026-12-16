@@ -68,8 +68,8 @@ Deno.serve(async (req) => {
     }
     if (x.action === "stats_reset") {
       await sql`select extensions.pg_stat_statements_reset()`;
-      await sql`select pg_stat_reset()`;
-      return json(200, { ok: true, metrics: await metrics() });
+      const [db] = await sql`select xact_commit, blks_read, blks_hit, tup_returned, tup_inserted, tup_updated, (select wal_bytes::bigint from pg_stat_wal) wal_bytes from pg_stat_database where datname=current_database()`;
+      return json(200, { ok: true, db, metrics: await metrics() });
     }
     if (x.action === "stats") {
       const top = await sql`select left(regexp_replace(query,'\s+',' ','g'),120) q, calls, round(total_exec_time::numeric,1) total_ms, round(mean_exec_time::numeric,2) mean_ms,
