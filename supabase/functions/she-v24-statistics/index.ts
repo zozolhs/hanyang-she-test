@@ -137,7 +137,46 @@ async function authenticate(req:Request):Promise<Account>{
 const HOME_TTL_MS=60_000;
 let homeCache:{at:number;value:Record<string,unknown>}|null=null;
 let homePending:Promise<Record<string,unknown>>|null=null;
-async function homeSummary(a:Account){
+// Site weather for the main screen: KMA (기상청) ultra short-term observation +
+// forecast for one fixed location (경기도 평택시 고덕동, grid 61/115). Server-side only,
+// cached 10 minutes per isolate; never blocks or fails the summary (null on any error).
+const WEATHER_TTL_MS=10*60_000,WEATHER_RETRY_MS=60_000,WEATHER_TIMEOUT_MS=4000;
+const WEATHER_SITE={label:"경기도 평택시 고덕동",nx:61,ny:115};
+const KMA_BASE="https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/";
+let weatherCache:{at:number;ttl:number;value:Record<string,unknown>|null}|null=null;
+let weatherPending:Promise<Record<string,unknown>|null>|null=null;
+function kstParts(ms:number){const d=new Date(ms+9*3600_000);const p=(n:number)=>String(n).padStart(2,"0");return {date:`${d.getUTCFullYear()}${p(d.getUTCMonth()+1)}${p(d.getUTCDate())}`,hour:p(d.getUTCHours())};}
+async function kma(op:string,base:{date:string;time:string},key:string){
+ const q=new URLSearchParams({serviceKey:key,pageNo:"1",numOfRows:"80",dataType:"JSON",base_date:base.date,base_time:base.time,nx:String(WEATHER_SITE.nx),ny:String(WEATHER_SITE.ny)});
+ const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),WEATHER_TIMEOUT_MS);
+ try{const r=await fetch(KMA_BASE+op+"?"+q.toString(),{signal:ctl.signal});if(!r.ok)return null;
+  const text=await r.text();if(text.length>200_000)return null;const j=JSON.parse(text);
+  if(j?.response?.header?.resultCode!=="00")return null;const items=j?.response?.body?.items?.item;return Array.isArray(items)?items as Record<string,string>[]:null;
+ }catch{return null;}finally{clearTimeout(t);}
+}
+const PTY:Record<string,[string,string]>={"1":["rain","비"],"2":["sleet","비/눈"],"3":["snow","눈"],"5":["rain","빗방울"],"6":["sleet","빗방울·눈날림"],"7":["snow","눈날림"]};
+const SKY:Record<string,[string,string]>={"1":["clear","맑음"],"3":["partly","구름많음"],"4":["cloudy","흐림"]};
+async function loadWeather(){
+ let key=(Deno.env.get("KMA_SERVICE_KEY")||"").trim();if(!key||key.length>400)return null;
+ if(key.includes("%")){try{key=decodeURIComponent(key);}catch{return null;}}
+ const now=Date.now();
+ const obsAt=kstParts(now-40*60_000),fcAt=kstParts(now-45*60_000);
+ const [obs,fc]=await Promise.all([kma("getUltraSrtNcst",{date:obsAt.date,time:obsAt.hour+"00"},key),kma("getUltraSrtFcst",{date:fcAt.date,time:fcAt.hour+"30"},key)]);
+ if(!obs)return null;
+ const ov=(c:string)=>{const v=obs.find(i=>i.category===c)?.obsrValue;const n=Number(v);return v!==undefined&&Number.isFinite(n)&&Math.abs(n)<900?n:null;};
+ let sky:string|undefined;
+ if(fc){const rows=fc.filter(i=>i.category==="SKY").sort((a,b)=>(a.fcstDate+a.fcstTime).localeCompare(b.fcstDate+b.fcstTime));sky=rows[0]?.fcstValue;}
+ const pty=String(ov("PTY")??0);
+ const [condition,label]=PTY[pty]||(sky&&SKY[sky])||["unknown","-"];
+ return {location:WEATHER_SITE.label,condition,label,temp:ov("T1H"),wind:ov("WSD"),humidity:ov("REH"),rain_1h:ov("RN1"),observed_at:obsAt.hour+":00",source:"기상청"};
+}
+async function siteWeather(){
+ const now=Date.now();
+ if(weatherCache&&now-weatherCache.at<weatherCache.ttl&&now>=weatherCache.at)return weatherCache.value;
+ if(!weatherPending)weatherPending=loadWeather().catch(()=>null).then(v=>{weatherCache={at:Date.now(),ttl:v?WEATHER_TTL_MS:WEATHER_RETRY_MS,value:v};return v;}).finally(()=>{weatherPending=null;});
+ return await weatherPending;
+}
+async function homeCore(a:Account){
  const now=Date.now();
  if(homeCache&&now-homeCache.at<HOME_TTL_MS&&now>=homeCache.at)return homeCache.value;
  if(!homePending)homePending=(async()=>{
@@ -147,6 +186,10 @@ async function homeSummary(a:Account){
   const {code,...response}=data;homeCache={at:Date.now(),value:response};return response;
  })().finally(()=>{homePending=null;});
  return await homePending;
+}
+async function homeSummary(a:Account){
+ const [summary,weather]=await Promise.all([homeCore(a),siteWeather()]);
+ return {...summary,weather};
 }
 async function action(a:Account,x:Record<string,unknown>){
  if(a.status!=="approved")throw new ApiError(403,"승인된 계정만 이용할 수 있습니다.");
