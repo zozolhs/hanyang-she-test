@@ -3,16 +3,17 @@
    stay in index.html / portal-master.js. */
 body.she-portal-active{background:#f3f7fc}
 body.she-portal-active #shePortal{position:relative;z-index:1;width:min(1240px,calc(100% - 32px))!important;max-width:1240px;margin:14px auto 40px}
+/* PC: use wide screens (less side whitespace) with a denser, ~80%-zoom-like scale. Mobile is unchanged. */
+@media screen and (min-width:1280px){body.she-portal-active #shePortal{width:calc(100% - 64px)!important;max-width:1720px}}
 #shePortal .she-home-breadcrumb{color:#334155}
 
 /* plant piping graphics in the side margins (wide screens only) */
 .she-home-plant{display:none}
-@media screen and (min-width:1440px){
- body.she-portal-active:not(.she-locked) .she-home-plant{display:block;position:fixed;z-index:0;top:56px;bottom:0;width:calc((100vw - 1240px)/2 + 30px);max-width:340px;pointer-events:none;background:url(./assets/ehs-plant-side.svg) right top/cover no-repeat;opacity:.95;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
+@media screen and (min-width:1600px){
+ body.she-portal-active:not(.she-locked) .she-home-plant{display:block;position:fixed;z-index:0;top:56px;bottom:0;width:max(150px,calc((100vw - 1720px)/2 + 60px));max-width:340px;pointer-events:none;background:url(./assets/ehs-plant-side.svg) right top/cover no-repeat;opacity:.95;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
  body.she-portal-active .she-home-plant-left{left:0}
  body.she-portal-active .she-home-plant-right{right:0;transform:scaleX(-1)}
 }
-
 /* banner */
 #shePortal .she-hero{position:relative;display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;min-height:186px!important;padding:26px 32px 30px 40px!important;border:1px solid #cfdef0;border-radius:16px;overflow:hidden;box-shadow:none;background:url(./assets/ehs-plant-banner.svg) right 0 bottom 6px/auto 124px no-repeat,linear-gradient(100deg,#f7fbff 0%,#e4eefa 60%,#d6e6f8 100%)!important}
 #shePortal .she-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,#bcd5f0,#2f6fb3)}
@@ -88,6 +89,40 @@ a.she-home-chip:hover{border-color:#93b4e0;color:#16286e}
 #shePortal .she-home-settings .she-module-eyebrow,#shePortal .she-home-settings .she-module-sub,#shePortal .she-home-settings button::after{display:none!important}
 #shePortal .she-home-settings .she-module:hover .she-module-label{text-decoration:underline}
 
+
+/* PC density (>=1280px): slightly smaller type and spacing so more fits per screen */
+@media screen and (min-width:1280px){
+ #shePortal .she-home-breadcrumb{font-size:12px;margin-bottom:10px}
+ #shePortal .she-hero{min-height:164px!important;padding:22px 28px 26px 36px!important}
+ #shePortal .she-hero h1{font-size:32px!important}
+ #shePortal .she-hero h1 small{font-size:15px!important}
+ .she-home-chips{margin-top:12px}
+ .she-home-chip{min-height:28px;font-size:12px}
+ .she-home-tile{width:104px;height:96px}
+ .she-home-tile-inner{font-size:17px}
+ .she-home-tile svg{width:30px;height:30px}
+ #shePortal .she-modules{gap:10px!important;margin-top:16px!important}
+ #shePortal .she-modules>.she-module{min-height:68px!important;padding:11px 36px 11px 14px!important}
+ #shePortal .she-modules .she-module-icon{width:42px!important;height:42px!important}
+ #shePortal .she-modules .she-module-label{font-size:15.5px!important}
+ #shePortal .she-modules .she-module-sub{font-size:12px!important}
+ .she-home-dashboard{margin-top:20px;padding-top:16px}
+ .she-home-dashboard-head{margin-bottom:10px}
+ .she-home-dashboard-head h2{font-size:20px}
+ .she-home-kpis,.she-home-panels{gap:10px}
+ .she-home-panels{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .she-home-kpi{padding:14px 16px;gap:14px}
+ .she-home-kpi-icon{width:44px;height:44px;border-radius:12px}
+ .she-home-kpi-icon svg{width:24px;height:24px}
+ .she-home-kpi-label{font-size:13px}
+ .she-home-kpi-value strong{font-size:26px}
+ .she-home-panel{padding:13px 16px}
+ .she-home-panel-title h3{font-size:15.5px}
+ .she-home-list li{padding:8px 0;font-size:13px}
+ .she-home-empty,.she-home-note{font-size:12.5px}
+ .she-home-link{min-height:38px;font-size:13px}
+ .she-home-settings{margin-top:12px}
+}
 @media screen and (max-width:1100px){
  #shePortal .she-hero{grid-template-columns:1fr;background-position:right -80px bottom 6px,0 0!important}
  .she-home-tiles{display:none}
