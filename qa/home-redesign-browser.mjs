@@ -2,7 +2,7 @@
 // Uses a mocked SHESEC (no server, no real data). Checks that the new layout
 // keeps every module route and permission gate, that banner shortcuts reuse the
 // module cards, that settings stay super-admin only, that the dashboard shows
-// "-" instead of invented numbers while no summary endpoint exists, and that
+// "-" when no summary is available, renders the server summary when it is, and that
 // desktop and mobile layouts do not overflow.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -15,13 +15,13 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.
 const exe=process.env.EHS_CHROME||'/usr/bin/google-chrome';
 const b=await chromium.launch({executablePath:exe,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const routes={safety:'safety_menu.html',health:'health_menu.html',roster:'roster.html',education:'dashboard.html',performance:'performance.html',statistics:'statistics.html'};
-async function session(width,role,perms){
+async function session(width,role,perms,summary){
  const c=await b.newContext({viewport:{width,height:900}});
  const nav=[];
  await c.route('**/*',async route=>{const u=new URL(route.request().url());if(!u.href.startsWith(base))return route.abort();
   const file=u.pathname.slice(1);if(route.request().isNavigationRequest()&&file!=='index.html'){nav.push(file);return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>stub</title>'});}
   return route.continue();});
- await c.addInitScript(([role,perms])=>{
+ await c.addInitScript(([role,perms,summary])=>{
   let logged=false;
   const prof={id:'qa',name:'가상 담당자',role,status:'approved',permissions:perms,maintenance:false};
   const permit=(p,m)=>!!p&&(p.role==='super_admin'||(m==='safety_menu'||m==='safety_view'?perms.safety===true:m==='health_menu'?perms.health===true:m==='education_menu'?perms.education===true:perms[m]===true));
@@ -29,8 +29,9 @@ async function session(width,role,perms){
    get profile(){return logged?prof:null;},
    login:async()=>{logged=true;sessionStorage.setItem('she_v24_opaque_session_test','qa-token');return prof;},
    logout:async()=>{logged=false;sessionStorage.removeItem('she_v24_opaque_session_test');document.dispatchEvent(new Event('she:session-reset'));},
-   users:async()=>[],registrationStatus:async()=>({enabled:false}),adminAccessSnapshot:async()=>[],connectedUsers:async()=>[],securityEvents:async()=>[]};
- },[role,perms]);
+   users:async()=>[],registrationStatus:async()=>({enabled:false}),adminAccessSnapshot:async()=>[],connectedUsers:async()=>[],securityEvents:async()=>[],
+   ...(summary?{homeSummary:async()=>{window.__homeCalls=(window.__homeCalls||0)+1;if(summary==='fail'){const e=new Error('x');e.status=503;throw e;}return JSON.parse(summary);}}:{})};
+ },[role,perms,summary]);
  const p=await c.newPage();const errors=[],dialogs=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());void d.accept();});
  await p.goto(base+'index.html',{waitUntil:'domcontentloaded'});
@@ -84,5 +85,31 @@ try{
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['-','-','-','-']);
   assert.deepEqual(s.errors,[]);await s.c.close();
   console.log('HOME_REDESIGN_BROWSER',JSON.stringify({width,routes:Object.keys(routes).length+2,permissionGate:true,settingsSuperOnly:true,noFabricatedNumbers:true}));
+ }
+ // Connected summary (mocked server response): values render, one call per tab, failure shows "-".
+ {
+  const sample={as_of:'2026-12-16',generated_at:'17:06',roster:{active:532,total:590},
+   education:{today:[{time:'07:00',title:'특별교육 (공통)',count:12},{time:'13:00',title:'오후 특별교육 (허가)',count:0}],today_count:12,today_sessions:2,regular_available:true,regular_incomplete:40,regular_companies:[{company:'가상업체',count:30},{company:null,count:10}],expiring_count:3,expiring:[{course:'공통교육',days:2,count:3}]},
+   performance:{month_accidents:1},health:{active_cases:2,groups:[{label:'입사 보류',count:2}]}};
+  let s=await session(1440,'viewer_admin',{safety:true},JSON.stringify(sample));
+  await s.p.waitForFunction(()=>document.querySelector('#sheHomeDashboard [data-kpi="active"] [data-kpi-value]').textContent==='532');
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['532','12','1','2']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="schedule"] li').allTextContents(),['07:00특별교육 (공통)12명','13:00오후 특별교육 (허가)0명']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="regular"] li').allTextContents(),['가상업체30명','업체 미지정10명']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="expiring"] li').allTextContents(),['공통교육D-2 · 3명']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="findings"] li').allTextContents(),['입사 보류2명']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="alerts"] li').allTextContents(),['정기교육 미이수40명','교육 만료 도래3명','유소견자 확인2명']);
+  assert.equal(await s.p.locator('#sheHomeAsOf').textContent(),'기준 2026-12-16 17:06');
+  // Body class changes and tab focus must reuse the cached summary (no extra server calls).
+  await s.p.evaluate(()=>{for(let i=0;i<5;i++){document.body.classList.toggle('qa-x');}document.dispatchEvent(new Event('visibilitychange'));});
+  await s.p.waitForTimeout(300);assert.equal(await s.p.evaluate(()=>window.__homeCalls),1,'one summary call per tab');
+  assert.deepEqual(s.errors,[]);await s.c.close();
+  s=await session(1440,'viewer_admin',{safety:true},'fail');
+  await s.p.waitForFunction(()=>/실패/.test(document.getElementById('sheHomeAsOf').textContent));
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['-','-','-','-']);
+  await s.p.evaluate(()=>{for(let i=0;i<5;i++)document.body.classList.toggle('qa-x');});await s.p.waitForTimeout(300);
+  assert.equal(await s.p.evaluate(()=>window.__homeCalls),1,'failed summary is not retried in a loop');
+  assert.deepEqual(s.errors,[]);await s.c.close();
+  console.log('HOME_SUMMARY_BROWSER',JSON.stringify({values:true,cachedPerTab:true,failureShowsDash:true,noRetryLoop:true}));
  }
 }finally{await b.close();server.close();}

@@ -1,12 +1,14 @@
 /* EHS main screen: date chip, banner shortcuts and the site dashboard.
    - Never loads module data sets. It reads one small server summary
-     (counts only, filtered by the caller's permissions on the server).
+     (counts only, the same for every approved account; cached 60 s on the
+     server and 5 min in this tab).
    - Shows "-" when a value is unavailable; never invents numbers.
    - All text is written with textContent. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const CACHE_KEY="ehs_home_summary_v1",CACHE_MS=5*60*1000;
-let seq=0,loading=null,lastAccount="";
+let seq=0,loading=null,lastAccount="",failedAt=0;
+const RETRY_MS=60*1000;
 
 function paintDate(){
  const el=$("sheHomeDateText");if(!el)return;
@@ -46,34 +48,33 @@ function listRows(panel,rows,emptyText){
 const arr=v=>Array.isArray(v)?v:[];
 const num=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
 const str=(v,max=40)=>typeof v==="string"?v.slice(0,max):"";
-function renderPending(){
- // Server summary is not connected yet: keep the layout, show "-" and never a made-up number.
+function renderPending(msg="집계 연결 준비중입니다."){
+ // No summary available: keep the layout, show "-" and never a made-up number.
  for(const k of ["active","todayEducation","monthAccidents","healthTargets"]){const c=document.querySelector(`#sheHomeDashboard [data-kpi="${k}"]`);if(!c)continue;c.classList.remove("is-locked");c.classList.add("is-empty");const o=c.querySelector("[data-kpi-value]");o.textContent="-";o.style.removeProperty("font-size");}
- const msg="집계 연결 준비중입니다.";
  for(const k of ["schedule","regular","expiring","findings"])listRows(k,[],msg);
  listRows("alerts",[{label:"정기교육 미이수",value:"-"},{label:"교육 만료 도래",value:"-"},{label:"유소견자 확인",value:"-"}]);
- const a=$("sheHomeAsOf");if(a)a.textContent="집계 연결 준비중 · 권한별 표시";
+ const a=$("sheHomeAsOf");if(a)a.textContent=msg==="집계 연결 준비중입니다."?"집계 연결 준비중":"집계 조회 실패 · 잠시 후 다시 시도합니다";
 }
 function render(s){
  const roster=s&&typeof s.roster==="object"?s.roster:null;
  const edu=s&&typeof s.education==="object"?s.education:null;
  const perf=s&&typeof s.performance==="object"?s.performance:null;
  const health=s&&typeof s.health==="object"?s.health:null;
- setKpi("active",num(roster?.active),!!roster);
- setKpi("todayEducation",num(edu?.today_count),!!edu);
- setKpi("monthAccidents",num(perf?.month_accidents),!!perf);
- setKpi("healthTargets",num(health?.active_cases),!!health);
- listRows("schedule",edu?arr(edu.today).slice(0,5).map(e=>({time:str(e.time,5)||"-",label:str(e.title)||"교육",value:num(e.count)!==null?fmt(e.count)+"명":undefined})):[],edu?"오늘 등록된 교육 일정이 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
+ setKpi("active",num(roster?.active),true);
+ setKpi("todayEducation",num(edu?.today_count),true);
+ setKpi("monthAccidents",num(perf?.month_accidents),true);
+ setKpi("healthTargets",num(health?.active_cases),true);
+ listRows("schedule",edu?arr(edu.today).slice(0,5).map(e=>({time:str(e.time,5)||"-",label:str(e.title)||"교육",value:num(e.count)!==null?fmt(e.count)+"명":undefined})):[],edu?"오늘 등록된 교육 일정이 없습니다.":"집계를 불러오지 못했습니다.");
  const alerts=[];
  if(edu&&num(edu.regular_incomplete)!==null)alerts.push({label:"정기교육 미이수",value:fmt(edu.regular_incomplete)+"명",warn:edu.regular_incomplete>0});
  if(edu&&num(edu.expiring_count)!==null)alerts.push({label:"교육 만료 도래",value:fmt(edu.expiring_count)+"명",warn:edu.expiring_count>0});
  if(health&&num(health.active_cases)!==null)alerts.push({label:"유소견자 확인",value:fmt(health.active_cases)+"명"});
- listRows("alerts",alerts,s?"권한 범위에서 확인할 알림이 없습니다.":"집계를 불러오지 못했습니다.");
- listRows("regular",edu?arr(edu.regular_companies).slice(0,4).map(c=>({label:str(c.company)||"업체 미지정",value:fmt(num(c.count))+"명",warn:true})):[],edu?"정기교육 미이수자가 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
- listRows("expiring",edu?arr(edu.expiring).slice(0,4).map(c=>({label:str(c.course)||"교육",value:(num(c.days)!==null?"D-"+c.days+" · ":"")+fmt(num(c.count))+"명",warn:num(c.days)!==null&&c.days<=7})):[],edu?"만료가 도래한 교육이 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
- listRows("findings",health?arr(health.groups).slice(0,4).map(g=>({label:str(g.label)||"관리 대상",value:fmt(num(g.count))+"명"})):[],health?"확인할 유소견자가 없습니다.":"보건 권한이 있는 계정에만 표시됩니다.");
+ listRows("alerts",alerts,s?"확인할 알림이 없습니다.":"집계를 불러오지 못했습니다.");
+ listRows("regular",edu?arr(edu.regular_companies).slice(0,4).map(c=>({label:str(c.company)||"업체 미지정",value:fmt(num(c.count))+"명",warn:true})):[],edu?"정기교육 미이수자가 없습니다.":"집계를 불러오지 못했습니다.");
+ listRows("expiring",edu?arr(edu.expiring).slice(0,4).map(c=>({label:str(c.course)||"교육",value:(num(c.days)!==null?"D-"+c.days+" · ":"")+fmt(num(c.count))+"명",warn:num(c.days)!==null&&c.days<=7})):[],edu?"만료가 도래한 교육이 없습니다.":"집계를 불러오지 못했습니다.");
+ listRows("findings",health?arr(health.groups).slice(0,4).map(g=>({label:str(g.label)||"관리 대상",value:fmt(num(g.count))+"명"})):[],health?"확인할 유소견자가 없습니다.":"집계를 불러오지 못했습니다.");
  const asOf=$("sheHomeAsOf");
- if(asOf)asOf.textContent=s?.as_of?`기준 ${str(s.as_of,10)}${s.generated_at?" "+str(s.generated_at,5):""} · 권한별 표시`:"권한별 표시";
+ if(asOf)asOf.textContent=s?.as_of?`기준 ${str(s.as_of,10)}${s.generated_at?" "+str(s.generated_at,5):""}`:"";
 }
 function readCache(account){
  try{const c=JSON.parse(sessionStorage.getItem(CACHE_KEY)||"null");
@@ -89,12 +90,13 @@ async function load(force=false){
  const cached=!force&&readCache(account);if(cached){render(cached);return;}
  if(typeof sec.homeSummary!=="function"){renderPending();return;}
  if(loading)return loading;
+ if(!force&&failedAt&&Date.now()-failedAt<RETRY_MS)return;
  const n=++seq;
- loading=(async()=>{try{const data=await sec.homeSummary();if(n!==seq)return;writeCache(account,data);render(data);}
-  catch(_){if(n===seq)render(null);}finally{loading=null;}})();
+ loading=(async()=>{try{const data=await sec.homeSummary();if(n!==seq)return;failedAt=0;writeCache(account,data);render(data);}
+  catch(_){if(n===seq){failedAt=Date.now();renderPending("집계를 불러오지 못했습니다.");}}finally{loading=null;}})();
  return loading;
 }
-function clear(){seq++;lastAccount="";try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
+function clear(){seq++;lastAccount="";failedAt=0;try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
 
 // PC fit: scale the whole main screen uniformly so it uses ~90% of the window
 // width and ends ~10% above the window bottom (person's request 2026-12-16).
