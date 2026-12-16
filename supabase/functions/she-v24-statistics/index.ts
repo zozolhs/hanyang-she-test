@@ -146,18 +146,20 @@ const KMA_BASE="https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/";
 let weatherCache:{at:number;ttl:number;value:Record<string,unknown>|null}|null=null;
 let weatherPending:Promise<Record<string,unknown>|null>|null=null;
 function kstParts(ms:number){const d=new Date(ms+9*3600_000);const p=(n:number)=>String(n).padStart(2,"0");return {date:`${d.getUTCFullYear()}${p(d.getUTCMonth()+1)}${p(d.getUTCDate())}`,hour:p(d.getUTCHours())};}
+let weatherIssue="";
 async function kma(op:string,base:{date:string;time:string},key:string){
  const q=new URLSearchParams({serviceKey:key,pageNo:"1",numOfRows:"80",dataType:"JSON",base_date:base.date,base_time:base.time,nx:String(WEATHER_SITE.nx),ny:String(WEATHER_SITE.ny)});
  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),WEATHER_TIMEOUT_MS);
- try{const r=await fetch(KMA_BASE+op+"?"+q.toString(),{signal:ctl.signal});if(!r.ok)return null;
-  const text=await r.text();if(text.length>200_000)return null;const j=JSON.parse(text);
-  if(j?.response?.header?.resultCode!=="00")return null;const items=j?.response?.body?.items?.item;return Array.isArray(items)?items as Record<string,string>[]:null;
- }catch{return null;}finally{clearTimeout(t);}
+ try{const r=await fetch(KMA_BASE+op+"?"+q.toString(),{signal:ctl.signal});if(!r.ok){weatherIssue="http_"+r.status;return null;}
+  const text=await r.text();if(text.length>200_000){weatherIssue="too_large";return null;}
+  let j:any;try{j=JSON.parse(text);}catch{weatherIssue=(/<returnAuthMsg>([A-Z_]{1,60})</.exec(text)?.[1])||"not_json";return null;}
+  if(j?.response?.header?.resultCode!=="00"){weatherIssue="kma_"+String(j?.response?.header?.resultCode||"none").slice(0,8);return null;}const items=j?.response?.body?.items?.item;return Array.isArray(items)?items as Record<string,string>[]:null;
+ }catch{weatherIssue=ctl.signal.aborted?"timeout":"fetch_error";return null;}finally{clearTimeout(t);}
 }
 const PTY:Record<string,[string,string]>={"1":["rain","비"],"2":["sleet","비/눈"],"3":["snow","눈"],"5":["rain","빗방울"],"6":["sleet","빗방울·눈날림"],"7":["snow","눈날림"]};
 const SKY:Record<string,[string,string]>={"1":["clear","맑음"],"3":["partly","구름많음"],"4":["cloudy","흐림"]};
 async function loadWeather(){
- let key=(Deno.env.get("KMA_SERVICE_KEY")||"").trim();if(!key||key.length>400)return null;
+ let key=(Deno.env.get("KMA_SERVICE_KEY")||"").trim();if(!key||key.length>400){weatherIssue="no_key";return null;}
  if(key.includes("%")){try{key=decodeURIComponent(key);}catch{return null;}}
  const now=Date.now();
  const obsAt=kstParts(now-40*60_000),fcAt=kstParts(now-45*60_000);
@@ -173,7 +175,9 @@ async function loadWeather(){
 async function siteWeather(){
  const now=Date.now();
  if(weatherCache&&now-weatherCache.at<weatherCache.ttl&&now>=weatherCache.at)return weatherCache.value;
- if(!weatherPending)weatherPending=loadWeather().catch(()=>null).then(v=>{weatherCache={at:Date.now(),ttl:v?WEATHER_TTL_MS:WEATHER_RETRY_MS,value:v};return v;}).finally(()=>{weatherPending=null;});
+ if(!weatherPending)weatherPending=(weatherIssue="",loadWeather()).catch(()=>null).then(v=>{
+  // Outcome only; never the key or the request URL.
+  try{console.info("SHE_V24_WEATHER",JSON.stringify({ok:!!v,issue:v?undefined:(weatherIssue||"no_data")}));}catch{}weatherCache={at:Date.now(),ttl:v?WEATHER_TTL_MS:WEATHER_RETRY_MS,value:v};return v;}).finally(()=>{weatherPending=null;});
  return await weatherPending;
 }
 async function homeCore(a:Account){
