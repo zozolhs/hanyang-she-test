@@ -384,7 +384,7 @@ function request(kind,action,data={}){
   const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action)||
     kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action)||
     kind==="community"&&["list","detail"].includes(action)&&data.count_view!==true||
-    kind==="statistics"&&action==="monthly"||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
+    kind==="statistics"&&["monthly","home"].includes(action)||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   if(!share||!token){
     // Any mutation or auth request separates subsequent reads from older ones.
     if(!["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action)||kind!=="auth")inFlightReads.clear();
@@ -408,7 +408,7 @@ async function requestDirect(kind,action,data={}){
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action) ||
-    kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && action==="monthly" || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
+    kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && ["monthly","home"].includes(action) || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
   if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe","realtime_sync_watch"].includes(action)?5000:30000);
@@ -1418,6 +1418,7 @@ const client=Object.freeze({
 });
 window.SHESEC=Object.freeze({
   statistics:(month)=>request("statistics","monthly",{month}),
+  homeSummary:()=>request("statistics","home",{}),
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),

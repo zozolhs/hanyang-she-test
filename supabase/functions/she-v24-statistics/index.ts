@@ -132,8 +132,25 @@ async function authenticate(req:Request):Promise<Account>{
 }
 
 
+// Main screen summary: counts only, identical for every approved account, so one
+// computation is shared by all callers of this isolate for HOME_TTL_MS.
+const HOME_TTL_MS=60_000;
+let homeCache:{at:number;value:Record<string,unknown>}|null=null;
+let homePending:Promise<Record<string,unknown>>|null=null;
+async function homeSummary(a:Account){
+ const now=Date.now();
+ if(homeCache&&now-homeCache.at<HOME_TTL_MS&&now>=homeCache.at)return homeCache.value;
+ if(!homePending)homePending=(async()=>{
+  const {data,error}=await db.rpc("she_v24_home_summary",{p_actor:a.id});
+  if(error||!data)throw new ApiError(503,"메인 집계 조회 실패");
+  if(data.code!==200)throw new ApiError(data.code===403?403:503,"메인 집계 조회 권한 확인 필요");
+  const {code,...response}=data;homeCache={at:Date.now(),value:response};return response;
+ })().finally(()=>{homePending=null;});
+ return await homePending;
+}
 async function action(a:Account,x:Record<string,unknown>){
  if(a.status!=="approved")throw new ApiError(403,"승인된 계정만 이용할 수 있습니다.");
+ if(x.action==="home")return await homeSummary(a);
  if(x.action!=="monthly"||typeof x.month!=="string"||!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(x.month))throw new ApiError(400,"조회 월을 확인하세요.");
  const {data,error}=await db.rpc("she_v24_statistics",{p_actor:a.id,p_month:x.month});
  if(error||!data)throw new ApiError(503,"통계 조회 실패");
