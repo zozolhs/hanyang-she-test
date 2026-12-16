@@ -1,0 +1,20 @@
+name: Main screen redesign regression
+on:
+  pull_request:
+    paths: [index.html, ehs-home-2026.css, ehs-home-dashboard.js, 'assets/ehs-plant-*.svg', portal-master.js, qa/home-redesign-browser.mjs, .github/workflows/home-redesign.yml]
+  push:
+    branches: [main]
+    paths: [index.html, ehs-home-2026.css, ehs-home-dashboard.js, 'assets/ehs-plant-*.svg', qa/home-redesign-browser.mjs, .github/workflows/home-redesign.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --check ehs-home-dashboard.js
+      - run: node tests/mobile-portal-greeting.mjs && node tests/portal-refactor-phase3-verify.mjs && node tests/portal-refactor-phase4-verify.mjs && node tests/security-regression.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts playwright-core@1.56.1
+      - run: node qa/portal-refactor-browser.mjs
+      - run: node qa/home-redesign-browser.mjs
