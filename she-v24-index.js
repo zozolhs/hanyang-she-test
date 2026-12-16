@@ -1410,4 +1410,44 @@ window.SHESEC=Object.freeze({
   get syncReady(){return rtSyncProof;},
   onReadyFor:async m=>(await guard(m,true)).ok
 });
+// Minimal usage analytics (PostHog). One page-view event per page load with the
+// page path, the account role and load timings. No names, login IDs, account IDs,
+// worker, health or education data, no autocapture, no session recording, and no
+// third-party script (the request goes to the host allowed in each page's CSP).
+// Honours Do Not Track. Any failure is ignored and never affects the page.
+(()=>{
+  const KEY="phc_sizrPpJM2LT7skaysFh4bE3duBDk2cBu3ssimHWBf8e9";
+  const HOST="https://us.i.posthog.com";
+  const ID_KEY="ehs_analytics_anon_id";
+  try{
+    if(navigator.doNotTrack==="1"||window.doNotTrack==="1"||location.protocol!=="https:")return;
+    let id=null;
+    try{id=localStorage.getItem(ID_KEY);}catch{}
+    if(typeof id!=="string"||!/^[0-9a-f-]{36}$/.test(id)){
+      id=crypto.randomUUID();try{localStorage.setItem(ID_KEY,id);}catch{}
+    }
+    const send=()=>{
+      try{
+        const nav=performance.getEntriesByType?.("navigation")?.[0];
+        const ms=v=>Number.isFinite(v)&&v>=0?Math.round(v):null;
+        const role=["super_admin","admin","viewer_admin","worker"].includes(profile?.role)?profile.role:"unknown";
+        const path=location.pathname.slice(0,200);
+        const props={
+          distinct_id:id,$process_person_profile:false,
+          $current_url:location.origin+path,$pathname:path,$host:location.host,
+          $screen_width:screen.width,$screen_height:screen.height,
+          mobile:matchMedia("(max-width: 767px)").matches,role,
+          load_ms:ms(nav?.loadEventEnd),dom_ready_ms:ms(nav?.domContentLoadedEventEnd),
+          ttfb_ms:ms(nav?.responseStart),transfer_kb:nav?Math.round((nav.transferSize||0)/1024):null
+        };
+        void fetch(HOST+"/i/v0/e/",{method:"POST",mode:"cors",credentials:"omit",keepalive:true,
+          referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({api_key:KEY,event:"$pageview",properties:props,timestamp:new Date().toISOString()})}).catch(()=>{});
+      }catch{}
+    };
+    // After load and the first account check, off the critical path.
+    const later=()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(send),3000);
+    if(document.readyState==="complete")later();else window.addEventListener("load",later,{once:true});
+  }catch{}
+})();
 })();
