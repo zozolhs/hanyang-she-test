@@ -75,6 +75,7 @@ begin
    'attendeeOutcomes',case when n%10<7 then (select jsonb_object_agg('uid:'||lab.uid('w'||(1+((n*31+k*7)%p_workers))),case when k%15=0 then 'absent' else 'attended' end) from generate_series(1,5+n%36) k) else '{}'::jsonb end,
    'attendeeActualHours','{}'::jsonb,'attendeeDetails','{}'::jsonb) e
   from generate_series(1,p_events) n) s;
+ delete from public.hanyang_safety_store where id='main_v1_edu_schedule';
  insert into public.hanyang_safety_store(id,documents,items,users,updated_at) values('main_v1_edu_schedule',
   jsonb_build_array(jsonb_build_object('__schema','hanyang_edu_schedule_v2','itemCount',p_events,'updatedAt',now()::text,'updatedBy','perf-lab','reports','[]'::jsonb,'attendeeFormat','attendeeKeys:[worker:workerNo|uid:uid],guests:[name]')),
   coalesce(ev,'[]'),'[]',clock_timestamp())
