@@ -40,7 +40,7 @@ async function session(width,role,perms){
 }
 const enabled=p=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#shePortal [data-she-module]')].map(a=>[a.dataset.sheModule,!a.classList.contains('is-disabled')])));
 try{
- for(const width of [1440,1280,390]){
+ for(const width of [1920,1440,1280,390]){
   // Restricted account: safety + education only.
   let s=await session(width,'viewer_admin',{safety:true,education:true});
   const en=await enabled(s.p);
