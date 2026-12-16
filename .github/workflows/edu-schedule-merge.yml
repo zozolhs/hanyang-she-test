@@ -1,0 +1,44 @@
+name: Education schedule merge isolated PostgreSQL regression
+on:
+  push:
+    paths: ['supabase/migrations/20261216_edu_schedule_merge.sql','qa/edu-schedule-merge*','qa/roster-delta-v2-fixture.sql','supabase/functions/she-v24-store/index.ts','she-v24-index.js','education-dashboard-core.js','.github/workflows/edu-schedule-merge.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: eduqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node qa/edu-schedule-merge.mjs
+      - name: PostgreSQL actual CAS + history + triggers + merge SQL tests
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d eduqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d eduqa -v ON_ERROR_STOP=1 -f qa/edu-schedule-merge-fixture.sql
+          psql -h 127.0.0.1 -U postgres -d eduqa -v ON_ERROR_STOP=1 -f supabase/migrations/20261216_edu_schedule_merge.sql
+          psql -h 127.0.0.1 -U postgres -d eduqa -v ON_ERROR_STOP=1 -f qa/edu-schedule-merge-test.sql
+      - name: Existing platform contracts
+        run: |
+          node qa/roster-delta-v2.mjs
+          node tests/security-regression.mjs
+          node tests/ux-education-roster-regression.mjs
+          node tests/state-integrity.mjs

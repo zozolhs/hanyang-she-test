@@ -638,18 +638,21 @@ async function patchRow(a:Account,input:Record<string,unknown>) {
   const expected=input.expected_updated_at,docs=input.documents,users=input.users,changes=input.changes,count=input.item_count;
   if(typeof expected!=="string"||expected.length>60||!Number.isFinite(Date.parse(expected))||
      !Array.isArray(docs)||docs.length>2000||!Array.isArray(users)||users.length>2000||
-     !Array.isArray(changes)||changes.length>100||typeof count!=="number"||!Number.isInteger(count)||count<0||count>20000)
+     !Array.isArray(changes)||changes.length>100||typeof count!=="number"||!Number.isInteger(count)||count<0||count>20000||
+     (input.merge!==undefined&&typeof input.merge!=="boolean"))
     throw new ApiError(400,"변경분 저장 데이터 형식 오류");
+  // Opt-in event merge (education schedule): only an explicit merge:true selects the
+  // 8-argument overload. Without it the original 7-argument call is sent unchanged.
   const {data,error}=await db.rpc("she_v24_cas_patch_store",{
     p_id:id,p_expected_updated_at:expected,p_documents:docs,p_users:users,
-    p_changes:changes,p_item_count:count,p_actor:a.id
+    p_changes:changes,p_item_count:count,p_actor:a.id,...(input.merge===true&&id==="main_v1_edu_schedule"?{p_merge:true}:{})
   });
   if(error)throw new ApiError(503,"데이터 저장 실패");
   if(data?.status==="conflict")throw new ApiError(409,"다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.");
   if(data?.status==="not_found")throw new ApiError(404,"저장할 데이터가 없습니다.");
   if(data?.status!=="ok")throw new ApiError(400,"변경분 저장 요청이 유효하지 않습니다.");
   if(scope==="roster"&&data.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope,account_id:a.id}));
-  return {status:"ok",id,updated_at:data.updated_at,unchanged:data.unchanged===true};
+  return {status:"ok",id,updated_at:data.updated_at,unchanged:data.unchanged===true,...(data.merged===true?{merged:true}:{})};
 }
 
 // V2 is roster-only; permission checks are live on every chunk and final commit.

@@ -691,6 +691,7 @@
       }
       state.saving = true;
       const revision = state.revision;
+      let merged = false;
       try {
         if (!(await verifyAccess(true))) throw new Error('교육관리 권한 재검증 실패');
         state.events.forEach(validateEvent);
@@ -715,7 +716,8 @@
           let q = state.client.from(CONFIG.table).update(payload).eq('id',CONFIG.scheduleRow);
           q = state.scheduleTimestamp === null
             ? q.is('updated_at',null) : q.eq('updated_at',state.scheduleTimestamp);
-          const response = await q.select('updated_at,documents');
+          // "merged" opts in to the server's event-level merge (bridge sends merge:true).
+          const response = await q.select('updated_at,documents,merged');
           if (response.error) throw response.error;
           if (!Array.isArray(response.data) || response.data.length !== 1) {
             state.savePaused = true;
@@ -733,13 +735,21 @@
           state.scheduleExists = true;
           saved = response.data;
         }
-        state.scheduleTimestamp = saved.updated_at;
-        state.scheduleDocuments = Array.isArray(saved.documents) ? saved.documents : documents;
-        state.remoteChanged = false;
+        merged = saved.merged === true;
+        if (merged) {
+          // Saved together with another administrator's changes to other events.
+          // This screen lacks those changes: keep the previous revision so every
+          // later write from this screen is a conflict until the server copy is read.
+          state.remoteChanged = true;
+        } else {
+          state.scheduleTimestamp = saved.updated_at;
+          state.scheduleDocuments = Array.isArray(saved.documents) ? saved.documents : documents;
+          state.remoteChanged = false;
+        }
         if (state.revision === revision) {
           state.dirty = false;
-          updateStatus('saveStatus',`✓ 일정 저장 완료 · ${new Date().toLocaleTimeString('ko-KR')}`,'success');
-          if (manual) notify('교육 일정 및 수강자 저장 완료');
+          updateStatus('saveStatus',merged?'✓ 일정 저장 완료 · 다른 관리자 변경과 병합 · 최신 일정 불러오는 중':`✓ 일정 저장 완료 · ${new Date().toLocaleTimeString('ko-KR')}`,'success');
+          if (manual) notify(merged?'교육 일정 저장 완료 (다른 관리자의 다른 일정 변경과 병합되어 최신 일정을 다시 불러옵니다)':'교육 일정 및 수강자 저장 완료');
         } else state.queuedSave = true;
         return true;
       } catch (error) {
@@ -749,6 +759,7 @@
         return false;
       } finally {
         state.saving = false;
+        if (merged && !state.dirty) scheduleEducationSync(['education_schedule'],0);
         if (state.queuedSave && !state.savePaused && state.authorized) {
           state.queuedSave = false;
           if (state.dirty) void saveSchedule(false);
