@@ -13,7 +13,7 @@ DECLARE base_items jsonb; base_time timestamptz; key_name text; change jsonb; id
 BEGIN
  IF p_id IS NULL OR p_id NOT IN ('main_v1_roster_master','main_v1_edu_schedule') OR p_expected_updated_at IS NULL OR p_actor IS NULL
  OR jsonb_typeof(p_documents) IS DISTINCT FROM 'array' OR jsonb_typeof(p_users) IS DISTINCT FROM 'array' OR jsonb_typeof(p_changes) IS DISTINCT FROM 'array'
- OR p_item_count IS NULL OR p_item_count NOT BETWEEN 0 AND 10000 THEN RETURN jsonb_build_object('status','invalid'); END IF;
+ OR p_item_count IS NULL OR p_item_count NOT BETWEEN 0 AND 20000 THEN RETURN jsonb_build_object('status','invalid'); END IF;
  IF jsonb_array_length(p_documents)>2000 OR jsonb_array_length(p_users)>2000 OR jsonb_array_length(p_changes)>100 THEN RETURN jsonb_build_object('status','invalid'); END IF;
  SELECT items,updated_at INTO base_items,base_time FROM public.hanyang_safety_store WHERE id=p_id FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','not_found'); END IF;

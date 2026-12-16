@@ -673,7 +673,7 @@ function buildStorePatch(old,next){
   const key=deltaKey(next.id);
   if(!key||!old||old.redacted_for_education===true||old.updated_at!==next.expected_updated_at||
      !Array.isArray(old.items)||!Array.isArray(next.items)||old.items.length!==next.items.length||
-     old.items.length>10000||!Array.isArray(next.documents)||!Array.isArray(next.users))return null;
+     old.items.length>20000||!Array.isArray(next.documents)||!Array.isArray(next.users))return null;
   const changes=[],seen=new Set();
   for(let i=0;i<next.items.length;i++){
     const before=old.items[i],after=next.items[i],id=before?.[key];
@@ -739,7 +739,7 @@ function markRosterDeltaV2(row,res){
   return row;
 }
 function rosterUidMap(items){
-  if(!Array.isArray(items)||items.length>10000)return null;
+  if(!Array.isArray(items)||items.length>20000)return null;
   const map=new Map();
   for(const item of items){
     const uid=item?.uid;
@@ -774,8 +774,8 @@ function applyRosterDeltaV2(base,d,id){
   if(id!=="main_v1_roster_master"||!base||base.redacted_for_education===true||d?.id!==id||d.protocol!==2||
     d.base_updated_at!==base.updated_at||typeof d.updated_at!=="string"||!Number.isFinite(Date.parse(d.updated_at))||
     Date.parse(d.updated_at)<Date.parse(base.updated_at)||d.updated_at===base.updated_at||
-    d.base_count!==base.items?.length||!Number.isInteger(d.item_count)||d.item_count<0||d.item_count>10000||
-    !Array.isArray(d.ops)||d.ops.length>20000)return null;
+    d.base_count!==base.items?.length||!Number.isInteger(d.item_count)||d.item_count<0||d.item_count>20000||
+    !Array.isArray(d.ops)||d.ops.length>40000)return null;
   const map=rosterUidMap(base.items),seen=new Set();
   if(!map)return null;
   for(const op of d.ops){
