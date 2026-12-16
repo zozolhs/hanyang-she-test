@@ -76,6 +76,18 @@ a.she-home-chip:hover{border-color:#93b4e0;color:#16286e}
 .she-home-list:not(:empty)+.she-home-empty{display:none}
 .she-home-link{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:14px;border:1px solid #93b4e0;border-radius:8px;background:#f5f9ff;color:#1d4ed8;font-size:14px;font-weight:700;text-decoration:none}
 .she-home-link:hover{background:#eaf2fd}
+/* site weather (경기도 평택시 고덕동, fixed) */
+.she-home-weather{display:flex;align-items:center;gap:14px;padding:14px 0 2px;min-width:0}
+.she-home-wx-icon{flex:none;width:56px;height:56px;color:#2f6fb3}
+.she-home-wx-svg{display:none;width:56px;height:56px}
+.she-home-weather[data-condition="clear"] [data-wx="clear"],.she-home-weather[data-condition="partly"] [data-wx="partly"],.she-home-weather[data-condition="cloudy"] [data-wx="cloudy"],.she-home-weather[data-condition="rain"] [data-wx="rain"],.she-home-weather[data-condition="snow"] [data-wx="snow"],.she-home-weather[data-condition="sleet"] [data-wx="sleet"],.she-home-weather[data-condition="unknown"] [data-wx="unknown"]{display:block}
+.she-home-wx-temp{flex:none;font-variant-numeric:tabular-nums;line-height:1}
+.she-home-wx-temp strong{font-size:34px;font-weight:800;letter-spacing:-.02em;color:#0f1b3d}
+.she-home-wx-temp span{font-size:16px;font-weight:700;margin-left:2px;color:#334155}
+.she-home-weather[data-condition="unknown"] .she-home-wx-temp span{display:none}
+.she-home-wx-meta{min-width:0;padding-left:14px;border-left:1px solid #e2e8f0;font-size:13px;color:#475569;line-height:1.65}
+.she-home-wx-meta b{color:#0f1b3d;font-variant-numeric:tabular-nums}
+.she-home-wx-label{font-size:15px;font-weight:800;color:#0f1b3d}
 
 /* settings: small, bottom right */
 .she-home-settings{display:flex;justify-content:flex-end;margin-top:18px}
@@ -163,3 +175,4 @@ a.she-home-chip:hover{border-color:#93b4e0;color:#16286e}
  #shePortal .she-home-settings>.she-module[data-she-module="admin"]{min-height:44px!important}
 }
 @media (prefers-reduced-motion:reduce){.she-home-tile,.she-home-link{transition:none}}
+@media screen and (max-width:767px){.she-home-wx-icon,.she-home-wx-svg{width:46px;height:46px}.she-home-wx-temp strong{font-size:28px}.she-home-weather{gap:12px}}

@@ -48,10 +48,25 @@ function listRows(panel,rows,emptyText){
 const arr=v=>Array.isArray(v)?v:[];
 const num=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
 const str=(v,max=40)=>typeof v==="string"?v.slice(0,max):"";
+const WX=new Set(["clear","partly","cloudy","rain","snow","sleet"]);
+function paintWeather(w){
+ // Fixed site: 경기도 평택시 고덕동 (KMA grid 61/115). Values come only from the server summary.
+ const ok=w&&typeof w==="object"&&WX.has(w.condition);
+ const box=document.querySelector("#sheHomeDashboard .she-home-weather");
+ const one=v=>typeof v==="number"&&Number.isFinite(v)?(Math.round(v*10)/10).toLocaleString("ko-KR",{maximumFractionDigits:1}):"-";
+ if(box)box.dataset.condition=ok?w.condition:"unknown";
+ const set=(sel,t)=>{const e=document.querySelector(`#sheHomeDashboard [${sel}]`);if(e)e.textContent=t;};
+ set("data-wx-temp",ok?one(w.temp):"-");set("data-wx-label",ok?str(w.label,12)||"-":"-");
+ set("data-wx-wind",ok?one(w.wind):"-");set("data-wx-hum",ok&&num(w.humidity)!==null?String(Math.round(w.humidity)):"-");
+ set("data-wx-note","경기도 평택시 고덕동 · "+(ok&&str(w.observed_at,5)?"기상청 "+str(w.observed_at,5)+" 실황":"기상 정보 확인 중"));
+ const chip=document.querySelector("#shePortal [data-wx-chip]");
+ if(chip)chip.textContent=ok&&num(w.temp)!==null?`${str(w.label,12)} ${one(w.temp)}°C${num(w.wind)!==null?" · 풍속 "+one(w.wind)+" m/s":""}`:"현장 기상정보";
+}
 function renderPending(msg="집계 연결 준비중입니다."){
  // No summary available: keep the layout, show "-" and never a made-up number.
  for(const k of ["active","todayEducation","monthAccidents","healthTargets"]){const c=document.querySelector(`#sheHomeDashboard [data-kpi="${k}"]`);if(!c)continue;c.classList.remove("is-locked");c.classList.add("is-empty");const o=c.querySelector("[data-kpi-value]");o.textContent="-";o.style.removeProperty("font-size");}
  for(const k of ["schedule","regular","expiring","findings"])listRows(k,[],msg);
+ paintWeather(null);
  listRows("alerts",[{label:"정기교육 미이수",value:"-"},{label:"교육 만료 도래",value:"-"},{label:"유소견자 확인",value:"-"}]);
  const a=$("sheHomeAsOf");if(a)a.textContent=msg==="집계 연결 준비중입니다."?"집계 연결 준비중":"집계 조회 실패 · 잠시 후 다시 시도합니다";
 }
@@ -73,6 +88,7 @@ function render(s){
  listRows("regular",edu?arr(edu.regular_companies).slice(0,4).map(c=>({label:str(c.company)||"업체 미지정",value:fmt(num(c.count))+"명",warn:true})):[],edu?"정기교육 미이수자가 없습니다.":"집계를 불러오지 못했습니다.");
  listRows("expiring",edu?arr(edu.expiring).slice(0,4).map(c=>({label:str(c.course)||"교육",value:(num(c.days)!==null?"D-"+c.days+" · ":"")+fmt(num(c.count))+"명",warn:num(c.days)!==null&&c.days<=7})):[],edu?"만료가 도래한 교육이 없습니다.":"집계를 불러오지 못했습니다.");
  listRows("findings",health?arr(health.groups).slice(0,4).map(g=>({label:str(g.label)||"관리 대상",value:fmt(num(g.count))+"명"})):[],health?"확인할 유소견자가 없습니다.":"집계를 불러오지 못했습니다.");
+ paintWeather(s&&typeof s.weather==="object"?s.weather:null);
  const asOf=$("sheHomeAsOf");
  if(asOf)asOf.textContent=s?.as_of?`기준 ${str(s.as_of,10)}${s.generated_at?" "+str(s.generated_at,5):""}`:"";
 }
