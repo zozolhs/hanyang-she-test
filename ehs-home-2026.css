@@ -4,13 +4,13 @@
 body.she-portal-active{background:#f3f7fc}
 body.she-portal-active #shePortal{position:relative;z-index:1;width:min(1240px,calc(100% - 32px))!important;max-width:1240px;margin:14px auto 40px}
 /* PC: use wide screens (less side whitespace) with a denser, ~80%-zoom-like scale. Mobile is unchanged. */
-@media screen and (min-width:1280px){body.she-portal-active #shePortal{width:calc(100% - 64px)!important;max-width:1720px}}
+@media screen and (min-width:1280px){body.she-portal-active #shePortal{width:90vw!important;max-width:none;margin:14px auto 0;flex:0 0 auto}}
 #shePortal .she-home-breadcrumb{color:#334155}
 
 /* plant piping graphics in the side margins (wide screens only) */
 .she-home-plant{display:none}
 @media screen and (min-width:1600px){
- body.she-portal-active:not(.she-locked) .she-home-plant{display:block;position:fixed;z-index:0;top:56px;bottom:0;width:max(150px,calc((100vw - 1720px)/2 + 60px));max-width:340px;pointer-events:none;background:url(./assets/ehs-plant-side.svg) right top/cover no-repeat;opacity:.95;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
+ body.she-portal-active:not(.she-locked) .she-home-plant{display:block;position:fixed;z-index:0;top:56px;bottom:0;width:calc(5vw + 60px);max-width:340px;pointer-events:none;background:url(./assets/ehs-plant-side.svg) right top/cover no-repeat;opacity:.95;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent)}
  body.she-portal-active .she-home-plant-left{left:0}
  body.she-portal-active .she-home-plant-right{right:0;transform:scaleX(-1)}
 }

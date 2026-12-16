@@ -95,12 +95,41 @@ async function load(force=false){
  return loading;
 }
 function clear(){seq++;lastAccount="";try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
+
+// PC fit: scale the whole main screen uniformly so it uses ~90% of the window
+// width and ends ~10% above the window bottom (person's request 2026-12-16).
+// Uses CSS zoom on #shePortal only (settings dialog and modals live outside it).
+const FIT_MIN=1280,Z_MIN=.8,Z_MAX=1.6;
+let fitFrame=0;
+function resetFit(el){el.style.removeProperty("zoom");el.style.removeProperty("width");el.style.removeProperty("max-width");delete el.dataset.fitZoom;}
+function fitPortal(){
+ const el=$("shePortal");if(!el)return;
+ const active=document.body.classList.contains("she-portal-active")&&!document.body.classList.contains("she-locked");
+ if(window.innerWidth<FIT_MIN||!active||!("zoom" in el.style)){resetFit(el);return;}
+ const vw=document.documentElement.clientWidth,vh=window.innerHeight;
+ let z=parseFloat(el.dataset.fitZoom)||1;
+ for(let i=0;i<4;i++){
+  el.style.setProperty("zoom",String(z));
+  el.style.setProperty("width",Math.floor(vw*.9/z)+"px","important");
+  el.style.setProperty("max-width","none","important");
+  const r=el.getBoundingClientRect(),top=r.top+window.scrollY,natural=r.height/z;
+  const target=vh*.9-top;
+  const next=Math.min(Z_MAX,Math.max(Z_MIN,target/natural));
+  if(Math.abs(next-z)<.005){z=next;break;}
+  z=next;
+ }
+ el.style.setProperty("zoom",String(z));
+ el.style.setProperty("width",Math.floor(vw*.9/z)+"px","important");
+ el.dataset.fitZoom=String(z);
+}
+function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitPortal);}
 function init(){
  paintDate();bindShortcuts();renderPending();
- new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else void load();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else void load();scheduleFit();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
  document.addEventListener("she:session-reset",clear);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintDate();void load();}});
  if(!document.body.classList.contains("she-locked"))void load();
+ window.addEventListener("resize",scheduleFit);document.fonts?.ready?.then(scheduleFit);scheduleFit();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

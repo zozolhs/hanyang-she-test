@@ -53,7 +53,11 @@ try{
   // Layout.
   const layout=await s.p.evaluate(()=>({cols:getComputedStyle(document.querySelector('#shePortal .she-modules')).gridTemplateColumns.split(' ').length,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tiles:getComputedStyle(document.querySelector('.she-home-tiles')).display,rows:new Set([...document.querySelectorAll('#shePortal .she-modules>.she-module')].map(a=>Math.round(a.getBoundingClientRect().top))).size}));
   assert.equal(layout.cols,4,'4 x 2 module grid');assert.equal(layout.rows,2,'8 module cards in exactly 2 rows');assert.ok(layout.overflow<=0,'no horizontal overflow '+layout.overflow);
-  if(width>=1280)assert.notEqual(layout.tiles,'none');
+  if(width>=1280){assert.notEqual(layout.tiles,'none');
+   const fit=await s.p.evaluate(()=>{const e=document.getElementById('shePortal'),r=e.getBoundingClientRect();return {z:parseFloat(e.dataset.fitZoom),left:r.left/innerWidth,bottom:(innerHeight-r.bottom)/innerHeight};});
+   assert.ok(Math.abs(fit.left-.05)<.01,'side margin ~5% each '+fit.left);
+   assert.ok(fit.z<=.801||fit.z>=1.599||Math.abs(fit.bottom-.1)<.02,'bottom margin ~10% '+JSON.stringify(fit));
+  }
   // Denied module: alert, no navigation.
   await s.p.locator('#shePortal .she-modules [data-she-module="health"]').click();assert.equal(s.nav.length,0);assert.ok(s.dialogs.length>=1);
   // Allowed module card and banner shortcut route through the same handler.
