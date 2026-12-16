@@ -30,4 +30,4 @@ jobs:
         run: cat perf-lab-browser-*.json | head -c 150000
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: perf-lab-browser, path: "perf-lab-browser-*.json" }
+        with: { name: perf-lab-browser, path: "perf-lab-*" }

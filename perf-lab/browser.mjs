@@ -59,16 +59,19 @@ async function visit(page, cdp, name, path, sel) {
 }
 async function interact(page, name) {
   const out = {};
+  try { return await interactInner(page, name, out); } catch (e) { out.interact_error = String(e).slice(0, 80); return out; }
+}
+async function interactInner(page, name, out) {
   if (name === "roster") {
-    const box = page.locator("#searchInput").first();
-    if (await box.count()) { const t = performance.now(); await box.fill("김"); await page.waitForTimeout(50); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.search_ms = Math.round(performance.now() - t);
+    const box = page.locator("#searchInput:visible").first();
+    if (await box.count()) { const t = performance.now(); await box.fill("김", { timeout: 5000 }); await page.waitForTimeout(50); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.search_ms = Math.round(performance.now() - t);
       const t2 = performance.now(); await box.fill(""); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.search_clear_ms = Math.round(performance.now() - t2); }
     const th = page.locator("#dataTable th").nth(2);
     if (await th.count()) { const t = performance.now(); await th.click({ timeout: 5000 }).catch(() => {}); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.sort_ms = Math.round(performance.now() - t); }
   }
   if (name === "risk") {
     const box = page.locator("#searchInput").first();
-    if (await box.count()) { const t = performance.now(); await box.fill("추락"); await box.press("Enter").catch(() => {}); await page.waitForTimeout(100); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.search_ms = Math.round(performance.now() - t); }
+    if (await box.count()) { const t = performance.now(); await box.fill("추락", { timeout: 5000 }); await box.press("Enter").catch(() => {}); await page.waitForTimeout(100); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); out.search_ms = Math.round(performance.now() - t); }
   }
   return out;
 }
@@ -76,12 +79,17 @@ async function session(browser, acc, mobile, label) {
   const ctx = await newContext(browser, mobile); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
   await cdp.send("Performance.enable");
   if (mobile) { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8 * 4, uploadThroughput: 750e3 / 8 * 4 }); }
-  const run = { label, mobile, steps: [] };
+  const run = { label, mobile, steps: [], console: [] };
+  page.on("console", (m) => { if (run.console.length < 40 && ["error", "warning"].includes(m.type())) run.console.push(m.type() + ": " + m.text().slice(0, 200)); });
+  page.on("pageerror", (e) => { if (run.console.length < 40) run.console.push("pageerror: " + String(e).slice(0, 200)); });
+  page.on("response", (r) => { if (r.url().includes(BRANCH) && r.status() !== 200 && run.console.length < 40) run.console.push("http " + r.status() + " " + r.url().slice(-60)); });
+  page.on("requestfailed", (r) => { if (run.console.length < 40) run.console.push("failed " + r.url().slice(0, 100) + " " + (r.failure()?.errorText || "")); });
   const t = performance.now();
   await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" });
   await page.locator("#sheGateName").fill(acc.login_id); await page.locator("#sheGateBirth").fill(acc.password);
   const t1 = performance.now(); await page.locator("#sheGateSubmit").click();
   let ok = true; try { await page.waitForFunction(() => document.body.classList.contains("she-portal-active"), {}, { timeout: 45000 }); } catch { ok = false; }
+  if (!ok) { await page.screenshot({ path: "perf-lab-login-" + label + ".png" }).catch(() => {}); log("login failed", JSON.stringify(run.console), await page.evaluate(() => document.body.innerText.slice(0, 300)).catch(() => "")); }
   run.steps.push({ name: "login", ok, ms: Math.round(performance.now() - t1), page_to_portal_ms: Math.round(performance.now() - t), ...(await sample(page)) });
   for (const pass of ["first", "reenter"]) for (const [name, path, sel] of MODULES) {
     const v = await visit(page, cdp, name, path, sel); v.pass = pass; Object.assign(v, await interact(page, name)); run.steps.push(v);
