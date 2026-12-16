@@ -32,7 +32,7 @@ async function call(fn, action, data, token, tag) {
     status = r.status; const text = await r.text(); bytes = text.length; try { value = JSON.parse(text); } catch {}
   } catch { status = 0; }
   const ms = performance.now() - t;
-  samples.push({ tag: tag || fn + ":" + action, status, ms, bytes });
+  samples.push({ tag: tag || fn + ":" + action, status, ms, bytes, ...(status !== 200 && status !== 409 && value?.error ? { e: String(value.error).slice(0, 80) } : {}) });
   return { status, ms, value };
 }
 // ---- virtual user that keeps a client-like cache ----
@@ -137,7 +137,7 @@ function summarize(rows) {
   return Object.fromEntries(Object.entries(by).map(([k, v]) => {
     const t = v.map((x) => x.ms).sort((a, b) => a - b);
     const err = v.filter((x) => x.status !== 200 && x.status !== 409).length;
-    return [k, { n: v.length, err, conflict: v.filter((x) => x.status === 409).length, statuses: v.reduce((m, x) => (m[x.status] = (m[x.status] || 0) + 1, m), {}),
+    return [k, { n: v.length, err, conflict: v.filter((x) => x.status === 409).length, statuses: v.reduce((m, x) => (m[x.status] = (m[x.status] || 0) + 1, m), {}), ...(v.find((x) => x.e) ? { e: v.find((x) => x.e).e } : {}),
       p50: Math.round(pct(t, .5)), p95: Math.round(pct(t, .95)), p99: Math.round(pct(t, .99)), max: Math.round(t.at(-1)), kb: Math.round(v.reduce((a, x) => a + x.bytes, 0) / v.length / 1024) }];
   }));
 }
