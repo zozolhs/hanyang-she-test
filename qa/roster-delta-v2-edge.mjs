@@ -34,6 +34,19 @@ for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functio
   let r=await call({action:'roster_delta_part',batch_id:batch,expected_updated_at:v,part_index:0,part_count:2,ops:[{kind:'delete',uid:'qa-1'}]});assert.equal(r.status,200);
   r=await call({action:'roster_delta_abort',batch_id:batch});assert.equal(r.status,200);
   r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops});assert.equal(r.status,200);
+  // Without merge the original 9-argument call is unchanged; merge:true adds only p_merge.
+  const commits=()=>requests.filter(x=>x.name==='she_v24_roster_commit_v2');
+  assert.ok(!Object.hasOwn(commits().at(-1).args,'p_merge'));
+  r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops,merge:false});assert.equal(r.status,200);
+  assert.ok(!Object.hasOwn(commits().at(-1).args,'p_merge'));
+  r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops,merge:true});assert.equal(r.status,200);
+  assert.equal(commits().at(-1).args.p_merge,true);
+  assert.deepEqual(Object.keys(commits().at(-1).args).filter(k=>k!=='p_merge'),Object.keys(commits().at(-2).args));
+  const before=commits().length;
+  for(const merge of ['true',1,null,{}]){
+   r=await call({action:'roster_delta_commit',id,expected_updated_at:v,documents:[],users:[],item_count:1,ops:delta.ops,merge});assert.equal(r.status,400);
+  }
+  assert.equal(commits().length,before);
   assert.ok(requests.filter(x=>x.name.startsWith('she_v24_roster_')&&x.args.p_actor).every(x=>/^[a-f0-9]{64}$/.test(x.args.p_session)));
   assert.equal(requests.filter(x=>x.name==='she_v24_sync_targets').length,0);
   role='viewer_admin';permissions={roster:true};
