@@ -1175,9 +1175,9 @@ async function writeSafetyBatch(raws){
   }
   return (res.rows||[]).map(r=>fullRows.get(r.id));
 }
-// After a merged education schedule save the local copy is NOT the server row
-// (another administrator's changes to other events were kept). Re-read it through
-// the normal read path; never fall back to the local copy.
+// After a merged save (roster commit or education schedule patch) the local copy
+// is NOT the server row (another administrator's changes to other workers/events
+// were kept). Re-read it through the normal read path; never fall back to the local copy.
 async function rereadMergedRow(id,res,documents){
   const fresh=row=>row&&row.redacted_for_education!==true&&typeof row.updated_at==="string"&&
     Date.parse(row.updated_at)>=Date.parse(res.updated_at);
@@ -1209,6 +1209,8 @@ async function writeOne(raw,expectedFromQuery,options={}){
   };
   if(deltaKey(id))next=jsonCopy(next);
   const delta=rosterDeltaV2Rows.has(old)?buildRosterDeltaV2(old,next):null;
+  // Item-level merge only for callers that can resync their screen (they ask for "merged").
+  if(delta&&options.merge===true&&delta.ops.length&&!delta.order)delta.merge=true;
   const patch=delta?null:buildStorePatch(old,next);
   // Event-level merge only for callers that can resync their screen (they ask for "merged").
   if(patch&&options.merge===true&&id==="main_v1_edu_schedule"&&patch.changes.length)patch.merge=true;
@@ -1217,6 +1219,10 @@ async function writeOne(raw,expectedFromQuery,options={}){
   if(epoch!==sessionEpoch||session!==token)
     throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);
   if(!res||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
+  if(delta&&res.merged===true){
+    educationRosterCache=null;
+    return rereadMergedRow(id,res,delta.documents);
+  }
   if(patch?.merge===true&&res.merged===true)return rereadMergedRow(id,res,patch.documents);
   const updated={...old,documents:delta?delta.documents:patch?patch.documents:next.documents,items:next.items,
     users:next.users,updated_at:res.updated_at};
@@ -1265,7 +1271,7 @@ class StoreQuery {
         if(!base)throw failure("수정할 데이터가 없습니다.",404);
         if(base.updated_at!==expected)return {data:[],error:null};
         let updated;
-        const merge=id==="main_v1_edu_schedule"&&String(this.columns).split(",").map(s=>s.trim()).includes("merged");
+        const merge=(id==="main_v1_roster_master"||id==="main_v1_edu_schedule")&&String(this.columns).split(",").map(s=>s.trim()).includes("merged");
         try{updated=await writeOne({...this.payload,id:base.id},expected,{merge});}
         catch(e){
           // Keep the existing UI's conflict/auto-save pause behavior.

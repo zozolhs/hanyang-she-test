@@ -110,7 +110,7 @@ assert.equal(r.error,null);assert.equal(r.data.length,0);assert.equal(patches().
 
 // 4. Other rows never opt in, even when "merged" is selected.
 assert.ok(source.includes('patch&&options.merge===true&&id==="main_v1_edu_schedule"&&patch.changes.length'));
-assert.ok(source.includes('const merge=id==="main_v1_edu_schedule"&&String(this.columns)'));
+assert.ok(source.includes('const merge=(id==="main_v1_roster_master"||id==="main_v1_edu_schedule")&&String(this.columns)'));
 
 // 5. Re-read fails after a merged save: the save is reported (merged) and the stale cache is dropped.
 screen=(await get()).data;sameAsServer();
