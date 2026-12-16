@@ -1,0 +1,106 @@
+/* EHS main screen: date chip, banner shortcuts and the site dashboard.
+   - Never loads module data sets. It reads one small server summary
+     (counts only, filtered by the caller's permissions on the server).
+   - Shows "-" when a value is unavailable; never invents numbers.
+   - All text is written with textContent. */
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const CACHE_KEY="ehs_home_summary_v1",CACHE_MS=5*60*1000;
+let seq=0,loading=null,lastAccount="";
+
+function paintDate(){
+ const el=$("sheHomeDateText");if(!el)return;
+ try{
+  const parts=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",weekday:"short"}).formatToParts(new Date());
+  const v=t=>parts.find(p=>p.type===t)?.value||"";
+  el.textContent=`${v("year")}. ${v("month")}. ${v("day")} (${v("weekday")})`;
+ }catch(_){el.textContent=new Date().toLocaleDateString("ko-KR");}
+}
+function bindShortcuts(){
+ document.querySelectorAll("#shePortal [data-she-shortcut]").forEach(btn=>btn.addEventListener("click",()=>{
+  // Delegate to the module card so the existing permission checks and routing apply unchanged.
+  document.querySelector(`#shePortal .she-modules [data-she-module="${btn.dataset.sheShortcut}"]`)?.click();
+ }));
+}
+const fmt=n=>Number.isFinite(n)&&n>=0?Math.round(n).toLocaleString("ko-KR"):"-";
+function setKpi(key,value,allowed){
+ const card=document.querySelector(`#sheHomeDashboard [data-kpi="${key}"]`);if(!card)return;
+ const out=card.querySelector("[data-kpi-value]");
+ card.classList.toggle("is-locked",!allowed);card.classList.toggle("is-empty",allowed&&fmt(value)==="-");
+ out.textContent=allowed?fmt(value):"권한 없음";
+ if(!allowed)out.style.fontSize="15px";else out.style.removeProperty("font-size");
+}
+function listRows(panel,rows,emptyText){
+ const box=document.querySelector(`#sheHomeDashboard [data-panel="${panel}"]`);if(!box)return;
+ const ul=box.querySelector("[data-list]"),empty=box.querySelector("[data-empty]");
+ ul.replaceChildren();
+ for(const r of rows){
+  const li=document.createElement("li");
+  if(r.time){const t=document.createElement("span");t.className="she-home-time";t.textContent=r.time;li.append(t);}
+  const label=document.createElement("span");label.textContent=r.label;label.style.flex="1";li.append(label);
+  if(r.value!==undefined){const b=document.createElement("span");b.className="she-home-badge"+(r.warn?" is-warn":"");b.textContent=r.value;li.append(b);}
+  ul.append(li);
+ }
+ if(empty&&emptyText)empty.textContent=emptyText;
+}
+const arr=v=>Array.isArray(v)?v:[];
+const num=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
+const str=(v,max=40)=>typeof v==="string"?v.slice(0,max):"";
+function renderPending(){
+ // Server summary is not connected yet: keep the layout, show "-" and never a made-up number.
+ for(const k of ["active","todayEducation","monthAccidents","healthTargets"]){const c=document.querySelector(`#sheHomeDashboard [data-kpi="${k}"]`);if(!c)continue;c.classList.remove("is-locked");c.classList.add("is-empty");const o=c.querySelector("[data-kpi-value]");o.textContent="-";o.style.removeProperty("font-size");}
+ const msg="집계 연결 준비중입니다.";
+ for(const k of ["schedule","regular","expiring","findings"])listRows(k,[],msg);
+ listRows("alerts",[{label:"정기교육 미이수",value:"-"},{label:"교육 만료 도래",value:"-"},{label:"유소견자 확인",value:"-"}]);
+ const a=$("sheHomeAsOf");if(a)a.textContent="집계 연결 준비중 · 권한별 표시";
+}
+function render(s){
+ const roster=s&&typeof s.roster==="object"?s.roster:null;
+ const edu=s&&typeof s.education==="object"?s.education:null;
+ const perf=s&&typeof s.performance==="object"?s.performance:null;
+ const health=s&&typeof s.health==="object"?s.health:null;
+ setKpi("active",num(roster?.active),!!roster);
+ setKpi("todayEducation",num(edu?.today_count),!!edu);
+ setKpi("monthAccidents",num(perf?.month_accidents),!!perf);
+ setKpi("healthTargets",num(health?.active_cases),!!health);
+ listRows("schedule",edu?arr(edu.today).slice(0,5).map(e=>({time:str(e.time,5)||"-",label:str(e.title)||"교육",value:num(e.count)!==null?fmt(e.count)+"명":undefined})):[],edu?"오늘 등록된 교육 일정이 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
+ const alerts=[];
+ if(edu&&num(edu.regular_incomplete)!==null)alerts.push({label:"정기교육 미이수",value:fmt(edu.regular_incomplete)+"명",warn:edu.regular_incomplete>0});
+ if(edu&&num(edu.expiring_count)!==null)alerts.push({label:"교육 만료 도래",value:fmt(edu.expiring_count)+"명",warn:edu.expiring_count>0});
+ if(health&&num(health.active_cases)!==null)alerts.push({label:"유소견자 확인",value:fmt(health.active_cases)+"명"});
+ listRows("alerts",alerts,s?"권한 범위에서 확인할 알림이 없습니다.":"집계를 불러오지 못했습니다.");
+ listRows("regular",edu?arr(edu.regular_companies).slice(0,4).map(c=>({label:str(c.company)||"업체 미지정",value:fmt(num(c.count))+"명",warn:true})):[],edu?"정기교육 미이수자가 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
+ listRows("expiring",edu?arr(edu.expiring).slice(0,4).map(c=>({label:str(c.course)||"교육",value:(num(c.days)!==null?"D-"+c.days+" · ":"")+fmt(num(c.count))+"명",warn:num(c.days)!==null&&c.days<=7})):[],edu?"만료가 도래한 교육이 없습니다.":"교육 권한이 있는 계정에만 표시됩니다.");
+ listRows("findings",health?arr(health.groups).slice(0,4).map(g=>({label:str(g.label)||"관리 대상",value:fmt(num(g.count))+"명"})):[],health?"확인할 유소견자가 없습니다.":"보건 권한이 있는 계정에만 표시됩니다.");
+ const asOf=$("sheHomeAsOf");
+ if(asOf)asOf.textContent=s?.as_of?`기준 ${str(s.as_of,10)}${s.generated_at?" "+str(s.generated_at,5):""} · 권한별 표시`:"권한별 표시";
+}
+function readCache(account){
+ try{const c=JSON.parse(sessionStorage.getItem(CACHE_KEY)||"null");
+  if(c&&c.account===account&&Date.now()-c.at<CACHE_MS&&c.data)return c.data;}catch(_){}
+ return null;
+}
+function writeCache(account,data){try{sessionStorage.setItem(CACHE_KEY,JSON.stringify({account,at:Date.now(),data}));}catch(_){}}
+async function load(force=false){
+ const sec=window.SHESEC,profile=sec?.profile;
+ if(!profile||profile.status!=="approved"||document.body.classList.contains("she-locked"))return;
+ const account=String(profile.id||profile.login_id||"")+":"+String(profile.role||"")+":"+JSON.stringify(profile.permissions||{});
+ if(account!==lastAccount){lastAccount=account;force=true;}
+ const cached=!force&&readCache(account);if(cached){render(cached);return;}
+ if(typeof sec.homeSummary!=="function"){renderPending();return;}
+ if(loading)return loading;
+ const n=++seq;
+ loading=(async()=>{try{const data=await sec.homeSummary();if(n!==seq)return;writeCache(account,data);render(data);}
+  catch(_){if(n===seq)render(null);}finally{loading=null;}})();
+ return loading;
+}
+function clear(){seq++;lastAccount="";try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
+function init(){
+ paintDate();bindShortcuts();renderPending();
+ new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else void load();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ document.addEventListener("she:session-reset",clear);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintDate();void load();}});
+ if(!document.body.classList.contains("she-locked"))void load();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
