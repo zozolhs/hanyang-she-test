@@ -688,11 +688,14 @@ async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Requ
     !Array.isArray(input.documents)||input.documents.length>2000||!Array.isArray(input.users)||input.users.length>2000||
     typeof count!=="number"||!Number.isInteger(count)||count<0||count>20000||
     (Object.hasOwn(input,"order")&&(!Array.isArray(input.order)||input.order.length!==count))||
-    (batch===undefined?(!Array.isArray(input.ops)||input.ops.length>40000):(!rosterBatchId(batch)||Object.hasOwn(input,"ops"))))
+    (batch===undefined?(!Array.isArray(input.ops)||input.ops.length>40000):(!rosterBatchId(batch)||Object.hasOwn(input,"ops")))||
+    (input.merge!==undefined&&typeof input.merge!=="boolean"))
     throw new ApiError(400,"연명부 변경분 형식 오류");
+  // Opt-in item merge: only an explicit merge:true selects the 10-argument overload.
+  // Without it the original 9-argument call is sent unchanged.
   const {data,error}=await db.rpc("she_v24_roster_commit_v2",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
     p_expected:input.expected_updated_at,p_documents:input.documents,p_users:input.users,p_ops:input.ops??null,p_order:input.order??null,
-    p_count:count,p_batch:batch??null});
+    p_count:count,p_batch:batch??null,...(input.merge===true?{p_merge:true}:{})});
   if(error)throw new ApiError(503,"연명부 변경분 저장 실패");
   const result=rosterDeltaStatus(data);
   if(result.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope:"roster",account_id:a.id}));

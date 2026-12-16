@@ -78,6 +78,7 @@ const rosterState = {
   saving: false,
   saveQueued: false,
   autosavePaused: false,
+  mergeResync: false,
   debounceTimer: null,
   serverDataLoaded: false,
   readSerial:0, reloadInProgress:false, exportInProgress:false,
@@ -924,6 +925,9 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   if (automatic&&!rosterAutoSyncSafe()) return false;
   if(rosterState.saving||rosterState.importing)return false;
   const serial=++rosterState.readSerial,revision=rosterState.revision,base=rosterState.serverTimestamp;
+  // After a merged save the screen lacks the other administrator's changes even
+  // though its timestamp is current: always read and apply the full server copy.
+  const forced=rosterState.mergeResync;
   const drafts=JSON.stringify([...rosterView.pendingEducationParts]);
   if (!accessAlreadyVerified && !(await verifyRosterAccess(true))) return false;
   const owner=rosterState.user?.id;
@@ -932,13 +936,13 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   const query=rosterState.client.from(ROSTER_CONFIG.table)
     .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow);
   // Compatibility: old bridge versions still perform the original full copy.
-  if(automatic&&typeof base==='string'&&typeof query.ifUnchanged==='function')query.ifUnchanged(base);
+  if(automatic&&!forced&&typeof base==='string'&&typeof query.ifUnchanged==='function')query.ifUnchanged(base);
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   // A local edit can start while a server read is in flight. Never apply it then.
   if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (automatic&&(!rosterAutoSyncSafe()||rosterState.revision!==revision||rosterState.serverTimestamp!==base)) return false;
-  if (automatic&&data?.updated_at===base) {rosterLastCatchup=Date.now();return true;}
+  if (automatic&&!forced&&data?.updated_at===base) {rosterLastCatchup=Date.now();return true;}
   if ((automatic||rosterState.hasServerRow)&&!data) throw Error('서버 연명부를 확인할 수 없어 화면 자료를 유지합니다.');
   // A changed result may recycle the focused row to a different worker. Release
   // focus first, then recheck in case a blur handler committed a local edit.
@@ -955,6 +959,7 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   rosterState.serverDataLoaded = true;
   rosterState.dirty = false;
   rosterState.autosavePaused = false;
+  rosterState.mergeResync = false;
   const loaded=data?readServerRecords(data):[];
   rosterState.serverEducationOver8.clear();
   for(const row of loaded){
@@ -994,6 +999,14 @@ async function saveRoster(manual = true) {
     if (manual) setSaveStatus('✓ 저장할 변경사항이 없습니다.', 'success');
     return true;
   }
+  if (rosterState.mergeResync) {
+    // The last save was merged with another administrator's changes. Saving this
+    // screen now could undo them, so keep the input on screen and require a reload.
+    rosterState.autosavePaused = true;
+    setSaveStatus('다른 관리자의 변경과 병합 저장됨 · 현재 입력은 화면에 유지 · 엑셀 백업 후 새로고침하세요.', 'error');
+    if (manual) alert('직전 저장이 다른 관리자의 변경과 병합되었습니다.\n현재 화면에는 그 변경이 반영되지 않아 저장을 멈췄습니다.\n현재 입력을 엑셀로 백업한 뒤 새로고침하세요.');
+    return false;
+  }
   rosterState.saving = true;
   const revision = rosterState.revision;
   try {
@@ -1021,7 +1034,8 @@ async function saveRoster(manual = true) {
       query = rosterState.serverTimestamp === null
         ? query.is('updated_at',null)
         : query.eq('updated_at',rosterState.serverTimestamp);
-      const response = await query.select('updated_at,documents');
+      // "merged" opts in to the server's item-level merge (bridge sends merge:true).
+      const response = await query.select('updated_at,documents,merged');
       if (response.error) throw response.error;
       if (!Array.isArray(response.data) || response.data.length !== 1) {
         rosterState.autosavePaused = true;
@@ -1041,9 +1055,10 @@ async function saveRoster(manual = true) {
     }
     rosterState.serverTimestamp = saved.updated_at;
     rosterState.originalDocuments = Array.isArray(saved.documents) ? saved.documents : documents;
+    if (saved.merged === true) rosterState.mergeResync = true;
     if (rosterState.revision === revision) {
       rosterState.dirty = false;
-      setSaveStatus(`✓ 서버 저장 완료 · ${new Date().toLocaleTimeString('ko-KR')}`, 'success');
+      setSaveStatus(saved.merged === true ? '✓ 서버 저장 완료 · 다른 관리자 변경과 병합 · 최신 자료 불러오는 중' : `✓ 서버 저장 완료 · ${new Date().toLocaleTimeString('ko-KR')}`, 'success');
     } else {
       rosterState.saveQueued = true;
     }
@@ -1054,6 +1069,7 @@ async function saveRoster(manual = true) {
     return false;
   } finally {
     rosterState.saving = false;
+    if (rosterState.mergeResync && !rosterState.dirty) scheduleRosterSync(['roster']);
     if (rosterState.saveQueued && !rosterState.autosavePaused && rosterState.authorized) {
       rosterState.saveQueued = false;
       if (rosterState.dirty) {
