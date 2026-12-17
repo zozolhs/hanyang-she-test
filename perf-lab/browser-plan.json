@@ -1,1 +1,1 @@
-{"run":"browser-590-branch-r3","ref":"claude/project-thread-o34c28","label":"branch-590-r3","long_minutes":0,"profile":false,"repeat":3,"seed":{"workers":590,"risk":11474,"events":25,"nc":50,"health":10}}
+{"run":"browser-longrun-60-main","ref":"main","label":"main-longrun60","long_minutes":60,"profile":false,"repeat":1,"seed":{"workers":590,"risk":11474,"events":25,"nc":50,"health":10}}
