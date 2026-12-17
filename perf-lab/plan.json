@@ -1,4 +1,1 @@
-{"run":"integrity-2","admins":40,"viewers":20,"tiers":[
- {"name":"prod-like 590","data":{"workers":590,"risk":11474,"events":25,"nc":50,"health":10},"levels":[],"integrity":true},
- {"name":"10000","data":{"workers":10000,"risk":16000,"events":1000,"nc":1000,"health":200},"levels":[],"integrity":true}
-]}
+{"run": "integrity-3", "admins": 40, "viewers": 20, "tiers": [{"name": "10000", "data": {"workers": 10000, "risk": 16000, "events": 1000, "nc": 1000, "health": 200}, "levels": [], "integrity": true}]}

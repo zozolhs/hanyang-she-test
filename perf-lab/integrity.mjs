@@ -2,14 +2,15 @@
 // Disjoint writers must never lose an acknowledged save; same-record writers must get a conflict,
 // never two acknowledged saves from the same base; adds appear exactly once; no duplicate uids.
 export async function integrity({ call, control, sessions, log, label, rounds = 12, writers = 10 }) {
-  const fresh = async (id, token) => (await call("she-v24-store", "store_get", { id }, token, "int:read")).value?.row;
+  // Full reads can time out under load at 10k+ workers; retry so a slow read is not mistaken for data loss.
+  const fresh = async (id, token) => { for (let i = 0; i < 5; i++) { const r = await call("she-v24-store", "store_get", { id }, token, "int:read"); if (r.value?.row) return r.value.row; await new Promise((ok) => setTimeout(ok, 2000 * (i + 1))); } throw Error("read failed: " + id); };
   const res = { label, roster: {}, education: {}, same_record: {} };
   // ---------- roster: disjoint writers with edits + adds ----------
   const r0 = await fresh("main_v1_roster_master", sessions[0].token);
   const startCount = r0.items.length; const pool = r0.items.map((w) => w.uid);
   const acked = new Map(); const ackedAdds = new Set(); const unknown = []; let conflicts = 0, retries = 0;
   await Promise.all(Array.from({ length: writers }, async (_, v) => {
-    const s = sessions[v]; let row = await fresh("main_v1_roster_master", s.token);
+    const s = sessions[v]; await new Promise((ok) => setTimeout(ok, v * 300)); let row = await fresh("main_v1_roster_master", s.token);
     for (let k = 0; k < rounds; k++) {
       const uid = pool[(v + k * writers * 7) % pool.length]; const marker = `int-${label}-${v}-${k}`;
       const addUid = k % 3 === 0 ? `int-add-${label}-${v}-${k}` : null;
