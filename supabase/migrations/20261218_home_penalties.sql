@@ -6,12 +6,15 @@
 --     has1 = a live 1OUT whose expiry (she_perf_penalty_expiry) is empty or after today
 --     has2 = a live 2OUT issued within the last 60 days
 --     held = active row in she_v24_penalty_holds
---   live = not archived and not source-cancelled. Stage = 2OUT when has2 (or held only),
---   otherwise 1OUT.
+--   live = not archived and not source-cancelled. Stage = 2OUT when has2, otherwise 1OUT.
+-- * Person's rules (2026-12-18): a 2OUT leaves the list once its 60 days have passed, and
+--   resigned workers (roster resignDate set) are never listed. So a worker is listed only
+--   while has1 or has2; the 지속관리 hold is shown as a flag but does not keep a worker
+--   on the list by itself.
 -- * Worker names leave the database, so this is gated on the penalty read permission
 --   (she_perf_allow(actor,'penalty',false)), unlike the count-only home summary.
--- * 공종: the linked 부적합 record's trade (latest), else the roster 'process' value
---   (roster scanned only for workers that have no linked 부적합 trade).
+-- * 공종: the linked 부적합 record's trade (latest), else the roster 'process' value.
+--   The roster is scanned once for the listed workers (name prefilter first).
 -- * STABLE, no writes. Execute granted to service_role only (edge function).
 -- Rollback: DROP FUNCTION public.she_v24_home_penalties(uuid);
 
@@ -53,14 +56,13 @@ AS $function$
  ), holds AS (
   SELECT worker_key FROM public.she_v24_penalty_holds WHERE active
  ), targets AS (
-  SELECT coalesce(p.worker_key,h.worker_key) AS worker_key, h.worker_key IS NOT NULL AS held,
-         coalesce(p.has1,false) AS has1, coalesce(p.has2,false) AS has2, p.last_on
-  FROM per p FULL JOIN holds h ON h.worker_key=p.worker_key
-  WHERE h.worker_key IS NOT NULL OR p.has1 OR p.has2
+  SELECT p.worker_key, h.worker_key IS NOT NULL AS held, p.has1, p.has2, p.last_on
+  FROM per p LEFT JOIN holds h ON h.worker_key=p.worker_key
+  WHERE p.has1 OR p.has2
  ), names AS (
   SELECT DISTINCT ON(worker_key) worker_key, worker_name, company FROM (
    SELECT worker_key, worker_name, company, updated_at dt FROM public.she_v24_penalties WHERE archived_at IS NULL AND worker_key IN (SELECT worker_key FROM targets)
-   UNION ALL SELECT worker_key, worker_name, company, designated_at FROM public.she_v24_penalty_holds WHERE active
+   UNION ALL SELECT worker_key, worker_name, company, designated_at FROM public.she_v24_penalty_holds WHERE active AND worker_key IN (SELECT worker_key FROM targets)
   ) n ORDER BY worker_key, dt DESC
  ), nc_trade AS (
   SELECT DISTINCT ON(l.worker_key) l.worker_key, btrim(n.trade) AS trade
@@ -71,20 +73,22 @@ AS $function$
   SELECT t.*, coalesce(nm.worker_name,'') AS worker_name, coalesce(nm.company,'') AS company, nt.trade
   FROM targets t LEFT JOIN names nm USING(worker_key) LEFT JOIN nc_trade nt USING(worker_key)
  ), roster_trade AS (
-  -- Only workers without a 부적합 trade; name prefilter keeps the key function off most rows.
-  SELECT DISTINCT ON(k) k AS worker_key, btrim(x->>'process') AS trade
+  -- Listed workers only; the name prefilter keeps the key function off most rows.
+  -- Same key/dedup rule as the dashboard (first named roster row per key).
+  SELECT DISTINCT ON(k) k AS worker_key, nullif(btrim(coalesce(x->>'process','')),'') AS trade,
+         btrim(coalesce(x->>'resignDate',''))<>'' AS resigned
   FROM public.hanyang_safety_store s
-  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN EXISTS(SELECT 1 FROM base WHERE trade IS NULL) AND jsonb_typeof(s.items)='array' THEN s.items ELSE '[]'::jsonb END) x
+  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN EXISTS(SELECT 1 FROM base) AND jsonb_typeof(s.items)='array' THEN s.items ELSE '[]'::jsonb END) WITH ORDINALITY t(x,ord)
   CROSS JOIN LATERAL (SELECT public.she_perf_worker_key(x) AS k) kk
   WHERE s.id='main_v1_roster_master'
-    AND btrim(coalesce(x->>'name','')) IN (SELECT btrim(worker_name) FROM base WHERE trade IS NULL)
-    AND kk.k IN (SELECT worker_key FROM base WHERE trade IS NULL)
-    AND btrim(coalesce(x->>'process',''))<>''
-  ORDER BY k
+    AND btrim(coalesce(x->>'name','')) IN (SELECT btrim(worker_name) FROM base)
+    AND kk.k IN (SELECT worker_key FROM base)
+  ORDER BY k, ord
  ), rows AS (
   SELECT b.*, coalesce(b.trade, rt.trade, '') AS trade_out,
-         CASE WHEN b.has2 OR NOT b.has1 THEN '2OUT' ELSE '1OUT' END AS stage
+         CASE WHEN b.has2 THEN '2OUT' ELSE '1OUT' END AS stage
   FROM base b LEFT JOIN roster_trade rt USING(worker_key)
+  WHERE NOT coalesce(rt.resigned,false)
  )
  SELECT jsonb_build_object('code',200,'allowed',true,
   'total',(SELECT count(*) FROM rows),
