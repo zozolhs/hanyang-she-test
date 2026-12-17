@@ -7,6 +7,7 @@ import { join, extname } from "node:path";
 const ROOT = process.argv[2] || ".";
 const LABEL = process.argv[3] || "current";
 const LONG_MINUTES = Number(process.argv[4] || 0);
+const PROFILE = process.env.LAB_PROFILE === "true";
 const SEED = process.argv[5] && process.argv[5] !== "null" ? JSON.parse(process.argv[5]) : null;
 const BRANCH = "suwknpvjsolfkzvpaogw", PROD = "ahmqthuympannqsrszvv";
 const SITE = "https://zozolhs.github.io/hanyang-she-test/";
@@ -76,6 +77,18 @@ async function interactInner(page, name, out) {
   }
   return out;
 }
+
+// CPU profile of one module's first visit: self time aggregated by function and script.
+async function profileVisit(page, cdp, name, path, sel) {
+  await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 200 }); await cdp.send("Profiler.start");
+  const v = await visit(page, cdp, name, path, sel); Object.assign(v, await interact(page, name));
+  const { profile } = await cdp.send("Profiler.stop");
+  const self = new Map(); const dt = new Map();
+  for (let i = 0; i < profile.samples.length; i++) dt.set(profile.samples[i], (dt.get(profile.samples[i]) || 0) + (profile.timeDeltas[i] || 0));
+  for (const n of profile.nodes) { const us = dt.get(n.id) || 0; if (!us) continue; const f = n.callFrame; const key = (f.functionName || "(anon)") + " " + (f.url || "").split("/").pop().split("?")[0] + ":" + (f.lineNumber + 1); self.set(key, (self.get(key) || 0) + us); }
+  v.top_self_ms = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, us]) => [k, Math.round(us / 1000)]);
+  return v;
+}
 async function session(browser, acc, mobile, label) {
   const ctx = await newContext(browser, mobile); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
   await cdp.send("Performance.enable");
@@ -106,6 +119,16 @@ const admin = { login_id: "lab-admin-39", password: acc.password };
 const browser = await chromium.launch({ args: ["--enable-precise-memory-info", "--js-flags=--expose-gc"] });
 await session(browser, admin, false, "desktop");
 await session(browser, { login_id: "lab-admin-38", password: acc.password }, true, "mobile-4xcpu");
+if (PROFILE) for (const mobile of [false, true]) {
+  const ctx = await newContext(browser, mobile); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page); await cdp.send("Performance.enable");
+  if (mobile) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#sheGateName").fill("lab-admin-34"); await page.locator("#sheGateBirth").fill(acc.password); await page.locator("#sheGateSubmit").click();
+  await page.waitForFunction(() => document.body.classList.contains("she-portal-active"), {}, { timeout: 60000 }).catch(() => {});
+  results.profiles = results.profiles || [];
+  for (const [name, path, sel] of MODULES) { const v = await profileVisit(page, cdp, name, path, sel); v.mobile = mobile; results.profiles.push(v); log("profile", mobile ? "mobile" : "desktop", name, JSON.stringify(v.top_self_ms.slice(0, 8))); }
+  writeFileSync("perf-lab-browser-" + LABEL + ".json", JSON.stringify(results, null, 1)); await ctx.close();
+}
 if (LONG_MINUTES > 0) { // long-run module cycling: memory growth / listener / DOM leak detection
   const { page, cdp } = await session(browser, { login_id: "lab-admin-37", password: acc.password }, false, "long-run");
   const stop = Date.now() + LONG_MINUTES * 60000; const trace = []; let cycle = 0;
