@@ -1,6 +1,7 @@
 // perf-lab load driver. Targets ONLY the throwaway preview branch (LAB_BASE).
 // Requests use the same functions, actions and payload shapes as she-v24-index.js.
 import { readFileSync, writeFileSync } from "node:fs";
+import { integrity } from "./integrity.mjs";
 
 const BASE = process.env.LAB_BASE; // https://<branch-ref>.supabase.co/functions/v1/
 const ORIGIN = "https://zozolhs.github.io";
@@ -213,6 +214,7 @@ for (const tier of plan.tiers) {
       log("gate ok");
     }
   }
+  if (tier.integrity) { const r = await integrity({ call, control, sessions: order, log, label: tier.name }); out.results.push({ label: tier.name + " / integrity", integrity: r }); writeFileSync("perf-lab-result.json", JSON.stringify(out, null, 1)); }
   for (const x of tier.extreme || []) {
     if (x === "upload_plus_24") await measured(tier.name + " / excel upload 2000 + 24 users", async () => {
       const uploader = new VU(order[0], 0); const up = (async () => { await sleep(5000); await uploader.rosterAdd(2000, "excel:upload2000"); })();
