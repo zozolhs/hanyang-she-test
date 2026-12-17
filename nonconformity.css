@@ -29,3 +29,4 @@
 }
 
 .nc-penalty-link{margin:14px 0;padding:12px;border:1px solid #d7e2ee;background:#f4f7fc;border-radius:8px}.nc-penalty-link input,.nc-penalty-link select{width:100%;margin:6px 0}.nc-penalty-link button{margin:6px 0}
+#recordForm .nc-regdate{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}#recordForm .nc-regdate label{min-width:0;max-width:220px}#recordForm .nc-regdate .note{margin:0 0 10px;font-size:12px;color:#475569}
