@@ -10,8 +10,8 @@
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://cdn.tailwindcss.com">
   <meta name="referrer" content="no-referrer">
   <title>한양이엔지 EHS 플랫폼 | 위험성평가 검색기</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind CSS (prebuilt static file; was the cdn.tailwindcss.com in-browser compiler) -->
+  <link rel="stylesheet" href="./risk-tailwind.css?v=20261217-perf1">
   <!-- SheetJS (엑셀 파일 자동 파싱 및 다운로드 라이브러리) -->
   <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
   <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="./mobile-main.css?v=20261121c" media="screen">
 <link rel="stylesheet" href="./risk-admin.css?v=20261210-risk-split1">
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2">
-<script src="./ehs-workspace.js?v=20261207-announcements"></script>
+<script src="./ehs-workspace.js?v=20261215-menu"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -36,7 +36,7 @@
 html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#itemCardsContainer,#documentCardsContainer,#itemListView{min-width:0;max-width:100%}#itemCardsContainer{overflow-wrap:anywhere}#itemListView input:not([type=checkbox]):not([type=radio]),#itemListView select{font-size:16px}#itemListView button:not([hidden]),#documentCardsContainer button:not([hidden]){min-height:44px}#itemCardsContainer>div{min-width:0}}</style>
-<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261215-c2" media="screen and (max-width: 767px)">
 </head>
 <body class="min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
@@ -1488,7 +1488,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 <link rel="stylesheet" href="./risk-responsive.css?v=20261210-risk-split1">
 
 <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-<script src="./she-v24-index.js?v=20261207-announcements"></script>
+<script src="./she-v24-index.js?v=20261216-home4"></script>
 <script src="./risk-server-compat.js?v=20261210-risk-split3"></script>
 
 <!-- SHE 통합 master script: 600ms 건강검진 타이머 폐기 -->

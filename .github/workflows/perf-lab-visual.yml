@@ -1,0 +1,30 @@
+name: perf-lab visual equivalence (preview branch only)
+on:
+  push:
+    branches: [claude/project-thread-o34c28]
+    paths: [perf-lab/visual-plan.json]
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: perf-lab, cancel-in-progress: false }
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read plan
+        id: plan
+        run: |
+          echo "a=$(jq -r .a perf-lab/visual-plan.json)" >> "$GITHUB_OUTPUT"
+          echo "pages=$(jq -c .pages perf-lab/visual-plan.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.plan.outputs.a }}", path: site-a }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
+      - name: Compare
+        run: node perf-lab/visual-diff.mjs site-a . '${{ steps.plan.outputs.pages }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: perf-lab-visual, path: "perf-lab-visual*" }
