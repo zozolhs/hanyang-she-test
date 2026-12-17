@@ -16,7 +16,7 @@
 -- * 공종: the linked 부적합 record's trade (latest), else the roster 'process' value.
 --   The roster is scanned once for the listed workers (name prefilter first).
 -- * STABLE, no writes. Execute granted to service_role only (edge function).
--- Rollback: DROP FUNCTION public.she_v24_home_penalties(uuid);
+-- Rollback: DROP FUNCTION public.she_v24_home_penalties(uuid); DROP FUNCTION public.she_v24_home_penalties_list(date);
 
 CREATE OR REPLACE FUNCTION public.she_v24_home_penalties(p_actor uuid)
 RETURNS jsonb
