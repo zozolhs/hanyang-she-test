@@ -169,10 +169,14 @@ async function action(a:Account,x:Record<string,unknown>){
   if(x.action==="update"){
    const id=uuid(x.id), revision=x.revision;
    if(typeof revision!=="number"||!Number.isSafeInteger(revision)||revision<1)fail(400,"상세 내용을 다시 조회하세요.");
-   const {data,error}=await db.rpc("she_v24_nc_update_v2",{p_actor:a.id,p_id:id,p_revision:revision,p_data:payload});
+   // Optional new registration date (YYYY-MM-DD). Empty keeps the date; SQL enforces the range and
+   // moves the management number with the date (same month: date part only; other month: renumbered).
+   const newDate=str(x.registered_date??"",10,false);
+   if(newDate&&!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(newDate))fail(400,"등록일 형식을 확인하세요.");
+   const {data,error}=await db.rpc("she_v24_nc_update_v2",{p_actor:a.id,p_id:id,p_revision:revision,p_data:{...payload,registered_date:newDate}});
    if(error)fail(503,"수정 결과 확인 필요. 상세 내용을 다시 조회하세요.");
-   if(data?.code!==200)fail([403,404,409].includes(data?.code)?data.code:400,"다른 변경 사항이 있습니다. 다시 조회하세요.");
-   return {id:data.id,management_no:data.management_no};
+   if(data?.code!==200)fail([403,404,409].includes(data?.code)?data.code:400,newDate&&data?.code===400?"등록일은 2020-01-01부터 오늘(한국 시간)까지 선택할 수 있습니다.":"다른 변경 사항이 있습니다. 다시 조회하세요.");
+   return {id:data.id,management_no:data.management_no,old_management_no:data.old_management_no??data.management_no,renumbered:data.renumbered??0};
   }
   const request=uuid(x.request_id);
   // Optional registration date (YYYY-MM-DD). Empty means today (Asia/Seoul); SQL enforces the range.
