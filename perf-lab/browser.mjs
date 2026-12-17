@@ -7,6 +7,7 @@ import { join, extname } from "node:path";
 const ROOT = process.argv[2] || ".";
 const LABEL = process.argv[3] || "current";
 const LONG_MINUTES = Number(process.argv[4] || 0);
+const SEED = process.argv[5] && process.argv[5] !== "null" ? JSON.parse(process.argv[5]) : null;
 const BRANCH = "suwknpvjsolfkzvpaogw", PROD = "ahmqthuympannqsrszvv";
 const SITE = "https://zozolhs.github.io/hanyang-she-test/";
 const BASE = "https://" + BRANCH + ".supabase.co/functions/v1/";
@@ -100,6 +101,7 @@ async function session(browser, acc, mobile, label) {
 }
 
 const acc = await control("accounts", { admins: 40, viewers: 20 });
+if (SEED) { results.seed = await control("seed", SEED); log("seed", JSON.stringify(results.seed)); }
 const admin = { login_id: "lab-admin-39", password: acc.password };
 const browser = await chromium.launch({ args: ["--enable-precise-memory-info", "--js-flags=--expose-gc"] });
 await session(browser, admin, false, "desktop");

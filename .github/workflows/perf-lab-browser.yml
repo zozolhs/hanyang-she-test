@@ -19,13 +19,14 @@ jobs:
           echo "ref=$(jq -r .ref perf-lab/browser-plan.json)" >> "$GITHUB_OUTPUT"
           echo "label=$(jq -r .label perf-lab/browser-plan.json)" >> "$GITHUB_OUTPUT"
           echo "long=$(jq -r .long_minutes perf-lab/browser-plan.json)" >> "$GITHUB_OUTPUT"
+          echo "seed=$(jq -c .seed perf-lab/browser-plan.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.plan.outputs.ref }}", path: site }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
       - name: Measure
-        run: node perf-lab/browser.mjs site "${{ steps.plan.outputs.label }}" "${{ steps.plan.outputs.long }}"
+        run: node perf-lab/browser.mjs site "${{ steps.plan.outputs.label }}" "${{ steps.plan.outputs.long }}" '${{ steps.plan.outputs.seed }}'
       - if: always()
         run: cat perf-lab-browser-*.json | head -c 150000
       - uses: actions/upload-artifact@v4
