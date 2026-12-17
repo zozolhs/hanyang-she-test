@@ -175,8 +175,11 @@ async function action(a:Account,x:Record<string,unknown>){
    return {id:data.id,management_no:data.management_no};
   }
   const request=uuid(x.request_id);
-  const {data,error}=await db.rpc("she_v24_nc_create_v2",{p_actor:a.id,p_request:request,p_data:payload});
-  if(error)fail(503,"등록 저장 실패. 동일 입력값으로 다시 시도하세요.");if(data?.code!==200)fail(data?.code===409?409:data?.code===403?403:400,"등록 요청을 확인하세요.");
+  // Optional registration date (YYYY-MM-DD). Empty means today (Asia/Seoul); SQL enforces the range.
+  const registeredDate=str(x.registered_date??"",10,false);
+  if(registeredDate&&!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(registeredDate))fail(400,"등록일 형식을 확인하세요.");
+  const {data,error}=await db.rpc("she_v24_nc_create_v2",{p_actor:a.id,p_request:request,p_data:{...payload,registered_date:registeredDate}});
+  if(error)fail(503,"등록 저장 실패. 동일 입력값으로 다시 시도하세요.");if(data?.code!==200)fail(data?.code===409?409:data?.code===403?403:400,registeredDate&&data?.code===400?"등록일은 2020-01-01부터 오늘(한국 시간)까지 선택할 수 있습니다.":"등록 요청을 확인하세요.");
   return {id:data.id,management_no:data.management_no,duplicate:data.duplicate};
  }
  fail(400,"지원하지 않는 요청입니다.");
