@@ -1,8 +1,4 @@
-{"run":"round2-delta-no-temp","admins":40,"viewers":20,"login_levels":[1,5,10,25],
- "tiers":[
-  {"name":"prod-like 590","data":{"workers":590,"risk":11474,"events":25,"nc":50,"health":10},"levels":[1,5,10,25],"seconds":75},
-  {"name":"5000","data":{"workers":5000,"risk":12000,"events":500,"nc":500,"health":100},"levels":[25],"seconds":90},
-  {"name":"10000","data":{"workers":10000,"risk":16000,"events":1000,"nc":1000,"health":200},"levels":[1,5,10,15,25,30,50],"seconds":90,"extreme":["reconnect_burst","edu_concurrent","roster_concurrent","stats_plus_save","upload_plus_24"]},
-  {"name":"15000","data":{"workers":15000,"risk":20000,"events":1500,"nc":1500,"health":300},"levels":[25],"seconds":90},
-  {"name":"20000","data":{"workers":20000,"risk":24000,"events":2000,"nc":2000,"health":400},"levels":[1,10,25,30,50],"seconds":90,"extreme":["reconnect_burst","upload_plus_24"]}
- ]}
+{"run":"integrity-1","admins":40,"viewers":20,"tiers":[
+ {"name":"prod-like 590","data":{"workers":590,"risk":11474,"events":25,"nc":50,"health":10},"levels":[],"integrity":true},
+ {"name":"10000","data":{"workers":10000,"risk":16000,"events":1000,"nc":1000,"health":200},"levels":[],"integrity":true}
+]}
