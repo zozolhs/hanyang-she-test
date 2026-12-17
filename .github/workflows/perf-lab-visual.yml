@@ -18,13 +18,14 @@ jobs:
         run: |
           echo "a=$(jq -r .a perf-lab/visual-plan.json)" >> "$GITHUB_OUTPUT"
           echo "pages=$(jq -c .pages perf-lab/visual-plan.json)" >> "$GITHUB_OUTPUT"
+          echo "seed=$(jq -c .seed perf-lab/visual-plan.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.plan.outputs.a }}", path: site-a }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.56.1 && npx playwright install --with-deps chromium
       - name: Compare
-        run: node perf-lab/visual-diff.mjs site-a . '${{ steps.plan.outputs.pages }}'
+        run: node perf-lab/visual-diff.mjs site-a . '${{ steps.plan.outputs.pages }}' '${{ steps.plan.outputs.seed }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: perf-lab-visual, path: "perf-lab-visual*" }

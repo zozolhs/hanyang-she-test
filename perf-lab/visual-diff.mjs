@@ -7,6 +7,7 @@ import { join, extname } from "node:path";
 
 const [A, B] = [process.argv[2], process.argv[3]];
 const PAGES = JSON.parse(process.argv[4] || '["risk.html?view=risk"]');
+const SEED = process.argv[5] && process.argv[5] !== "null" ? JSON.parse(process.argv[5]) : null;
 const BRANCH = "suwknpvjsolfkzvpaogw", PROD = "ahmqthuympannqsrszvv";
 const SITE = "https://zozolhs.github.io/hanyang-she-test/";
 const BASE = "https://" + BRANCH + ".supabase.co/functions/v1/";
@@ -32,8 +33,11 @@ async function render(root, page_, mobile, acc) {
   await ctx.route(/posthog/, (r) => r.fulfill({ status: 204, body: "" }));
   const page = await ctx.newPage();
   await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" });
-  await page.locator("#sheGateName").fill(acc.login_id); await page.locator("#sheGateBirth").fill(acc.password); await page.locator("#sheGateSubmit").click();
-  await page.waitForFunction(() => document.body.classList.contains("she-portal-active"), {}, { timeout: 60000 });
+  for (let attempt = 1; ; attempt++) {
+    await page.locator("#sheGateName").fill(acc.login_id); await page.locator("#sheGateBirth").fill(acc.password); await page.locator("#sheGateSubmit").click();
+    try { await page.waitForFunction(() => document.body.classList.contains("she-portal-active"), {}, { timeout: 60000 }); break; }
+    catch (e) { if (attempt >= 3) throw e; log("login retry", attempt); await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" }); }
+  }
   await page.goto(SITE + page_, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 60000 }).catch(() => {});
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}" });
@@ -60,6 +64,7 @@ function compare(a, b) {
 }
 
 const acc = await control("accounts", { admins: 40, viewers: 20 });
+if (SEED) log("seed", JSON.stringify(await control("seed", SEED)));
 const report = [];
 for (const p of PAGES) for (const mobile of [false, true]) {
   const user = { login_id: mobile ? "lab-admin-36" : "lab-admin-35", password: acc.password };
