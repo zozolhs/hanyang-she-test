@@ -118,8 +118,12 @@ const acc = await control("accounts", { admins: 40, viewers: 20 });
 if (SEED) { results.seed = await control("seed", SEED); log("seed", JSON.stringify(results.seed)); }
 const admin = { login_id: "lab-admin-39", password: acc.password };
 const browser = await chromium.launch({ args: ["--enable-precise-memory-info", "--js-flags=--expose-gc"] });
-await session(browser, admin, false, "desktop");
-await session(browser, { login_id: "lab-admin-38", password: acc.password }, true, "mobile-4xcpu");
+const REPEAT = Math.max(1, Number(process.env.LAB_REPEAT || 1));
+for (let k = 0; k < REPEAT; k++) {
+  const sfx = REPEAT > 1 ? "#" + (k + 1) : "";
+  await (await session(browser, admin, false, "desktop" + sfx)).ctx.close();
+  await (await session(browser, { login_id: "lab-admin-38", password: acc.password }, true, "mobile-4xcpu" + sfx)).ctx.close();
+}
 if (PROFILE) for (const mobile of [false, true]) {
   const ctx = await newContext(browser, mobile); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page); await cdp.send("Performance.enable");
   page.on("dialog", (d) => d.accept().catch(() => {}));
