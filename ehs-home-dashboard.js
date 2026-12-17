@@ -6,7 +6,7 @@
    - All text is written with textContent. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-const CACHE_KEY="ehs_home_summary_v1",CACHE_MS=5*60*1000;
+const CACHE_KEY="ehs_home_summary_v2",CACHE_MS=5*60*1000;
 let seq=0,loading=null,lastAccount="",failedAt=0;
 const RETRY_MS=60*1000;
 
@@ -62,10 +62,35 @@ function paintWeather(w){
  const chip=document.querySelector("#shePortal [data-wx-chip]");
  if(chip)chip.textContent=ok&&num(w.temp)!==null?`${str(w.label,12)} ${one(w.temp)}°C${num(w.wind)!==null?" · 풍속 "+one(w.wind)+" m/s":""}`:"현장 기상정보";
 }
+// 패널티 대상자 (실적 > 패널티관리와 같은 기준): 업체명 · 공종 · 이름 · 1OUT/2OUT.
+// The server sends names only to accounts with the penalty read permission.
+function paintPenalties(p,msg){
+ const box=document.querySelector('#sheHomeDashboard [data-panel="penalty"]');if(!box)return;
+ const ul=box.querySelector("[data-list]"),empty=box.querySelector("[data-empty]"),count=box.querySelector("[data-count]");
+ ul.replaceChildren();if(count)count.textContent="";
+ if(!p||typeof p!=="object"){if(empty)empty.textContent=msg||"패널티 현황을 불러오지 못했습니다.";return;}
+ if(p.allowed!==true){if(empty)empty.textContent="패널티 열람 권한이 있는 계정만 볼 수 있습니다.";return;}
+ const rows=arr(p.rows);
+ for(const r of rows){
+  if(!r||typeof r!=="object")continue;
+  const li=document.createElement("li"),who=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
+  who.className="she-home-pen-who";name.textContent=str(r.name)||"이름 미확인";
+  meta.textContent=[str(r.company,60)||"업체 미지정",str(r.trade,60)||"공종 미지정"].join(" · ");
+  who.append(name,meta);
+  const level=r.level==="2OUT"?"2OUT":"1OUT",b=document.createElement("span");
+  b.className="she-home-badge she-home-pen-badge"+(r.held===true?" is-held":level==="1OUT"?" is-out1":" is-out2");
+  b.textContent=r.held===true?level+" · 지속관리":level;
+  li.append(who,b);ul.append(li);
+ }
+ const total=num(p.total);
+ if(count&&total!==null)count.textContent=fmt(total)+"명";
+ if(empty)empty.textContent="현재 패널티 대상자가 없습니다.";
+}
 function renderPending(msg="집계 연결 준비중입니다."){
  // No summary available: keep the layout, show "-" and never a made-up number.
  for(const k of ["active","todayEducation","monthAccidents","healthTargets"]){const c=document.querySelector(`#sheHomeDashboard [data-kpi="${k}"]`);if(!c)continue;c.classList.remove("is-locked");c.classList.add("is-empty");const o=c.querySelector("[data-kpi-value]");o.textContent="-";o.style.removeProperty("font-size");}
- for(const k of ["schedule","regular","expiring","findings"])listRows(k,[],msg);
+ for(const k of ["schedule","expiring","findings"])listRows(k,[],msg);
+ paintPenalties(undefined,msg);
  paintWeather(null);
  listRows("alerts",[{label:"정기교육 미이수",value:"-"},{label:"교육 만료 도래",value:"-"},{label:"유소견자 확인",value:"-"}]);
  const a=$("sheHomeAsOf");if(a)a.textContent=msg==="집계 연결 준비중입니다."?"집계 연결 준비중":"집계 조회 실패 · 잠시 후 다시 시도합니다";
@@ -85,7 +110,7 @@ function render(s){
  if(edu&&num(edu.expiring_count)!==null)alerts.push({label:"교육 만료 도래",value:fmt(edu.expiring_count)+"명",warn:edu.expiring_count>0});
  if(health&&num(health.active_cases)!==null)alerts.push({label:"유소견자 확인",value:fmt(health.active_cases)+"명"});
  listRows("alerts",alerts,s?"확인할 알림이 없습니다.":"집계를 불러오지 못했습니다.");
- listRows("regular",edu?arr(edu.regular_companies).slice(0,4).map(c=>({label:str(c.company)||"업체 미지정",value:fmt(num(c.count))+"명",warn:true})):[],edu?"정기교육 미이수자가 없습니다.":"집계를 불러오지 못했습니다.");
+ paintPenalties(s?s.penalties:undefined);
  listRows("expiring",edu?arr(edu.expiring).slice(0,4).map(c=>({label:str(c.course)||"교육",value:(num(c.days)!==null?"D-"+c.days+" · ":"")+fmt(num(c.count))+"명",warn:num(c.days)!==null&&c.days<=7})):[],edu?"만료가 도래한 교육이 없습니다.":"집계를 불러오지 못했습니다.");
  listRows("findings",health?arr(health.groups).slice(0,4).map(g=>({label:str(g.label)||"관리 대상",value:fmt(num(g.count))+"명"})):[],health?"확인할 유소견자가 없습니다.":"집계를 불러오지 못했습니다.");
  paintWeather(s&&typeof s.weather==="object"?s.weather:null);
