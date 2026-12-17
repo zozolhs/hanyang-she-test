@@ -32,6 +32,8 @@ async function render(root, page_, mobile, acc) {
   });
   await ctx.route(/posthog/, (r) => r.fulfill({ status: 204, body: "" }));
   const page = await ctx.newPage(); const diag = [];
+  // Lab accounts already hold sessions from the load test; accept the "sign in here instead" confirm.
+  page.on("dialog", (d) => { diag.push("dialog: " + d.message().slice(0, 120)); d.accept().catch(() => {}); });
   page.on("console", (m) => { if (diag.length < 30 && ["error", "warning"].includes(m.type())) diag.push(m.type() + ": " + m.text().slice(0, 200)); });
   page.on("pageerror", (e) => diag.push("pageerror: " + String(e).slice(0, 200)));
   page.on("response", (r) => { if (!r.ok() && diag.length < 30) diag.push("http " + r.status() + " " + r.url().slice(0, 120)); });

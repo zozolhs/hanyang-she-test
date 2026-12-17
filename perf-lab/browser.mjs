@@ -94,6 +94,7 @@ async function session(browser, acc, mobile, label) {
   await cdp.send("Performance.enable");
   if (mobile) { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8 * 4, uploadThroughput: 750e3 / 8 * 4 }); }
   const run = { label, mobile, steps: [], console: [] };
+  page.on("dialog", (d) => { run.console.push("dialog: " + d.message().slice(0, 120)); d.accept().catch(() => {}); });
   page.on("console", (m) => { if (run.console.length < 40 && ["error", "warning"].includes(m.type())) run.console.push(m.type() + ": " + m.text().slice(0, 200)); });
   page.on("pageerror", (e) => { if (run.console.length < 40) run.console.push("pageerror: " + String(e).slice(0, 200)); });
   page.on("response", (r) => { if (r.url().includes(BRANCH) && r.status() !== 200 && run.console.length < 40) run.console.push("http " + r.status() + " " + r.url().slice(-60)); });
@@ -121,6 +122,7 @@ await session(browser, admin, false, "desktop");
 await session(browser, { login_id: "lab-admin-38", password: acc.password }, true, "mobile-4xcpu");
 if (PROFILE) for (const mobile of [false, true]) {
   const ctx = await newContext(browser, mobile); const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page); await cdp.send("Performance.enable");
+  page.on("dialog", (d) => d.accept().catch(() => {}));
   if (mobile) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" });
   await page.locator("#sheGateName").fill("lab-admin-34"); await page.locator("#sheGateBirth").fill(acc.password); await page.locator("#sheGateSubmit").click();
