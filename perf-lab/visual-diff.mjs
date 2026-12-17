@@ -31,12 +31,17 @@ async function render(root, page_, mobile, acc) {
     return route.fulfill({ status: 200, body, headers: { "Content-Type": types[ext] || "application/octet-stream" } });
   });
   await ctx.route(/posthog/, (r) => r.fulfill({ status: 204, body: "" }));
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); const diag = [];
+  page.on("console", (m) => { if (diag.length < 30 && ["error", "warning"].includes(m.type())) diag.push(m.type() + ": " + m.text().slice(0, 200)); });
+  page.on("pageerror", (e) => diag.push("pageerror: " + String(e).slice(0, 200)));
+  page.on("response", (r) => { if (!r.ok() && diag.length < 30) diag.push("http " + r.status() + " " + r.url().slice(0, 120)); });
+  page.on("requestfailed", (r) => diag.push("failed " + r.url().slice(0, 120) + " " + (r.failure()?.errorText || "")));
   await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
   for (let attempt = 1; ; attempt++) {
     await page.locator("#sheGateName").fill(acc.login_id); await page.locator("#sheGateBirth").fill(acc.password); await page.locator("#sheGateSubmit").click();
     try { await page.waitForFunction(() => document.body.classList.contains("she-portal-active"), {}, { timeout: 60000 }); break; }
-    catch (e) { if (attempt >= 3) throw e; log("login retry", attempt); await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" }); }
+    catch (e) { log("login failed", attempt, root, JSON.stringify(diag), (await page.evaluate(() => document.body.innerText.slice(0, 300)).catch(() => "")).replace(/\s+/g, " ")); await page.screenshot({ path: "perf-lab-visual-loginfail-" + attempt + ".png" }).catch(() => {}); if (attempt >= 3) throw e; await page.goto(SITE + "index.html", { waitUntil: "domcontentloaded" }); }
   }
   await page.goto(SITE + page_, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 60000 }).catch(() => {});
