@@ -684,6 +684,24 @@ async function rosterDeltaAbort(a:Account,input:Record<string,unknown>,req:Reque
   if(error)throw new ApiError(503,"연명부 임시 자료 정리 실패");
   return rosterDeltaStatus(data);
 }
+// Saves of the single roster row queue on its row lock. A save that waited past the database
+// statement/lock timeout (or lost a deadlock/serialization check) was rolled back in full, so the same
+// request is sent again after a short randomized pause. A stale base is then merged onto the latest
+// roster by the merge overload (merge:true) or answered as a conflict, exactly as on a first attempt.
+// Any other error, including a lost connection where the outcome is unknown, is never retried.
+const ROSTER_RETRY_CODES=new Set(["57014","55P03","40P01","40001"]);
+const ROSTER_RETRY_DELAYS=[400,800,1600];
+const ROSTER_RETRY_BUDGET_MS=30000;
+async function rosterCommitWithRetry(args:Record<string,unknown>){
+  const started=Date.now();
+  for(let attempt=0;;attempt++){
+    const {data,error}=await db.rpc("she_v24_roster_commit_v2",args);
+    const code=String((error as {code?:unknown}|null)?.code??"");
+    if(!error||!ROSTER_RETRY_CODES.has(code)||attempt>=ROSTER_RETRY_DELAYS.length||Date.now()-started>ROSTER_RETRY_BUDGET_MS)return {data,error};
+    console.info("SHE_V24_ROSTER_RETRY",JSON.stringify({attempt:attempt+1,code}));
+    await new Promise(resolve=>setTimeout(resolve,Math.round(ROSTER_RETRY_DELAYS[attempt]*(0.5+Math.random()))));
+  }
+}
 async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Request){
   if(!canWrite(a,"roster"))throw new ApiError(403,"연명부 수정 권한이 없습니다.");
   const count=input.item_count,batch=input.batch_id;
@@ -696,9 +714,10 @@ async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Requ
     throw new ApiError(400,"연명부 변경분 형식 오류");
   // Opt-in item merge: only an explicit merge:true selects the 10-argument overload.
   // Without it the original 9-argument call is sent unchanged.
-  const {data,error}=await db.rpc("she_v24_roster_commit_v2",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
+  const args={p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
     p_expected:input.expected_updated_at,p_documents:input.documents,p_users:input.users,p_ops:input.ops??null,p_order:input.order??null,
-    p_count:count,p_batch:batch??null,...(input.merge===true?{p_merge:true}:{})});
+    p_count:count,p_batch:batch??null,...(input.merge===true?{p_merge:true}:{})};
+  const {data,error}=await rosterCommitWithRetry(args);
   if(error)throw new ApiError(503,"연명부 변경분 저장 실패");
   const result=rosterDeltaStatus(data);
   if(result.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope:"roster",account_id:a.id}));
