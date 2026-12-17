@@ -52,7 +52,7 @@ export async function integrity({ call, control, sessions, log, label, rounds = 
   await Promise.all(Array.from({ length: Math.min(writers, open.length) }, async (_, v) => {
     const s = sessions[v]; let row = await fresh("main_v1_edu_schedule", s.token);
     for (let k = 0; k < Math.min(rounds, 6); k++) {
-      const [eid] = open[v]; // one event per writer: writers stay disjoint const marker = `int-${label}-e${v}-${k}`;
+      const [eid] = open[v]; const marker = `int-${label}-e${v}-${k}`; // one event per writer keeps writers disjoint const marker = `int-${label}-e${v}-${k}`;
       for (let attempt = 0; attempt < 4; attempt++) {
         const index = row.items.findIndex((e) => e.id === eid); if (index < 0) break; const e = row.items[index];
         const r = await call("she-v24-store", "store_patch", { id: "main_v1_edu_schedule", expected_updated_at: row.updated_at, documents: row.documents, users: [], changes: [{ index, key: eid, item: { ...e, notes: marker } }], item_count: row.items.length, merge: true }, s.token, "int:edu_save");
