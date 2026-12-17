@@ -1,7 +1,7 @@
 name: Roster v2 isolated PostgreSQL regression
 on:
   push:
-    paths: ['tests/portal-source.mjs','tests/portal-refactor-phase4-verify.mjs','portal-master.js','portal-admin-templates.js','supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','qa/special-form-*','supabase/special-attendance-form-20261210.sql','supabase/functions/she-v24-special-form/index.ts','she-v24-index.js','qa/roster-delta-v2*','qa/roster-item-merge*','supabase/migrations/20261216_roster_*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/responsive-memory-optimization.mjs','recurrence.js','recurrence.html','notices.js','notices.html','site-standards.js','site-standards.html','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
+    paths: ['tests/portal-source.mjs','tests/portal-refactor-phase4-verify.mjs','portal-master.js','portal-admin-templates.js','supabase/roster-delta-v2-20261209.sql','supabase/scale-read-optimization-20261209.sql','qa/scale-*','supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts','dashboard.html','education-attendee-view.js','education-attendance-word.js','qa/education-attendance-word.mjs','qa/special-form-*','supabase/special-attendance-form-20261210.sql','supabase/functions/she-v24-special-form/index.ts','she-v24-index.js','qa/roster-delta-v2*','qa/roster-item-merge*','qa/roster-save-no-temp*','perf-lab/rollback/20261218_*','supabase/migrations/20261216_roster_*','supabase/migrations/20261218_roster_*','roster-smart-view.js','roster.html','qa/optimization-regression.mjs','qa/responsive-memory-optimization.mjs','recurrence.js','recurrence.html','notices.js','notices.html','site-standards.js','site-standards.html','qa/regular-education-link.mjs','.github/workflows/roster-delta-v2.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,8 +37,14 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/roster-delta-v2-20261209.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/migrations/20261216_roster_capacity_20000.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/migrations/20261216_roster_item_merge.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_history_base_lookup.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f supabase/migrations/20261218_roster_save_no_temp.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-delta-v2-test.sql
           psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-item-merge-test.sql
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -c 'create schema qa_prev'
+          sed 's/public\.she_v24_roster_/qa_prev.she_v24_roster_/g' perf-lab/rollback/20261218_roster_save_no_temp_rollback.sql | psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f -
+          psql -h 127.0.0.1 -U postgres -d rosterqa -v ON_ERROR_STOP=1 -f qa/roster-save-no-temp-test.sql
+          python3 qa/roster-save-no-temp-concurrency.py
       - name: Risk, statistics and 25 simultaneous database clients
         env:
           PGPASSWORD: test-only-password
