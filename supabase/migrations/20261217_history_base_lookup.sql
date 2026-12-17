@@ -4,6 +4,7 @@
 create or replace function public.she_v24_history_ts(p text)
  returns timestamptz language sql immutable parallel safe set search_path to '' as $$ select p::timestamptz $$;
 revoke all on function public.she_v24_history_ts(text) from public, anon, authenticated;
+grant execute on function public.she_v24_history_ts(text) to service_role;
 create index if not exists she_v24_store_history_base_idx
  on public.she_v24_store_history (store_id, public.she_v24_history_ts(previous_row->>'updated_at'), history_id desc);
 create or replace function public.she_v24_history_base(p_store text, p_base timestamptz)
@@ -14,6 +15,7 @@ create or replace function public.she_v24_history_base(p_store text, p_base time
         where store_id=p_store order by history_id desc limit 30) w),0)
  order by h.history_id desc limit 1 $$;
 revoke all on function public.she_v24_history_base(text,timestamptz) from public, anon, authenticated;
+grant execute on function public.she_v24_history_base(text,timestamptz) to service_role;
 
 CREATE OR REPLACE FUNCTION public.she_v24_read_store_delta(p_id text, p_base timestamp with time zone)
  RETURNS jsonb

@@ -4,6 +4,7 @@ create table if not exists public.she_v24_home_summary_cache(
  roster jsonb, edu jsonb, sched jsonb, computed_at timestamptz not null default clock_timestamp());
 alter table public.she_v24_home_summary_cache enable row level security;
 revoke all on public.she_v24_home_summary_cache from anon, authenticated;
+grant select, insert, update on public.she_v24_home_summary_cache to service_role;
 CREATE OR REPLACE FUNCTION public.she_v24_home_summary(p_actor uuid)
  RETURNS jsonb
  LANGUAGE plpgsql

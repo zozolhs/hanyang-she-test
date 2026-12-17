@@ -120,7 +120,7 @@ class VU {
       case "edu_edit": return this.eduEdit("edu:save");
       case "risk": return this.riskSearch();
       case "nc": await call("she-v24-nonconformity-v2", "list", { month: "202612", search: "", offset: 0 }, t, "nc:list");
-        if (this.s.role !== "viewer_admin") await call("she-v24-nonconformity-v2", "create", { trade: "배관", company: "한양건설", location: "FAB동", work_name: "배관 설치", team_leader: "반장", violator: "시험자" + this.id, detector: "감시자", detector_org: "한양", category: "추락/떨어짐", content: "안전대 미체결", corrective_action: "", work_stopped: false, penalty: "none", worker_key: "" }, t, "nc:create");
+        if (this.s.role !== "viewer_admin") await call("she-v24-nonconformity-v2", "create", { trade: "배관", company: "한양건설", location: "FAB동", work_name: "배관 설치", team_leader: "반장", violator: "시험자" + this.id, detector: "감시자", detector_org: "한양", category: "추락/떨어짐", content: "안전대 미체결", corrective_action: "", work_stopped: false, penalty: "none", worker_key: "", request_id: crypto.randomUUID() }, t, "nc:create");
         return;
       case "health": await call("she-v24-extension-v2", "health_list", { offset: 0, active: true, search: "", filter: "" }, t, "health:list"); return;
       case "stats": await call("she-v24-statistics", "home", {}, t, "stats:home"); await call("she-v24-statistics", "monthly", { month: "2026-12" }, t, "stats:monthly"); return;
@@ -204,7 +204,15 @@ const order = [...ses.filter((s) => s.role === "admin"), ...ses.filter((s) => s.
 for (const tier of plan.tiers) {
   const seeded = await control("seed", tier.data); log("seed", JSON.stringify(seeded));
   out.results.push({ label: "seed " + tier.name, seeded });
-  for (const n of tier.levels) await measured(tier.name + " / " + n + " users", () => runLevel(order, n, tier.seconds ?? 60, MIX, tier.opts));
+  for (const n of tier.levels) {
+    const row = await measured(tier.name + " / " + n + " users", () => runLevel(order, n, tier.seconds ?? 60, MIX, tier.opts));
+    // Correctness gate: on the first, lightly loaded level every save and summary call must succeed (409 conflicts allowed).
+    if (tier === plan.tiers[0] && n === tier.levels[0]) {
+      const bad = Object.entries(row.tags || {}).filter(([k, v]) => /save|add|create|stats|edit/.test(k) && Object.keys(v.statuses || {}).some((c) => c !== "200" && c !== "409"));
+      if (bad.length) { log("GATE FAILED", JSON.stringify(bad.map(([k, v]) => [k, v.statuses, v.e]))); process.exit(3); }
+      log("gate ok");
+    }
+  }
   for (const x of tier.extreme || []) {
     if (x === "upload_plus_24") await measured(tier.name + " / excel upload 2000 + 24 users", async () => {
       const uploader = new VU(order[0], 0); const up = (async () => { await sleep(5000); await uploader.rosterAdd(2000, "excel:upload2000"); })();
