@@ -55,7 +55,7 @@ begin
    'duplicateInfo','','excelSourceParts',jsonb_build_object('sheet','Sheet'||(g%5),'row',g%300,'cols',jsonb_build_array('B','C','D','F','H')),
    'fileName','위험성평가_'||lab.pick(comp,g/400)||'_'||(g/400)||'_rev'||(g%3)||'.xlsx','hazardText',lab.pick(hz,g),
    'itemNo','R-'||lpad(g::text,7,'0'),'measureText',lab.pick(ms,g)||'. '||lab.pick(ms,g+1)||'. '||lab.pick(ms,g+2)||'. '||lab.pick(ms,g+3),'pageNo','p.'||(g%40),'revInfo','Rev.'||(g%3)||' 2026',
-   'rowNo',(g%300)::text,'sheetName','Sheet'||(g%5),'taskTitle',lab.pick(jobs,g)||' 작업','sourceSerialNo',g%500) order by g)
+   'rowNo',((g%400)+1)::text||'행','sheetName','Sheet'||(g%5),'taskTitle',lab.pick(jobs,g)||' 작업','sourceSerialNo',g%500) order by g)
   into risk from generate_series(chunk*800+1, least(p_risk,(chunk+1)*800)) g;
   insert into public.hanyang_safety_store(id,documents,items,users,updated_at) values('main_v10_chunk_'||chunk,'[]',coalesce(risk,'[]'),'[]',clock_timestamp());
  end loop;
