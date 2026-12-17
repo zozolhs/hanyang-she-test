@@ -72,6 +72,15 @@ a.she-home-chip:hover{border-color:#93b4e0;color:#16286e}
 .she-home-time{flex:none;width:58px;text-align:center;padding:4px 0;border-radius:999px;background:#e9f1fb;color:#16286e;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 .she-home-badge{flex:none;padding:3px 10px;border-radius:999px;background:#eef2f7;color:#334155;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 .she-home-badge.is-warn{background:#fff1e8;color:#c2410c}
+/* 패널티 대상자 panel: name over 업체명 · 공종, stage badge; scrolls past ~4 rows */
+.she-home-panel-count{margin-left:auto;font-size:13px;font-weight:800;color:#c2410c;font-variant-numeric:tabular-nums}
+.she-home-penalties{max-height:212px;overflow-y:auto;overscroll-behavior:contain}
+.she-home-list li>.she-home-pen-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.she-home-pen-who strong,.she-home-pen-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.she-home-pen-who strong{font-size:14px;font-weight:800;color:#0f1b3d}
+.she-home-pen-who small{font-size:12.5px;font-weight:600;color:#5b6b84}
+.she-home-pen-badge.is-out1,.she-home-pen-badge.is-held{background:#fde8e8;color:#b91c1c}
+.she-home-pen-badge.is-out2{background:#fff1e8;color:#c2410c}
 .she-home-empty,.she-home-note{margin:12px 0 0;font-size:13px;color:#5b6b84;line-height:1.6}
 .she-home-list:not(:empty)+.she-home-empty{display:none}
 .she-home-link{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:14px;border:1px solid #93b4e0;border-radius:8px;background:#f5f9ff;color:#1d4ed8;font-size:14px;font-weight:700;text-decoration:none}

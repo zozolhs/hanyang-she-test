@@ -191,9 +191,24 @@ async function homeCore(a:Account){
  })().finally(()=>{homePending=null;});
  return await homePending;
 }
+// 패널티 대상자 panel: worker names, so gated per account on the penalty read permission
+// (checked in SQL). Cached per account for HOME_TTL_MS; never fails the summary (null).
+const PENALTY_CACHE_MAX=500;
+const penaltyCache=new Map<string,{at:number;value:Record<string,unknown>}>();
+async function homePenalties(a:Account){
+ const now=Date.now(),hit=penaltyCache.get(a.id);
+ if(hit&&now-hit.at<HOME_TTL_MS&&now>=hit.at)return hit.value;
+ try{
+  const {data,error}=await db.rpc("she_v24_home_penalties",{p_actor:a.id});
+  if(error||!data||data.code!==200)return null;
+  const {code,...value}=data;
+  if(penaltyCache.size>=PENALTY_CACHE_MAX)penaltyCache.clear();
+  penaltyCache.set(a.id,{at:Date.now(),value});return value;
+ }catch{return null;}
+}
 async function homeSummary(a:Account){
- const [summary,weather]=await Promise.all([homeCore(a),siteWeather()]);
- return {...summary,weather};
+ const [summary,weather,penalties]=await Promise.all([homeCore(a),siteWeather(),homePenalties(a)]);
+ return {...summary,weather,penalties};
 }
 async function action(a:Account,x:Record<string,unknown>){
  if(a.status!=="approved")throw new ApiError(403,"승인된 계정만 이용할 수 있습니다.");

@@ -90,13 +90,16 @@ try{
  {
   const sample={as_of:'2026-12-16',generated_at:'17:06',roster:{active:532,total:590},
    education:{today:[{time:'07:00',title:'특별교육 (공통)',count:12},{time:'13:00',title:'오후 특별교육 (허가)',count:0}],today_count:12,today_sessions:2,regular_available:true,regular_incomplete:40,regular_companies:[{company:'가상업체',count:30},{company:null,count:10}],expiring_count:3,expiring:[{course:'공통교육',days:2,count:3}]},
+   penalties:{allowed:true,total:3,rows:[{name:'가상근로자A',company:'가상업체',trade:'배관',level:'2OUT',held:true},{name:'가상근로자B',company:'가상설비',trade:'',level:'2OUT',held:false},{name:'가상근로자C',company:'',trade:'용접',level:'1OUT',held:false}]},
    performance:{month_accidents:1},health:{active_cases:2,groups:[{label:'입사 보류',count:2}]},
    weather:{location:'경기도 평택시 고덕동',condition:'snow',label:'눈',temp:-1.2,wind:3.4,humidity:80,rain_1h:0,observed_at:'16:00',source:'기상청'}};
   let s=await session(1440,'viewer_admin',{safety:true},JSON.stringify(sample));
   await s.p.waitForFunction(()=>document.querySelector('#sheHomeDashboard [data-kpi="active"] [data-kpi-value]').textContent==='532');
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['532','12','1','2']);
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="schedule"] li').allTextContents(),['07:00특별교육 (공통)12명','13:00오후 특별교육 (허가)0명']);
-  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="regular"] li').allTextContents(),['가상업체30명','업체 미지정10명']);
+  assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="penalty"] li').allTextContents(),['가상근로자A가상업체 · 배관2OUT · 지속관리','가상근로자B가상설비 · 공종 미지정2OUT','가상근로자C업체 미지정 · 용접1OUT']);
+  assert.equal(await s.p.locator('#sheHomeDashboard [data-panel="penalty"] [data-count]').textContent(),'3명');
+  assert.equal(await s.p.locator('#sheHomeDashboard [data-panel="regular"]').count(),0,'정기교육 미이수자 panel replaced');
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="expiring"] li').allTextContents(),['공통교육D-2 · 3명']);
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="findings"] li').allTextContents(),['입사 보류2명']);
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-panel="alerts"] li').allTextContents(),['정기교육 미이수40명','교육 만료 도래3명','유소견자 확인2명']);
@@ -108,14 +111,20 @@ try{
   await s.p.evaluate(()=>{for(let i=0;i<5;i++){document.body.classList.toggle('qa-x');}document.dispatchEvent(new Event('visibilitychange'));});
   await s.p.waitForTimeout(300);assert.equal(await s.p.evaluate(()=>window.__homeCalls),1,'one summary call per tab');
   assert.deepEqual(s.errors,[]);await s.c.close();
+  s=await session(1440,'viewer_admin',{safety:true},JSON.stringify({...sample,penalties:{allowed:false}}));
+  await s.p.waitForFunction(()=>document.querySelector('#sheHomeDashboard [data-kpi="active"] [data-kpi-value]').textContent==='532');
+  assert.equal(await s.p.locator('#sheHomeDashboard [data-panel="penalty"] li').count(),0);
+  assert.match(await s.p.locator('#sheHomeDashboard [data-panel="penalty"] [data-empty]').textContent(),/권한/);
+  await s.c.close();
   s=await session(1440,'viewer_admin',{safety:true},'fail');
   await s.p.waitForFunction(()=>/실패/.test(document.getElementById('sheHomeAsOf').textContent));
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['-','-','-','-']);
   assert.equal(await s.p.evaluate(()=>document.querySelector('.she-home-weather').dataset.condition),'unknown');
   assert.equal(await s.p.locator('#sheHomeDashboard [data-wx-temp]').textContent(),'-');
+  assert.equal(await s.p.locator('#sheHomeDashboard [data-panel="penalty"] li').count(),0);
   await s.p.evaluate(()=>{for(let i=0;i<5;i++)document.body.classList.toggle('qa-x');});await s.p.waitForTimeout(300);
   assert.equal(await s.p.evaluate(()=>window.__homeCalls),1,'failed summary is not retried in a loop');
   assert.deepEqual(s.errors,[]);await s.c.close();
-  console.log('HOME_SUMMARY_BROWSER',JSON.stringify({values:true,weather:true,cachedPerTab:true,failureShowsDash:true,noRetryLoop:true}));
+  console.log('HOME_SUMMARY_BROWSER',JSON.stringify({values:true,penalties:true,penaltyGate:true,weather:true,cachedPerTab:true,failureShowsDash:true,noRetryLoop:true}));
  }
 }finally{await b.close();server.close();}
