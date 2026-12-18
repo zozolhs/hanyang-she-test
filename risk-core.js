@@ -4,10 +4,13 @@
     function sheDisplayText(value) {
       return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
-    function sheInlineId(value) {
-      // Existing inline handlers use single-quoted JS string arguments inside HTML attributes.
-      // Encode each unsafe UTF-16 code unit, not the actual record ID.
-      return String(value).replace(/[^A-Za-z0-9_.:-]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4,'0'));
+    // Click/change handlers are declared as data attributes and dispatched by ehs-actions.js
+    // (the page CSP forbids inline handlers). Arguments are JSON, HTML-escaped.
+    function sheAction(fn, args, pass) {
+      let out = `data-on-click="${fn}"`;
+      if (args && args.length) out += ` data-args="${sheDisplayText(JSON.stringify(args))}"`;
+      if (pass) out += ` data-pass="${pass}"`;
+      return out;
     }
     function sheSafeImageUrl(value) {
       const raw = String(value || '');
@@ -259,7 +262,7 @@
         const revNoText = doc.revNo || 'Rev.0';
         const revDateText = doc.revDate || '미기재';
         return `
-        <div onclick="openDocumentItems('${sheInlineId(doc.id)}')" class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
+        <div ${sheAction('openDocumentItems', [doc.id])} class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2 flex-wrap">
@@ -280,13 +283,13 @@
               ${adminMode ? `
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
-                  onclick="openDirectReplaceModal('${sheInlineId(doc.id)}', event)"
+                  ${sheAction('openDirectReplaceModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition"
                 >
                   🔄 개정파일 덮어쓰기
                 </button>
                 <button
-                  data-she-doc-id="${sheDisplayText(doc.id)}" onclick="openDocumentEditModal('${sheInlineId(doc.id)}', event)"
+                  data-she-doc-id="${sheDisplayText(doc.id)}" ${sheAction('openDocumentEditModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition"
                 >
                   ✎ 제목·개정 수정
@@ -382,7 +385,7 @@
           <div class="bg-white rounded-xl border border-slate-200 p-12 text-center">
             <p class="text-slate-700 font-bold text-base mb-1">검색 조건에 일치하는 위험성평가 항목이 없습니다.</p>
             <p class="text-slate-400 text-xs mb-4">다른 작업명 키워드로 검색하거나 전체 문서 목록의 [엑셀·PDF 자동 반영]에서 데이터를 추가해 보세요.</p>
-            <button onclick="switchToDocumentGrid()" class="px-4 py-2 rounded-lg bg-[#1d6ce0] text-white text-xs font-bold">
+            <button data-on-click="switchToDocumentGrid" class="px-4 py-2 rounded-lg bg-[#1d6ce0] text-white text-xs font-bold">
               전체 문서 목록으로 돌아가기
             </button>
           </div>
@@ -391,7 +394,7 @@
       }
 
       container.innerHTML = filteredItems.map((item, idx) => `
-        <div data-item-id="${sheDisplayText(item.id)}" onclick="openItemDetailModal('${sheInlineId(item.id)}')" class="bg-white rounded-xl border border-slate-200/90 item-card-accent p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-blue-300 transition cursor-pointer">
+        <div data-item-id="${sheDisplayText(item.id)}" ${sheAction('openItemDetailModal', [item.id])} class="bg-white rounded-xl border border-slate-200/90 item-card-accent p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-blue-300 transition cursor-pointer">
           <div class="flex items-start justify-between gap-2 mb-3">
             <h4 class="text-base sm:text-lg font-extrabold text-slate-900">
               ${sheDisplayText(item.taskTitle)}
@@ -431,7 +434,7 @@
                 src="${sheDisplayText(sheSafeImageUrl(item.imageUrl))}"
                 loading="lazy" decoding="async" width="96" height="64"
                 alt="${sheDisplayText(item.taskTitle)}"
-                onclick="openOriginalImageViewer('${sheInlineId(item.id)}', event)"
+                ${sheAction('openOriginalImageViewer', [item.id], 'event')}
                 class="w-24 h-16 object-cover rounded-lg border border-blue-300 bg-white shadow-2xs shrink-0 hover:opacity-90 transition"
               />
               <div class="min-w-0">
@@ -446,7 +449,7 @@
             </div>
             <button
               type="button"
-              onclick="openOriginalImageViewer('${sheInlineId(item.id)}', event)"
+              ${sheAction('openOriginalImageViewer', [item.id], 'event')}
               class="px-3.5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 self-end sm:self-center"
             >
               <span>🖼️ 원본 이미지 크게 보기</span>

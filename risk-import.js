@@ -565,7 +565,7 @@
         alert('최신 Excel 분할 저장 기능을 불러오지 못했습니다. Ctrl+Shift+R로 새로고침 후 다시 시도하세요.');
         return;
       }
-      const button = document.querySelector('button[onclick="confirmExcelMappedImport()"]');
+      const button = document.querySelector('button[data-on-click="confirmExcelMappedImport"]');
       excelCloudImportBusy = true;
       if(button){button.disabled=true;button.style.opacity='.55';}
       const status = document.getElementById('sheSafetySyncStatus');

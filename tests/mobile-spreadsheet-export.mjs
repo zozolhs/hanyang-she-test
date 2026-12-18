@@ -18,7 +18,7 @@ function test(name,fn){
   catch(e){console.error("FAIL",name,e.message);process.exitCode=1;}
 }
 const expected={
-  "risk.html":[/onclick="downloadTemplateExcel\(\)"/],
+  "risk.html":[/data-on-click="downloadTemplateExcel"/],
   "roster.html":[/id="excelDownloadButton"/,/id="rosterImportReportDownload"/],
   "dashboard.html":[/id="eduExcelErrorBtn"/,/id="irisExcelErrorBtn"/,
     /id="exportBatchBtn"/,/id="exportReportBtn"/],
@@ -67,7 +67,7 @@ test("Excel imports and upload controls are left visible on mobile",()=>{
 test("PDF, photo and unsaved backups remain available",()=>{
   const risk=load("risk.html"),onepage=load("onepage-integrated.html");
   for(const [html,part] of [[onepage,'id="bPhotoPdf"'],[onepage,'id="bUnsavedBackup"'],
-    [risk,'onclick="downloadCurrentModalImage()"']]){
+    [risk,'data-on-click="downloadCurrentModalImage"']]){
     const tag=html.slice(html.lastIndexOf("<button",html.indexOf(part)),html.indexOf(">",html.indexOf(part))+1);
     assert.ok(tag.includes(part));
     assert.ok(!tag.includes("data-mobile-spreadsheet-export"));

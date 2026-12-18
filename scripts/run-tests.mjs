@@ -50,7 +50,7 @@ const staticTests = fs.readdirSync(path.join(root, 'tests'))
   .filter(f => !STATIC_HELPERS.has(f) && !STATIC_EXCLUDED.has(f)).sort();
 const browserTests = BROWSER.filter(f => fs.existsSync(path.join(root, f)) || (console.error('missing ' + f), process.exit(2)));
 // Optional browser tests that exist only after later changes.
-for (const f of ['qa/risk-behavior-browser.mjs', 'qa/module-kit-browser.mjs'])
+for (const f of ['qa/risk-behavior-browser.mjs', 'qa/module-kit-browser.mjs', 'qa/page-actions-browser.mjs'])
   if (fs.existsSync(path.join(root, f))) browserTests.push(f);
 
 let list = only === 'static' ? staticTests : only === 'browser' ? browserTests : [...staticTests, ...browserTests];

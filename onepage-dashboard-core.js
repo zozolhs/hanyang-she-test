@@ -196,7 +196,7 @@ function renderTable(){
     if(manualTrade.has(r.id)) return `<input class="tin" type="text" data-id="${esc(r.id)}" data-f="trade" value="${esc(r.trade)}" placeholder="새 공종 입력" title="공종 수기 입력" autocomplete="off">`;
     return `<select class="tin" data-id="${esc(r.id)}" data-f="trade" title="공종">${cur&&!trades.includes(cur)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:''}<option value="" ${cur?'':'selected'}>공종 선택</option>${trades.map(t=>`<option value="${esc(t)}" ${t===cur?'selected':''}>${esc(t)}</option>`).join('')}<option value="__new__">✏️ 공종 수기 입력</option></select>`; };
   const inp=(r,f,l,ph,ls)=>`<div><label class="fl">${l}</label><input type="text" data-id="${esc(r.id)}" data-f="${f}" value="${esc(r[f])}" ${ph?`placeholder="${ph}"`:''} ${ls?`list="${ls}"`:''} ${dis}></div>`;
-  const cb=(r,f)=>`<input type="checkbox" data-id="${esc(r.id)}" data-f="${f}" ${r[f]?'checked':''} ${ed?'':'tabindex="-1" onclick="return false"'}>`;
+  const cb=(r,f)=>`<input type="checkbox" data-id="${esc(r.id)}" data-f="${f}" ${r[f]?'checked':''} ${ed?'':'tabindex="-1" data-readonly-check'}>`;
   $('wrap').innerHTML=`<datalist id="tradeList">${trades.map(t=>`<option value="${esc(t)}">`).join('')}</datalist><div class="list ${ed?'ed':''}">${rs.map(r=>{ const m=missOf(r), op=openIds.has(r.id);
     return `<div class="row ${m.length?'rowmiss':''}" data-row="${esc(r.id)}">
     <div class="rl">${ed?`<input class="no noin" data-id="${esc(r.id)}" data-f="no" value="${esc(idx.get(r.id))}" inputmode="numeric" title="번호 (비우면 자동)">`:`<span class="no">${idx.get(r.id)}</span>`}
