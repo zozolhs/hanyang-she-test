@@ -233,7 +233,7 @@ function canEditRoster() {
 function applyRosterWritePermissions() {
   const allowed=canEditRoster();
   document.querySelectorAll('#tableBody input[data-field],#tableBody input[data-edu-part]').forEach(input=>{input.readOnly=!allowed;});
-  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"],[onclick*="overwriteExcelUpload"]').forEach(button=>{
+  document.querySelectorAll('[data-on-click="addNewRow"],[data-on-click="deleteSelectedRows"],[data-on-click="saveRoster"],[data-click-opens="excelUpload"],[data-click-opens="overwriteExcelUpload"]').forEach(button=>{
     button.disabled=!allowed;
     button.title=allowed?'':'ROSTER 열람 전용: 수정 권한 없음';
   });

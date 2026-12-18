@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
-  <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
+  <script src="./ehs-actions.js?v=20261218-1"></script>
+  <script src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' ">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-vMb8b7leaeo09V7vLczejcUie9zLAg/mT+3prf4rdKM='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
   <title>한양이엔지 EHS 플랫폼 | 근로자 건강검진 자동화</title>
 
@@ -16,7 +17,7 @@
 
   <!-- PDF.js · ExcelJS · Supabase (브라우저 공개키 사용) -->
   <!-- Existing SHESEC gateway provides authentication; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261218-audit1"></script>
+  <script src="./she-v24-index.js?v=20261218-struct1"></script>
   <!-- ExcelJS loads only when a completed health-check workbook is exported. -->
 
   <script src="./health-v2-engine.js?v=20261130-review1"></script>
@@ -84,8 +85,8 @@
     </div>
     <div class="hc-header-right">
       <span class="hc-admin-pill" id="hcAdminRoleText">🛡️ 권한 인증됨</span>
-      <button type="button" id="hcFollowupBtn" class="hc-nav-btn" hidden style="display:none" onclick="window.location.href='health_menu.html'">← 보건 메뉴</button>
-      <button type="button" class="hc-nav-btn" onclick="window.location.href='index.html'">
+      <button type="button" id="hcFollowupBtn" class="hc-nav-btn" hidden style="display:none" data-href="health_menu.html">← 보건 메뉴</button>
+      <button type="button" class="hc-nav-btn" data-href="index.html">
         🏠 EHS 메인으로
       </button>
     </div>
@@ -202,7 +203,7 @@
     </div>
   </main>
 
-  <script src="./health-check-core.js?v=20261218-audit1"></script>
+  <script src="./health-check-core.js?v=20261218-struct1"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>

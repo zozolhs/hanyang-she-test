@@ -6,19 +6,20 @@
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
   <link rel="stylesheet" href="./she-ux2026.css?v=20261123-duewindows1">
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
+  <script src="./ehs-actions.js?v=20261218-1"></script>
   <link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261203-3">
   <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
-  <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
-  <script src="./ehs-adaptive-worker.js?v=20261204-adaptive1"></script>
+  <script src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
+  <script src="./ehs-adaptive-worker.js?v=20261218-struct1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' ">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-Y0AbypW1aTGSrg/1NJKNAS/qJTUHFfsQnXQT9gHfiNE='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
     <title>한양이엔지 EHS 플랫폼 | ROSTER 근로자 연명부 관리</title>
     <link rel="stylesheet" href="./roster-person-popup.css?v=20261209-1">
     <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261218-audit1"></script>
+  <script src="./she-v24-index.js?v=20261218-struct1"></script>
     <!-- XLSX/ExcelJS load on first import/export; regular roster viewing is lightweight. -->
     <link rel="stylesheet" href="./roster-dashboard-base.css?v=20261210-roster-split1">
 <link rel="stylesheet" href="./mobile-roster.css?v=20261209-layout1" media="screen">
@@ -67,9 +68,9 @@
             </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div>
     <div class="roster-header-actions">
         <span id="rosterAuthBadge" class="roster-auth-badge"></span>
-        <button type="button" class="btn roster-nav" onclick="location.href='index.html'">🏠 EHS 메인으로</button>
-        <button type="button" class="btn roster-nav" onclick="reloadRoster()">↻ 서버 새로고침</button>
-        <button type="button" class="btn btn-primary" onclick="saveRoster(true)">💾 서버 저장</button>
+        <button type="button" class="btn roster-nav" data-href="index.html">🏠 EHS 메인으로</button>
+        <button type="button" class="btn roster-nav" data-on-click="reloadRoster">↻ 서버 새로고침</button>
+        <button type="button" class="btn btn-primary" data-on-click="saveRoster" data-args='[true]'>💾 서버 저장</button>
     </div>
     </div>
     <div class="roster-workspace-layout">
@@ -109,9 +110,9 @@
     </div>
     <div class="roster-upload-actions" aria-label="연명부 엑셀 업로드">
         <span id="rosterImportStatus" class="roster-import-message" aria-live="polite"></span>
-        <button type="button" class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📤 엑셀 업로드</button>
+        <button type="button" class="btn btn-success" data-click-opens="excelUpload">📤 엑셀 업로드</button>
         <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
-        <button type="button" class="btn btn-primary" onclick="document.getElementById('overwriteExcelUpload').click()">데이터 덮어쓰기</button>
+        <button type="button" class="btn btn-primary" data-click-opens="overwriteExcelUpload">데이터 덮어쓰기</button>
         <input type="file" id="overwriteExcelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
     </div>
     <section id="sheSmartRoster" class="she-ux-panel" aria-label="근로자 스마트 조회">
@@ -161,29 +162,29 @@
         </div>
         <div class="control-group">
             <label>업체 필터</label>
-            <select id="filterCompany" onchange="filterTable()">
+            <select id="filterCompany" data-on-change="filterTable">
                 <option value="">전체 업체</option>
             </select>
         </div>
         <div class="control-group">
             <label for="filterBatch">차수 필터</label>
-            <select id="filterBatch" onchange="filterTable()"><option value="">전체 차수</option></select>
+            <select id="filterBatch" data-on-change="filterTable"><option value="">전체 차수</option></select>
         </div>
         <div class="control-group">
             <label>직종 필터</label>
-            <select id="filterJob" onchange="filterTable()">
+            <select id="filterJob" data-on-change="filterTable">
                 <option value="">전체 직종</option>
             </select>
         </div>
         <div class="control-group">
             <label>공종 필터</label>
-            <select id="filterProcess" onchange="filterTable()">
+            <select id="filterProcess" data-on-change="filterTable">
                 <option value="">전체 공종</option>
             </select>
         </div>
         <div class="control-group">
             <label for="filterResign">퇴사 여부 필터</label>
-            <select id="filterResign" onchange="filterTable()">
+            <select id="filterResign" data-on-change="filterTable">
                 <option value="">전체 인원</option>
                 <option value="active">재직자</option>
                 <option value="resigned">퇴사자</option>
@@ -191,7 +192,7 @@
         </div>
         <div class="control-group">
             <label for="filterDueDate">교육 도래일 필터 (2개월 기준)</label>
-            <select id="filterDueDate" onchange="filterTable()">
+            <select id="filterDueDate" data-on-change="filterTable">
                 <option value="">전체 인원보기</option>
                 <option value="expired">2개월 경과 만료자만 보기 (빠른순)</option>
                 <option value="soon">7일 이내 도래 예정자만 보기</option>
@@ -207,7 +208,7 @@
         <summary id="rosterImportAuditSummary">엑셀 업로드 결과</summary>
         <div class="roster-audit-actions">
             <span>동일 근로번호 우선, 근로번호 누락 시 성명+생년월일 확인 / 기존 값 보호</span>
-            <button type="button" id="rosterImportReportDownload" class="btn btn-primary" onclick="downloadRosterImportReport()" data-mobile-spreadsheet-export data-mobile-export-key="roster_audit_csv">📄 중복·충돌 보고서 CSV 저장</button>
+            <button type="button" id="rosterImportReportDownload" class="btn btn-primary" data-on-click="downloadRosterImportReport" data-mobile-spreadsheet-export data-mobile-export-key="roster_audit_csv">📄 중복·충돌 보고서 CSV 저장</button>
         </div>
         <pre id="rosterImportAuditDetails" aria-live="polite"></pre>
     </details>
@@ -226,15 +227,15 @@
             <option value="7h">7h</option>
             <option value="8h" selected>8h</option>
         </select>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-common')">공통교육</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-msds')">MSDS</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-13ho')">13호(운반)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-38ho')">38호(화재)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-4ho')">4호(인화)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-35ho')">35호(허가)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-closed')">34호(밀폐)</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-crane')">크레인</button>
-        <button class="btn btn-action-blue" onclick="applyDateToSelected('col-2ho')">2호(용접)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-common"]'>공통교육</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-msds"]'>MSDS</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-13ho"]'>13호(운반)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-38ho"]'>38호(화재)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-4ho"]'>4호(인화)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-35ho"]'>35호(허가)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-closed"]'>34호(밀폐)</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-crane"]'>크레인</button>
+        <button class="btn btn-action-blue" data-on-click="applyDateToSelected" data-args='["col-2ho"]'>2호(용접)</button>
         <span class="roster-quick-hint">* 체크된 인원에게 선택 시간으로 날짜가 일괄 적용됩니다.</span>
     </div>
 
@@ -243,7 +244,7 @@
         <span class="filter-box-title">이수자 복수 필터:</span>
         <div class="roster-filter-hours" title="교육 미선택 시 해당 시간의 교육이 하나라도 있는 인원, 교육 선택 시 선택한 모든 교육의 시간이 일치하는 인원을 조회합니다.">
             <label class="roster-filter-hours-title" for="filterEducationHours">조회 교육시간</label>
-            <select id="filterEducationHours" class="roster-hour-select" onchange="filterTable()">
+            <select id="filterEducationHours" class="roster-hour-select" data-on-change="filterTable">
                 <option value="">전체</option>
                 <option value="1">1h</option>
                 <option value="2">2h</option>
@@ -255,15 +256,15 @@
                 <option value="8">8h</option>
             </select>
         </div>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-common" onchange="filterTable()"> 공통교육</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-msds" onchange="filterTable()"> MSDS</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-13ho" onchange="filterTable()"> 13호(운반)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-38ho" onchange="filterTable()"> 38호(화재)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-4ho" onchange="filterTable()"> 4호(인화)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-35ho" onchange="filterTable()"> 35호(허가)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-closed" onchange="filterTable()"> 34호(밀폐)</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-crane" onchange="filterTable()"> 크레인</label>
-        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-2ho" onchange="filterTable()"> 2호(용접)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-common" data-on-change="filterTable"> 공통교육</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-msds" data-on-change="filterTable"> MSDS</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-13ho" data-on-change="filterTable"> 13호(운반)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-38ho" data-on-change="filterTable"> 38호(화재)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-4ho" data-on-change="filterTable"> 4호(인화)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-35ho" data-on-change="filterTable"> 35호(허가)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-closed" data-on-change="filterTable"> 34호(밀폐)</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-crane" data-on-change="filterTable"> 크레인</label>
+        <label class="checkbox-label"><input type="checkbox" class="edu-filter" value="col-2ho" data-on-change="filterTable"> 2호(용접)</label>
     </div>
 
     <div class="action-bar">
@@ -271,8 +272,8 @@
             조회 결과: <span id="rowCount" style="color: var(--primary);">0</span>명 <span class="roster-total">/ 전체 <span id="rosterTotalCount">0</span>명</span>
         </div>
         <div style="display: flex; gap: 8px;">
-            <button class="btn btn-primary" onclick="addNewRow()">+ 신규 행 추가</button>
-            <button class="btn btn-danger" onclick="deleteSelectedRows()">🗑️ 선택 삭제</button>
+            <button class="btn btn-primary" data-on-click="addNewRow">+ 신규 행 추가</button>
+            <button class="btn btn-danger" data-on-click="deleteSelectedRows">🗑️ 선택 삭제</button>
         </div>
     </div>
 
@@ -286,7 +287,7 @@
         <table id="dataTable">
             <thead>
                 <tr>
-                    <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
+                    <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" data-on-click="toggleSelectAll" data-pass="this" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
                     <th width="60">NO</th>
                     <th width="110" class="roster-worker-no-column">근로번호</th>
                     <th width="72" class="roster-name-column">이름</th>
@@ -328,7 +329,7 @@
     </div>
 
     <div class="bottom-action-bar">
-        <button type="button" id="excelDownloadButton" class="btn btn-success" onclick="exportRosterExcel()" data-mobile-spreadsheet-export data-mobile-export-key="roster_excel">📥 엑셀 다운로드</button>
+        <button type="button" id="excelDownloadButton" class="btn btn-success" data-on-click="exportRosterExcel" data-mobile-spreadsheet-export data-mobile-export-key="roster_excel">📥 엑셀 다운로드</button>
     </div>
     <div class="roster-helper">
         ※ 엑셀 업로드는 열 제목·병합 제목·교육별 DATE를 자동 인식합니다. 동일 인원은 중복 추가하지 않습니다. 엑셀 업로드는 빈칸만 보완하고 차수 열 또는 시트명의 차수를 인식합니다. 데이터 덮어쓰기는 동일 날짜의 시간 증가 또는 최신 날짜의 시간 유지·증가 교육값만 교체합니다. 충돌 및 갱신 내역은 보고서에 기록합니다. 교육 0/0h/0.0은 적용하지 않습니다. 날짜를 확인할 수 없는 1~8h 시수는 오류 인원 검토창에서 해당 교육값 제외 또는 인원 전체 제외를 선택합니다. 교육일자와 시간을 각각 입력합니다. 공통교육은 직종에 따라 관리감독자 공통/기타부서 공통으로 분류합니다. 8h 이상은 이수 완료(초록), 8h 미만이며 교육일 + 2개월 경과 시 만료(빨강)로 표시됩니다.
@@ -338,7 +339,7 @@
     </div>
 </div>
 
-<script src="./roster-dashboard-core.js?v=20261210-roster-split4"></script>
+<script src="./roster-dashboard-core.js?v=20261218-struct1"></script>
 <script src="./roster-smart-view.js?v=20261210-state1"></script>
 <script src="./roster-person-popup.js?v=20261209-msds"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>

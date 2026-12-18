@@ -26,7 +26,7 @@
     };
     active={finish};
     try{
-     worker=new Worker(new URL("./ehs-xlsx-worker.js?v=20261204-adaptive1",document.baseURI));
+     worker=new Worker(new URL("./ehs-xlsx-worker.js?v=20261218-struct1",document.baseURI));
      timer=setTimeout(()=>finish(false,Error("파일 분석 워커 응답 시간 초과")),25000);
      worker.onmessage=e=>{
       const v=e.data;

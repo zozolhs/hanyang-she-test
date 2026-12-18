@@ -6,19 +6,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
   <script src="./mobile-export-guard.js?v=20261122-1"></script>
+  <script src="./ehs-actions.js?v=20261218-1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'unsafe-inline' ">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-d/iRsoTEPtewVSxchgO4bU1VGQT2dgpz1BpSQpxfnZs=' 'sha256-KDyFQLOU2Ko+NDOvJpm1DWT5BziZqTAPa7O0BVukV3k=' 'sha256-CrAl7+tAtdl/VJ1KBNyAVRtP8ZKg4s2+NOC2vEFwXd8='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
   <title>한양이엔지 EHS 플랫폼 | 위험성평가 검색기</title>
   <!-- Tailwind CSS (prebuilt static file; was the cdn.tailwindcss.com in-browser compiler) -->
   <link rel="stylesheet" href="./risk-tailwind.css?v=20261217-perf1">
   <!-- SheetJS (엑셀 파일 자동 파싱 및 다운로드 라이브러리) -->
-  <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
+  <script src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
   <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
   <!-- Pretendard 웹폰트 -->
   <!-- 웹폰트는 화면 표시를 막지 않도록 비동기로 불러오고, 그동안 시스템 글꼴로 먼저 보여 줍니다. -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" data-async-css>
 <noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"></noscript>
   <link rel="stylesheet" href="./risk-base.css?v=20261210-risk-split1">
 <script>window.__sheManagedPagination = true;</script>
@@ -72,7 +73,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   ========================================================== -->
   <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
     <div id="sheHeaderShell" class="max-w-[1180px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <div id="sheHeaderBrandRow" class="flex items-center space-x-4 cursor-pointer" onclick="resetToHome()">
+      <div id="sheHeaderBrandRow" class="flex items-center space-x-4 cursor-pointer" data-on-click="resetToHome">
         <div class="flex items-center select-none" id="headerLogoWrapper">
           <img id="customHeaderLogoImg" src="" alt="HANYANG ENG" class="hidden h-8 w-auto object-contain" />
           <div id="defaultHeaderLogoSvg" class="flex items-center gap-2">
@@ -91,7 +92,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       <button id="sheMobileMenuToggle" class="she-mobile-menu-toggle" type="button"
         aria-controls="sheHeaderToolbar" aria-expanded="false">☰ 메뉴</button>
       <div id="sheHeaderToolbar" class="flex items-center space-x-2" data-mobile-open="false">
-        <button onclick="openLoginSwitchModal()" type="button" title="현재 계정 및 업무 권한 상세보기" aria-label="현재 계정 및 업무 권한 상세보기" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 transition">
+        <button data-on-click="openLoginSwitchModal" type="button" title="현재 계정 및 업무 권한 상세보기" aria-label="현재 계정 및 업무 권한 상세보기" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 transition">
           <span class="w-2 h-2 rounded-full bg-emerald-500" id="currentUserDot"></span>
           <span id="currentUserBadge">접속중: 김안전</span>
           <span id="currentUserRoleBadge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white">서버관리자</span>
@@ -186,7 +187,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             작업명을 입력하면 관련 위험성평가를 찾아드립니다.
           </p>
 
-          <form onsubmit="handleSearchSubmit(event)" class="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center max-w-xl focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition">
+          <form data-on-submit="handleSearchSubmit" data-pass="event" class="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center max-w-xl focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition">
             <div class="pl-3.5 pr-2 text-slate-400">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -201,7 +202,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             <button
               type="button"
               id="clearSearchBtn"
-              onclick="clearSearchInput(event)"
+              data-on-click="clearSearchInput" data-pass="event"
               class="hidden text-xs text-slate-400 hover:text-slate-600 px-2 py-1 mr-1"
               title="검색어 지우기"
             >
@@ -217,10 +218,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
           <div class="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             <span class="font-medium text-slate-400 mr-1">추천 검색:</span>
-            <button onclick="quickSearch('TBM')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">TBM 진행</button>
-            <button onclick="quickSearch('자재 반입')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">자재 반입 및 운반</button>
-            <button onclick="quickSearch('덕트')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">덕트 설치</button>
-            <button onclick="quickSearch('조도')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">조도 확보</button>
+            <button data-on-click="quickSearch" data-args='["TBM"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">TBM 진행</button>
+            <button data-on-click="quickSearch" data-args='["자재 반입"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">자재 반입 및 운반</button>
+            <button data-on-click="quickSearch" data-args='["덕트"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">덕트 설치</button>
+            <button data-on-click="quickSearch" data-args='["조도"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">조도 확보</button>
           </div>
         </div>
 
@@ -294,19 +295,19 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       </div>
 
       <div class="flex flex-wrap items-center gap-2 mb-5" id="categoryTabs">
-        <button onclick="selectCategory('전체')" data-cat="전체" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition bg-blue-50 text-[#1d6ce0] border-blue-300">
+        <button data-on-click="selectCategory" data-args='["전체"]' data-cat="전체" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition bg-blue-50 text-[#1d6ce0] border-blue-300">
           전체
         </button>
-        <button onclick="selectCategory('최초 평가')" data-cat="최초 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+        <button data-on-click="selectCategory" data-args='["최초 평가"]' data-cat="최초 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
           최초 평가
         </button>
-        <button onclick="selectCategory('정기 평가')" data-cat="정기 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+        <button data-on-click="selectCategory" data-args='["정기 평가"]' data-cat="정기 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
           정기 평가
         </button>
-        <button onclick="selectCategory('수시 평가')" data-cat="수시 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+        <button data-on-click="selectCategory" data-args='["수시 평가"]' data-cat="수시 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
           수시 평가
         </button>
-        <button onclick="selectCategory('작업장 평가')" data-cat="작업장 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
+        <button data-on-click="selectCategory" data-args='["작업장 평가"]' data-cat="작업장 평가" class="cat-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
           작업장 평가
         </button>
       </div>
@@ -342,13 +343,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            <button id="adminNewDocBtn" onclick="openDocumentEditModal(null)" class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition">
+            <button id="adminNewDocBtn" data-on-click="openDocumentEditModal" data-args='[null]' class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition">
               + 새 위험성평가 문서 등록
             </button>
-            <button id="adminUploadDocBtn" onclick="openAdminModal('excel')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition">
+            <button id="adminUploadDocBtn" data-on-click="openAdminModal" data-args='["excel"]' class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition">
               📄 엑셀·PDF 자동 반영
             </button>
-            <button onclick="showAllItemsView()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+            <button data-on-click="showAllItemsView" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
               전체 항목 바로보기 &gt;
             </button>
           </div>
@@ -365,7 +366,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               <h3 id="selectedDocTitle" class="text-base sm:text-[17px] font-extrabold text-slate-900">
                 SUP 덕트 설치 작업 정기 위험성평가
               </h3>
-              <button id="editSelectedDocBtn" onclick="editCurrentlySelectedDocument()" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition">
+              <button id="editSelectedDocBtn" data-on-click="editCurrentlySelectedDocument" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition">
                 ✎ 문서 제목·분류 수정
               </button>
             </div>
@@ -379,7 +380,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200/90 rounded-lg p-1">
               <select
                 id="itemSortFieldSelect"
-                onchange="handleItemSortFieldChange(this.value)"
+                data-on-change="handleItemSortFieldChange" data-pass="value"
                 class="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
                 title="정렬 기준 선택"
               >
@@ -391,7 +392,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               <button
                 type="button"
                 id="sortAscBtn"
-                onclick="setItemSortOrder('asc')"
+                data-on-click="setItemSortOrder" data-args='["asc"]'
                 class="px-2.5 py-1.5 rounded-md text-xs font-extrabold transition bg-[#1d6ce0] text-white shadow-2xs"
                 title="오름차순 정렬 (1→10, ㄱ→ㅎ)"
               >
@@ -400,7 +401,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               <button
                 type="button"
                 id="sortDescBtn"
-                onclick="setItemSortOrder('desc')"
+                data-on-click="setItemSortOrder" data-args='["desc"]'
                 class="px-2.5 py-1.5 rounded-md text-xs font-bold transition bg-white text-slate-600 hover:bg-slate-100"
                 title="내림차순 정렬 (10→1, ㅎ→ㄱ)"
               >
@@ -408,10 +409,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               </button>
             </div>
 
-            <button id="adminManualAddItemBtn" onclick="openAdminModal('manual')" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] font-bold text-xs sm:text-sm transition">
+            <button id="adminManualAddItemBtn" data-on-click="openAdminModal" data-args='["manual"]' class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] font-bold text-xs sm:text-sm transition">
               + 항목 직접 추가
             </button>
-            <button onclick="switchToDocumentGrid()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition shadow-2xs">
+            <button data-on-click="switchToDocumentGrid" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition shadow-2xs">
               전체 문서 보기
             </button>
           </div>
@@ -442,13 +443,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         <div class="flex items-center gap-2">
           <button
             id="toggleEditModeBtn"
-            onclick="toggleModalEditMode()"
+            data-on-click="toggleModalEditMode"
             class="px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1d6ce0] text-xs sm:text-sm font-bold transition"
           >
             ✎ 웹에서 내용 수정
           </button>
           <button
-            onclick="closeItemDetailModal()"
+            data-on-click="closeItemDetailModal"
             class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
           >
             <span>닫기</span>
@@ -489,14 +490,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             <div class="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onclick="openOriginalImageViewerByCurrentModal()"
+                data-on-click="openOriginalImageViewerByCurrentModal"
                 class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition flex items-center gap-1"
               >
                 🔍 원본 이미지 전체화면 확대보기
               </button>
               <button
                 type="button"
-                onclick="downloadCurrentModalImage()"
+                data-on-click="downloadCurrentModalImage"
                 class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
               >
                 💾 원본 저장
@@ -504,7 +505,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             </div>
           </div>
           <div
-            onclick="openOriginalImageViewerByCurrentModal()"
+            data-on-click="openOriginalImageViewerByCurrentModal"
             class="relative group cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center max-h-96"
           >
             <img id="modalOriginalImagePreview" src="" alt="작업장 평가 원본 이미지" class="max-h-96 w-auto object-contain transition duration-200 group-hover:scale-[1.02]" />
@@ -559,7 +560,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       </div>
 
       <!-- [웹 내 즉시 수정(CRUD) 뷰] -->
-      <form id="modalEditForm" onsubmit="saveItemEdit(event)" class="hidden space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
+      <form id="modalEditForm" data-on-submit="saveItemEdit" data-pass="event" class="hidden space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-2">
           <h3 class="text-base font-extrabold text-slate-800">위험성평가 항목 웹 직접 수정</h3>
           <span class="text-xs text-blue-600 font-semibold">저장 즉시 검색 결과에 반영됩니다</span>
@@ -600,11 +601,11 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               <p class="text-[11px] text-slate-500">작업장 평가 시트 캡처본, 현장 위험요인 사진, 도면 이미지(.jpg, .png, .webp)를 등록하세요.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <input type="file" id="editItemImageInput" accept="image/*" onchange="handleEditModalImageChange(event)" class="hidden" />
-              <button type="button" onclick="document.getElementById('editItemImageInput').click()" class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold transition">
+              <input type="file" id="editItemImageInput" accept="image/*" data-on-change="handleEditModalImageChange" data-pass="event" class="hidden" />
+              <button type="button" data-click-opens="editItemImageInput" class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold transition">
                 📷 이미지 파일 선택
               </button>
-              <button type="button" id="removeEditImageBtn" onclick="clearEditModalImage()" class="hidden px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition">
+              <button type="button" id="removeEditImageBtn" data-on-click="clearEditModalImage" class="hidden px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition">
                 이미지 삭제
               </button>
             </div>
@@ -638,11 +639,11 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         </div>
 
         <div class="flex items-center justify-between pt-3 border-t border-slate-200">
-          <button type="button" onclick="deleteCurrentItem()" class="px-3.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition">
+          <button type="button" data-on-click="deleteCurrentItem" class="px-3.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition">
             항목 삭제
           </button>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="toggleModalEditMode()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold">
+            <button type="button" data-on-click="toggleModalEditMode" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold">
               취소
             </button>
             <button type="submit" class="px-5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shadow-xs">
@@ -667,10 +668,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             위험성평가 문서 제목·분류 수정
           </h3>
         </div>
-        <button onclick="closeDocumentEditModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <button data-on-click="closeDocumentEditModal" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
       </div>
 
-      <form onsubmit="saveDocumentModalForm(event)" class="space-y-4">
+      <form data-on-submit="saveDocumentModalForm" data-pass="event" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">
             위험성평가 문서 제목 (원하시는 현장·작업 평가명으로 자유롭게 변경)
@@ -762,7 +763,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           </div>
           <button
             type="button"
-            onclick="openReplaceUploadForCurrentDoc()"
+            data-on-click="openReplaceUploadForCurrentDoc"
             class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shrink-0 shadow-2xs transition"
           >
             📂 개정 파일 덮어쓰기 &gt;
@@ -778,13 +779,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <button
             type="button"
             id="deleteDocBtnInModal"
-            onclick="deleteDocumentFromModal()"
+            data-on-click="deleteDocumentFromModal"
             class="px-3.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs transition"
           >
             문서 삭제
           </button>
           <div class="flex items-center gap-2 ml-auto">
-            <button type="button" onclick="closeDocumentEditModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs">
+            <button type="button" data-on-click="closeDocumentEditModal" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs">
               취소
             </button>
             <button type="submit" class="px-5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition">
@@ -809,11 +810,11 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">데이터 자동화 및 접속 권한 관리</h2>
         </div>
         <div class="flex items-center gap-2">
-          <input type="file" id="logoFileInput" accept="image/*" onchange="handleCustomLogoUpload(event)" class="hidden" />
-          <button onclick="document.getElementById('logoFileInput').click()" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+          <input type="file" id="logoFileInput" accept="image/*" data-on-change="handleCustomLogoUpload" data-pass="event" class="hidden" />
+          <button data-click-opens="logoFileInput" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
             🖼️ 로고 이미지 파일 변경
           </button>
-          <button onclick="closeAdminModal()" class="px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-sm font-semibold">
+          <button data-on-click="closeAdminModal" class="px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-sm font-semibold">
             닫기 &times;
           </button>
         </div>
@@ -821,10 +822,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
       <!-- 관리자 탭 메뉴 -->
       <div class="flex flex-wrap gap-2 mb-6 border-b border-slate-200 pb-3">
-        <button onclick="switchAdminTab('excel')" id="adminTabBtn_excel" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#1d6ce0] text-white transition">
+        <button data-on-click="switchAdminTab" data-args='["excel"]' id="adminTabBtn_excel" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#1d6ce0] text-white transition">
           1. 엑셀 · PDF · 작업장평가 이미지 자동 반영
         </button>
-        <button onclick="switchAdminTab('manual')" id="adminTabBtn_manual" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+        <button data-on-click="switchAdminTab" data-args='["manual"]' id="adminTabBtn_manual" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
           2. 웹에서 항목 직접 등록 (이미지 첨부 가능)
         </button>
       </div>
@@ -838,7 +839,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           </label>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-[#1d6ce0] bg-white cursor-pointer transition" id="modeLabel_replace">
-              <input type="radio" name="uploadModeRadio" value="replace" checked onchange="handleUploadModeChange()" class="mt-0.5 accent-[#1d6ce0]" />
+              <input type="radio" name="uploadModeRadio" value="replace" checked data-on-change="handleUploadModeChange" class="mt-0.5 accent-[#1d6ce0]" />
               <div>
                 <div class="text-xs font-extrabold text-slate-900">🔄 기존 문서 덮어쓰기 (교체)</div>
                 <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
@@ -847,7 +848,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               </div>
             </label>
             <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition" id="modeLabel_append">
-              <input type="radio" name="uploadModeRadio" value="append" onchange="handleUploadModeChange()" class="mt-0.5 accent-[#1d6ce0]" />
+              <input type="radio" name="uploadModeRadio" value="append" data-on-change="handleUploadModeChange" class="mt-0.5 accent-[#1d6ce0]" />
               <div>
                 <div class="text-xs font-extrabold text-slate-900">➕ 기존 문서에 항목 누적 추가</div>
                 <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
@@ -856,7 +857,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               </div>
             </label>
             <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition" id="modeLabel_new">
-              <input type="radio" name="uploadModeRadio" value="new" onchange="handleUploadModeChange()" class="mt-0.5 accent-[#1d6ce0]" />
+              <input type="radio" name="uploadModeRadio" value="new" data-on-change="handleUploadModeChange" class="mt-0.5 accent-[#1d6ce0]" />
               <div>
                 <div class="text-xs font-extrabold text-slate-900">🆕 별도 신규 문서로 등록</div>
                 <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
@@ -870,7 +871,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div class="sm:col-span-4" id="existingDocSelectCol">
             <label class="block text-xs font-bold text-indigo-700 mb-1">교체/업데이트할 대상 문서 선택</label>
-            <select id="uploadExistingDocSelect" onchange="handleExistingDocSelectChange()" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white focus:outline-none focus:border-indigo-600"></select>
+            <select id="uploadExistingDocSelect" data-on-change="handleExistingDocSelectChange" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white focus:outline-none focus:border-indigo-600"></select>
           </div>
           <div class="sm:col-span-3" id="customDocTitleCol">
             <label class="block text-xs font-bold text-slate-600 mb-1">문서 제목 변경 (선택)</label>
@@ -923,7 +924,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
                 <strong>작업명·기인물·위험요인 3단 세로 병합 자동 채움</strong> 및 <strong>분홍색 [사고] 배지 칸 가로 결합</strong>이 적용되었습니다. 아래 미리보기를 확인 후 <strong>[이 설정으로 엑셀 데이터 즉시 반영하기]</strong>를 눌러주세요!
               </p>
             </div>
-            <button type="button" onclick="cancelExcelMapper()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold shrink-0 self-start">
+            <button type="button" data-on-click="cancelExcelMapper" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold shrink-0 self-start">
               다른 파일 선택
             </button>
           </div>
@@ -931,19 +932,19 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-indigo-200">
             <div>
               <label class="block text-xs font-bold text-indigo-900 mb-1">1️⃣ 불러올 엑셀 시트(Sheet) 선택</label>
-              <select id="mapperSheetSelect" onchange="onMapperSheetOrHeaderRowChange('sheet')" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white"></select>
+              <select id="mapperSheetSelect" data-on-change="onMapperSheetOrHeaderRowChange" data-args='["sheet"]' class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white"></select>
             </div>
             <div>
               <label class="block text-xs font-bold text-indigo-900 mb-1">2️⃣ 데이터 시작 방식 (표 제목 행 선택)</label>
-              <select id="mapperHeaderRowSelect" onchange="onMapperSheetOrHeaderRowChange('row')" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white"></select>
+              <select id="mapperHeaderRowSelect" data-on-change="onMapperSheetOrHeaderRowChange" data-args='["row"]' class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs sm:text-sm font-bold text-slate-800 bg-white"></select>
             </div>
             <div class="flex flex-col justify-center gap-1.5 pt-1">
               <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input type="checkbox" id="mapperForwardFillCheckbox" checked onchange="updateMapperPreview()" class="w-4 h-4 accent-indigo-600" />
+                <input type="checkbox" id="mapperForwardFillCheckbox" checked data-on-change="updateMapperPreview" class="w-4 h-4 accent-indigo-600" />
                 <span>세로 병합 빈칸(작업명·기인물·위험요인) 윗줄 값 자동 채움</span>
               </label>
               <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input type="checkbox" id="mapperAllSheetsCheckbox" onchange="updateMapperPreview()" class="w-4 h-4 accent-indigo-600" />
+                <input type="checkbox" id="mapperAllSheetsCheckbox" data-on-change="updateMapperPreview" class="w-4 h-4 accent-indigo-600" />
                 <span>모든 시트(Sheet) 통합 추출</span>
               </label>
             </div>
@@ -952,22 +953,22 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-indigo-200">
             <div>
               <label class="block text-xs font-extrabold text-blue-700 mb-1">📌 [작업명 / 단위작업] 열</label>
-              <select id="mapCol_task" onchange="updateMapperPreview()" class="w-full px-2.5 py-2 rounded-lg border border-blue-300 text-xs font-bold text-slate-800 bg-blue-50/40"></select>
+              <select id="mapCol_task" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-blue-300 text-xs font-bold text-slate-800 bg-blue-50/40"></select>
               <p class="text-[10px] text-slate-400 mt-1">세로 병합된 작업명이 끝까지 자동 유지됩니다.</p>
             </div>
             <div>
               <label class="block text-xs font-extrabold text-slate-700 mb-1">⚙️ [기인물 / 설비·물질] 열</label>
-              <select id="mapCol_cause" onchange="updateMapperPreview()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-800 bg-white"></select>
+              <select id="mapCol_cause" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-800 bg-white"></select>
               <p class="text-[10px] text-slate-400 mt-1">조도, 릴선/리드선 등 병합 셀 자동 채움</p>
             </div>
             <div>
               <label class="block text-xs font-extrabold text-red-600 mb-1">⚠️ [유해·위험요인] 열</label>
-              <select id="mapCol_hazard" onchange="updateMapperPreview()" class="w-full px-2.5 py-2 rounded-lg border border-red-300 text-xs font-bold text-slate-800 bg-red-50/30"></select>
+              <select id="mapCol_hazard" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-red-300 text-xs font-bold text-slate-800 bg-red-50/30"></select>
               <p class="text-[10px] text-slate-400 mt-1">감전·화재 등 2줄 병합 시 감소대책 혼입 방지</p>
             </div>
             <div>
               <label class="block text-xs font-extrabold text-emerald-700 mb-1">🛡️ [안전대책 / 감소대책] 열</label>
-              <select id="mapCol_measure" onchange="updateMapperPreview()" class="w-full px-2.5 py-2 rounded-lg border border-emerald-300 text-xs font-bold text-slate-800 bg-emerald-50/30"></select>
+              <select id="mapCol_measure" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-emerald-300 text-xs font-bold text-slate-800 bg-emerald-50/30"></select>
               <p class="text-[10px] text-slate-400 mt-1">인접한 [사고] 배지 칸과 본문 열을 자동 결합합니다.</p>
             </div>
           </div>
@@ -998,7 +999,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <div class="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
-              onclick="confirmExcelMappedImport()"
+              data-on-click="confirmExcelMappedImport"
               class="px-6 py-3 rounded-xl bg-[#1d6ce0] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition flex items-center gap-2"
             >
               <span>✓ 이 설정으로 엑셀 데이터 즉시 반영하기</span>
@@ -1029,13 +1030,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             </div>
           </div>
 
-          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif" multiple onchange="handleUnifiedFileUpload(event)" class="hidden"/>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif" multiple data-on-change="handleUnifiedFileUpload" data-pass="event" class="hidden"/>
           <div class="flex flex-wrap justify-center gap-2.5">
-            <button onclick="document.getElementById('excelFileInput').click()" class="px-5 py-2.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-xs transition">
+            <button data-click-opens="excelFileInput" class="px-5 py-2.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-xs transition">
               📂 내 컴퓨터에서 엑셀 / PDF / 이미지 선택
             </button>
 
-            <button onclick="downloadTemplateExcel()" class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition" data-mobile-spreadsheet-export data-mobile-export-key="risk_template_excel">
+            <button data-on-click="downloadTemplateExcel" class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition" data-mobile-spreadsheet-export data-mobile-export-key="risk_template_excel">
               📥 표준 엑셀 양식 다운로드 (.xlsx)
             </button>
           </div>
@@ -1044,7 +1045,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
       <!-- 탭 2: 신규 위험성평가 항목 직접 등록 -->
       <div id="adminTab_manual" class="hidden">
-        <form onsubmit="handleManualAddItem(event)" class="space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
+        <form data-on-submit="handleManualAddItem" data-pass="event" class="space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">문서 선택 또는 신규 문서명</label>
@@ -1090,8 +1091,8 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               <p class="text-[11px] text-slate-500 mt-0.5">첨부 시 열람자가 해당 항목에서 원본 이미지 파일을 그대로 확대해 볼 수 있습니다.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <input type="file" id="manualItemImageInput" accept="image/*" onchange="handleManualItemImageChange(event)" class="hidden" />
-              <button type="button" onclick="document.getElementById('manualItemImageInput').click()" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] border border-blue-200 text-xs font-bold transition">
+              <input type="file" id="manualItemImageInput" accept="image/*" data-on-change="handleManualItemImageChange" data-pass="event" class="hidden" />
+              <button type="button" data-click-opens="manualItemImageInput" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] border border-blue-200 text-xs font-bold transition">
                 📷 원본 이미지 선택
               </button>
               <span id="manualImageFileNameLabel" class="text-xs text-slate-500 font-medium">선택된 파일 없음</span>
@@ -1138,25 +1139,25 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         <span id="viewerImageFileName" class="text-xs text-slate-400 hidden sm:inline truncate">(파일명.png)</span>
       </div>
       <div class="flex items-center gap-2">
-        <button onclick="adjustViewerZoom(-0.25)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold transition">
+        <button data-on-click="adjustViewerZoom" data-args='[-0.25]' class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold transition">
           축소 (-)
         </button>
-        <button onclick="resetViewerZoom()" id="viewerZoomLevelText" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold transition">
+        <button data-on-click="resetViewerZoom" id="viewerZoomLevelText" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold transition">
           100% (원본크기)
         </button>
-        <button onclick="adjustViewerZoom(0.25)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold transition">
+        <button data-on-click="adjustViewerZoom" data-args='[0.25]' class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold transition">
           확대 (+)
         </button>
-        <button onclick="downloadViewerOriginalImage()" class="px-3.5 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-600 text-xs font-bold transition">
+        <button data-on-click="downloadViewerOriginalImage" class="px-3.5 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-600 text-xs font-bold transition">
           💾 원본 파일 다운로드
         </button>
-        <button onclick="closeOriginalImageViewer()" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-bold transition">
+        <button data-on-click="closeOriginalImageViewer" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-bold transition">
           닫기 &times;
         </button>
       </div>
     </div>
 
-    <div class="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-8" onclick="if(event.target === this) closeOriginalImageViewer()">
+    <div class="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-8" data-on-click="closeOriginalImageViewer" data-self-only>
       <img
         id="viewerFullImageEl"
         src=""
@@ -1175,19 +1176,19 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   <!-- =========================================================
        애플리케이션 핵심 데이터 및 동작 스크립트
   ========================================================== -->
-  <script src="./risk-core.js?v=20261218-audit1"></script>
+  <script src="./risk-core.js?v=20261218-struct1"></script>
   <script src="./risk-excel.js?v=20261210-risk-split4"></script>
-  <script src="./risk-import.js?v=20261210-risk-split4"></script>
+  <script src="./risk-import.js?v=20261218-struct1"></script>
 <!-- ================== SUPABASE 행번호1순위정밀매칭(1472오류해결) · 모달행고착제거 · 전구간3ms중복제거 · 무한스크롤 완전체 모듈 (v32 Master) ================== -->
 <link rel="stylesheet" href="./risk-responsive.css?v=20261210-risk-split1">
 
 <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-<script src="./she-v24-index.js?v=20261218-audit1"></script>
-<script src="./risk-server-compat.js?v=20261210-risk-split3"></script>
+<script src="./she-v24-index.js?v=20261218-struct1"></script>
+<script src="./risk-server-compat.js?v=20261218-struct1"></script>
 
 <!-- SHE 통합 master script: 600ms 건강검진 타이머 폐기 -->
 <script src="./risk-search.js?v=20261210-risk-split2"></script>
-<script id="sheIndexMasterScript" data-version="20261123-safety-search-fix1" src="./risk-v24-ui.js?v=20261210-risk-split2"></script>
+<script id="sheIndexMasterScript" data-version="20261123-safety-search-fix1" src="./risk-v24-ui.js?v=20261218-struct1"></script>
 <script src="./onepage-viewport.js?v=20261121c" defer></script>
 </body>
 </html>
