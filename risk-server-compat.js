@@ -97,11 +97,6 @@
     return false;
   }
 
-  async function loadFromLocalIDB() {
-    // V24: browser-wide caches are disabled to prevent cross-account data leakage.
-    return null;
-  }
-
   async function clearLocalIDB() {
     try {
       const db = await openLocalIDB();
@@ -1337,63 +1332,6 @@
       while(next<groups.length){const index=next++;result[index]=await read(groups[index]);}
     }));
     return result;
-  }
-  async function forceRecoverAllChunksFromServer(showAlert) {
-    setStatus("work", "서버 백업 청크 전수 스캔 및 복구 중...");
-    await clearLocalIDB();
-
-    const allChunkIds = Array.from({ length: 16 }, (_, i) => `${CHUNK_PREFIX}${i}`);
-    const [metaRes, chunkRes] = await Promise.all([
-      sb.from("hanyang_safety_store").select("*").eq("id", META_ROW_ID).maybeSingle(),
-      sb.from("hanyang_safety_store").select("id, items").in("id", allChunkIds)
-    ]);
-
-    const metaRow = metaRes.data;
-    const chunkRows = chunkRes.data || [];
-
-    chunkRows.sort((a, b) => {
-      const ai = parseInt(String(a.id).replace(CHUNK_PREFIX, ""), 10);
-      const bi = parseInt(String(b.id).replace(CHUNK_PREFIX, ""), 10);
-      return ai - bi;
-    });
-
-    const recoveredItems = [];
-    chunkRows.forEach((cr) => {
-      if (Array.isArray(cr.items)) {
-        for (let i = 0; i < cr.items.length; i++) {
-          const it = cr.items[i];
-          if (it && !isLegacySampleDoc(it)) {
-            recoveredItems.push(it);
-          }
-        }
-      }
-    });
-
-    const docs = (metaRow && Array.isArray(metaRow.documents))
-      ? metaRow.documents.filter((d) => !isLegacySampleDoc(d))
-      : getPrimaryArray("docs");
-    const users = getPrimaryArray("users");
-
-    hasCompletedInitialLoad = true;
-    applyFullStateToPage(docs, recoveredItems, users, null);
-
-    const finalDocs = getPrimaryArray("docs");
-    const finalItems = getPrimaryArray("items");
-    const expectedTotal = getExpectedTotalItemsFromDocs(finalDocs);
-
-    if (expectedTotal > 0 && finalItems.length < expectedTotal * 0.85) {
-      isPartialRecoveryState = true;
-      setStatus("work", `부분 복구됨 (${finalItems.length.toLocaleString()}건 / 자동덮어쓰기 차단중)`);
-    } else if (finalItems.length >= 100) {
-      isPartialRecoveryState = false;
-      // Read-only recovery: never auto-save a reconstructed browser state.
-      setStatus("ok", `청크 복구 완료 (${finalItems.length.toLocaleString()}건)`);
-    }
-
-    if (showAlert) {
-      alert(`🚑 서버 청크 전수 스캔 완료!\n총 ${finalItems.length.toLocaleString()}건의 살아있는 항목을 불러왔습니다.\n(만약 특정 문서의 앞부분 항목이 일부 비어 있다면 해당 문서 카드의 [🔄 개정파일 덮어쓰기]로 엑셀 원본을 1회 다시 올려주시면 100% 완전 복구됩니다.)`);
-    }
-    return finalItems;
   }
 
   async function loadAllDataFromSupabase() {

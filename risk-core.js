@@ -29,19 +29,6 @@
     // V24 accounts and permissions are loaded from the authorized server.
     let authorizedUsers = [];
 
-    function normalizeBirthDate(raw) {
-      const digits = String(raw || '').replace(/[^0-9]/g, '');
-      if (digits.length === 8) {
-        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-      }
-      if (digits.length === 6) {
-        const yy = parseInt(digits.slice(0, 2), 10);
-        const prefix = yy >= 30 ? '19' : '20';
-        return `${prefix}${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
-      }
-      return String(raw || '').trim();
-    }
-
     let currentCategory = '전체';
     let workplaceSubtab = 'onepage';
     let currentSearchQuery = '';
