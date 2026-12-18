@@ -16,13 +16,16 @@
   <script src="./ehs-deferred-libs.js?v=20261210-timeout1"></script>
   <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
   <!-- Pretendard 웹폰트 -->
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- 웹폰트는 화면 표시를 막지 않도록 비동기로 불러오고, 그동안 시스템 글꼴로 먼저 보여 줍니다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"></noscript>
   <link rel="stylesheet" href="./risk-base.css?v=20261210-risk-split1">
 <script>window.__sheManagedPagination = true;</script>
 <link rel="stylesheet" href="./mobile-main.css?v=20261121c" media="screen">
 <link rel="stylesheet" href="./risk-admin.css?v=20261210-risk-split1">
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2">
-<script src="./ehs-workspace.js?v=20261207-announcements"></script>
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1">
+<script src="./ehs-workspace.js?v=20261218-audit1"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -1481,14 +1484,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   <!-- =========================================================
        애플리케이션 핵심 데이터 및 동작 스크립트
   ========================================================== -->
-  <script src="./risk-core.js?v=20261210-risk-split4"></script>
+  <script src="./risk-core.js?v=20261218-audit1"></script>
   <script src="./risk-excel.js?v=20261210-risk-split4"></script>
   <script src="./risk-import.js?v=20261210-risk-split4"></script>
 <!-- ================== SUPABASE 행번호1순위정밀매칭(1472오류해결) · 모달행고착제거 · 전구간3ms중복제거 · 무한스크롤 완전체 모듈 (v32 Master) ================== -->
 <link rel="stylesheet" href="./risk-responsive.css?v=20261210-risk-split1">
 
 <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-<script src="./she-v24-index.js?v=20261207-announcements"></script>
+<script src="./she-v24-index.js?v=20261218-audit1"></script>
 <script src="./risk-server-compat.js?v=20261210-risk-split3"></script>
 
 <!-- SHE 통합 master script: 600ms 건강검진 타이머 폐기 -->

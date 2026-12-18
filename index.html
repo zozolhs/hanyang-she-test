@@ -15,7 +15,10 @@
   <script>if(new URLSearchParams(location.search).get("view")==="risk")location.replace("risk.html"+location.search+location.hash);</script>
   <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
   <!-- Pretendard 웹폰트 -->
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- 웹폰트는 화면 표시를 막지 않도록 비동기로 불러오고, 그동안 시스템 글꼴로 먼저 보여 줍니다. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"></noscript>
   <style>
     body {
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
@@ -50,8 +53,8 @@
 <link rel="stylesheet" href="./mobile-main.css?v=20261121c" media="screen">
 <link rel="stylesheet" id="sheAdminMatrixStyles" href="./portal-admin-matrix.css?v=20261211-main-split1">
 <link rel="stylesheet" id="shePortalDesign20261130" href="./portal-design.css?v=20261211-main-split1">
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261204-adaptive2">
-<script src="./ehs-workspace.js?v=20261207-announcements"></script>
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1">
+<script src="./ehs-workspace.js?v=20261218-audit1"></script>
 <style id="shePreviewModules20261201">
 #shePortal .she-preview-status{display:inline-block;margin-top:6px;font-size:12px;font-weight:750;color:#60718a}
 #shePortal .she-preview-module:not(.is-disabled) .she-preview-status{color:#1555a5}
@@ -593,7 +596,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
     }
   }
 </style>
-<script src="./she-v24-index.js?v=20261216-home4"></script>
-<script src="./ehs-home-dashboard.js?v=20261218-home6" defer></script>
+<script src="./she-v24-index.js?v=20261218-audit1"></script>
+<script src="./ehs-home-dashboard.js?v=20261218-audit1" defer></script>
 <script id="sheIndexMasterScript" data-version="20261202-structure1" src="./portal-master.js?v=20261211-main-split4"></script>
 </body></html>
