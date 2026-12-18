@@ -340,7 +340,11 @@ async function safetyImportPart(a:Account,input:Record<string,unknown>){
     target_doc_id:(mode==="replace"||mode==="append")?targetId:null,
     document:doc,items:items
   },{onConflict:"actor_id,upload_id,part_index"});
-  if(error)throw new ApiError(503,"위험성평가 분할 업로드를 저장하지 못했습니다.");
+  if(error){
+    if(String(error.message||"").includes("she_v24_import_quota"))
+      throw new ApiError(429,"끝나지 않은 엑셀 업로드가 3건 있습니다. 진행 중인 업로드를 마치거나 하루 뒤 다시 시도하세요.");
+    throw new ApiError(503,"위험성평가 분할 업로드를 저장하지 못했습니다.");
+  }
   return {status:"ok",part_index:partIndex,part_count:partCount};
 }
 async function safetyImportCommit(a:Account,input:Record<string,unknown>){

@@ -1,4 +1,5 @@
 
+function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 const V24={
   url:"https://ahmqthuympannqsrszvv.supabase.co/functions/v1/",token:null,account:null,version:null,
   initial:null,pending:null,timer:null,busy:false,conflict:false,dirty:false,
@@ -247,7 +248,7 @@ $('bUnsavedBackup').onclick=()=>{
  if(!canWrite()||!D)return;
  const data=new Blob([JSON.stringify(D,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(data),a=document.createElement("a");
- a.href=url;a.download="ONE-PAGE_미저장기록_"+new Date().toISOString().slice(0,10)+".json";
+ a.href=url;a.download="ONE-PAGE_미저장기록_"+sheKstToday()+".json";
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2500);
  toast("미저장 기록을 JSON 파일로 백업했습니다. 서버에 자동 반영된 것은 아닙니다.",5000);
 };
@@ -280,7 +281,7 @@ function thumbsPrint(id){ const L=(PT[id]||[]).filter(t=>t.url); if(!L.length) r
 function printTable(rs,ym){
   const idx=numMap(ym); const rows=rs.filter(r=>!isBlank(r)); const c={prop:0,orig:0,photo:0,mail:0,sub:0}; rows.forEach(r=>missOf(r).forEach(k=>c[k]++));
   const O=v=>v?'O':'', pn=r=>r.photoNA?(r.photoNote||'해당없음'):(r.photoOK?'O':(r.photoNote||'미제출'));
-  return `<div class="ppage"><h2>ONE - PAGE 수시 위험성평가 실시 현황 (${esc(ymLabel(ym))})</h2><div class="ps"><span>총 ${rows.length}건 · 위평 제안 미등록 ${c.prop} · 원본 미제출 ${c.orig} · 사진 미제출 ${c.photo} · 메일 미송부 ${c.mail} · 제출 미완료 ${c.sub}</span><span>출력일 ${dShort(new Date().toISOString().slice(0,10))}</span></div>
+  return `<div class="ppage"><h2>ONE - PAGE 수시 위험성평가 실시 현황 (${esc(ymLabel(ym))})</h2><div class="ps"><span>총 ${rows.length}건 · 위평 제안 미등록 ${c.prop} · 원본 미제출 ${c.orig} · 사진 미제출 ${c.photo} · 메일 미송부 ${c.mail} · 제출 미완료 ${c.sub}</span><span>출력일 ${dShort(sheKstToday())}</span></div>
   <table><thead><tr><th rowspan="2" style="width:30px">번호</th><th rowspan="2" style="width:70px">실시일</th><th rowspan="2" style="width:56px">공종</th><th rowspan="2">위험성평가 실시 내용</th><th colspan="6">참여자</th><th rowspan="2" style="width:80px">위험성평가<br>제안</th><th rowspan="2" style="width:44px">원본<br>제출</th><th rowspan="2" style="width:56px">작업<br>예정일</th><th rowspan="2" style="width:86px">현장이행<br>사진공유</th><th rowspan="2" style="width:80px">비고</th><th rowspan="2" style="width:64px">메일송부</th><th rowspan="2" style="width:64px">제출일</th><th rowspan="2" style="width:70px">위험성평가<br>적용</th><th rowspan="2" style="width:178px">위험성평가<br>사진</th></tr><tr><th style="width:44px">팀리더</th><th style="width:50px">기술인</th><th style="width:48px">공사<br>관리자</th><th style="width:44px">물산<br>공사</th><th style="width:44px">물산<br>안전</th><th style="width:44px">추가</th></tr></thead><tbody>${rows.map(r=>{ const m=missOf(r); const mc=k=>m.includes(k)?' miss':''; return `<tr><td>${idx.get(r.id)}</td><td>${esc(dShort(r.date))}</td><td style="${tbStyle(r.trade)};font-weight:700">${esc(r.trade)}</td><td class="l${m.length?' miss':''}">${esc(r.content)}${m.length?`<span class="mt">${missChips(m)}</span>`:''}</td><td>${esc(r.tl)}</td><td>${esc(r.tech)}</td><td>${esc(r.mgr)}</td><td>${esc(r.ssc)}</td><td>${esc(r.sss)}</td><td>${esc(r.extra)}</td><td class="${mc('prop').trim()}">${r.propOK?'✓ ':''}${esc(r.proposal)}</td><td class="${mc('orig').trim()}">${O(r.orig)}</td><td>${esc(r.plan)}</td><td class="${mc('photo').trim()}">${esc(pn(r))}${PH.counts[r.id]?`<br>(사진 ${PH.counts[r.id]})`:''}</td><td>${esc(r.note)}</td><td class="${mc('mail').trim()}">${O(r.mail)}${r.mailDate?'<br>'+esc(r.mailDate):''}</td><td>${r.subOK?'✓ ':''}${esc(r.submit)}</td><td>${esc(r.apply)}</td><td class="ptd">${thumbsPrint(r.id)}</td></tr>`; }).join('')}</tbody></table>
   <div class="leg"><i></i>연한 자주색 = 원본 제출 · 사진 제출 · 메일 송부 중 미이행 항목 (해당 칸과 위험성평가 내용 칸에 표시)</div></div>`;
 }
@@ -288,7 +289,7 @@ function cardPage(rs,ym){
   const idx=numMap(ym), rows=rs.filter(r=>!isBlank(r)), c={prop:0,orig:0,photo:0,mail:0,sub:0}; rows.forEach(r=>missOf(r).forEach(k=>c[k]++));
   const ck=(on,bad,l)=>`<span class="ck ${on?'on':''} ${bad?'bad':''}"><i>${on?'✓':''}</i>${l}</span>`;
   const ph=id=>{ const L=(PT[id]||[]).filter(t=>t.url); if(!L.length) return '<span class="pn">사진 없음</span>'; const sh=L.slice(0,L.length>2?1:2); return sh.map(t=>`<img src="${esc(t.url)}">`).join('')+(L.length>sh.length?`<span class="pm">+${L.length-sh.length}</span>`:''); };
-  return `<div class="ppage cv"><h2>ONE - PAGE 수시 위험성평가 실시 현황 (${esc(ymLabel(ym))})</h2><div class="ps"><span>총 ${rows.length}건 · 위평 제안 미등록 ${c.prop} · 원본 미제출 ${c.orig} · 사진 미제출 ${c.photo} · 메일 미송부 ${c.mail} · 제출 미완료 ${c.sub}</span><span>출력일 ${dShort(new Date().toISOString().slice(0,10))}</span></div>
+  return `<div class="ppage cv"><h2>ONE - PAGE 수시 위험성평가 실시 현황 (${esc(ymLabel(ym))})</h2><div class="ps"><span>총 ${rows.length}건 · 위평 제안 미등록 ${c.prop} · 원본 미제출 ${c.orig} · 사진 미제출 ${c.photo} · 메일 미송부 ${c.mail} · 제출 미완료 ${c.sub}</span><span>출력일 ${dShort(sheKstToday())}</span></div>
   ${rows.map(r=>{ const m=missOf(r); return `<div class="cr ${m.length?'m':''}"><span class="no">${idx.get(r.id)}</span><div class="dt"><b>${esc(dShort(r.date))}</b></div><span class="tb" style="${tbStyle(r.trade)}">${esc(r.trade)||'공종 미지정'}</span><div class="ct ${m.length?'miss':''}">${esc(r.content)}${r.note&&r.note.trim()?`<div class="rqn">★요청사항★ ${esc(r.note)}</div>`:''}</div><div class="mx">${missChips(m)}</div><div class="cks">${ck(r.propOK,m.includes('prop'),'위평 제안')}${ck(r.orig,m.includes('orig'),'원본')}${ck(r.photoOK,m.includes('photo'),'사진')}${ck(r.mail,m.includes('mail'),'메일')}${ck(r.subOK,m.includes('sub'),'제출')}</div><div class="cph">${ph(r.id)}</div></div>`; }).join('')}</div>`;
 }
 let pvMode=(()=>{ try{ return localStorage.getItem('HANYANG_OP_PVMODE')==='card'?'card':'table'; }catch(e){ return 'table'; } })();
@@ -394,7 +395,7 @@ $('fx').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f|
   }); };
 $('bExport').onclick=()=>{ if (window.SHEMobileExportGuard?.block('onepage_excel')) return;  void runOnepageExcel(false,async XLSX=>{if(window.SHEMobileExportGuard?.block('onepage_excel'))return; const rows=sortedRows().filter(r=>!isBlank(r)); const aoa=[[],['','ONE - PAGE 수시 위험성평가 실시 현황'],[],['','번호','분류','위험성평가 실시일','공종','위험성평가 실시 내용','팀리더','기술인','공사관리자','물산공사','물산안전','추가 참여자','위험성평가 제안','원본 사무실 제출','작업 예정일','현장이행 사진공유','비고','메일송부','완료일','제출','완료일','위험성평가 적용','미비점']];
   rows.forEach((r,i)=>aoa.push(['',(r.no!=null&&String(r.no).trim())||i+1,r.cls,dShort(r.date),r.trade,r.content,r.tl||'-',r.tech||'-',r.mgr||'-',r.ssc||'-',r.sss||'-',r.extra||'-',(r.propOK?(subGuess(r.proposal)?r.proposal:'제안등록 완료'):(subGuess(r.proposal)?'':r.proposal)),r.orig?'O':'',r.plan,r.photoOK?'O':(r.photoNote||(r.photoNA?'해당없음':'')),r.note||'-',r.mail?'O':'',r.mailDate,r.subOK?'O':'',r.submit,r.apply,missOf(r).map(k=>MLAB[k]).join(', ')]));
-  const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:2},{wch:6},{wch:11},{wch:12},{wch:10},{wch:60},{wch:9},{wch:12},{wch:10},{wch:9},{wch:9},{wch:10},{wch:14},{wch:10},{wch:11},{wch:16},{wch:16},{wch:8},{wch:12},{wch:8},{wch:14},{wch:16},{wch:18}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'현장수시'); XLSX.writeFile(wb,`ONE-PAGE_수시위험성평가_${new Date().toISOString().slice(0,10)}.xlsx`); }); };
+  const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:2},{wch:6},{wch:11},{wch:12},{wch:10},{wch:60},{wch:9},{wch:12},{wch:10},{wch:9},{wch:9},{wch:10},{wch:14},{wch:10},{wch:11},{wch:16},{wch:16},{wch:8},{wch:12},{wch:8},{wch:14},{wch:16},{wch:18}]; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'현장수시'); XLSX.writeFile(wb,`ONE-PAGE_수시위험성평가_${sheKstToday()}.xlsx`); }); };
 
 // ---------- V24 서버 데이터 확인 후 ONE-PAGE 활성화 ----------
 (async()=>{

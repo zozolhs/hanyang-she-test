@@ -160,23 +160,23 @@ async function requireAccount(req: Request, onlySuper = false) {
   if (!match) throw new ApiError(401, "로그인이 필요합니다.");
   const hash = await digest(match[1]);
   if(deniedHash(hash))throw new ApiError(401,"로그인 세션이 만료되었습니다.");
-  const { data: session, error } = await db.from(SESSIONS)
-    .select("id,account_id,expires_at,revoked_at,last_activity_at").eq("refresh_hash", hash).maybeSingle();
-  if(!error&&(!session||session.revoked_at||Date.parse(session.expires_at)<=Date.now()))cacheBadHash(hash);
-  if (error || !session || session.revoked_at || !Number.isFinite(Date.parse(session.expires_at)) || Date.parse(session.expires_at) <= Date.now() ||
-      (!Number.isFinite(Date.parse(session.last_activity_at)) || Date.parse(session.last_activity_at) <= Date.now()-3600000))
+  // One round trip: session + account + maintenance (same rules as before).
+  const { data: ctx, error } = await db.rpc("she_v24_auth_context", { p_hash: hash });
+  if (error || !ctx) throw new ApiError(503, "세션 검증을 할 수 없습니다.");
+  if (ctx.code === 401) {
+    if (ctx.cacheable === true) cacheBadHash(hash);
     throw new ApiError(401, "로그인 세션이 만료되었습니다.");
-  const { data: account, error: accountError } = await db.from(TABLE)
-    .select("id,login_id,display_name,department,role,status,permissions")
-    .eq("id", session.account_id).maybeSingle();
-  if (accountError || !account || account.status !== "approved")
-    throw new ApiError(403, "승인된 계정이 아닙니다.");
-  if (await maintenance() && account.role !== "super_admin")
-    throw new ApiError(503, "시스템 점검 중입니다.");
+  }
+  if (ctx.code === 403) throw new ApiError(403, "승인된 계정이 아닙니다.");
+  if (ctx.code === 503) throw new ApiError(503, "시스템 점검 중입니다.");
+  if (ctx.code !== 200 || !ctx.session || !ctx.account) throw new ApiError(503, "세션 검증을 할 수 없습니다.");
+  const session = ctx.session as { id: string; account_id: string; last_activity_at: string };
+  const account = ctx.account as Record<string, unknown> & { id: string; role: string; status: string };
+  const maintenanceActive = ctx.maintenance === true;
   if (onlySuper && account.role !== "super_admin")
     throw new ApiError(403, "최고관리자만 이용할 수 있습니다.");
   trafficObserveAccount(String(account.id));
-  return { account, session };
+  return { account, session, maintenanceActive };
 }
 async function register(body: Record<string, unknown>) {
   const { data: registration, error: windowError } = await db.from("she_v24_signup_config")
@@ -487,7 +487,7 @@ Deno.serve(async (req: Request) => {
       case "login": result = await login(body); break;
       case "bootstrap": result = await bootstrap(req, body); break;
       case "me": {
-        const { account, session } = await requireAccount(req);
+        const { account, session, maintenanceActive } = await requireAccount(req);
         // Optional piggyback: a presence write failure must not break existing me checks.
         const age=body.activity_age_ms;
         let presence_ok=false;
@@ -497,7 +497,7 @@ Deno.serve(async (req: Request) => {
             presence_ok=!error&&!!data;
           }catch{/* independent presence signal; preserve verified auth response */}
         }
-        result = { account: {...publicAccount(account),maintenance:await maintenance()}, session_id:session.id,last_activity_at:session.last_activity_at,presence_ok }; break;
+        result = { account: {...publicAccount(account),maintenance:maintenanceActive}, session_id:session.id,last_activity_at:session.last_activity_at,presence_ok }; break;
       }
       case "realtime_probe": {
         const nonce=body.nonce;

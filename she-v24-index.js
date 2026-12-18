@@ -19,7 +19,7 @@ const versions=new Map(),fullRows=new Map();
 const pendingRows=new Map(),pendingBatches=new Map();
 let sessionEpoch=0,authorizationEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
-const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDEN_MS=15000, IDLE_PREFIX="she_v24_idle_test:";
+const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=15000, SESSION_CHECK_HIDDEN_MS=30000, IDLE_PREFIX="she_v24_idle_test:";
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
 const REALTIME_CHECK_MS=60000;
@@ -1439,8 +1439,10 @@ window.SHESEC=Object.freeze({
   onReadyFor:async m=>(await guard(m,true)).ok
 });
 // Minimal usage analytics (PostHog). One page-view event per page load with the
-// page path, the account role and load timings. No names, login IDs, account IDs,
-// worker, health or education data, no autocapture, no session recording, and no
+// page path, the account role and load timings, plus uncaught script errors
+// ($exception: error type, a scrubbed message and file:line frames of this site's
+// own scripts, at most 5 per page). No names, login IDs, account IDs, worker,
+// health or education data, no autocapture, no session recording, and no
 // third-party script (the request goes to the host allowed in each page's CSP).
 // Honours Do Not Track. Any failure is ignored and never affects the page.
 (()=>{
@@ -1454,28 +1456,81 @@ window.SHESEC=Object.freeze({
     if(typeof id!=="string"||!/^[0-9a-f-]{36}$/.test(id)){
       id=crypto.randomUUID();try{localStorage.setItem(ID_KEY,id);}catch{}
     }
+    const path=location.pathname.slice(0,200);
+    const roleOf=()=>["super_admin","admin","viewer_admin","worker"].includes(profile?.role)?profile.role:"unknown";
+    const base=()=>({
+      distinct_id:id,$process_person_profile:false,
+      $current_url:location.origin+path,$pathname:path,$host:location.host,
+      $screen_width:screen.width,$screen_height:screen.height,
+      mobile:matchMedia("(max-width: 767px)").matches,role:roleOf()
+    });
+    const post=(event,props)=>{
+      try{
+        void fetch(HOST+"/i/v0/e/",{method:"POST",mode:"cors",credentials:"omit",keepalive:true,
+          referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({api_key:KEY,event,properties:{...base(),...props},timestamp:new Date().toISOString()})}).catch(()=>{});
+      }catch{}
+    };
     const send=()=>{
       try{
         const nav=performance.getEntriesByType?.("navigation")?.[0];
         const ms=v=>Number.isFinite(v)&&v>=0?Math.round(v):null;
-        const role=["super_admin","admin","viewer_admin","worker"].includes(profile?.role)?profile.role:"unknown";
-        const path=location.pathname.slice(0,200);
-        const props={
-          distinct_id:id,$process_person_profile:false,
-          $current_url:location.origin+path,$pathname:path,$host:location.host,
-          $screen_width:screen.width,$screen_height:screen.height,
-          mobile:matchMedia("(max-width: 767px)").matches,role,
+        post("$pageview",{
           load_ms:ms(nav?.loadEventEnd),dom_ready_ms:ms(nav?.domContentLoadedEventEnd),
           ttfb_ms:ms(nav?.responseStart),transfer_kb:nav?Math.round((nav.transferSize||0)/1024):null
-        };
-        void fetch(HOST+"/i/v0/e/",{method:"POST",mode:"cors",credentials:"omit",keepalive:true,
-          referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({api_key:KEY,event:"$pageview",properties:props,timestamp:new Date().toISOString()})}).catch(()=>{});
+        });
       }catch{}
     };
     // After load and the first account check, off the critical path.
     const later=()=>setTimeout(()=>(window.requestIdleCallback||setTimeout)(send),3000);
     if(document.readyState==="complete")later();else window.addEventListener("load",later,{once:true});
+
+    // Uncaught errors. The message is scrubbed: quoted text (which can hold data,
+    // e.g. JSON parse errors) and long digit runs are masked, and it is cut to 200
+    // characters. Only frames from this site's own files are kept, without query.
+    const seen=new Set();let sent=0;
+    const scrub=m=>String(m||"").replace(/(["'`])(?:(?!\1)[^\n]){0,500}\1/g,(q,c)=>/^.[A-Za-z_$][\w$.]{0,40}.$/.test(q)?q:c+"…"+c)
+      .replace(/\d{6,}/g,"#").replace(/\s+/g," ").trim().slice(0,200);
+    const frames=stack=>{
+      const out=[];
+      for(const line of String(stack||"").split("\n")){
+        const m=line.match(/(?:at\s+(?:(.*?)\s+\()?|^(.*?)@)(https?:\/\/[^\s)]+?):(\d+):(\d+)\)?\s*$/);
+        if(!m)continue;
+        let u;try{u=new URL(m[3]);}catch{continue;}
+        if(u.origin!==location.origin)continue;
+        out.push({filename:u.pathname.slice(0,200),function:String(m[1]||m[2]||"?").slice(0,80),
+          lineno:+m[4],colno:+m[5],in_app:true,platform:"web:javascript"});
+        if(out.length>=10)break;
+      }
+      return out.reverse();
+    };
+    const report=(err,fallback,kind)=>{
+      try{
+        if(sent>=5)return;
+        const type=String(err?.name||(err instanceof Error?"Error":kind)).slice(0,60);
+        const value=scrub(err?.message??fallback);
+        if(!value||value==="Script error.")return;
+        const fr=frames(err?.stack);
+        if(!fr.length&&fallback?.filename){
+          let u;try{u=new URL(fallback.filename);}catch{}
+          if(!u||u.origin!==location.origin)return;
+          fr.push({filename:u.pathname.slice(0,200),function:"?",lineno:fallback.lineno|0,colno:fallback.colno|0,in_app:true,platform:"web:javascript"});
+        }
+        if(!fr.length)return;
+        const key=type+value+fr[fr.length-1].filename+fr[fr.length-1].lineno;
+        if(seen.has(key))return;seen.add(key);sent++;
+        post("$exception",{$exception_list:[{type,value,mechanism:{type:kind,handled:false,synthetic:false},
+          stacktrace:{type:"raw",frames:fr}}],$exception_level:"error"});
+      }catch{}
+    };
+    window.addEventListener("error",e=>{
+      if(!(e instanceof ErrorEvent))return; // resource load errors carry no script error
+      report(e.error,{message:e.message,filename:e.filename,lineno:e.lineno,colno:e.colno},"onerror");
+    });
+    window.addEventListener("unhandledrejection",e=>{
+      const r=e.reason;
+      if(r instanceof Error)report(r,null,"onunhandledrejection");
+    });
   }catch{}
 })();
 })();

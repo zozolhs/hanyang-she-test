@@ -14,18 +14,6 @@ verify_jwt = false
 [functions.she-v24-extension-v2]
 verify_jwt = false
 
-[functions.she-v24-final-permission-qa-20261203]
-verify_jwt = false
-
-[functions.she-v24-isolated-browser-load-20261203]
-verify_jwt = false
-
-[functions.she-v24-isolated-browser-retest-20261203]
-verify_jwt = false
-
-[functions.she-v24-isolated-qa-20261203]
-verify_jwt = false
-
 [functions.she-v24-nonconformity]
 verify_jwt = false
 
