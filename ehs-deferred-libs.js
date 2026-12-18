@@ -4,9 +4,9 @@
  'use strict';
  if(window.EHSLibs)return;
  const libs=Object.freeze({
-   xlsx:{global:'XLSX',src:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'},
-   exceljs:{global:'ExcelJS',src:'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'},
-   pdfjs:{global:'pdfjsLib',src:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'}
+   xlsx:{global:'XLSX',src:'./vendor/xlsx-0.20.3.full.min.js'},
+   exceljs:{global:'ExcelJS',src:'./vendor/exceljs-4.4.0.min.js'},
+   pdfjs:{global:'pdfjsLib',src:'./vendor/pdf-3.11.174.min.js'}
  });
  const inflight=new Map();
  function ensure(name){

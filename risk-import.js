@@ -210,7 +210,7 @@
       let pdf=null,loadingTask=null;
       try {
         const pdfLib=await window.EHSLibs.ensure("pdfjs");
-        pdfLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        pdfLib.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker-3.11.174.min.js";
         if(!requireServerAdmin()){progressBox.classList.add("hidden");return;}
         const arrayBuffer = await file.arrayBuffer();
         loadingTask=window.pdfjsLib.getDocument({ data: arrayBuffer });

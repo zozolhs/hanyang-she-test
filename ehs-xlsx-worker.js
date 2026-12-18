@@ -3,9 +3,9 @@ self.onmessage=event=>{
  try{
   const {kind,buffer}=event.data||{};
   if(kind!=="roster"&&kind!=="attendee")throw Error("unsupported");
-  importScripts("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  importScripts("vendor/xlsx-0.20.3.full.min.js");
   if(kind==="roster"){
-   const book=XLSX.read(buffer,{type:"array",cellDates:true,cellNF:true,cellText:true});
+   const book=XLSX.read(buffer,{type:"array",cellDates:true,cellText:true});
    self.postMessage({ok:true,value:book});
   }else{
    const book=XLSX.read(buffer,{type:"array"}),sheet=book.Sheets?.[book.SheetNames?.[0]];

@@ -2050,7 +2050,7 @@ function downloadRosterImportReport() { if (window.SHEMobileExportGuard?.block("
 /* V14: 용량이 큰 엑셀의 압축 해제/파싱은 가능하면 웹 워커에서 수행한다.
  * 브라우저 정책·CDN 환경으로 워커 사용이 불가능하면 기존 본문 스레드 파싱으로 복구한다. */
 async function readRosterWorkbook(buffer) {
- const fallback=()=>XLSX.read(buffer,{type:'array',cellDates:true,cellNF:true,cellText:true});
+ const fallback=()=>XLSX.read(buffer,{type:'array',cellDates:true,cellText:true});
  return window.EHSAdaptiveWorker?window.EHSAdaptiveWorker.parse("roster",buffer,fallback):fallback();
 }
 

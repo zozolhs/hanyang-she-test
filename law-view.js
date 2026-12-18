@@ -26,7 +26,7 @@ async function part(i){if(cache.has(i)){const v=cache.get(i);cache.delete(i);cac
 async function fetchRange(begin,end){const out=new Uint8Array(end-begin);let offset=0;for(const r of rangeParts(begin,end)){const v=await part(r.i);const sub=v.subarray(r.start,r.end);out.set(sub,offset);offset+=sub.length;}return out;}
 function controls(){const disabled=!doc||busy;$("lawGo").disabled=disabled;$("lawToc").disabled=disabled;$("lawFind").disabled=disabled||!$("lawStop").hidden;$("lawZoom").disabled=disabled;}
 async function openPDF(){if(!auth||!canView||loading||doc)return;const stamp=epoch;status("원문 첫 페이지 불러오는 중…");$("lawViewer").hidden=false;controls();
- try{const lib=await window.EHSLibs.ensure("pdfjs");if(stamp!==epoch||!auth)return;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ try{const lib=await window.EHSLibs.ensure("pdfjs");if(stamp!==epoch||!auth)return;lib.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker-3.11.174.min.js";
  const t=new lib.PDFDataRangeTransport(SIZE,new Uint8Array(0));transport=t;
  t.requestDataRange=(begin,end)=>{void fetchRange(begin,end).then(bytes=>{if(stamp===epoch&&auth&&transport===t)t.onDataRange(begin,bytes);}).catch(e=>{if(stamp===epoch&&auth&&transport===t){resetDocument();status("원문 조회 실패: "+e.message+" · 화면을 다시 열어 주세요.");controls();}});};
  t.abort=()=>{if(transport===t){for(const c of controllers)c.abort();cache.clear();pending.clear();}};
