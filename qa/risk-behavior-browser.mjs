@@ -34,7 +34,7 @@ const types = {html: 'text/html; charset=utf-8', js: 'application/javascript; ch
 
 async function record(root, role, width) {
   const context = await browser.newContext({viewport: {width, height: 900}, locale: 'ko-KR', timezoneId: 'Asia/Seoul', reducedMotion: 'reduce'});
-  const log = [], errors = [], shots = {};
+  const log = [], errors = [], shots = {}, reads = new Set();
   // Freeze transitions so screenshots are comparable run to run.
   await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}'; document.head.append(st); }));
   if (role !== 'guest') await context.addInitScript(() => sessionStorage.setItem('she_v24_opaque_session_test', 'q'.repeat(43)));
@@ -53,8 +53,8 @@ async function record(root, role, width) {
       const a = x.action, fn = u.pathname.split('/').pop(), send = (data, status = 200) => route.fulfill({status, headers, body: JSON.stringify(data)});
       if (role === 'guest') return send({error: 'QA no session'}, 401);
       if (['me', 'presence', 'session_check', 'presence_ping'].includes(a)) return send({account: {id: 'qa', login_id: 'qa', name: '검증 담당자', status: 'approved', role, permissions: {safety: true, safety_write: role !== 'viewer_admin'}}, presence_ok: true});
-      if (a === 'store_get') return send({row: rows[x.id] || null});
-      if (a === 'store_get_batch') return send({rows: (x.ids || []).map(id => rows[id]).filter(Boolean)});
+      if (a === 'store_get') { reads.add(x.id); return send({row: rows[x.id] || null}); }
+      if (a === 'store_get_batch') { (x.ids || []).forEach(id => reads.add(id)); return send({rows: (x.ids || []).map(id => rows[id]).filter(Boolean)}); }
       if (a === 'safety_import_part') { log.push(`write ${fn}:${a} part=${x.part_index}/${x.part_count} mode=${x.import_mode} base=${x.base_meta_updated_at} docs=${x.document?.documents?.length} items=${JSON.stringify(x.items)}`); return send({ok: true}); }
       if (a === 'safety_snapshot_commit') { log.push(`write ${fn}:${a}`); return send({ok: true, total_items: items.length}); }
       log.push(`other ${fn}:${a}`);
@@ -77,7 +77,7 @@ async function record(root, role, width) {
     const modals = [...document.querySelectorAll('[id$="Modal"],dialog')].filter(visible).map(m => m.id || m.className);
     return {modals, text: document.body.innerText.replace(/\s+/g, ' ').replace(/(오전|오후) \d+:\d+:\d+/g, '$1 시각').trim().slice(0, 4000), cards: [...new Set([...document.querySelectorAll('[data-item-id]')].filter(visible).map(n => n.dataset.itemId))].sort()};
   });
-  const out = {steps: {}};
+  const out = {steps: {}}, retired = [];
   await page.goto(site + 'risk.html', {waitUntil: 'domcontentloaded'});
   await page.waitForFunction(() => window.SHEIndex && window.sheV32);
   if (role === 'guest') {
@@ -105,17 +105,24 @@ async function record(root, role, width) {
     await page.keyboard.press('Escape');
     out.steps.legacy = await page.evaluate(() => {
       const r = {};
-      for (const name of ['isServerAdmin', 'requireServerAdmin', 'quickSwitchToServerAdmin', 'openServerAdminAuthModal', 'loginAsSuperAdminUser', 'approvePendingUser', 'deleteUserById', 'clearSampleTestUsers']) {
+      for (const name of ['isServerAdmin', 'requireServerAdmin']) {
         try { r[name] = String(window[name]?.({preventDefault() {}})); } catch (e) { r[name] = 'throw ' + e.message; }
       }
       return r;
     });
     await page.evaluate(() => { document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden')); window.openAdminModal('excel'); });
     await page.waitForTimeout(300); out.steps.adminExcel = await view(); await shot('adminExcel');
-    await page.evaluate(() => window.handleWorkerGateSubmit({preventDefault() {}}));
-    await page.waitForTimeout(300); out.steps.workerGate = await view(); await shot('workerGate');
+    await page.evaluate(() => document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden')));
+    const account = page.locator('button[title="현재 계정 및 업무 권한 상세보기"]');
+    if (await account.isVisible()) await account.click(); else await account.evaluate(b => b.click()); // hidden in the phone header
+    await page.waitForTimeout(500); out.steps.account = await view(); await shot('account');
+    // The retired name+birthdate gate, master password and local member list must stay removed.
+    retired.push(...await page.evaluate(() => ['openWorkerGateModal', 'handleWorkerGateSubmit', 'openServerAdminAuthModal', 'handleServerAdminPasswordSubmit', 'quickSwitchToServerAdmin', 'approvePendingUser', 'deleteUserById', 'clearSampleTestUsers', 'switchActiveUser', 'renderUserList']
+      .filter(n => typeof window[n] === 'function').concat(['workerGateModal', 'serverAdminAuthModal', 'loginSwitchModal', 'userEditModal', 'adminTab_users', 'accessDeniedOverlay'].filter(id => document.getElementById(id)))));
   }
   out.log = log; out.errors = errors; out.shots = shots;
+  Object.defineProperty(out, 'retired', {value: retired, enumerable: false}); // checked on the new code only
+  Object.defineProperty(out, 'reads', {value: [...reads].sort(), enumerable: false});
   await context.close();
   return out;
 }
@@ -149,9 +156,9 @@ try {
       assert.ok(now.steps.home.text.includes('검증 위험성평가') && now.steps.home.text.includes('정기 점검 평가'));
       assert.deepEqual(now.steps.search.cards.sort(), ['qa-1', 'qa-4']);
       assert.ok(now.steps.detail.modals.includes('itemDetailModal') && now.steps.detail.text.includes('안전고리 체결'));
-      assert.equal(now.steps.legacy.quickSwitchToServerAdmin, 'undefined');
-      assert.ok(now.log.includes('dialog alert: 관리자 자동 전환은 허용되지 않습니다.'));
-      assert.ok(now.log.includes('dialog alert: EHS 사용자 권한 관리에서 변경하세요.'));
+      assert.deepEqual(now.retired, [], 'retired legacy code is back');
+      assert.deepEqual(now.reads, ['main_v10_chunk_0', 'main_v10_meta'], 'only the risk rows are read (not the retired member list)');
+      assert.ok(now.steps.account.text.includes('검증 담당자'));
       if (role === 'super_admin') {
         assert.equal(now.steps.legacy.isServerAdmin, 'true');
         const parts = now.log.filter(l => l.includes('safety_import_part'));
