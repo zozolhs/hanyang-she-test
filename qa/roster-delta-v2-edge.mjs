@@ -7,7 +7,9 @@ const ts=createRequire(process.env.RUNNER_TEMP+'/ehsqa/package.json')('typescrip
 const id='main_v1_roster_master',v='2026-12-09T00:00:00.000Z',v2='2026-12-09T00:00:01.000Z';
 const batch='20000000-0000-4000-8000-000000000001';
 for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functions/she-v24-extension-v2/index.ts']){
- const source=fs.readFileSync(file,'utf8').replace(/^import \{ createClient \} from [^;]+;/m,'');
+ // Inline the shared gateway core the way Deno links it, then drop the npm import (db is mocked).
+ const gateway=fs.readFileSync('supabase/functions/_shared/gateway.ts','utf8').replace(/^export /gm,'');
+ const source=fs.readFileSync(file,'utf8').replace(/^import \{\n[\s\S]*?\n\} from "\.\.\/_shared\/gateway\.ts";\n/m,()=>gateway).replace(/^import \{ createClient \} from [^;]+;/m,'');
  // Run the actual Deno handler after transpilation, with an isolated DB mock.
  const tr=ts.transpileModule(source,{reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}});
  assert.equal(tr.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,file);

@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const load = (p) => p==="health_check.html"?readHealthSource():readFileSync(resolve(root, p), "utf8");
 const auth = load("supabase/functions/she-v24-auth/index.ts");
-const store = load("supabase/functions/she-v24-store/index.ts");
+// she-v24-store imports its gateway core (CORS, headers, authentication) from _shared/gateway.ts.
+const store = load("supabase/functions/she-v24-store/index.ts") + "\n" + load("supabase/functions/_shared/gateway.ts");
 const data = load("supabase/functions/she-v24-data/index.ts");
 const bridge = load("she-v24-index.js");
 const roster = readRosterSource();

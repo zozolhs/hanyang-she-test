@@ -1397,6 +1397,30 @@ async function scopedEducationRoster(scope,version,view,workers){
   // Missing/invalid base must never be interpreted as an empty roster.
   return extensionRequest("education_scoped_roster",{scope});
 }
+// One HTTP path for module pages that talk to their own Edge Function (법령, 재발방지, 현장기준 등).
+// The module keeps its own state checks through isCurrent(); a 401/403 calls onDenied() so the
+// module re-runs its access check. Responses are parsed as JSON unless binary is "blob" or true.
+async function edgeCall(name,o={}){
+  if(!/^she-v24-[a-z0-9-]+$/.test(String(name)))throw Error("지원하지 않는 서버 기능입니다.");
+  const bearer=readTab(STORAGE_KEY);if(!bearer)throw Error(o.loginMessage||"로그인이 필요합니다.");
+  const ctl=new AbortController(),outer=o.signal;
+  if(outer){if(outer.aborted)ctl.abort();else outer.addEventListener("abort",()=>ctl.abort(),{once:true});}
+  const timer=o.timeoutMs?setTimeout(()=>ctl.abort(),o.timeoutMs):null;
+  const stale=o.staleMessage||"접속 권한이 변경되었습니다.";
+  const current=()=>readTab(STORAGE_KEY)===bearer&&(!o.isCurrent||!!o.isCurrent());
+  try{
+    const headers={Authorization:"Bearer "+bearer};let body=o.body;
+    if(o.json!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(o.json);}
+    else if(o.contentType)headers["Content-Type"]=o.contentType;
+    const query=o.query?"?"+new URLSearchParams(o.query):"";
+    const res=await fetch(ENDPOINT+name+query,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:ctl.signal});
+    if(!current())throw Error(stale);
+    if(!res.ok){let e;try{e=await res.json();}catch{}if((res.status===401||res.status===403)&&typeof o.onDenied==="function")o.onDenied(res.status);throw Error(e?.error||o.failMessage||"서버 요청 실패");}
+    const value=o.binary==="blob"?await res.blob():o.binary?new Uint8Array(await res.arrayBuffer()):await res.json();
+    if(!current())throw Error(stale);
+    return value;
+  }finally{if(timer)clearTimeout(timer);}
+}
 const healthFollowup=Object.freeze({
   candidates:()=>extensionRequest("health_candidates"),
   list:(offset=0,active=false,search="",filter="")=>extensionRequest("health_list",{offset,active,search,filter}),
@@ -1422,7 +1446,7 @@ window.SHESEC=Object.freeze({
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  client,healthFollowup,educationScoped:Object.freeze({
+  edge:edgeCall,client,healthFollowup,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
