@@ -1,0 +1,12 @@
+{
+  "name": "hanyang-ehs",
+  "private": true,
+  "description": "한양EHS static site (GitHub Pages) + Supabase Edge Functions. No build step: files are served as they are.",
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/run-tests.mjs",
+    "test:static": "node scripts/run-tests.mjs --static",
+    "test:browser": "node scripts/run-tests.mjs --browser",
+    "qa:deps": "npm install --prefix \"${RUNNER_TEMP:-/tmp}/ehsqa\" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 xlsx@0.18.5 typescript@5.9.3 jszip@3.10.1 exceljs@4.4.0"
+  }
+}
