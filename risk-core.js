@@ -1,4 +1,5 @@
 
+    function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
     // Output-only XSS protection. Keep original imported/stored strings untouched.
     function sheDisplayText(value) {
       return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -896,7 +897,7 @@
         fileInput.value = '';
         countInput.value = 0;
         revNoInput.value = 'Rev.0 (최초)';
-        revDateInput.value = new Date().toISOString().slice(0, 10);
+        revDateInput.value = sheKstToday();
         deleteBtn.classList.add('hidden');
         if (replaceBox) replaceBox.classList.add('hidden');
         if (historyBox) historyBox.classList.add('hidden');
@@ -1062,7 +1063,7 @@
       document.getElementById('uploadTargetEvalType').value = doc.evalType;
       document.getElementById('uploadTargetAreaTag').value = doc.areaTag;
       document.getElementById('uploadTargetRevNo').value = getNextRevNoString(doc.revNo);
-      document.getElementById('uploadTargetRevDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('uploadTargetRevDate').value = sheKstToday();
     }
 
     function handleUploadModeChange() {
@@ -1182,7 +1183,7 @@
           displayCount: 1,
           fileName: pendingManualImageName || `${docName}.xlsx`,
           revNo: 'Rev.1',
-          revDate: new Date().toISOString().slice(0, 10)
+          revDate: sheKstToday()
         };
         documentsData.unshift(docObj);
       } else {
@@ -1206,7 +1207,7 @@
         sheetName: pendingManualImageDataUrl ? '작업장평가_원본이미지' : '웹 직접입력',
         rowNo,
         revInfo: '웹 등록',
-        approvalDate: new Date().toISOString().slice(0, 10),
+        approvalDate: sheKstToday(),
         imageFileName: pendingManualImageName || '',
         imageUrl: pendingManualImageDataUrl || ''
       });

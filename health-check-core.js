@@ -1,3 +1,4 @@
+function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 
 
     let parsedRecords = [];
@@ -800,7 +801,7 @@
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const todayStr = sheKstToday().replace(/-/g, "");
       a.href = url;
       a.download = `건강진단_업로드_완료_${todayStr}.xlsx`;
       document.body.appendChild(a);
