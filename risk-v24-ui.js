@@ -1011,6 +1011,7 @@ async function ehsDeleteRiskDocument(docId,expectedTitle) {
 window.EHSDeleteRiskDoc=ehsDeleteRiskDocument;
 
 function bindLegacy(){
+ // risk-core.js renders the page; these entry points replace its permission checks with server roles.
  window.renderItemCards=fastRenderItemCards;
  window.isServerAdmin=()=>canEditSafety();
  window.requireServerAdmin=()=>canEditSafety()|| (alert('SAFETY 수정 권한이 없습니다.'),false);
@@ -1020,25 +1021,14 @@ function bindLegacy(){
   if(!canEditSafety())return alert('SAFETY 수정 권한이 없습니다.');
   return originalOpenAdmin?.call(this,tab);
  };
- window.handleHeaderAdminClick=()=>window.openAdminModal('excel');
  window.resetToHome=()=>{location.href='index.html';};
- window.openWorkerGateModal=()=>{if(state.authorized)void showCurrentPermissions();else showGate();};
  window.openLoginSwitchModal=()=>{if(state.authorized)void showCurrentPermissions();else showGate();};
- window.quickSwitchToServerAdmin=()=>alert('관리자 자동 전환은 허용되지 않습니다.');
- window.openServerAdminAuthModal=()=>alert('기존 마스터 비밀번호 로그인은 폐기됐습니다.');
- window.handleWorkerGateSubmit=e=>{e?.preventDefault();showGate();};
- window.loginAsSuperAdminUser=()=>alert('최고관리자 아이디로 로그인해야 합니다.');
  // 수정 기능은 기존 위험성평가 로직을 유지하되 서버 RLS로 쓰기 제한.
  for(const name of ['saveItemEdit','saveDocumentModalForm','deleteCurrentItem',
   'handleManualAddItem','applyUploadedItemsByMode','handleImageFilesUpload']){
   const original=window[name];if(typeof original!=='function')continue;
   window[name]=function(...args){if(!canEditSafety())return alert('SAFETY 수정 권한이 없습니다.');
     const result=original.apply(this,args);document.dispatchEvent(new Event('she:risk-data-changed'));return result;};
- }
- // 구형 회원관리 버튼은 작동시키지 않고 서버 인증 기반 관리 화면만 사용.
- for(const name of ['approvePendingUser','approveAllPendingUsers','toggleUserAdminRole','toggleUserAccess',
-  'handleAddUser','saveUserEditForm','deleteUserById','clearSampleTestUsers']){
-  window[name]=()=>{alert('EHS 사용자 권한 관리에서 변경하세요.');return false;};
  }
 }
 function attachEvents(){

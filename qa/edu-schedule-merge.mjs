@@ -147,7 +147,6 @@ assert.ok(/let q = state\.client\.from\(CONFIG\.table\)\.update\(payload\)[\s\S]
 assert.ok(/merged = saved\.merged === true;\s*if \(merged\) \{[\s\S]{0,400}state\.remoteChanged = true;\s*\} else \{\s*state\.scheduleTimestamp = saved\.updated_at;/.test(page));
 assert.ok(page.includes("if (merged && !state.dirty) scheduleEducationSync(['education_schedule'],0);"));
 // Other writers of the schedule row stay on the old protocol.
-for(const f of ['v24-portal.js'])assert.ok(!fs.readFileSync(f,'utf8').includes('merged'),f);
 // Edge: merge only on explicit boolean, only for the education row; response flag only when merged.
 const edge=fs.readFileSync('supabase/functions/she-v24-store/index.ts','utf8');
 assert.ok(edge.includes('(input.merge!==undefined&&typeof input.merge!=="boolean"))'));

@@ -11,13 +11,11 @@ function rangeParts(begin,end){if(!Number.isInteger(begin)||!Number.isInteger(en
 function resetDocument(){searchEpoch++;renderEpoch++;if(render){try{render.cancel();}catch{}render=null;}for(const c of controllers)c.abort();controllers.clear();pending.clear();cache.clear();const prev=doc||loading;doc=null;loading=null;transport=null;if(prev)Promise.resolve(prev.destroy()).catch(()=>{});clearReader();$("lawResults").replaceChildren();$("lawSearchStatus").textContent="";$("lawStop").hidden=true;$("lawFind").disabled=false;}
 function lock(msg){epoch++;auth=admin=canView=busy=false;checking=null;resetDocument();$("lawFile").value="";$("lawUpload").hidden=true;$("lawViewer").hidden=true;$("app").hidden=true;$("accessMessage").textContent=msg;$("access").hidden=false;window.SHEWorkspace?.clear();}
 async function api(action,i=null,body=null,binary=false,edition=activeEdition){
- if(!auth)throw Error("접속 권한이 없습니다.");const stamp=epoch,token=sessionStorage.getItem(KEY);if(!token)throw Error("로그인이 필요합니다.");
- const c=new AbortController();controllers.add(c);const timeout=setTimeout(()=>c.abort(),60000);
- try{const q=new URLSearchParams({action,edition});if(i!==null)q.set("part",String(i));const res=await fetch(ENDPOINT+"?"+q,{method:"POST",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/octet-stream"}:{})},body,credentials:"omit",cache:"no-store",signal:c.signal});
- if(stamp!==epoch||!auth||sessionStorage.getItem(KEY)!==token)throw Error("접속이 종료되었습니다.");
- if(!res.ok){let e;try{e=await res.json();}catch{}if(res.status===401||res.status===403)void verify();throw Error(e?.error||"서버 요청 실패");}
- const data=binary?new Uint8Array(await res.arrayBuffer()):await res.json();if(stamp!==epoch||!auth||sessionStorage.getItem(KEY)!==token)throw Error("접속이 종료되었습니다.");return data;
- }finally{clearTimeout(timeout);controllers.delete(c);}
+ if(!auth)throw Error("접속 권한이 없습니다.");const stamp=epoch;
+ const c=new AbortController();controllers.add(c);
+ try{const query={action,edition};if(i!==null)query.part=String(i);
+ return await window.SHESEC.edge("she-v24-law",{query,body,...(body?{contentType:"application/octet-stream"}:{}),binary,signal:c.signal,timeoutMs:60000,staleMessage:"접속이 종료되었습니다.",isCurrent:()=>stamp===epoch&&auth,onDenied:()=>void verify()});
+ }finally{controllers.delete(c);}
 }
 async function part(i){if(cache.has(i)){const v=cache.get(i);cache.delete(i);cache.set(i,v);return v;}if(pending.has(i))return pending.get(i);const stamp=epoch;
  const promise=api("read",i,null,true).then(v=>{if(stamp!==epoch||!auth)throw Error("접속 종료");if(v.length!==Math.min(CHUNK,SIZE-i*CHUNK))throw Error("원문 구간 크기 오류");cache.set(i,v);while(cache.size>4)cache.delete(cache.keys().next().value);return v;});
@@ -26,7 +24,7 @@ async function part(i){if(cache.has(i)){const v=cache.get(i);cache.delete(i);cac
 async function fetchRange(begin,end){const out=new Uint8Array(end-begin);let offset=0;for(const r of rangeParts(begin,end)){const v=await part(r.i);const sub=v.subarray(r.start,r.end);out.set(sub,offset);offset+=sub.length;}return out;}
 function controls(){const disabled=!doc||busy;$("lawGo").disabled=disabled;$("lawToc").disabled=disabled;$("lawFind").disabled=disabled||!$("lawStop").hidden;$("lawZoom").disabled=disabled;}
 async function openPDF(){if(!auth||!canView||loading||doc)return;const stamp=epoch;status("원문 첫 페이지 불러오는 중…");$("lawViewer").hidden=false;controls();
- try{const lib=await window.EHSLibs.ensure("pdfjs");if(stamp!==epoch||!auth)return;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ try{const lib=await window.EHSLibs.ensure("pdfjs");if(stamp!==epoch||!auth)return;lib.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker-3.11.174.min.js";
  const t=new lib.PDFDataRangeTransport(SIZE,new Uint8Array(0));transport=t;
  t.requestDataRange=(begin,end)=>{void fetchRange(begin,end).then(bytes=>{if(stamp===epoch&&auth&&transport===t)t.onDataRange(begin,bytes);}).catch(e=>{if(stamp===epoch&&auth&&transport===t){resetDocument();status("원문 조회 실패: "+e.message+" · 화면을 다시 열어 주세요.");controls();}});};
  t.abort=()=>{if(transport===t){for(const c of controllers)c.abort();cache.clear();pending.clear();}};

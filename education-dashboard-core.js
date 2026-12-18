@@ -2426,7 +2426,7 @@ function bindEducationSearchInput(input,run,cancel=()=>{}){
         const script=document.createElement('script');
         const timeout=setTimeout(fail,20000);
         function fail(){clearTimeout(timeout);script.remove();reject(Error('PPTX 라이브러리 로딩 실패'));}
-        script.src='https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.0/dist/pptxgen.bundle.js';
+        script.src='./vendor/pptxgen-4.0.0.bundle.js';
         script.integrity='sha384-aezAi+IwfTi7SxSZMDVM9nsNSAQHpFLeX0S6V7gMkhftjywM1QIGB02mS0zCOaul';
         script.crossOrigin='anonymous';script.async=true;
         script.onload=()=>{clearTimeout(timeout);const P=window.PptxGenJS||window.pptxgen;if(typeof P==='function')resolve(P);else fail();};

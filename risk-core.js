@@ -4,10 +4,13 @@
     function sheDisplayText(value) {
       return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
-    function sheInlineId(value) {
-      // Existing inline handlers use single-quoted JS string arguments inside HTML attributes.
-      // Encode each unsafe UTF-16 code unit, not the actual record ID.
-      return String(value).replace(/[^A-Za-z0-9_.:-]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4,'0'));
+    // Click/change handlers are declared as data attributes and dispatched by ehs-actions.js
+    // (the page CSP forbids inline handlers). Arguments are JSON, HTML-escaped.
+    function sheAction(fn, args, pass) {
+      let out = `data-on-click="${fn}"`;
+      if (args && args.length) out += ` data-args="${sheDisplayText(JSON.stringify(args))}"`;
+      if (pass) out += ` data-pass="${pass}"`;
+      return out;
     }
     function sheSafeImageUrl(value) {
       const raw = String(value || '');
@@ -29,77 +32,6 @@
     // V24 accounts and permissions are loaded from the authorized server.
     let authorizedUsers = [];
 
-    function normalizeBirthDate(raw) {
-      const digits = String(raw || '').replace(/[^0-9]/g, '');
-      if (digits.length === 8) {
-        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-      }
-      if (digits.length === 6) {
-        const yy = parseInt(digits.slice(0, 2), 10);
-        const prefix = yy >= 30 ? '19' : '20';
-        return `${prefix}${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
-      }
-      return String(raw || '').trim();
-    }
-
-    function openWorkerGateModal() {
-      document.getElementById('workerGateModal').classList.remove('hidden');
-    }
-
-    function closeWorkerGateModal() {
-      document.getElementById('workerGateModal').classList.add('hidden');
-    }
-
-    function fillWorkerGateSample(name, birth, dept) {
-      document.getElementById('gateInputName').value = name;
-      document.getElementById('gateInputBirth').value = birth;
-      document.getElementById('gateInputDept').value = dept;
-    }
-
-    function handleWorkerGateSubmit(e) {
-      e.preventDefault();
-      const name = document.getElementById('gateInputName').value.trim();
-      const birth = normalizeBirthDate(document.getElementById('gateInputBirth').value);
-      const dept = document.getElementById('gateInputDept').value.trim() || '현장 작업자';
-
-      let existingUser = authorizedUsers.find(u => u.name === name && normalizeBirthDate(u.birth) === birth);
-
-      if (existingUser) {
-        currentLoggedInUser = existingUser;
-        closeWorkerGateModal();
-        updateCurrentUserHeader();
-        renderAll();
-        renderUserList();
-
-        if (existingUser.allowed && existingUser.status === 'approved') {
-          showToast(`✅ 본인 확인 완료! [${existingUser.name}] 님 환영합니다.`);
-        } else if (existingUser.status === 'pending') {
-          showToast(`⏳ [${existingUser.name}] 님은 현재 서버관리자 승인 대기 상태입니다.`);
-        } else {
-          showToast(`⛔ [${existingUser.name}] 님은 접속 권한이 제한된 계정입니다.`);
-        }
-      } else {
-        const newPendingUser = {
-          id: 'u-' + Date.now(),
-          name: name,
-          birth: birth,
-          dept: dept,
-          role: '신규 가입 신청자 (승인 대기)',
-          allowed: false,
-          status: 'pending',
-          isAdmin: false
-        };
-        authorizedUsers.unshift(newPendingUser);
-        saveUsersToStorage();
-        currentLoggedInUser = newPendingUser;
-        closeWorkerGateModal();
-        renderUserList();
-        updateCurrentUserHeader();
-        renderAll();
-        showToast(`🔔 [${name}(${birth})] 열람 권한 신청이 접수되었습니다. 서버관리자 승인 후 열람 가능합니다.`);
-      }
-    }
-
     let currentCategory = '전체';
     let workplaceSubtab = 'onepage';
     let currentSearchQuery = '';
@@ -120,23 +52,9 @@
     let currentItemSortOrder = 'asc';    // 'asc' | 'desc'
 
     // Excel mapper state: risk-import.js
-    let currentEditingUserId = null;
 
-    // 브라우저 로컬 스토리지 자동 저장 및 불러오기 (새로고침 시에도 수정한 관리자명/인원/문서 유지)
-    const STORAGE_KEY_USERS = 'HANYANG_SAFETY_USERS_V1';
-
-    function loadUsersFromStorage() {
-      // SECURITY: 승인명단/인증정보를 localStorage에서 복원하지 않습니다.
-      localStorage.removeItem('HANYANG_SAFETY_USERS_V1');
-      return;
-    }
-
-    function saveUsersToStorage() {
-      // SECURITY: 회원 및 자격 증명을 localStorage에 기록하지 않습니다.
-      return;
-    }
-
-    loadUsersFromStorage();
+    // SECURITY: the retired local member list must not stay on shared devices.
+    localStorage.removeItem('HANYANG_SAFETY_USERS_V1');
 
     function handleItemSortFieldChange(field) {
       currentItemSortField = field || 'itemNo';
@@ -168,89 +86,14 @@
       return match ? parseInt(match[1], 10) : 999999;
     }
 
-    function isServerAdmin() {
-      return Boolean(currentLoggedInUser && currentLoggedInUser.allowed && currentLoggedInUser.isAdmin);
-    }
-
-    function requireServerAdmin() {
-      if (!isServerAdmin()) {
-        showToast('⛔ 데이터 수정 및 파일 업로드는 [서버관리자]만 가능합니다.');
-        openServerAdminAuthModal();
-        return false;
-      }
-      return true;
-    }
-
-    function handleHeaderAdminClick() {
-      if (isServerAdmin()) {
-        openAdminModal('excel');
-      } else {
-        openServerAdminAuthModal();
-      }
-    }
-
-    function openServerAdminAuthModal() {
-      const nameEl = document.getElementById('authModalCurrentUserName');
-      if (nameEl && currentLoggedInUser) {
-        nameEl.textContent = `${currentLoggedInUser.name} (${currentLoggedInUser.role})`;
-      }
-      document.getElementById('serverAdminPasswordInput').value = '';
-      document.getElementById('adminAuthErrorMsg').classList.add('hidden');
-      document.getElementById('serverAdminAuthModal').classList.remove('hidden');
-    }
-
-    function closeServerAdminAuthModal() {
-      document.getElementById('serverAdminAuthModal').classList.add('hidden');
-    }
-
-    function handleServerAdminPasswordSubmit(e) {
-      e.preventDefault();
-      const pw = document.getElementById('serverAdminPasswordInput').value.trim();
-      if (pw === 'admin1234' || pw === '1234') {
-        const adminAccount = authorizedUsers.find(u => u.isAdmin && u.allowed) || authorizedUsers[0];
-        adminAccount.isAdmin = true;
-        adminAccount.allowed = true;
-        currentLoggedInUser = adminAccount;
-        closeServerAdminAuthModal();
-        updateCurrentUserHeader();
-        renderAll();
-        openAdminModal('excel');
-        showToast('🛡️ 서버관리자 인증이 완료되어 수정 및 관리 모드가 활성화되었습니다.');
-      } else {
-        document.getElementById('adminAuthErrorMsg').classList.remove('hidden');
-      }
-    }
-
-    function quickSwitchToServerAdmin() {
-      const adminAccount = authorizedUsers.find(u => u.isAdmin && u.allowed) || authorizedUsers[0];
-      adminAccount.isAdmin = true;
-      adminAccount.allowed = true;
-      currentLoggedInUser = adminAccount;
-      closeServerAdminAuthModal();
-      updateCurrentUserHeader();
-      renderAll();
-      showToast('🛡️ 서버관리자(김안전) 계정으로 전환되었습니다.');
-    }
-
     if (window.pdfjsLib) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker-3.11.174.min.js';
     }
 
     window.onload = function () {
       if(window.SHEIndex?.isRiskView())renderAll();
-      renderUserList();
       updateCurrentUserHeader();
     };
-
-    function resetToHome() {
-      currentCategory = '전체';
-      currentSearchQuery = '';
-      selectedDocumentId = null;
-      document.getElementById('searchInput').value = '';
-      document.getElementById('clearSearchBtn').classList.add('hidden');
-      updateCategoryTabStyles();
-      renderAll();
-    }
 
     // The retired workplace document pane is no longer selectable.
     function syncWorkplaceSubtab() {
@@ -419,7 +262,7 @@
         const revNoText = doc.revNo || 'Rev.0';
         const revDateText = doc.revDate || '미기재';
         return `
-        <div onclick="openDocumentItems('${sheInlineId(doc.id)}')" class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
+        <div ${sheAction('openDocumentItems', [doc.id])} class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2 flex-wrap">
@@ -440,13 +283,13 @@
               ${adminMode ? `
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
-                  onclick="openDirectReplaceModal('${sheInlineId(doc.id)}', event)"
+                  ${sheAction('openDirectReplaceModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition"
                 >
                   🔄 개정파일 덮어쓰기
                 </button>
                 <button
-                  data-she-doc-id="${sheDisplayText(doc.id)}" onclick="openDocumentEditModal('${sheInlineId(doc.id)}', event)"
+                  data-she-doc-id="${sheDisplayText(doc.id)}" ${sheAction('openDocumentEditModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition"
                 >
                   ✎ 제목·개정 수정
@@ -542,7 +385,7 @@
           <div class="bg-white rounded-xl border border-slate-200 p-12 text-center">
             <p class="text-slate-700 font-bold text-base mb-1">검색 조건에 일치하는 위험성평가 항목이 없습니다.</p>
             <p class="text-slate-400 text-xs mb-4">다른 작업명 키워드로 검색하거나 전체 문서 목록의 [엑셀·PDF 자동 반영]에서 데이터를 추가해 보세요.</p>
-            <button onclick="switchToDocumentGrid()" class="px-4 py-2 rounded-lg bg-[#1d6ce0] text-white text-xs font-bold">
+            <button data-on-click="switchToDocumentGrid" class="px-4 py-2 rounded-lg bg-[#1d6ce0] text-white text-xs font-bold">
               전체 문서 목록으로 돌아가기
             </button>
           </div>
@@ -551,7 +394,7 @@
       }
 
       container.innerHTML = filteredItems.map((item, idx) => `
-        <div data-item-id="${sheDisplayText(item.id)}" onclick="openItemDetailModal('${sheInlineId(item.id)}')" class="bg-white rounded-xl border border-slate-200/90 item-card-accent p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-blue-300 transition cursor-pointer">
+        <div data-item-id="${sheDisplayText(item.id)}" ${sheAction('openItemDetailModal', [item.id])} class="bg-white rounded-xl border border-slate-200/90 item-card-accent p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-blue-300 transition cursor-pointer">
           <div class="flex items-start justify-between gap-2 mb-3">
             <h4 class="text-base sm:text-lg font-extrabold text-slate-900">
               ${sheDisplayText(item.taskTitle)}
@@ -591,7 +434,7 @@
                 src="${sheDisplayText(sheSafeImageUrl(item.imageUrl))}"
                 loading="lazy" decoding="async" width="96" height="64"
                 alt="${sheDisplayText(item.taskTitle)}"
-                onclick="openOriginalImageViewer('${sheInlineId(item.id)}', event)"
+                ${sheAction('openOriginalImageViewer', [item.id], 'event')}
                 class="w-24 h-16 object-cover rounded-lg border border-blue-300 bg-white shadow-2xs shrink-0 hover:opacity-90 transition"
               />
               <div class="min-w-0">
@@ -606,7 +449,7 @@
             </div>
             <button
               type="button"
-              onclick="openOriginalImageViewer('${sheInlineId(item.id)}', event)"
+              ${sheAction('openOriginalImageViewer', [item.id], 'event')}
               class="px-3.5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 self-end sm:self-center"
             >
               <span>🖼️ 원본 이미지 크게 보기</span>
@@ -1111,7 +954,7 @@
 
     function switchAdminTab(tabName) {
       if(tabName!=='excel')invalidateRiskExcelRead();
-      ['excel', 'manual', 'users'].forEach(t => {
+      ['excel', 'manual'].forEach(t => {
         const tabEl = document.getElementById('adminTab_' + t);
         const btnEl = document.getElementById('adminTabBtn_' + t);
         if (t === tabName) {
@@ -1227,373 +1070,29 @@
       showToast(`'${taskTitle}' 항목이 성공적으로 등록되었습니다.`);
     }
 
-    function renderUserList() {
-      const q = (document.getElementById('userSearchInput')?.value || '').trim().toLowerCase();
-      const tbody = document.getElementById('userTableBody');
-      const pendingCount = authorizedUsers.filter(u => u.status === 'pending').length;
-
-      const adminPendingSummary = document.getElementById('adminPendingSummaryBadge');
-      if (adminPendingSummary) {
-        adminPendingSummary.textContent = `🔔 승인 대기 ${pendingCount}명`;
-        adminPendingSummary.className = pendingCount > 0
-          ? 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold'
-          : 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold';
-      }
-
-      if (!tbody) return;
-
-      const filtered = authorizedUsers.filter(u =>
-        u.name.toLowerCase().includes(q) ||
-        u.birth.includes(q) ||
-        u.dept.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q)
-      );
-
-      tbody.innerHTML = filtered.map(u => {
-        let statusBadge = '';
-        if (u.status === 'pending') {
-          statusBadge = `<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-300 text-xs font-extrabold animate-pulse">⏳ 승인 대기중 (열람불가)</span>`;
-        } else if (u.allowed) {
-          statusBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">✅ 승인됨 (열람허용)</span>`;
-        } else {
-          statusBadge = `<span class="px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200 text-xs font-bold">⛔ 접속 차단됨</span>`;
-        }
-
-        return `
-        <tr class="${u.status === 'pending' ? 'bg-amber-50/40' : 'hover:bg-slate-50'}">
-          <td class="py-3 px-4 font-bold text-slate-800">${sheDisplayText(u.name)}</td>
-          <td class="py-3 px-4 text-slate-600 font-mono text-xs">${sheDisplayText(u.birth)}</td>
-          <td class="py-3 px-4 text-slate-600">${sheDisplayText(u.dept)} · <span class="text-slate-400">${sheDisplayText(u.role)}</span></td>
-          <td class="py-3 px-4">
-            ${u.isAdmin
-              ? `<span class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1d6ce0] border border-blue-200 text-xs font-extrabold">🛡️ 서버관리자 (수정 가능)</span>`
-              : `<span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold">🔒 일반 열람 전용 (수정 불가)</span>`
-            }
-          </td>
-          <td class="py-3 px-4">
-            ${statusBadge}
-          </td>
-          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-            ${u.status === 'pending' ? `
-              <button onclick="approvePendingUser('${sheInlineId(u.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
-                ✓ 가입 승인
-              </button>
-            ` : `
-              <button onclick="toggleUserAccess('${sheInlineId(u.id)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${u.allowed ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'}">
-                ${u.allowed ? '권한차단' : '승인허용'}
-              </button>
-            `}
-            <button onclick="openUserEditModal('${sheInlineId(u.id)}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] border border-blue-200 text-xs font-bold transition">
-              ✎ 정보수정
-            </button>
-            <button onclick="deleteUserById('${sheInlineId(u.id)}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition">
-              🗑️ 삭제
-            </button>
-            <button onclick="switchActiveUser('${sheInlineId(u.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
-              전환
-            </button>
-          </td>
-        </tr>
-      `;
-      }).join('');
-    }
-
-    function openUserEditModal(userId) {
-      if (!requireServerAdmin()) return;
-      const user = authorizedUsers.find(u => u.id === userId);
-      if (!user) return;
-      currentEditingUserId = userId;
-
-      document.getElementById('editUserNameInput').value = user.name;
-      document.getElementById('editUserBirthInput').value = user.birth;
-      document.getElementById('editUserDeptInput').value = user.dept;
-      document.getElementById('editUserRoleInput').value = user.role;
-      document.getElementById('editUserAdminSelect').value = user.isAdmin ? 'admin' : 'viewer';
-      document.getElementById('editUserStatusSelect').value = user.status || (user.allowed ? 'approved' : 'blocked');
-
-      document.getElementById('userEditModal').classList.remove('hidden');
-    }
-
-    function closeUserEditModal() {
-      document.getElementById('userEditModal').classList.add('hidden');
-      currentEditingUserId = null;
-    }
-
-    function saveUserEditForm(e) {
-      e.preventDefault();
-      if (!requireServerAdmin()) return;
-      const user = authorizedUsers.find(u => u.id === currentEditingUserId);
-      if (!user) return;
-
-      const newName = document.getElementById('editUserNameInput').value.trim();
-      const newBirth = normalizeBirthDate(document.getElementById('editUserBirthInput').value.trim());
-      const newDept = document.getElementById('editUserDeptInput').value.trim();
-      const newRole = document.getElementById('editUserRoleInput').value.trim();
-      const adminVal = document.getElementById('editUserAdminSelect').value;
-      const statusVal = document.getElementById('editUserStatusSelect').value;
-
-      // 최소 1명의 서버관리자는 유지하도록 보호
-      const otherAdmins = authorizedUsers.filter(u => u.id !== user.id && u.isAdmin && u.allowed);
-      if (otherAdmins.length === 0 && (adminVal !== 'admin' || statusVal !== 'approved')) {
-        showToast('⚠️ 최소 1명의 활성 서버관리자 계정은 반드시 유지되어야 합니다.');
-        return;
-      }
-
-      user.name = newName;
-      user.birth = newBirth;
-      user.dept = newDept;
-      user.role = newRole;
-      user.isAdmin = (adminVal === 'admin');
-      user.status = statusVal;
-      user.allowed = (statusVal === 'approved');
-
-      saveUsersToStorage();
-      closeUserEditModal();
-      renderUserList();
-      updateCurrentUserHeader();
-      renderAll();
-      showToast(`✅ [${user.name} (${user.birth})] 님의 인원 정보가 수정되었습니다.`);
-    }
-
-    function deleteUserById(userId) {
-      if (!requireServerAdmin()) return;
-      const target = authorizedUsers.find(u => u.id === userId);
-      if (!target) return;
-
-      // 유일한 서버관리자 삭제 방지
-      const remainingAdmins = authorizedUsers.filter(u => u.id !== userId && u.isAdmin && u.allowed);
-      if (target.isAdmin && remainingAdmins.length === 0) {
-        showToast('⚠️ 유일한 서버관리자 계정은 삭제할 수 없습니다. [✎ 정보수정]으로 이름을 변경해 주세요!');
-        return;
-      }
-
-      authorizedUsers = authorizedUsers.filter(u => u.id !== userId);
-      if (currentLoggedInUser && currentLoggedInUser.id === userId) {
-        currentLoggedInUser = remainingAdmins[0] || authorizedUsers[0];
-      }
-
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      renderAll();
-      showToast(`🗑️ [${target.name} (${target.birth})] 인원이 명단에서 삭제되었습니다.`);
-    }
-
-    function clearSampleTestUsers() {
-      if (!requireServerAdmin()) return;
-      const primaryAdmin = authorizedUsers.find(u => u.isAdmin && u.allowed) || authorizedUsers[0];
-      const beforeCount = authorizedUsers.length;
-      authorizedUsers = [primaryAdmin];
-      currentLoggedInUser = primaryAdmin;
-
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      renderAll();
-      showToast(`🧹 테스트 인원 ${beforeCount - 1}명이 일괄 삭제되었습니다. 서버관리자(${primaryAdmin.name})의 [✎ 정보수정]을 눌러 본인 이름으로 변경하세요!`);
-    }
-
-    function approvePendingUser(userId) {
-      if (!requireServerAdmin()) return;
-      const user = authorizedUsers.find(u => u.id === userId);
-      if (!user) return;
-      user.allowed = true;
-      user.status = 'approved';
-      user.role = '일반 기술인 (승인완료)';
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      showToast(`✅ ${user.name}(${user.birth}) 님의 가입이 승인되어 이제 위험성평가 열람이 가능합니다!`);
-    }
-
-    function approveAllPendingUsers() {
-      if (!requireServerAdmin()) return;
-      let count = 0;
-      authorizedUsers.forEach(u => {
-        if (u.status === 'pending') {
-          u.allowed = true;
-          u.status = 'approved';
-          u.role = '일반 기술인 (승인완료)';
-          count++;
-        }
-      });
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      if (count > 0) {
-        showToast(`✅ 승인 대기 중이던 ${count}명의 열람 권한이 일괄 승인되었습니다!`);
-      } else {
-        showToast(`현재 승인 대기 중인 인원이 없습니다.`);
-      }
-    }
-
-    function toggleUserAdminRole(userId) {
-      if (!requireServerAdmin()) return;
-      const user = authorizedUsers.find(u => u.id === userId);
-      if (!user) return;
-      user.isAdmin = !user.isAdmin;
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      renderAll();
-      showToast(`${user.name} 님의 권한 등급이 [${user.isAdmin ? '서버관리자 (수정 가능)' : '일반 열람 전용 (수정 불가)'}]로 변경되었습니다.`);
-    }
-
-    function toggleUserAccess(userId) {
-      if (!requireServerAdmin()) return;
-      const user = authorizedUsers.find(u => u.id === userId);
-      if (!user) return;
-      user.allowed = !user.allowed;
-      user.status = user.allowed ? 'approved' : 'blocked';
-      saveUsersToStorage();
-      renderUserList();
-      updateCurrentUserHeader();
-      showToast(`${user.name}(${user.birth}) 님의 접속 권한이 [${user.allowed ? '승인(허용)' : '회수(차단)'}] 상태로 변경되었습니다.`);
-    }
-
-    function handleAddUser(e) {
-      e.preventDefault();
-      if (!requireServerAdmin()) return;
-      const name = document.getElementById('addUserName').value.trim();
-      const birth = normalizeBirthDate(document.getElementById('addUserBirth').value.trim());
-      const dept = document.getElementById('addUserDept').value.trim();
-      const role = document.getElementById('addUserRole').value.trim();
-      const adminType = document.getElementById('addUserAdminType').value;
-
-      authorizedUsers.unshift({
-        id: 'u-' + Date.now(),
-        name,
-        birth,
-        dept,
-        role,
-        allowed: true,
-        status: 'approved',
-        isAdmin: adminType === 'admin'
-      });
-
-      document.getElementById('addUserName').value = '';
-      document.getElementById('addUserBirth').value = '';
-      document.getElementById('addUserDept').value = '';
-      document.getElementById('addUserRole').value = '';
-
-      saveUsersToStorage();
-      renderUserList();
-      showToast(`${name}(${birth}) 님이 사전 승인되어 즉시 열람 가능하도록 등록되었습니다.`);
-    }
-
-    function openLoginSwitchModal() {
-      const container = document.getElementById('switchUserListContainer');
-      container.innerHTML = authorizedUsers.map(u => {
-        let badgeHtml = '';
-        if (u.status === 'pending') {
-          badgeHtml = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300">⏳ 승인 대기중</span>`;
-        } else if (!u.allowed) {
-          badgeHtml = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-600 border border-red-200">⛔ 접속 차단됨</span>`;
-        } else if (u.isAdmin) {
-          badgeHtml = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-50 text-[#1d6ce0] border border-blue-200">🛡️ 서버관리자 (수정 가능)</span>`;
-        } else {
-          badgeHtml = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">🔒 열람 전용 (승인됨)</span>`;
-        }
-
-        return `
-        <div onclick="switchActiveUser('${sheInlineId(u.id)}')" class="p-3.5 rounded-xl border ${currentLoggedInUser.id === u.id ? 'border-[#1d6ce0] bg-blue-50/40' : 'border-slate-200 hover:bg-slate-50'} flex items-center justify-between cursor-pointer transition">
-          <div>
-            <div class="text-sm font-bold text-slate-800">${sheDisplayText(u.name)} <span class="text-xs font-mono text-slate-400 font-normal">(${sheDisplayText(u.birth)})</span></div>
-            <div class="text-xs text-slate-500 mt-0.5">${sheDisplayText(u.dept)} · <strong>${sheDisplayText(u.role)}</strong></div>
-          </div>
-          ${badgeHtml}
-        </div>
-      `;
-      }).join('');
-      document.getElementById('loginSwitchModal').classList.remove('hidden');
-    }
-
-    function closeLoginSwitchModal() {
-      document.getElementById('loginSwitchModal').classList.add('hidden');
-    }
-
-    function switchActiveUser(userId) {
-      const user = authorizedUsers.find(u => u.id === userId);
-      if (!user) return;
-      currentLoggedInUser = user;
-      closeLoginSwitchModal();
-      closeAdminModal();
-      updateCurrentUserHeader();
-      renderAll();
-      if (user.allowed) {
-        showToast(user.isAdmin
-          ? `🛡️ [${user.name} - 서버관리자]로 전환되었습니다. 모든 데이터 수정이 가능합니다.`
-          : `🔒 [${user.name} - ${user.role}]로 전환되었습니다. 열람 전용 모드로 모든 수정 버튼이 숨겨집니다.`
-        );
-      }
-    }
-
     function updateCurrentUserHeader() {
-      // V24 server identity is authoritative, even after legacy redraws.
-      if (window.SHESEC) {
-        const v = window.SHESEC.profile;
-        const active = v?.status === 'approved' &&
-          (!v.maintenance || v.role === 'super_admin');
-        const badge = document.getElementById('currentUserBadge');
-        const roleBadge = document.getElementById('currentUserRoleBadge');
-        const dot = document.getElementById('currentUserDot');
-        if (badge) badge.textContent = active
-          ? '접속중: ' + (v.name || v.login_id) : '로그인 필요';
-        if (roleBadge) {
-          roleBadge.textContent = !active ? '미로그인'
-            : v.role === 'super_admin' ? '최고관리자'
-            : v.role === 'admin' ? '관리자'
-            : v.role === 'viewer_admin' ? '조회관리자'
-            : '일반 사용자';
-          roleBadge.className = active && v.role === 'super_admin'
-            ? 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white'
-            : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700';
-        }
-        if (dot) dot.className = 'w-2 h-2 rounded-full ' +
-          (active ? 'bg-emerald-500' : 'bg-slate-400');
-        document.getElementById('accessDeniedOverlay')?.classList.add('hidden');
-        return;
-      }
+      // V24 server identity is the only source of the header badge.
+      const v = window.SHESEC?.profile;
+      if (!window.SHESEC) return;
+      const active = v?.status === 'approved' &&
+        (!v.maintenance || v.role === 'super_admin');
       const badge = document.getElementById('currentUserBadge');
       const roleBadge = document.getElementById('currentUserRoleBadge');
       const dot = document.getElementById('currentUserDot');
-      const overlay = document.getElementById('accessDeniedOverlay');
-      const overlayTitle = document.getElementById('deniedOverlayTitle');
-      const overlayIconBox = document.getElementById('deniedOverlayIconBox');
-      const deniedInfo = document.getElementById('deniedUserInfo');
-
-      badge.textContent = `접속중: ${currentLoggedInUser.name}`;
-
-      if (currentLoggedInUser.isAdmin && currentLoggedInUser.allowed) {
-        roleBadge.textContent = '서버관리자';
-        roleBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#1d6ce0] text-white';
-      } else if (currentLoggedInUser.allowed) {
-        roleBadge.textContent = '열람전용 (수정불가)';
-        roleBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700';
-      } else if (currentLoggedInUser.status === 'pending') {
-        roleBadge.textContent = '승인대기';
-        roleBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800';
-      } else {
-        roleBadge.textContent = '접속차단';
-        roleBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-600';
+      if (badge) badge.textContent = active
+        ? '접속중: ' + (v.name || v.login_id) : '로그인 필요';
+      if (roleBadge) {
+        roleBadge.textContent = !active ? '미로그인'
+          : v.role === 'super_admin' ? '최고관리자'
+          : v.role === 'admin' ? '관리자'
+          : v.role === 'viewer_admin' ? '조회관리자'
+          : '일반 사용자';
+        roleBadge.className = active && v.role === 'super_admin'
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700';
       }
-
-      if (currentLoggedInUser.allowed) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        overlay.classList.add('hidden');
-      } else if (currentLoggedInUser.status === 'pending') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        if (overlayTitle) overlayTitle.textContent = '서버관리자 가입 승인 대기 중입니다';
-        if (overlayIconBox) overlayIconBox.className = 'w-16 h-16 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-5';
-        deniedInfo.innerHTML = `<strong>${sheDisplayText(currentLoggedInUser.name)} (${sheDisplayText(currentLoggedInUser.birth)} / ${sheDisplayText(currentLoggedInUser.dept)})</strong> 님의 열람 신청이 정상 접수되었습니다.<br/>서버관리자가 권한 페이지에서 <strong>[가입 승인]</strong>을 완료한 후 열람하실 수 있습니다.`;
-        overlay.classList.remove('hidden');
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-red-500';
-        if (overlayTitle) overlayTitle.textContent = '접속 권한이 제한되었습니다';
-        if (overlayIconBox) overlayIconBox.className = 'w-16 h-16 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-5';
-        deniedInfo.innerHTML = `<strong>${sheDisplayText(currentLoggedInUser.name)} (${sheDisplayText(currentLoggedInUser.birth)} / ${sheDisplayText(currentLoggedInUser.dept)})</strong> 님은 관리자에 의해 접속 권한이 제한(차단)된 상태입니다.<br/>안전관리 시스템 열람이 불가능합니다.`;
-        overlay.classList.remove('hidden');
-      }
+      if (dot) dot.className = 'w-2 h-2 rounded-full ' +
+        (active ? 'bg-emerald-500' : 'bg-slate-400');
     }
 
     let toastTimer = null;
@@ -1611,6 +1110,5 @@
 
 // [v25 최적화] 초기 7,686건 옛 샘플 파일 렌더링을 원천 차단하고 DB 로드 후 즉시 본 데이터만 렌더링합니다.
   document.addEventListener('DOMContentLoaded', () => {
-    try { if (typeof renderUserList === "function") renderUserList(); } catch (e) {}
     try { if (typeof updateCurrentUserHeader === "function") updateCurrentUserHeader(); } catch (e) {}
   });

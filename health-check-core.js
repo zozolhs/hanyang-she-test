@@ -320,7 +320,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
         // PDF는 브라우저 내에서만 처리하며 서버에 업로드하지 않는다.
         const pdfjsLib = await window.EHSLibs.ensure("pdfjs");
         hcAssertWorkCurrent(epoch,true);
-        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdf.worker-3.11.174.min.js";
         loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
         pdf = await loadingTask.promise;
         hcAssertWorkCurrent(epoch,true);

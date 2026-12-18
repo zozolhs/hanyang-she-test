@@ -5,23 +5,22 @@
 
   const META_ROW_ID = "main_v10_meta";
   const CHUNK_PREFIX = "main_v10_chunk_";
-  const USERS_MASTER_ROW_ID = "main_v12_users_master";
   const CHUNK_SIZE = 800;
   // V24: retain previously allocated chunks even after records are removed.
   let knownServerChunkCount = 2;
 
-  const SUPER_ADMIN_SESSION_KEY = "hy_super_admin_verified_v15";
-  const ADMIN_SESSION_KEY = "hy_admin_verified_session_v15";
-  const USER_SESSION_KEY = "hy_logged_user_session_v15";
-  const PW_STORAGE_KEY = "hy_admin_custom_pw_v4";
-  const DELETED_USERS_KEY = "hy_deleted_user_keys_v18";
+  // Retired local login/member keys. Cleared on load so they cannot linger on shared devices.
+  ["hy_super_admin_verified_v15","hy_admin_verified_session_v15","hy_logged_user_session_v15"].forEach((k) => {
+    try { sessionStorage.removeItem(k); } catch (e) {}
+  });
+  ["hy_admin_custom_pw_v4","hy_deleted_user_keys_v18"].forEach((k) => {
+    try { localStorage.removeItem(k); } catch (e) {}
+  });
   const DOC_TABLE_MAPS_KEY = "hy_doc_table_maps_v24";
   const IDB_NAME = "HanyangSafetyDB_v24_ISOLATED";
   const IDB_STORE = "stateStore";
   const RENDER_BATCH_SIZE = 35;
 
-  const BUILTIN_TEST_USER_NAMES = new Set(["김안전", "박범수", "박설비", "최현장", "강신규", "홍길동", "이동호"]);
-  const PRIMARY_ADMIN_NAME = "임종민";
 
   const LEGACY_SAMPLE_DOC_KEYWORDS = [
     "SUP 덕트 설치 작업 정기 위험성평가",
@@ -39,9 +38,7 @@
   ];
 
   const detectedVars = { docs: [], items: [], users: [], currentUser: [], itemMaps: [] };
-  const sessionUnmarkedKeys = new Set();
   let variablesDetected = false;
-  let lastKnownUsersSnapshot = [];
   let isSyncingFromServer = false;
   let isSavingNow = false;
   let pendingRiskSaveAfterFlight = false;
@@ -59,7 +56,6 @@
   let syncTimer = null;
   let unconfirmedRiskChanges = false;
   let lastDataSig = "";
-  let lastUsersSig = "";
   let authModalMode = "login";
 
   let activeVirtualizedContainer = null;
@@ -101,11 +97,6 @@
     return false;
   }
 
-  async function loadFromLocalIDB() {
-    // V24: browser-wide caches are disabled to prevent cross-account data leakage.
-    return null;
-  }
-
   async function clearLocalIDB() {
     try {
       const db = await openLocalIDB();
@@ -117,11 +108,6 @@
         tx.onerror = () => resolve(false);
       });
     } catch (e) {}
-  }
-
-  async function updateUsersOnlyInLocalIDB(mergedUsers) {
-    // 개인정보 및 PIN 저장 방지.
-    return;
   }
 
   // =========================================================================
@@ -174,7 +160,7 @@
       try {
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const k = localStorage.key(i);
-          if (!k || k.startsWith("hy_") || k === PW_STORAGE_KEY) continue;
+          if (!k || k.startsWith("hy_")) continue;
           const val = localStorage.getItem(k) || "";
           if (val.includes("SUP 덕트 설치 작업") || val.includes("공조기(AHU) 케이싱")) {
             localStorage.removeItem(k);
@@ -881,120 +867,6 @@
   // =========================================================================
   // 4. 최고관리자(임종민) 판별 및 세션·삭제명부 관리
   // =========================================================================
-  function isPrimaryAdminUser(u) {
-    if (!u || typeof u !== "object") return false;
-    return String(u.name || "").replace(/\s+/g, "").trim() === PRIMARY_ADMIN_NAME;
-  }
-
-  function isSuperAdminLoggedIn() {
-    return sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY) === "true";
-  }
-
-  function isAnyAdminLoggedIn() {
-    return isSuperAdminLoggedIn() || sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
-  }
-
-  function setSuperAdminSession(flag) {
-    if (flag) {
-      sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, "true");
-      sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
-    } else {
-      sessionStorage.removeItem(SUPER_ADMIN_SESSION_KEY);
-    }
-    updateHeaderAuthControls();
-  }
-
-  function setSubAdminSession(flag) {
-    sessionStorage.removeItem(SUPER_ADMIN_SESSION_KEY);
-    if (flag) {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
-    } else {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    }
-    updateHeaderAuthControls();
-  }
-
-  function clearAllAdminSessions() {
-    sessionStorage.removeItem(SUPER_ADMIN_SESSION_KEY);
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    updateHeaderAuthControls();
-  }
-
-  function normalizeBirth6(val) {
-    const digits = String(val || "").replace(/\D/g, "");
-    if (digits.length === 8) return digits.slice(2);
-    return digits;
-  }
-
-  function formatBirthHyphen(val) {
-    const digits = String(val || "").replace(/\D/g, "");
-    if (digits.length === 8) {
-      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-    }
-    if (digits.length === 6) {
-      const yy = parseInt(digits.slice(0, 2), 10);
-      const prefix = yy >= 30 ? "19" : "20";
-      return `${prefix}${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
-    }
-    return String(val || "").trim();
-  }
-
-  function getUserUniqueKey(u) {
-    if (!u) return "";
-    const name = String(u.name || "").trim();
-    const b6 = normalizeBirth6(u.birth || u.dob || "");
-    return `${name}__${b6}`;
-  }
-
-  function getDeletedUserKeys() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(DELETED_USERS_KEY) || "[]");
-      const merged = new Set(arr);
-      sessionUnmarkedKeys.forEach((k) => merged.delete(k));
-      return merged;
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function saveDeletedUserKeysLocal(keySet) {
-    try {
-      localStorage.setItem(DELETED_USERS_KEY, JSON.stringify(Array.from(keySet)));
-      localStorage.removeItem("hy_deleted_user_keys_v12");
-      localStorage.removeItem("hy_deleted_user_keys_v13");
-      localStorage.removeItem("hy_deleted_user_keys_v14");
-    } catch (e) {}
-  }
-
-  function mergeDeletedUserKeys(serverDeletedArr) {
-    const merged = getDeletedUserKeys();
-    if (Array.isArray(serverDeletedArr)) {
-      serverDeletedArr.forEach((k) => {
-        if (k && !sessionUnmarkedKeys.has(k)) merged.add(String(k));
-      });
-    }
-    saveDeletedUserKeysLocal(merged);
-    return merged;
-  }
-
-  function markUserAsDeletedExplicitly(u) {
-    if (!u || isPrimaryAdminUser(u)) return;
-    const key = getUserUniqueKey(u);
-    if (!key) return;
-    sessionUnmarkedKeys.delete(key);
-    const set = getDeletedUserKeys();
-    set.add(key);
-    saveDeletedUserKeysLocal(set);
-  }
-
-  function unmarkUserAsDeleted(u) {
-    const key = getUserUniqueKey(u);
-    if (!key) return;
-    sessionUnmarkedKeys.add(key);
-    const set = getDeletedUserKeys();
-    set.delete(key);
-    saveDeletedUserKeysLocal(set);
-  }
 
   // =========================================================================
   // 5. 글로벌 변수 1회 탐색 캐싱 & 동일 참조 배열 증발 방지(Safe Copy)
@@ -1201,1165 +1073,42 @@
       if (varName !== canonicalName) setGlobalValue(varName, safeArr);
     });
 
-    if (type === "users") {
-      syncUsersToLegacyLocalStorage(safeArr);
-    }
-  }
-
-  function syncUsersToLegacyLocalStorage(usersArr) {
-    try {
-      /* 구형 승인명단 로컬 저장 금지 */
-    } catch (e) {}
-  }
-
-  function getCurrentUserObj() {
-    detectDataVariables(false);
-    for (let i = 0; i < detectedVars.currentUser.length; i++) {
-      const u = evalGlobal(detectedVars.currentUser[i]);
-      if (u && typeof u === "object") return u;
-    }
-    return null;
   }
 
   // =========================================================================
   // 6. 임종민 최고 서버관리자 영구 고정 & 회원 명단 무손실 병합
   // =========================================================================
-  function normalizeSingleUserObject(u, forcePrimaryAdmin) {
-    if (!u || typeof u !== "object") return u;
-    if (forcePrimaryAdmin || isPrimaryAdminUser(u)) {
-      u.name = PRIMARY_ADMIN_NAME;
-      u.role = "admin";
-      u.status = "approved";
-      if (u.state !== undefined) u.state = "approved";
-      if (u.authStatus !== undefined) u.authStatus = "approved";
-      u.approved = true;
-      u.blocked = false;
-      u.isBlocked = false;
-      if (u.grade !== undefined) u.grade = "admin";
-      if (u.level !== undefined) u.level = "admin";
-      if (u.permission !== undefined) u.permission = "admin";
-      Object.keys(u).forEach((k) => {
-        if (typeof u[k] === "string" && (u[k].includes("신규 가입") || u[k].includes("차단") || u[k].includes("제한") || u[k].includes("열람 전용"))) {
-          u[k] = "최고 서버관리자 (고정)";
-        }
-      });
-    } else if (u.status === "approved") {
-      u.approved = true;
-      u.blocked = false;
-      u.isBlocked = false;
-    }
-    return u;
-  }
-
-  function sanitizeAdminUsersList() {
-    const users = getPrimaryArray("users");
-    if (!Array.isArray(users)) return;
-
-    const deletedSet = getDeletedUserKeys();
-    let primaryAdmin = users.find((u) => isPrimaryAdminUser(u));
-
-    if (!primaryAdmin && users.length > 0) {
-      const snapAdmin = lastKnownUsersSnapshot.find((u) => isPrimaryAdminUser(u));
-      primaryAdmin = snapAdmin ? Object.assign({}, snapAdmin) : {
-        id: "admin_main",
-        name: PRIMARY_ADMIN_NAME,
-        birth: "1995-12-26",
-        dept: "한양 안전팀",
-        role: "admin",
-        status: "approved",
-        approved: true,
-        blocked: false
-      };
-      users.unshift(primaryAdmin);
-    }
-
-    if (primaryAdmin) {
-      normalizeSingleUserObject(primaryAdmin, true);
-    }
-
-    if (hasCompletedInitialLoad && !isSuperAdminLoggedIn() && lastKnownUsersSnapshot.length > 0) {
-      const prevAdminKeys = new Set(
-        lastKnownUsersSnapshot.filter((u) => u && u.role === "admin").map(getUserUniqueKey)
-      );
-      const prevMap = new Map(lastKnownUsersSnapshot.map((u) => [getUserUniqueKey(u), u]));
-
-      users.forEach((u) => {
-        if (!u || isPrimaryAdminUser(u)) return;
-        const k = getUserUniqueKey(u);
-        if (u.role === "admin" && !prevAdminKeys.has(k)) {
-          u.role = "user";
-        } else if (prevAdminKeys.has(k) && u.role !== "admin") {
-          u.role = "admin";
-          const prevObj = prevMap.get(k);
-          if (prevObj) {
-            u.status = prevObj.status;
-            u.blocked = prevObj.blocked;
-            u.isBlocked = prevObj.isBlocked;
-          }
-        }
-      });
-    }
-
-    const dedupMap = new Map();
-    users.forEach((u) => {
-      if (!u || !u.name) return;
-      const isMainAdmin = isPrimaryAdminUser(u);
-      const key = isMainAdmin ? "__ADMIN_PRIMARY__" : getUserUniqueKey(u);
-
-      if (!isMainAdmin && deletedSet.has(key)) return;
-
-      normalizeSingleUserObject(u, isMainAdmin);
-      if (!dedupMap.has(key)) {
-        dedupMap.set(key, Object.assign({}, u));
-      } else {
-        const prev = dedupMap.get(key);
-        if (u.userPin && !prev.userPin) prev.userPin = u.userPin;
-        if (u.adminCustomPw && !prev.adminCustomPw) prev.adminCustomPw = u.adminCustomPw;
-        if (u.status === "approved") {
-          prev.status = "approved";
-          prev.approved = true;
-          prev.blocked = false;
-          prev.isBlocked = false;
-        }
-      }
-    });
-
-    const cleaned = Array.from(dedupMap.values());
-    const adminIdx = cleaned.findIndex((u) => isPrimaryAdminUser(u));
-    if (adminIdx > 0) {
-      const [adm] = cleaned.splice(adminIdx, 1);
-      cleaned.unshift(adm);
-    }
-
-    setAllArraysOfType("users", cleaned);
-  }
-
-  function mergeUserListsSafely(baseList, incomingList, externalDeletedSet) {
-    const deletedSet = externalDeletedSet || getDeletedUserKeys();
-    const map = new Map();
-
-    const addOrMerge = (u) => {
-      if (!u || !u.name) return;
-      const isMainAdmin = isPrimaryAdminUser(u);
-      const key = isMainAdmin ? "__ADMIN_PRIMARY__" : getUserUniqueKey(u);
-      if (!isMainAdmin && deletedSet.has(key)) {
-        return;
-      }
-      normalizeSingleUserObject(u, isMainAdmin);
-
-      if (!map.has(key)) {
-        map.set(key, Object.assign({}, u));
-      } else {
-        const existing = map.get(key);
-        const merged = Object.assign({}, existing, u);
-        if ((existing.status === "approved" || u.status === "approved") && u.status !== "blocked") {
-          merged.status = "approved";
-          merged.approved = true;
-          merged.blocked = false;
-          merged.isBlocked = false;
-        }
-        if (u.userPin) merged.userPin = u.userPin;
-        else if (existing.userPin) merged.userPin = existing.userPin;
-
-        if (u.adminCustomPw) merged.adminCustomPw = u.adminCustomPw;
-        else if (existing.adminCustomPw) merged.adminCustomPw = existing.adminCustomPw;
-
-        normalizeSingleUserObject(merged, isMainAdmin);
-        map.set(key, merged);
-      }
-    };
-
-    (Array.isArray(baseList) ? baseList : []).forEach(addOrMerge);
-    (Array.isArray(incomingList) ? incomingList : []).forEach(addOrMerge);
-
-    const result = Array.from(map.values());
-    const adminIdx = result.findIndex((u) => isPrimaryAdminUser(u));
-    if (adminIdx > 0) {
-      const [adm] = result.splice(adminIdx, 1);
-      result.unshift(adm);
-    }
-    return result;
-  }
-
-  function getAdminPassword() {
-    // 레거시 마스터 암호 사용 중단. Supabase Auth만 사용합니다.
-    return '';
-  }
-
-  function setAdminPassword(newPw) {
-    throw new Error('구형 관리자 암호 기능은 비활성화됐습니다. Supabase Auth 계정으로 관리하세요.');
-  }
-
-  function getLoggedInNormalUser() {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(USER_SESSION_KEY) || "null");
-      if (saved && saved.name && saved.id !== "guest_viewer" && !isPrimaryAdminUser(saved)) {
-        return saved;
-      }
-    } catch (e) {}
-    return null;
-  }
 
   // =========================================================================
   // 7. UI 잠금 & [🔄 신청목록 새로고침] / [🧹 테스트 인원 일괄 삭제] 버튼
   // =========================================================================
-  function injectRefreshUsersButton() {
-    if (!isAnyAdminLoggedIn()) return;
-    const regBtn = Array.from(document.querySelectorAll("button")).find((b) =>
-      (b.textContent || "").includes("사전 승인으로 등록")
-    );
-    if (!regBtn || !regBtn.parentElement) return;
-    if (regBtn.parentElement.querySelector("#hyRefreshUsersBtn")) return;
-
-    const btn = document.createElement("button");
-    btn.id = "hyRefreshUsersBtn";
-    btn.type = "button";
-    btn.title = "클라우드 서버에서 최신 가입 신청 목록을 즉시 불러옵니다";
-    btn.innerHTML = "🔄 신청목록 새로고침";
-    btn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      btn.disabled = true;
-      btn.innerHTML = "⏳ 조회 중...";
-      await refreshUsersFromServerNow(true);
-      btn.disabled = false;
-      btn.innerHTML = "🔄 신청목록 새로고침";
-    });
-    regBtn.parentElement.appendChild(btn);
-  }
-
-  function lockUserManagementRowsAndDropdowns() {
-    const superAdmin = isSuperAdminLoggedIn();
-    const anyAdmin = isAnyAdminLoggedIn();
-
-    document.querySelectorAll("table tr").forEach((tr) => {
-      const cells = Array.from(tr.querySelectorAll("td"));
-      if (cells.length < 3) return;
-
-      const firstCellText = (cells[0].textContent || "").replace(/\s+/g, "").trim();
-      const rowFullText = (tr.textContent || "").replace(/\s+/g, " ");
-      const actionCell = cells[cells.length - 1];
-
-      if (firstCellText === PRIMARY_ADMIN_NAME) {
-        Array.from(actionCell.querySelectorAll("button")).forEach((btn) => {
-          const bTxt = (btn.textContent || "").trim();
-          if (
-            bTxt.includes("차단") ||
-            bTxt.includes("삭제") ||
-            bTxt.includes("승인") ||
-            bTxt.includes("회수")
-          ) {
-            btn.style.display = "none";
-            btn.disabled = true;
-          }
-          if (!superAdmin && (bTxt.includes("정보수정") || bTxt.includes("전환"))) {
-            btn.style.display = "none";
-            btn.disabled = true;
-          }
-        });
-
-        if (!actionCell.querySelector(".hy-fixed-admin-badge")) {
-          const badge = document.createElement("span");
-          badge.className = "hy-fixed-admin-badge";
-          badge.textContent = "🔒 최고관리자 고정";
-          actionCell.insertBefore(badge, actionCell.firstChild);
-        }
-        return;
-      }
-
-      const isDesignatedSubAdminRow = rowFullText.includes("서버관리자") && !rowFullText.includes("일반 열람");
-      if (isDesignatedSubAdminRow && !superAdmin) {
-        Array.from(actionCell.querySelectorAll("button")).forEach((btn) => {
-          const bTxt = (btn.textContent || "").trim();
-          if (
-            bTxt.includes("차단") ||
-            bTxt.includes("정보수정") ||
-            bTxt.includes("삭제") ||
-            bTxt.includes("승인")
-          ) {
-            btn.style.display = "none";
-            btn.disabled = true;
-          }
-        });
-        if (!actionCell.querySelector(".hy-fixed-admin-badge")) {
-          const badge = document.createElement("span");
-          badge.className = "hy-fixed-admin-badge";
-          badge.textContent = "🛡️ 임종민 전용 관리";
-          actionCell.insertBefore(badge, actionCell.firstChild);
-        }
-      }
-    });
-
-    document.querySelectorAll("select").forEach((sel) => {
-      const optTexts = Array.from(sel.options).map((o) => o.textContent || "").join(" ");
-      if (!optTexts.includes("서버관리자") && !optTexts.includes("일반 열람")) return;
-
-      const modalContainer = sel.closest("div.fixed, div.inset-0, div.bg-white, form");
-      const modalText = modalContainer ? (modalContainer.textContent || "") : "";
-      const isEditingPrimaryAdmin = modalText.includes(PRIMARY_ADMIN_NAME) && modalText.includes("수정");
-
-      Array.from(sel.options).forEach((opt) => {
-        const oTxt = (opt.textContent || "").trim();
-        const oVal = (opt.value || "").trim();
-
-        if (isEditingPrimaryAdmin) {
-          if (!oTxt.includes("서버관리자") && oVal !== "admin") {
-            opt.disabled = true;
-            opt.style.display = "none";
-          } else {
-            opt.disabled = false;
-            opt.style.display = "";
-            sel.value = opt.value;
-          }
-        } else if (anyAdmin && !superAdmin) {
-          if (oTxt.includes("서버관리자") || oVal === "admin") {
-            opt.disabled = true;
-            opt.style.display = "none";
-          }
-        } else {
-          opt.disabled = false;
-          opt.style.display = "";
-        }
-      });
-    });
-  }
-
-  function performUniversalLogout(silent) {
-    clearAllAdminSessions();
-    sessionStorage.removeItem(USER_SESSION_KEY);
-    forceGuestViewerMode(false);
-    if (!silent) {
-      if (typeof showToast === "function") {
-        showToast("🔒 로그아웃되어 일반 열람(미로그인) 모드로 전환되었습니다.");
-      } else {
-        alert("🔒 로그아웃되었습니다.");
-      }
-    }
-  }
-
-  function bulkDeleteAllTestUsers() {
-    if (!isAnyAdminLoggedIn()) {
-      alert("서버관리자만 인원을 삭제할 수 있습니다.");
-      return;
-    }
-    const users = getPrimaryArray("users");
-    const targets = users.filter((u) => {
-      if (!u || isPrimaryAdminUser(u)) return false;
-      if (!isSuperAdminLoggedIn() && u.role === "admin") return false;
-      return BUILTIN_TEST_USER_NAMES.has(String(u.name || "").trim());
-    });
-
-    if (targets.length === 0) {
-      alert("삭제할 기본 테스트 인원이 없습니다.");
-      return;
-    }
-    if (!confirm(`기본 테스트 인원 ${targets.length}명(${targets.map((t) => t.name).join(", ")})을 영구 삭제하시겠습니까?`)) {
-      return;
-    }
-
-    const targetKeys = new Set(targets.map(getUserUniqueKey));
-    targets.forEach((u) => markUserAsDeletedExplicitly(u));
-    const remaining = users.filter((u) => u && (isPrimaryAdminUser(u) || !targetKeys.has(getUserUniqueKey(u))));
-    setAllArraysOfType("users", remaining);
-    lastKnownUsersSnapshot = remaining.map((u) => Object.assign({}, u));
-    refreshUI();
-    saveUsersMasterToSupabase(true);
-  }
-
-  function injectBulkDeleteTestUsersButton() {
-    if (!isAnyAdminLoggedIn()) return;
-    const regBtn = Array.from(document.querySelectorAll("button")).find((b) =>
-      (b.textContent || "").includes("사전 승인으로 등록")
-    );
-    if (!regBtn || !regBtn.parentElement) return;
-    if (regBtn.parentElement.querySelector("#hyBulkDelTestUsersBtn")) return;
-
-    const users = getPrimaryArray("users");
-    const hasTestUsers = users.some((u) => {
-      if (!u || isPrimaryAdminUser(u)) return false;
-      if (!isSuperAdminLoggedIn() && u.role === "admin") return false;
-      return BUILTIN_TEST_USER_NAMES.has(String(u.name || "").trim());
-    });
-    if (!hasTestUsers) return;
-
-    const btn = document.createElement("button");
-    btn.id = "hyBulkDelTestUsersBtn";
-    btn.type = "button";
-    btn.textContent = "🧹 테스트 인원 일괄 삭제";
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      bulkDeleteAllTestUsers();
-    });
-    regBtn.parentElement.appendChild(btn);
-  }
-
-  function updateHeaderAuthControls() {
-    const superAdmin = isSuperAdminLoggedIn();
-    const anyAdmin = isAnyAdminLoggedIn();
-    const normalUser = getLoggedInNormalUser();
-    const isAnyUserLoggedIn = anyAdmin || Boolean(normalUser);
-
-    const headerButtons = Array.from(document.querySelectorAll("header button, nav button"));
-    const statusBadgeBtn = headerButtons.find((b) => (b.textContent || "").includes("접속중:"));
-
-    if (statusBadgeBtn) {
-      Array.from(statusBadgeBtn.querySelectorAll("span, div")).forEach((child) => {
-        const t = (child.textContent || "").trim();
-        if (t === "접속차단" || t.includes("차단")) {
-          child.style.display = "none";
-        }
-        if (child.style.backgroundColor && child.style.backgroundColor.includes("239, 68, 68")) {
-          child.style.backgroundColor = "#22c55e";
-        }
-        if (t === "전환" || t === "계정 전환") {
-          child.style.display = superAdmin ? "" : "none";
-        }
-      });
-
-      let logoutBtn = document.getElementById("hyHeaderLogoutBtn");
-      if (isAnyUserLoggedIn) {
-        if (!logoutBtn) {
-          logoutBtn = document.createElement("button");
-          logoutBtn.id = "hyHeaderLogoutBtn";
-          logoutBtn.type = "button";
-          logoutBtn.innerHTML = "🚪 로그아웃";
-          logoutBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            performUniversalLogout(false);
-          });
-        }
-        if (statusBadgeBtn.parentElement && logoutBtn.parentElement !== statusBadgeBtn.parentElement) {
-          statusBadgeBtn.parentElement.insertBefore(logoutBtn, statusBadgeBtn.nextSibling);
-        }
-        logoutBtn.style.display = "inline-flex";
-      } else if (logoutBtn) {
-        logoutBtn.style.display = "none";
-      }
-    }
-
-    const pwBtn = document.getElementById("sbChangePwBtn");
-    if (pwBtn) {
-      pwBtn.style.display = superAdmin ? "inline-block" : "none";
-    }
-  }
-
-  function closeModalByHeadingText(headingText) {
-    const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div"));
-    const targetHeading = els.find((el) => (el.textContent || "").trim() === headingText);
-    if (!targetHeading) return;
-    const modalOverlay = targetHeading.closest("div.fixed, div.inset-0");
-    if (modalOverlay) {
-      modalOverlay.classList.add("hidden");
-      modalOverlay.style.display = "none";
-    }
-  }
-
-  function dismissBlockedModalForValidUsers() {
-    const curU = getCurrentUserObj();
-    const isAdminUser = isAnyAdminLoggedIn() || (curU && (curU.role === "admin" || isPrimaryAdminUser(curU)));
-    const isApprovedUser = curU && (curU.status === "approved" || curU.approved === true);
-
-    if (isAdminUser || isApprovedUser) {
-      const allHeadings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div"));
-      const blockedHeading = allHeadings.find((el) => {
-        const t = (el.textContent || "").trim();
-        return t === "접속 권한이 제한되었습니다" || t.includes("접속 권한이 제한");
-      });
-      if (blockedHeading) {
-        const blockedOverlay = blockedHeading.closest("div.fixed, div.inset-0");
-        if (blockedOverlay) {
-          blockedOverlay.classList.add("hidden");
-          blockedOverlay.style.display = "none";
-        }
-      }
-    }
-  }
 
   // =========================================================================
   // 8. [기존회원 간편 로그인(이름+비번4자리)] / [신규 회원가입] 2단 탭 UI
   // =========================================================================
-  function applyAuthModalTabMode(modalBox, mode) {
-    authModalMode = mode;
-    const allInputs = Array.from(modalBox.querySelectorAll("input")).filter((i) => i.id !== "hyUserPinInput" && i.type !== "hidden");
-    const birthInput = allInputs[1];
-    const deptInput = allInputs[2];
-    const submitBtn = Array.from(modalBox.querySelectorAll("button")).find((b) =>
-      (b.textContent || "").includes("본인 확인") ||
-      (b.textContent || "").includes("간편 로그인") ||
-      (b.textContent || "").includes("신규 가입")
-    );
-    const pinLabel = modalBox.querySelector("#hyUserPinLabel");
-    const pinHelp = modalBox.querySelector("#hyUserPinHelp");
-
-    const loginTab = modalBox.querySelector("#hyTabQuickLogin");
-    const regTab = modalBox.querySelector("#hyTabNewRegister");
-    if (loginTab) loginTab.classList.toggle("active", mode === "login");
-    if (regTab) regTab.classList.toggle("active", mode === "register");
-
-    if (mode === "login") {
-      if (birthInput && birthInput.parentElement) birthInput.parentElement.style.display = "none";
-      if (deptInput && deptInput.parentElement) deptInput.parentElement.style.display = "none";
-      if (pinLabel) pinLabel.textContent = "🔒 개인 비밀번호 (숫자 4자리)";
-      if (pinHelp) pinHelp.textContent = "* 가입 시 등록한 숫자 4자리만 입력하면 바로 로그인됩니다.";
-      if (submitBtn) submitBtn.textContent = "🔑 간편 로그인";
-    } else {
-      if (birthInput && birthInput.parentElement) birthInput.parentElement.style.display = "";
-      if (deptInput && deptInput.parentElement) deptInput.parentElement.style.display = "";
-      if (pinLabel) pinLabel.textContent = "🔒 사용할 개인 비밀번호 설정 (숫자 4자리)";
-      if (pinHelp) pinHelp.textContent = "* 설정한 4자리 숫자로 이후 이름과 비밀번호만으로 간편 로그인할 수 있습니다.";
-      if (submitBtn) submitBtn.textContent = "📝 신규 회원가입 신청";
-    }
-  }
-
-  function enhanceGateModalWithTabsAndPin() {
-    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div"));
-    const titleEl = headings.find((el) => {
-      const t = (el.textContent || "").trim();
-      return t === "이름 · 생년월일 접속 및 가입 신청" || t === "회원 로그인 및 신규 가입 신청";
-    });
-    if (!titleEl) return;
-
-    const modalBox = titleEl.closest("div.bg-white, div.rounded-2xl, div.rounded-3xl, div.p-6, div.p-8") || titleEl.parentElement;
-    if (!modalBox) return;
-
-    if (titleEl.textContent.trim() === "이름 · 생년월일 접속 및 가입 신청") {
-      titleEl.textContent = "회원 로그인 및 신규 가입 신청";
-    }
-
-    if (!modalBox.querySelector("#hyAuthModeTabs")) {
-      const tabsDiv = document.createElement("div");
-      tabsDiv.id = "hyAuthModeTabs";
-      tabsDiv.innerHTML = `
-        <button id="hyTabQuickLogin" type="button" class="hy-auth-tab-btn active">🔑 기존회원 간편 로그인</button>
-        <button id="hyTabNewRegister" type="button" class="hy-auth-tab-btn">📝 신규 회원가입 신청</button>
-      `;
-      titleEl.parentElement.insertBefore(tabsDiv, titleEl.nextSibling);
-
-      tabsDiv.querySelector("#hyTabQuickLogin").addEventListener("click", () => applyAuthModalTabMode(modalBox, "login"));
-      tabsDiv.querySelector("#hyTabNewRegister").addEventListener("click", () => applyAuthModalTabMode(modalBox, "register"));
-    }
-
-    if (!modalBox.querySelector("#hyUserPinInput")) {
-      const submitBtn = Array.from(modalBox.querySelectorAll("button")).find((b) =>
-        (b.textContent || "").includes("본인 확인") ||
-        (b.textContent || "").includes("간편 로그인") ||
-        (b.textContent || "").includes("신규 가입")
-      );
-      if (submitBtn) {
-        const pinWrapper = document.createElement("div");
-        pinWrapper.style.cssText = "margin-top:12px;margin-bottom:16px;text-align:left;";
-        pinWrapper.innerHTML = `
-          <label id="hyUserPinLabel" style="display:block;font-size:13px;font-weight:700;color:#1e293b;margin-bottom:6px;">
-            🔒 개인 비밀번호 (숫자 4자리)
-          </label>
-          <input
-            id="hyUserPinInput"
-            type="password"
-            inputmode="numeric"
-            maxlength="4"
-            placeholder="숫자 4자리 입력"
-            style="width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none;box-sizing:border-box;background:#f8fafc;color:#0f172a;"
-          />
-          <p id="hyUserPinHelp" style="font-size:11px;color:#64748b;margin-top:4px;">
-            * 가입 시 등록한 숫자 4자리만 입력하면 바로 로그인됩니다.
-          </p>
-        `;
-        submitBtn.parentElement.insertBefore(pinWrapper, submitBtn);
-        applyAuthModalTabMode(modalBox, authModalMode);
-      }
-    }
-  }
 
   // =========================================================================
   // 9. 세션 상태 동기화 및 로그인 헬퍼
   // =========================================================================
   function applySessionUserState(forceRender) {
-    // V24 sessions are resolved by SHESEC; do not restore a fake guest
-    // when safety data finishes loading asynchronously.
-    if (window.SHESEC) {
-      if (window.SHESEC.profile?.status === 'approved')
-        setCurrentUserGlobal(window.SHESEC.profile);
-      if (forceRender) refreshUI();
-      return;
-    }
-    sanitizeAdminUsersList();
-
-    if (isSuperAdminLoggedIn()) {
-      loginAsSuperAdminUser(!forceRender);
-      return;
-    }
-
-    const savedUser = getLoggedInNormalUser();
-    if (savedUser) {
-      const users = getPrimaryArray("users");
-      const matched = users.find(
-        (u) => u && u.name === savedUser.name && normalizeBirth6(u.birth || u.dob) === normalizeBirth6(savedUser.birth || savedUser.dob)
-      );
-      if (matched) {
-        const activeUser = normalizeSingleUserObject(matched, false);
-        if (activeUser.role === "admin" && activeUser.status === "approved") {
-          setSubAdminSession(true);
-        } else {
-          setSubAdminSession(false);
-        }
-        setCurrentUserGlobal(activeUser);
-        if (forceRender) refreshUI();
-        return;
-      } else if (hasCompletedInitialLoad) {
-        if (window.SHEIndex) {
-          setCurrentUserGlobal(savedUser);
-          if (forceRender) refreshUI();
-          return;
-        }
-        sessionStorage.removeItem(USER_SESSION_KEY);
-        clearAllAdminSessions();
-      } else {
-        setCurrentUserGlobal(savedUser);
-        if (forceRender) refreshUI();
-        return;
-      }
-    }
-
-    clearAllAdminSessions();
-    forceGuestViewerMode(!forceRender);
-  }
-
-  function forceGuestViewerMode(skipRender) {
-    const guestUser = {
-      id: "guest_viewer",
-      name: "현장열람자(미로그인)",
-      birth: "",
-      dept: "일반열람",
-      role: "user",
-      status: "approved",
-      approved: true,
-      blocked: false
-    };
-    setCurrentUserGlobal(guestUser);
-    if (!skipRender) refreshUI();
-  }
-
-  function loginAsSuperAdminUser(skipRenderLoop) {
-    sanitizeAdminUsersList();
-    const users = getPrimaryArray("users");
-    const adminUser = users.find((u) => isPrimaryAdminUser(u)) || {
-      id: "admin_main",
-      name: PRIMARY_ADMIN_NAME,
-      birth: "1995-12-26",
-      dept: "한양 안전팀",
-      role: "admin",
-      status: "approved",
-      approved: true,
-      blocked: false
-    };
-    normalizeSingleUserObject(adminUser, true);
-
-    sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(adminUser));
-    setSuperAdminSession(true);
-    setCurrentUserGlobal(adminUser);
-    dismissBlockedModalForValidUsers();
-    if (!skipRenderLoop) refreshUI();
-  }
-
-  function loginAsDesignatedSubAdmin(subAdminUser) {
-    normalizeSingleUserObject(subAdminUser, false);
-    setSubAdminSession(true);
-    try { sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(subAdminUser)); } catch (e) {}
-    setCurrentUserGlobal(subAdminUser);
-    dismissBlockedModalForValidUsers();
-    refreshUI();
+    // V24 sessions are resolved by SHESEC; the page never keeps its own login state.
+    if (window.SHESEC?.profile?.status === 'approved')
+      setCurrentUserGlobal(window.SHESEC.profile);
+    if (forceRender) refreshUI();
   }
 
   // =========================================================================
-  // 10. 실시간 클라우드 회원 명단 동기화 및 보안 인터셉터
+  // 10. 상세보기 클릭 시 원본 위치·일련번호 보강
   // =========================================================================
-  async function refreshUsersFromServerNow(showFeedbackToast) {
-    if (isSyncingFromServer || isSavingNow) return getPrimaryArray("users");
-    try {
-      const { data: usersMasterRow, error } = await sb
-        .from("hanyang_safety_store")
-        .select("*")
-        .eq("id", USERS_MASTER_ROW_ID)
-        .maybeSingle();
-
-      if (error || !usersMasterRow || !Array.isArray(usersMasterRow.users)) {
-        if (showFeedbackToast && typeof showToast === "function") {
-          showToast("⚠️ 서버와 통신 중입니다. 잠시 후 다시 눌러주세요.");
-        }
-        return getPrimaryArray("users");
-      }
-
-      const serverDeletedArr = (Array.isArray(usersMasterRow.documents) && usersMasterRow.documents[0]?.__deletedUserKeys)
-        ? usersMasterRow.documents[0].__deletedUserKeys
-        : [];
-      const unifiedDeletedSet = mergeDeletedUserKeys(serverDeletedArr);
-      const localUsers = getPrimaryArray("users");
-      const merged = mergeUserListsSafely(usersMasterRow.users, localUsers, unifiedDeletedSet);
-
-      const prevSig = lastUsersSig;
-      isSyncingFromServer = true;
-      try {
-        setAllArraysOfType("users", merged);
-        lastKnownUsersSnapshot = merged.map((u) => Object.assign({}, u));
-        lastUsersSig = computeUsersSig();
-      } finally {
-        isSyncingFromServer = false;
-      }
-
-      if (showFeedbackToast || lastUsersSig !== prevSig) {
-        await updateUsersOnlyInLocalIDB(merged);
-        try { if (typeof renderUserList === "function") renderUserList(); } catch (e) {}
-        try { if (typeof updateCurrentUserHeader === "function") updateCurrentUserHeader(); } catch (e) {}
-        lockUserManagementRowsAndDropdowns();
-        injectRefreshUsersButton();
-        injectBulkDeleteTestUsersButton();
-      }
-
-      if (showFeedbackToast) {
-        const pendingCnt = merged.filter((u) => u && u.status === "pending").length;
-        const msg = pendingCnt > 0
-          ? `🔄 최신 명단 반영 완료 (전체 ${merged.length}명 · 승인대기 ${pendingCnt}명)`
-          : `🔄 최신 명단 반영 완료 (전체 ${merged.length}명)`;
-        if (typeof showToast === "function") {
-          showToast(msg);
-        } else {
-          alert(msg);
-        }
-      }
-      return merged;
-    } catch (e) {
-      return getPrimaryArray("users");
-    }
-  }
-
-  function purgeAllTestBypassButtons() {
-    dismissBlockedModalForValidUsers();
-    fixMobileHeaderLayout();
-
-    const bannedPhrases = [
-      "즉시 전환 테스트",
-      "서버관리자(김안전)",
-      "즉시 전환",
-      "전환 테스트",
-      "승인된 인원 입력",
-      "신규 미승인자 가입체험"
-    ];
-
-    document.querySelectorAll("button, a, span").forEach((el) => {
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (bannedPhrases.some((phrase) => txt.includes(phrase))) {
-        el.removeAttribute("onclick");
-        el.style.display = "none";
-        el.remove();
-      }
-    });
-
-    document.querySelectorAll("div, p, span").forEach((el) => {
-      const txt = (el.textContent || "").trim();
-      if (txt.startsWith("빠른 테스트") && el.children.length <= 4) {
-        el.style.display = "none";
-      }
-    });
-
-    document.querySelectorAll("input").forEach((inp) => {
-      const ph = inp.getAttribute("placeholder") || "";
-      if (/admin1234|테스트용/i.test(ph)) inp.setAttribute("placeholder", "관리자 비밀번호 입력");
-    });
-
-    const superAdmin = isSuperAdminLoggedIn();
-    const anyAdmin = isAnyAdminLoggedIn();
-
-    if (!superAdmin) {
-      closeModalByHeadingText("접속자 권한 등급별 시뮬레이션 전환");
-    }
-    if (!anyAdmin) {
-      const curU = getCurrentUserObj();
-      if (curU && (curU.role === "admin" || isPrimaryAdminUser(curU))) {
-        forceGuestViewerMode(true);
-        try { if (typeof updateCurrentUserHeader === "function") updateCurrentUserHeader(); } catch (e) {}
-      }
-    }
-
-    updateHeaderAuthControls();
-    injectRefreshUsersButton();
-    injectBulkDeleteTestUsersButton();
-    lockUserManagementRowsAndDropdowns();
-  }
-
-  function setupSecurityInterceptors() {
-    document.addEventListener("click", async (e) => {
+  function setupDetailModalClickHook() {
+    document.addEventListener("click", (e) => {
       const target = e.target.closest("button, a, div, span");
-      if (!target) return;
-      // The modern account UI must never be handled by retired authentication code.
-      if (target.closest("#sheAuthOverlay, #sheSecureAdmin")) return;
+      if (!target || target.closest("#sheAuthOverlay, #sheSecureAdmin")) return;
       const text = (target.textContent || "").replace(/\s+/g, " ").trim();
-
-      if (text.includes("즉시 전환") || text.includes("전환 테스트") || text.includes("서버관리자(김안전)")) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        target.remove();
-        return;
-      }
-
-      if (text.includes("접속·가입신청 화면")) {
-        setTimeout(() => refreshUsersFromServerNow(false), 60);
-      }
-
       if (text.includes("원본 위치 및 상세보기") || text.includes("읽기 화면으로 보기")) {
         setTimeout(() => enhanceDetailModalWithSerialAndCalibration(), 40);
       }
-
-      if (
-        text.includes("엑셀·PDF 업로드") ||
-        text.includes("인원 접속 권한 관리") ||
-        text.includes("가입 신청")
-      ) {
-        if (isAnyAdminLoggedIn()) {
-          setTimeout(() => refreshUsersFromServerNow(false), 100);
-        }
-      }
-
-      const clickedHeaderSwitchBadge = target.closest("button") &&
-        target.id !== "hyHeaderLogoutBtn" &&
-        ((target.closest("button").textContent || "").includes("접속중:") || text === "전환" || text === "계정 전환");
-
-      if (clickedHeaderSwitchBadge && !window.SHESEC && !isSuperAdminLoggedIn()) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        alert("🔒 타인 계정으로 임의 전환할 수 없습니다.\n다른 계정으로 접속하려면 [로그아웃] 후 [접속·가입신청 화면]에서 본인 이름과 비밀번호(4자리)로 로그인해 주세요.");
-        return;
-      }
-
-      const parentRow = target.closest("tr");
-      if (parentRow && target.tagName === "BUTTON") {
-        const cells = Array.from(parentRow.querySelectorAll("td"));
-        if (cells.length >= 3) {
-          const rowName = (cells[0].textContent || "").replace(/\s+/g, "").trim();
-          const rowBirth = (cells[1].textContent || "").replace(/\s+/g, "").trim();
-          const rowText = (parentRow.textContent || "").replace(/\s+/g, " ");
-
-          if (rowName === PRIMARY_ADMIN_NAME) {
-            if (text.includes("차단") || text.includes("삭제") || (!isSuperAdminLoggedIn() && (text.includes("정보수정") || text.includes("전환")))) {
-              e.stopImmediatePropagation();
-              e.preventDefault();
-              alert("🔒 최고 서버관리자(임종민) 계정은 권한 변경·차단·삭제가 불가능하도록 영구 고정되어 있습니다.");
-              return;
-            }
-          } else if (rowText.includes("서버관리자") && !rowText.includes("일반 열람") && !isSuperAdminLoggedIn()) {
-            if (text.includes("차단") || text.includes("정보수정") || text.includes("삭제") || text.includes("승인")) {
-              e.stopImmediatePropagation();
-              e.preventDefault();
-              alert("🔒 지정된 서버관리자의 권한 변경 및 차단은 최고 서버관리자(임종민)만 가능합니다.");
-              return;
-            }
-          }
-
-          if (text.includes("삭제") && isAnyAdminLoggedIn() && rowName !== PRIMARY_ADMIN_NAME) {
-            const currentUsers = getPrimaryArray("users");
-            const b6 = normalizeBirth6(rowBirth);
-            const targetToDelete = currentUsers.find(
-              (u) => u && String(u.name || "").replace(/\s+/g, "").trim() === rowName && (!b6 || normalizeBirth6(u.birth || u.dob) === b6)
-            );
-            setTimeout(() => {
-              const afterUsers = getPrimaryArray("users");
-              const stillExists = targetToDelete && afterUsers.some((u) => getUserUniqueKey(u) === getUserUniqueKey(targetToDelete));
-              if (targetToDelete && !stillExists) {
-                markUserAsDeletedExplicitly(targetToDelete);
-                lastKnownUsersSnapshot = afterUsers.map((u) => Object.assign({}, u));
-                saveUsersMasterToSupabase(true);
-              }
-            }, 140);
-          }
-        }
-      }
-
-      // Deprecated master-password interception removed; V24 authenticates on the server.
-
-      if (
-        text.includes("간편 로그인") ||
-        text.includes("신규 회원가입 신청") ||
-        text.includes("본인 확인 및 접속")
-      ) {
-        if (target.classList.contains("hy-auth-tab-btn")) return;
-
-        enhanceGateModalWithTabsAndPin();
-        const pinInput = document.getElementById("hyUserPinInput");
-        const modalBox = (pinInput && pinInput.closest("div.bg-white, div.rounded-2xl, div.rounded-3xl, div.p-6, div.p-8")) || document;
-        const allInputs = Array.from(modalBox.querySelectorAll("input")).filter((i) => i.id !== "hyUserPinInput" && i.type !== "hidden");
-
-        const nameInput = allInputs[0];
-        const birthInput = allInputs[1];
-        const deptInput = allInputs[2];
-
-        const nameVal = (nameInput?.value || "").trim();
-        const birthVal = (birthInput?.value || "").trim();
-        const deptVal = (deptInput?.value || "").trim();
-        const pinVal = (pinInput?.value || "").trim();
-
-        if (!nameVal) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          alert("⚠️ 이름(성명)을 입력해 주세요.");
-          if (nameInput) nameInput.focus();
-          return;
-        }
-
-        if (!/^\d{4}$/.test(pinVal)) {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          alert("⚠️ 개인 비밀번호(숫자 4자리)를 정확히 입력해 주세요.");
-          if (pinInput) pinInput.focus();
-          return;
-        }
-
-        if (authModalMode === "login") {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-
-          sanitizeAdminUsersList();
-          let users = getPrimaryArray("users");
-          let nameMatches = users.filter((u) => u && String(u.name || "").trim() === nameVal);
-
-          if (nameMatches.length === 0) {
-            const origBtnText = target.textContent;
-            target.textContent = "⏳ 회원 조회 중...";
-            users = await refreshUsersFromServerNow(false);
-            target.textContent = origBtnText;
-            nameMatches = users.filter((u) => u && String(u.name || "").trim() === nameVal);
-          }
-
-          if (nameMatches.length === 0) {
-            alert(`❌ [${nameVal}] 님은 등록된 회원이 아닙니다.\n상단 [📝 신규 회원가입 신청] 탭에서 먼저 가입을 신청해 주세요.`);
-            return;
-          }
-
-          let candidateUsers = nameMatches;
-          if (nameMatches.length > 1) {
-            if (!birthVal) {
-              if (birthInput && birthInput.parentElement) birthInput.parentElement.style.display = "";
-              alert(`ℹ️ 동명이인이 ${nameMatches.length}명 있습니다.\n구분을 위해 생년월일을 추가로 입력해 주세요.`);
-              if (birthInput) birthInput.focus();
-              return;
-            }
-            const b6 = normalizeBirth6(birthVal);
-            candidateUsers = nameMatches.filter((u) => normalizeBirth6(u.birth || u.dob) === b6);
-            if (candidateUsers.length === 0) {
-              alert("❌ 입력하신 이름과 생년월일이 일치하는 회원이 없습니다.");
-              return;
-            }
-          }
-
-          const targetUser = candidateUsers[0];
-
-          if (isPrimaryAdminUser(targetUser)) {
-            const savedPin = targetUser.userPin ? String(targetUser.userPin) : "";
-            const adminPw = getAdminPassword();
-            if (savedPin && pinVal !== savedPin && pinVal !== adminPw) {
-              alert("❌ 최고 서버관리자 개인 비밀번호(4자리)가 일치하지 않습니다.");
-              if (pinInput) pinInput.value = "";
-              return;
-            }
-            if (!savedPin) {
-              targetUser.userPin = pinVal;
-              saveUsersMasterToSupabase(false);
-            }
-            if (pinInput) pinInput.value = "";
-            loginAsSuperAdminUser(false);
-            closeModalByHeadingText("회원 로그인 및 신규 가입 신청");
-            dismissBlockedModalForValidUsers();
-            if (typeof showToast === "function") showToast("✅ 최고 서버관리자(임종민) 모드로 로그인되었습니다.");
-            return;
-          }
-
-          if (targetUser.userPin) {
-            if (String(targetUser.userPin) !== pinVal) {
-              alert(`❌ [${nameVal}] 님의 개인 비밀번호(4자리)가 일치하지 않습니다.`);
-              if (pinInput) pinInput.value = "";
-              return;
-            }
-          } else {
-            targetUser.userPin = pinVal;
-            saveUsersMasterToSupabase(false);
-            alert(`✅ [${nameVal}] 님의 개인 비밀번호(4자리)가 등록되었습니다.`);
-          }
-
-          if (pinInput) pinInput.value = "";
-          setAllArraysOfType("users", users.map((u) => Object.assign({}, u)));
-
-          if (targetUser.role === "admin" && targetUser.status === "approved") {
-            loginAsDesignatedSubAdmin(targetUser);
-            closeModalByHeadingText("회원 로그인 및 신규 가입 신청");
-            if (typeof showToast === "function") {
-              showToast(`🛡️ [${targetUser.name}] 지정 서버관리자 권한으로 로그인되었습니다.`);
-            }
-          } else {
-            clearAllAdminSessions();
-            try { sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(targetUser)); } catch (err) {}
-            setCurrentUserGlobal(targetUser);
-            closeModalByHeadingText("회원 로그인 및 신규 가입 신청");
-            refreshUI();
-            if (typeof showToast === "function") {
-              showToast(`✅ [${targetUser.name}] 님 환영합니다! 간편 로그인되었습니다.`);
-            }
-          }
-          return;
-        }
-
-        e.stopImmediatePropagation();
-        e.preventDefault();
-
-        if (!birthVal) {
-          alert("⚠️ 신규 가입 시 생년월일을 입력해 주세요.");
-          if (birthInput) birthInput.focus();
-          return;
-        }
-
-        const targetBirth6 = normalizeBirth6(birthVal);
-        if (targetBirth6.length !== 6) {
-          alert("⚠️ 생년월일을 정확히 6자리(예: 951226) 또는 8자리(예: 19951226)로 입력해 주세요.");
-          if (birthInput) birthInput.focus();
-          return;
-        }
-
-        sanitizeAdminUsersList();
-        const users = getPrimaryArray("users").map((u) => Object.assign({}, u));
-        const alreadyExists = users.find(
-          (u) => u && String(u.name || "").trim() === nameVal && normalizeBirth6(u.birth || u.dob) === targetBirth6
-        );
-
-        if (alreadyExists) {
-          alert(`ℹ️ [${nameVal}] 님은 이미 등록된 회원입니다.\n상단 [🔑 기존회원 간편 로그인] 탭에서 이름과 비밀번호 4자리로 바로 로그인해 주세요.`);
-          applyAuthModalTabMode(modalBox, "login");
-          return;
-        }
-
-        const newMemberObj = {
-          id: "user_" + Date.now(),
-          name: nameVal,
-          birth: formatBirthHyphen(birthVal),
-          dept: deptVal || "협력사",
-          position: "일반 기술인",
-          role: "user",
-          status: "pending",
-          approved: false,
-          blocked: false,
-          isBlocked: false,
-          userPin: pinVal,
-          createdAt: new Date().toISOString()
-        };
-
-        unmarkUserAsDeleted(newMemberObj);
-        users.push(newMemberObj);
-        setAllArraysOfType("users", users);
-        lastKnownUsersSnapshot = users.map((u) => Object.assign({}, u));
-
-        clearAllAdminSessions();
-        try { sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(newMemberObj)); } catch (err) {}
-        setCurrentUserGlobal(newMemberObj);
-
-        if (pinInput) pinInput.value = "";
-        closeModalByHeadingText("회원 로그인 및 신규 가입 신청");
-        refreshUI();
-
-        saveUsersMasterToSupabase(false, newMemberObj).then(() => {
-          const msg = `✅ [${nameVal}] 님의 가입 신청이 서버에 정상 접수되었습니다.\n최고 서버관리자(임종민) 승인 후 열람이 가능합니다.`;
-          if (typeof showToast === "function") {
-            showToast(msg);
-          } else {
-            alert(msg);
-          }
-        });
-        return;
-      }
-
-      if (
-        !target.classList.contains("hy-doc-del-btn") &&
-        !target.classList.contains("hy-doc-clear-all-btn") &&
-        !target.classList.contains("hy-doc-filter-chip") &&
-        target.id !== "hyBulkDelTestUsersBtn" &&
-        target.id !== "hyRefreshUsersBtn" &&
-        target.id !== "hySmartLoadMoreBtn" &&
-        target.id !== "hySmartShowAllBtn" &&
-        !target.closest("tr") &&
-        (text.includes("승인") ||
-         text.includes("권한") ||
-         text.includes("차단") ||
-         text.includes("저장") ||
-         text.includes("등록"))
-      ) {
-        if (isAnyAdminLoggedIn()) {
-          const beforeUsers = lastKnownUsersSnapshot.map((u) => Object.assign({}, u));
-          setTimeout(() => {
-            sanitizeAdminUsersList();
-            const afterUsers = getPrimaryArray("users");
-
-            if (!isSuperAdminLoggedIn() && beforeUsers.length > 0) {
-              const beforeAdminSet = new Set(beforeUsers.filter((u) => u.role === "admin").map(getUserUniqueKey));
-              let unauthorizedRoleEdit = false;
-
-              afterUsers.forEach((u) => {
-                if (!u || isPrimaryAdminUser(u)) return;
-                const k = getUserUniqueKey(u);
-                if (u.role === "admin" && !beforeAdminSet.has(k)) {
-                  u.role = "user";
-                  unauthorizedRoleEdit = true;
-                }
-              });
-
-              if (unauthorizedRoleEdit) {
-                setAllArraysOfType("users", afterUsers.map((u) => Object.assign({}, u)));
-                refreshUI();
-                alert("🔒 서버관리자 권한 지정 및 변경은 최고 서버관리자(임종민)만 가능합니다.");
-                return;
-              }
-            }
-
-            afterUsers.forEach(unmarkUserAsDeleted);
-            if (computeUsersSig() !== lastUsersSig) {
-              saveUsersMasterToSupabase(true);
-            }
-          }, 120);
-        }
-      } else if (
-        parentRow &&
-        target.tagName === "BUTTON" &&
-        !text.includes("삭제") &&
-        (text.includes("승인") || text.includes("차단") || text.includes("허용"))
-      ) {
-        if (isAnyAdminLoggedIn()) {
-          setTimeout(() => {
-            sanitizeAdminUsersList();
-            const afterUsers = getPrimaryArray("users");
-            afterUsers.forEach(unmarkUserAsDeleted);
-            saveUsersMasterToSupabase(true);
-          }, 120);
-        }
-      }
     }, true);
-
-    // No global password key interception: login/register use the V24 form submit.
-
-  }
-
-  function openChangePasswordPrompt() {
-    if (!isSuperAdminLoggedIn()) {
-      alert("🔒 마스터 비밀번호 변경은 최고 서버관리자(임종민)만 가능합니다.");
-      return;
-    }
-    const newPw = prompt("새로 사용할 서버관리자 마스터 비밀번호를 입력해 주세요 (4자리 이상):");
-    if (newPw === null) return;
-    if (newPw.trim().length < 4) {
-      alert("⚠️ 비밀번호는 최소 4자리 이상으로 설정해 주세요.");
-      return;
-    }
-    const confirmPw = prompt("새 비밀번호를 한 번 더 입력해 주세요:");
-    if (confirmPw === null) return;
-    if (newPw.trim() !== confirmPw.trim()) {
-      alert("❌ 두 비밀번호가 일치하지 않습니다.");
-      return;
-    }
-
-    setAdminPassword(newPw.trim());
-    alert("✅ 서버관리자 마스터 비밀번호가 변경되어 클라우드 DB에 영구 저장되었습니다.");
   }
 
   // =========================================================================
@@ -2378,52 +1127,10 @@
     label.style.color=state==="ok"?"#15803d":state==="work"?"#92400e":"#b91c1c";
   }
 
-  function deleteSingleDocument(docId) {
-    if (!isAnyAdminLoggedIn()) return alert("위험성평가 삭제 권한이 없습니다.");
-    const target = getPrimaryArray("docs").find(d => String(d?.id) === String(docId));
-    if (!target?.id) return alert("삭제할 문서의 고유 ID를 확인하지 못했습니다.");
-    if (typeof window.EHSDeleteRiskDoc !== "function")
-      return alert("서버 삭제 기능을 불러오지 못했습니다. 새로고침해 주세요.");
-    void window.EHSDeleteRiskDoc(String(target.id),String(target.title || target.name));
-  }
-
-  function deleteAllDocuments() {
-    alert("안전 보호 조치: 위험성평가 문서 전체 삭제 기능은 비활성화되었습니다.");
-    return false;
-  }
-
+  // Documents are deleted from the V24 document menu (risk-v24-ui.js). Remove any delete
+  // control left over from the retired local-admin screen.
   function injectDocDeleteButtons() {
-    if (!isAnyAdminLoggedIn()) {
-      document.querySelectorAll(".hy-doc-del-btn, .hy-doc-clear-all-btn").forEach((el) => el.remove());
-      return;
-    }
-    const allButtons = Array.from(document.querySelectorAll("button, a, span"));
-    const editButtons = allButtons.filter((b) => (b.textContent || "").trim().includes("제목·개정 수정"));
-
-    editButtons.forEach(editBtn => {
-      const parent = editBtn.parentElement;
-      if (!parent || parent.querySelector(".hy-doc-del-btn")) return;
-      // Read the unique document ID from the button already bound to this
-      // card. Title matching is unsafe when two imported documents share a name.
-      const editAction = editBtn.getAttribute("onclick") || "";
-      const match = editAction.match(/openDocumentEditModal\(['"]([^'"]+)['"]/);
-      const docId = editBtn.dataset.sheDocId ?? match?.[1];
-      if (!docId || !getPrimaryArray("docs").some(d => String(d.id) === docId))
-        return;
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "hy-doc-del-btn";
-      delBtn.style.cssText = "background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-left:4px;";
-      delBtn.textContent = "🗑️ 삭제";
-      delBtn.addEventListener("click", e => {
-        e.stopPropagation();
-        deleteSingleDocument(docId);
-      });
-      parent.appendChild(delBtn);
-    });
-
-    // Never create or retain a bulk-delete action in the UI.
-    document.querySelectorAll(".hy-doc-clear-all-btn").forEach(b => b.remove());
+    document.querySelectorAll(".hy-doc-del-btn, .hy-doc-clear-all-btn").forEach((el) => el.remove());
   }
 
   // =========================================================================
@@ -2456,20 +1163,6 @@
     return `${docs.length}|${docs.map((x) => (x.title || x.name) + ":" + (x.rev || "")).join(",")}|${items.length}|${firstItem}|${lastItem}`;
   }
 
-  function computeUsersSig() {
-    const users = getPrimaryArray("users");
-    const delKeys = Array.from(getDeletedUserKeys()).sort().join(";");
-    return users
-      .map((u) => `${u.name}:${normalizeBirth6(u.birth || u.dob)}:${u.role}:${u.status}:${u.userPin || ""}:${u.adminCustomPw || ""}`)
-      .sort()
-      .join("|") + "::DEL=" + delKeys;
-  }
-
-  async function saveUsersMasterToSupabase(showNotification, extraDirectUser) {
-    // 기존 PIN·비밀번호·회원 JSON 마스터 저장을 폐기. 신규 서버 RPC만 허용.
-    return;
-  }
-
   async function saveAllDataToSupabase(showNotification) {
     if (window.SHEIndex && !window.SHEIndex.canWrite('safety')) return;
     if (!hasCompletedInitialLoad || isSyncingFromServer) return;
@@ -2493,11 +1186,9 @@
     try {
       detectDataVariables(false);
       processAndDeduplicateAllItemsOnce(false);
-      await saveUsersMasterToSupabase(false);
 
       const docs = getPrimaryArray("docs").slice();
       const items = getPrimaryArray("items").slice();
-      const finalUsers = getPrimaryArray("users").map((u) => Object.assign({}, u));
 
       const itemMapsSnapshot = {};
       detectedVars.itemMaps.forEach((mapVar) => {
@@ -2560,14 +1251,13 @@
       }
       try {
         await saveToLocalIDB({
-          documents:docs,items,users:finalUsers,
+          documents:docs,items,users:[],
           itemMaps:itemMapsSnapshot,updated_at:updatedAt
         });
       } catch(localErr) {
         console.warn("[EHS SAFETY] Server saved; local cache update failed.");
       }
       lastDataSig = computeDataSig();
-      lastUsersSig = computeUsersSig();
       savedSuccessfully = true;
       unconfirmedRiskChanges = false;
       if (!lastVerifiedRiskUpdatedAt) {
@@ -2578,7 +1268,7 @@
       if (lastVerifiedRiskUpdatedAt)
         setStatus("ok", `DB 저장됨 (${items.length.toLocaleString()}건 · ${nowStr})`);
       if (showNotification && typeof showToast === "function") {
-        showToast(`☁️ 문서 ${docs.length}개 · 세부항목 ${items.length.toLocaleString()}건 · 회원 ${finalUsers.length}명이 저장되었습니다.`);
+        showToast(`☁️ 문서 ${docs.length}개 · 세부항목 ${items.length.toLocaleString()}건이 저장되었습니다.`);
       }
     } catch(saveError) {
       unconfirmedRiskChanges = true;
@@ -2610,7 +1300,7 @@
     }
   }
 
-  function applyFullStateToPage(docs, items, users, itemMapsData) {
+  function applyFullStateToPage(docs, items, itemMapsData) {
     isSyncingFromServer = true;
     try {
       if (Array.isArray(docs)) setAllArraysOfType("docs", docs);
@@ -2624,22 +1314,11 @@
           }
         });
       }
-      if (Array.isArray(users) && users.length > 0) {
-        setAllArraysOfType("users", users);
-        sanitizeAdminUsersList();
-        const sanitized = getPrimaryArray("users");
-        lastKnownUsersSnapshot = sanitized.map((u) => Object.assign({}, u));
-        const adminWithPw = sanitized.find((u) => u && u.adminCustomPw);
-        if (adminWithPw && adminWithPw.adminCustomPw) {
-          /* 관리자 비밀번호 localStorage 저장 폐기 */
-        }
-      }
 
       const hadDupOrFixed = processAndDeduplicateAllItemsOnce(true);
       applySessionUserState(false);
       refreshUI();
       lastDataSig = computeDataSig();
-      lastUsersSig = computeUsersSig();
       return hadDupOrFixed;
     } finally {
       isSyncingFromServer = false;
@@ -2654,63 +1333,6 @@
     }));
     return result;
   }
-  async function forceRecoverAllChunksFromServer(showAlert) {
-    setStatus("work", "서버 백업 청크 전수 스캔 및 복구 중...");
-    await clearLocalIDB();
-
-    const allChunkIds = Array.from({ length: 16 }, (_, i) => `${CHUNK_PREFIX}${i}`);
-    const [metaRes, chunkRes] = await Promise.all([
-      sb.from("hanyang_safety_store").select("*").eq("id", META_ROW_ID).maybeSingle(),
-      sb.from("hanyang_safety_store").select("id, items").in("id", allChunkIds)
-    ]);
-
-    const metaRow = metaRes.data;
-    const chunkRows = chunkRes.data || [];
-
-    chunkRows.sort((a, b) => {
-      const ai = parseInt(String(a.id).replace(CHUNK_PREFIX, ""), 10);
-      const bi = parseInt(String(b.id).replace(CHUNK_PREFIX, ""), 10);
-      return ai - bi;
-    });
-
-    const recoveredItems = [];
-    chunkRows.forEach((cr) => {
-      if (Array.isArray(cr.items)) {
-        for (let i = 0; i < cr.items.length; i++) {
-          const it = cr.items[i];
-          if (it && !isLegacySampleDoc(it)) {
-            recoveredItems.push(it);
-          }
-        }
-      }
-    });
-
-    const docs = (metaRow && Array.isArray(metaRow.documents))
-      ? metaRow.documents.filter((d) => !isLegacySampleDoc(d))
-      : getPrimaryArray("docs");
-    const users = getPrimaryArray("users");
-
-    hasCompletedInitialLoad = true;
-    applyFullStateToPage(docs, recoveredItems, users, null);
-
-    const finalDocs = getPrimaryArray("docs");
-    const finalItems = getPrimaryArray("items");
-    const expectedTotal = getExpectedTotalItemsFromDocs(finalDocs);
-
-    if (expectedTotal > 0 && finalItems.length < expectedTotal * 0.85) {
-      isPartialRecoveryState = true;
-      setStatus("work", `부분 복구됨 (${finalItems.length.toLocaleString()}건 / 자동덮어쓰기 차단중)`);
-    } else if (finalItems.length >= 100) {
-      isPartialRecoveryState = false;
-      // Read-only recovery: never auto-save a reconstructed browser state.
-      setStatus("ok", `청크 복구 완료 (${finalItems.length.toLocaleString()}건)`);
-    }
-
-    if (showAlert) {
-      alert(`🚑 서버 청크 전수 스캔 완료!\n총 ${finalItems.length.toLocaleString()}건의 살아있는 항목을 불러왔습니다.\n(만약 특정 문서의 앞부분 항목이 일부 비어 있다면 해당 문서 카드의 [🔄 개정파일 덮어쓰기]로 엑셀 원본을 1회 다시 올려주시면 100% 완전 복구됩니다.)`);
-    }
-    return finalItems;
-  }
 
   async function loadAllDataFromSupabase() {
     const thisRun = ++riskLoadRun;
@@ -2720,33 +1342,8 @@
     createStatusBadge();
     setStatus("work", "위험성평가 문서 목록 확인 중 · 기존 서버 자료 보존");
 
-    // V24 uses server-authoritative identities, never previous users' browser cache.
-    const initialBuiltInUsers = [];
-    setAllArraysOfType("users", []);
-    const localBackup = null;
-    let renderedFromLocalBackup = false;
-
-    const localExpected = localBackup && Array.isArray(localBackup.documents)
-      ? getExpectedTotalItemsFromDocs(localBackup.documents)
-      : 0;
-
-    if (
-      localBackup &&
-      Array.isArray(localBackup.items) &&
-      localBackup.items.length >= Math.max(100, localExpected * 0.7)
-    ) {
-      const preMergedUsers = mergeUserListsSafely(initialBuiltInUsers, localBackup.users || []);
-      applyFullStateToPage(localBackup.documents || [], localBackup.items, preMergedUsers, localBackup.itemMaps || null);
-      renderedFromLocalBackup = true;
-      setStatus("ok", `실시간 DB 연동 (${getPrimaryArray("items").length.toLocaleString()}건)`);
-    } else if (localBackup && Array.isArray(localBackup.items) && localBackup.items.length < 100) {
-      await clearLocalIDB();
-    }
-
-    const [usersRes, metaRes] = await Promise.all([
-      sb.from("hanyang_safety_store").select("*").eq("id", USERS_MASTER_ROW_ID).maybeSingle(),
-      sb.from("hanyang_safety_store").select("*").eq("id", META_ROW_ID).maybeSingle()
-    ]);
+    // V24 accounts live on the server; the retired member master row is not read.
+    const metaRes = await sb.from("hanyang_safety_store").select("*").eq("id", META_ROW_ID).maybeSingle();
     if (thisRun !== riskLoadRun) return;
 
     if (metaRes.error || !metaRes.data) {
@@ -2757,31 +1354,7 @@
       if (typeof renderAll==="function") renderAll();
       return;
     }
-    const usersMasterRow = usersRes.data;
     const metaRow = metaRes.data;
-
-    const serverDeletedArr = (Array.isArray(usersMasterRow?.documents) && usersMasterRow.documents[0]?.__deletedUserKeys)
-      ? usersMasterRow.documents[0].__deletedUserKeys
-      : [];
-    const unifiedDeletedSet = mergeDeletedUserKeys(serverDeletedArr);
-
-    const hasServerUsersMaster = Boolean(usersMasterRow && Array.isArray(usersMasterRow.users) && usersMasterRow.users.length > 0);
-    const baseUsersSource = hasServerUsersMaster ? usersMasterRow.users : initialBuiltInUsers;
-
-    const cleanLocalBackupUsers = (localBackup?.users || []).filter((u) => {
-      if (!u) return false;
-      return isPrimaryAdminUser(u) || !unifiedDeletedSet.has(getUserUniqueKey(u));
-    });
-
-    const authoritativeUsers = mergeUserListsSafely(
-      baseUsersSource,
-      mergeUserListsSafely(
-        cleanLocalBackupUsers,
-        hasServerUsersMaster ? usersMasterRow.users : (metaRow?.users || []),
-        unifiedDeletedSet
-      ),
-      unifiedDeletedSet
-    );
 
     if (metaRow) {
       const metaInfo = (Array.isArray(metaRow.items) && metaRow.items[0] && (metaRow.items[0].__v10Meta || metaRow.items[0].__v9Meta))
@@ -2804,15 +1377,6 @@
         getExpectedTotalItemsFromDocs(metaRow.documents || [])
       );
       const serverTime = new Date(metaRow.updated_at || 0).getTime();
-      const localTime = localBackup ? new Date(localBackup.updated_at || 0).getTime() : 0;
-
-      // Server state is always authoritative after successful authentication.
-      // A local IndexedDB preview may be newer because an attempted delete or
-      // upload failed to reach the server. Never let that preview bypass the
-      // verified server chunk load or trigger a write-back.
-      if (renderedFromLocalBackup && localTime >= serverTime) {
-        setStatus("work","로컬 임시 자료와 서버 최신 자료 확인 중...");
-      }
 
       // Show only document metadata from the authenticated server immediately.
       // Never present stale detail rows as a current revision or permit edits
@@ -2908,7 +1472,7 @@
       }
 
       hasCompletedInitialLoad = true;
-      const cleanedOrFixed = applyFullStateToPage(metaRow.documents || [], allLoadedItems, authoritativeUsers, metaInfo.itemMaps || null);
+      const cleanedOrFixed = applyFullStateToPage(metaRow.documents || [], allLoadedItems, metaInfo.itemMaps || null);
       const finalDocs = getPrimaryArray("docs");
       const finalItems = getPrimaryArray("items");
       // A failed, unsaved local document may still be selected in the UI.
@@ -2933,7 +1497,7 @@
         await saveToLocalIDB({
           documents: finalDocs,
           items: finalItems,
-          users: authoritativeUsers,
+          users: [],
           itemMaps: metaInfo.itemMaps || null,
           updated_at: metaRow.updated_at
         });
@@ -2944,8 +1508,6 @@
       return;
     }
 
-    setAllArraysOfType("users", authoritativeUsers);
-    lastKnownUsersSnapshot = authoritativeUsers.map((u) => Object.assign({}, u));
     hasCompletedInitialLoad = true;
     applySessionUserState(true);
     // V24: new rows may only be created through explicit authorized operations.
@@ -3571,7 +2133,6 @@
     if (isRefreshingUI) return;
     isRefreshingUI = true;
     try {
-      sanitizeAdminUsersList();
       purgeLegacySampleSixDocsImmediate();
 
       if (typeof renderAll === "function") {
@@ -3581,15 +2142,10 @@
         try { if (typeof renderDocuments === "function") renderDocuments(); } catch (e) {}
         try { if (typeof renderItemCards === "function") renderItemCards(); } catch (e) {}
       }
-      try { if (typeof renderUserList === "function") renderUserList(); } catch (e) {}
       try { if (typeof updateCurrentUserHeader === "function") updateCurrentUserHeader(); } catch (e) {}
 
-      enhanceGateModalWithTabsAndPin();
-      purgeAllTestBypassButtons();
+      fixMobileHeaderLayout();
       injectDocDeleteButtons();
-      injectRefreshUsersButton();
-      injectBulkDeleteTestUsersButton();
-      lockUserManagementRowsAndDropdowns();
       applySmartListVirtualization();
       enhanceDetailModalWithSerialAndCalibration();
     } finally {
@@ -3614,12 +2170,8 @@
         if (isInternalDomMutating || isRefreshingUI) return;
         lastRun = performance.now();
         setupExcelSerialNumberExtractor();
-        enhanceGateModalWithTabsAndPin();
-        purgeAllTestBypassButtons();
+        fixMobileHeaderLayout();
         injectDocDeleteButtons();
-        injectRefreshUsersButton();
-        injectBulkDeleteTestUsersButton();
-        lockUserManagementRowsAndDropdowns();
         applySmartListVirtualization();
         enhanceDetailModalWithSerialAndCalibration();
       }), delay);
@@ -3649,10 +2201,8 @@
     setupScrollAndInfiniteLoader();
     setupSearchInputOptimization();
     createStatusBadge();
-    sanitizeAdminUsersList();
-    setupSecurityInterceptors();
-    enhanceGateModalWithTabsAndPin();
-    purgeAllTestBypassButtons();
+    setupDetailModalClickHook();
+    fixMobileHeaderLayout();
     setupSmartDomObserver();
     // Business data is fetched only when the verified risk view is actually opened.
     // Permission refresh on the portal no longer starts a hidden full risk load.
@@ -3717,14 +2267,7 @@
     reloadSafetyDataReadOnly,
     lookupSerial: lookupSerialForCardOrModalFast,
     enhanceDetailModal: enhanceDetailModalWithSerialAndCalibration,
-    refreshUsers: refreshUsersFromServerNow,
-    saveRiskData: saveAllDataToSupabase,
-    saveUsersMaster: saveUsersMasterToSupabase,
-    applyServerUsers: (users) => {
-      setAllArraysOfType('users', users.map(u => ({...u})));
-      lastKnownUsersSnapshot = users.map(u => ({...u}));
-      lastUsersSig = computeUsersSig();
-    }
+    saveRiskData: saveAllDataToSupabase
   });
 
   if (document.readyState === "loading") {

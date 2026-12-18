@@ -233,7 +233,7 @@ function canEditRoster() {
 function applyRosterWritePermissions() {
   const allowed=canEditRoster();
   document.querySelectorAll('#tableBody input[data-field],#tableBody input[data-edu-part]').forEach(input=>{input.readOnly=!allowed;});
-  document.querySelectorAll('[onclick*="addNewRow()"],[onclick*="deleteSelectedRows()"],[onclick*="saveRoster(true)"],[onclick*="excelUpload"],[onclick*="overwriteExcelUpload"]').forEach(button=>{
+  document.querySelectorAll('[data-on-click="addNewRow"],[data-on-click="deleteSelectedRows"],[data-on-click="saveRoster"],[data-click-opens="excelUpload"],[data-click-opens="overwriteExcelUpload"]').forEach(button=>{
     button.disabled=!allowed;
     button.title=allowed?'':'ROSTER 열람 전용: 수정 권한 없음';
   });
@@ -2050,7 +2050,7 @@ function downloadRosterImportReport() { if (window.SHEMobileExportGuard?.block("
 /* V14: 용량이 큰 엑셀의 압축 해제/파싱은 가능하면 웹 워커에서 수행한다.
  * 브라우저 정책·CDN 환경으로 워커 사용이 불가능하면 기존 본문 스레드 파싱으로 복구한다. */
 async function readRosterWorkbook(buffer) {
- const fallback=()=>XLSX.read(buffer,{type:'array',cellDates:true,cellNF:true,cellText:true});
+ const fallback=()=>XLSX.read(buffer,{type:'array',cellDates:true,cellText:true});
  return window.EHSAdaptiveWorker?window.EHSAdaptiveWorker.parse("roster",buffer,fallback):fallback();
 }
 
