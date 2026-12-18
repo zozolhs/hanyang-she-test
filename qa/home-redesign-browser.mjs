@@ -57,7 +57,7 @@ try{
   if(width>=1280){assert.notEqual(layout.tiles,'none');
    const fit=await s.p.evaluate(()=>{const e=document.getElementById('shePortal'),r=e.getBoundingClientRect();return {z:parseFloat(e.dataset.fitZoom),left:r.left/innerWidth,bottom:(innerHeight-r.bottom)/innerHeight};});
    assert.ok(Math.abs(fit.left-.05)<.01,'side margin ~5% each '+fit.left);
-   assert.ok(fit.z<=.801||fit.z>=1.599||Math.abs(fit.bottom-.1)<.02,'bottom margin ~10% '+JSON.stringify(fit));
+   assert.ok(fit.z<=.901||fit.z>=1.599||Math.abs(fit.bottom-.1)<.02||(fit.z>=.899&&Math.abs(fit.bottom-.02)<.02),'bottom margin ~10% (or ~2% at the 90% floor) '+JSON.stringify(fit));
   }
   // Denied module: alert, no navigation.
   await s.p.locator('#shePortal .she-modules [data-she-module="health"]').click();assert.equal(s.nav.length,0);assert.ok(s.dialogs.length>=1);

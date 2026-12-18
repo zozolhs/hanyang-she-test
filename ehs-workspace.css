@@ -20,3 +20,41 @@
 /* Immediate press feedback; never imply a request completed. */
 .ehs-workspace-nav .ehs-workspace-link:not(:disabled):active{background:#d8e7f9;border-color:#83a9d5;color:#16286e}
 #shePortal .she-module:not(.is-disabled):active{background:#e9f1fc;border-color:#83a9d5;transition:none}
+
+/* 2026-12-18 audit: work screens start with the data, not the banner.
+   Short desktop windows (1920x1080 at 125% = 1536x864, 1366x768, browser
+   viewport of a 1080p screen) get a compact banner; phones drop the artwork. */
+@media (min-width:901px) and (max-height:1000px){
+ .roster-shell .roster-portal-header{min-height:0!important;padding:16px clamp(22px,3vw,44px) 20px!important}
+ .roster-shell .roster-portal-art{max-height:112px!important}
+ .roster-shell .roster-hero-title{font-size:clamp(26px,2.4vw,36px)!important}
+ .roster-shell .roster-portal-subtitle{font-size:16px!important;margin-top:4px!important}
+ .health-hero{min-height:0!important;padding-top:18px!important;padding-bottom:26px!important}
+ .health-hero .hero-art{max-height:118px!important}
+ .health-hero h1{font-size:clamp(26px,2.4vw,36px)!important}
+ .hero{min-height:0!important;padding-top:18px!important;padding-bottom:18px!important}
+ .hero .hero-symbol{width:72px!important;height:72px!important}
+ #shePortal .she-hero{min-height:0!important;padding-top:16px!important;padding-bottom:20px!important}
+}
+@media (min-width:901px) and (max-height:800px){
+ .roster-shell .roster-portal-art,.health-hero .hero-art{display:none!important}
+ .roster-shell .roster-portal-header{grid-template-columns:1fr!important;padding:12px clamp(22px,3vw,44px) 14px!important}
+ .health-hero{grid-template-columns:1fr!important;padding-top:12px!important;padding-bottom:16px!important}
+}
+/* Roster desktop: view switch and Excel buttons share one row. */
+@media (min-width:901px){
+ .roster-shell .roster-workspace > .she-roster-modes{float:left;margin-bottom:8px}
+ .roster-shell .roster-workspace > .roster-upload-actions{width:auto!important;overflow:hidden}
+ .roster-shell .roster-workspace > .roster-upload-actions ~ *{clear:both}
+}
+@media (max-width:650px){
+ .roster-shell .roster-portal-art,.health-hero .hero-art{display:none!important}
+ .roster-shell .roster-portal-header,.health-hero{min-height:0!important;padding-top:16px!important;padding-bottom:16px!important}
+}
+
+/* Touch: give small links and chips a finger-sized hit area without moving
+   the layout (negative margin offsets the padding). */
+@media (pointer:coarse){
+ nav[aria-label="현재 위치"] a,[class*="breadcrumb"] a,nav.crumb a{display:inline-block;padding:10px 8px;margin:-10px -8px}
+ button[onclick^="quickSearch("]{min-height:32px}
+}

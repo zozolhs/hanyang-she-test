@@ -142,7 +142,10 @@ function clear(){seq++;lastAccount="";failedAt=0;try{sessionStorage.removeItem(C
 // PC fit: scale the whole main screen uniformly so it uses ~90% of the window
 // width and ends ~10% above the window bottom (person's request 2026-12-16).
 // Uses CSS zoom on #shePortal only (settings dialog and modals live outside it).
-const FIT_MIN=1280,Z_MIN=.8,Z_MAX=1.6;
+// Readability floor (2026-12-18 audit): never below 90%. On short windows
+// (1536x864 = 1920x1080 at 125%, 1366x768) the bottom margin shrinks to ~2%
+// first; if it still does not fit, the page scrolls instead of shrinking text.
+const FIT_MIN=1280,Z_MIN=.9,Z_MAX=1.6;
 let fitFrame=0;
 function resetFit(el){el.style.removeProperty("zoom");el.style.removeProperty("width");el.style.removeProperty("max-width");delete el.dataset.fitZoom;}
 function fitPortal(){
@@ -156,7 +159,8 @@ function fitPortal(){
   el.style.setProperty("width",Math.floor(vw*.9/z)+"px","important");
   el.style.setProperty("max-width","none","important");
   const r=el.getBoundingClientRect(),top=r.top+window.scrollY,natural=r.height/z;
-  const target=vh*.9-top;
+  let target=vh*.9-top;
+  if(target/natural<Z_MIN)target=vh*.98-top;
   const next=Math.min(Z_MAX,Math.max(Z_MIN,target/natural));
   if(Math.abs(next-z)<.005){z=next;break;}
   z=next;

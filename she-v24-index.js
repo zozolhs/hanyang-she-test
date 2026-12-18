@@ -19,7 +19,7 @@ const versions=new Map(),fullRows=new Map();
 const pendingRows=new Map(),pendingBatches=new Map();
 let sessionEpoch=0,authorizationEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
-const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=5000, SESSION_CHECK_HIDDEN_MS=15000, IDLE_PREFIX="she_v24_idle_test:";
+const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=15000, SESSION_CHECK_HIDDEN_MS=30000, IDLE_PREFIX="she_v24_idle_test:";
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
 const REALTIME_CHECK_MS=60000;
