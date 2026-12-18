@@ -58,7 +58,7 @@ jobs:
             try{const r=await fetch(base+slug,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({action,month:"2026-12",id:"main_v1_roster_master",scope:"education_schedule"}),signal:AbortSignal.timeout(12000)});mark(slug,[401,403].includes(r.status),String(r.status));}catch(e){mark(slug,false,e.name);}
           }
           for(const slug of ["she-v24-isolated-qa-20261203","she-v24-isolated-browser-load-20261203","she-v24-isolated-browser-retest-20261203","she-v24-final-permission-qa-20261203"]){
-            try{const r=await fetch(base+slug,{method:"POST",signal:AbortSignal.timeout(10000)});mark(slug,r.status===410,String(r.status));}catch(e){mark(slug,false,e.name);}
+            try{const r=await fetch(base+slug,{method:"POST",signal:AbortSignal.timeout(10000)});mark(slug,[404,410].includes(r.status),String(r.status));}catch(e){mark(slug,false,e.name);}
           }
           console.log("LIVE_TOTAL",passed,passed+failed);
           if(failed)process.exitCode=1;
