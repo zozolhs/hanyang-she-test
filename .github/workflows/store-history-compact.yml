@@ -1,0 +1,35 @@
+name: Store history compaction isolated PostgreSQL regression
+on:
+  push:
+    paths: ['supabase/migrations/20261221_store_history_compact.sql','supabase/migrations/20261216_store_history_retention.sql','qa/store-history-compact*','.github/workflows/store-history-compact.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: histqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compaction round trip, newest copies untouched, retention, guards
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          P="psql -h 127.0.0.1 -U postgres -d histqa -v ON_ERROR_STOP=1"
+          $P -f qa/store-history-compact-fixture.sql
+          sed '/create extension/d' supabase/migrations/20261216_store_history_retention.sql | $P
+          $P -f supabase/migrations/20261221_store_history_compact.sql
+          $P -f qa/store-history-compact-test.sql
