@@ -24,6 +24,6 @@ document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;lock(message.denied);});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verify();});
 window.addEventListener("pageshow",e=>{if(e.persisted){lock(message.loading);verify();}});
-setInterval(()=>{if(!document.hidden&&allowed)verify();},45000);
+setInterval(()=>{if(!document.hidden&&allowed&&window.SHESEC?.routineCheckDue?.()!==false)verify();},45000);
 verify();
 })();

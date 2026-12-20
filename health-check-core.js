@@ -303,7 +303,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
     // Spread routine checks across concurrent viewers. Access to actual data
     // is still authorized by the server on every request.
     setTimeout(() => setInterval(() => {
-      if (!document.hidden && !hcAccess.checking) hcVerifyAccess(true);
+      if (!document.hidden && !hcAccess.checking && window.SHESEC?.routineCheckDue?.() !== false) hcVerifyAccess(true);
     }, 45000), Math.floor(Math.random() * 12000));
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && Date.now() - hcAccess.lastChecked > 12000) hcVerifyAccess(true);

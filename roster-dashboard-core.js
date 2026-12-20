@@ -2470,7 +2470,7 @@ window.addEventListener('pageshow', e => {
 // existing server-side authorization or Excel import/export behavior.
 setTimeout(() => setInterval(() => {
   if (!document.hidden && rosterState.ready) {
-    verifyRosterAccess(true);
+    if (window.SHESEC?.routineCheckDue?.() !== false) verifyRosterAccess(true);
     if (getTodayDate() !== rosterView.lastDay) filterTable(false);
   }
 }, 45000), Math.floor(Math.random() * 12000));

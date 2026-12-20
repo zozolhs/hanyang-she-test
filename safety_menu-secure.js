@@ -16,5 +16,5 @@ $("riskOpen").addEventListener("click",async()=>{if(!allowed||$("riskOpen").disa
 document.addEventListener("she:session-reset",()=>{seq++;pending=null;locked("로그인 세션이 변경되었습니다. 다시 로그인해 주세요.");});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verify();});
 window.addEventListener("pageshow",event=>{if(event.persisted){locked("접속 권한을 다시 확인합니다.");verify();}});
-setInterval(()=>{if(!document.hidden&&allowed)verify();},45000);verify();
+setInterval(()=>{if(!document.hidden&&allowed&&window.SHESEC?.routineCheckDue?.()!==false)verify();},45000);verify();
 })();

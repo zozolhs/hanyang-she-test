@@ -94,5 +94,5 @@ document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){void verify();scheduleReader();}});
 window.addEventListener("pagehide",()=>{epoch++;auth=false;checking=null;resetDocument();});
 window.addEventListener("pageshow",e=>{if(e.persisted)void verify();});
-setInterval(()=>{if(auth&&!document.hidden)void verify();},45000);void verify();
+setInterval(()=>{if(auth&&!document.hidden&&window.SHESEC?.routineCheckDue?.()!==false)void verify();},45000);void verify();
 })();

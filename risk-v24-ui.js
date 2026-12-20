@@ -1069,7 +1069,7 @@ $('sheRiskRefreshBtn')?.addEventListener('click',refreshSafetyReadOnly);
  document.addEventListener('she:sync-change',e=>{if(e.detail?.keys?.includes('safety'))queueSafetySync();});
  setInterval(()=>{if(!document.hidden&&state.authorized&&state.view==='search'&&canSafetyView()&&
    Date.now()-safetyLastCheck>=(window.SHESEC?.syncReady?180000:60000))queueSafetySync();},45000);
- window.addEventListener('focus',()=>{if(state.authorized)checkAccess(true);});
+ window.addEventListener('focus',()=>{if(state.authorized&&window.SHESEC?.routineCheckDue?.()!==false)checkAccess(true);});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.authorized)checkAccess(true);});
 }
 async function init(){

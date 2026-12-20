@@ -19,10 +19,10 @@ const versions=new Map(),fullRows=new Map();
 const pendingRows=new Map(),pendingBatches=new Map();
 let sessionEpoch=0,authorizationEpoch=0,educationRosterCache=null,educationRosterPending=null;
 // Presence is current state only. The opaque bearer stays in sessionStorage.
-const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=15000, SESSION_CHECK_HIDDEN_MS=30000, IDLE_PREFIX="she_v24_idle_test:";
+const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=15000, SESSION_CHECK_HIDDEN_MS=120000, IDLE_PREFIX="she_v24_idle_test:";
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
-const REALTIME_CHECK_MS=60000;
+const REALTIME_CHECK_MS=60000,ROUTINE_CHECK_MS=300000,HIDDEN_BEAT_MS=180000;
 let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null,rtEverProved=false;
 const syncKeys=new Set();
 const syncScope=(()=>{const path=location.pathname.split("/").pop();
@@ -60,7 +60,8 @@ function beatKey(){return sessionId?IDLE_PREFIX+"beat:"+sessionId:null;}
 function sessionCheckKey(){return sessionId?IDLE_PREFIX+"check:"+sessionId:null;}
 function recordSessionCheck(){lastSessionCheck=Date.now();const k=sessionCheckKey();if(k)writeLocal(k,lastSessionCheck);}
 function latestSessionCheck(){const n=Number(readLocal(sessionCheckKey()));return Math.max(lastSessionCheck,n>0&&n<=Date.now()?n:0);}
-function sessionCheckPeriod(){return rtProof?REALTIME_CHECK_MS:(document.hidden?SESSION_CHECK_HIDDEN_MS:SESSION_CHECK_MS);}
+// A hidden tab cannot act without the user, and becoming visible runs an immediate check.
+function sessionCheckPeriod(){return document.hidden?SESSION_CHECK_HIDDEN_MS:rtProof?REALTIME_CHECK_MS:SESSION_CHECK_MS;}
 function latestActivity(){
   const key=activityKey(), now=Date.now();
   const shared=key?Number(readLocal(key)):0;
@@ -149,7 +150,8 @@ function checkDeadline(){
   if(remaining<=0){expireIdle();return;}
   deadlineTimer=setTimeout(checkDeadline,remaining);
 }
-function scheduleBeat(delay=BEAT_MS){
+function beatPeriod(){return document.hidden?HIDDEN_BEAT_MS:BEAT_MS;}
+function scheduleBeat(delay=beatPeriod()){
   clearTimeout(beatTimer);beatTimer=null;
   if(token&&sessionId&&!ending)beatTimer=setTimeout(sendPresence,delay);
 }
@@ -159,7 +161,7 @@ async function sendPresence(force=false){
   if(age>=IDLE_MS){checkDeadline();return;}
   const shared=Number(readLocal(beatKey()))||0;
   const previous=Math.max(lastBeat,shared<=now?shared:0);
-  if(!force&&now-previous<BEAT_MS){scheduleBeat(BEAT_MS-(now-previous));return;}
+  if(!force&&now-previous<beatPeriod()){scheduleBeat(beatPeriod()-(now-previous));return;}
   const epoch=sessionEpoch;beatPending=true;
   try{
     await request("auth","presence",{activity_age_ms:Math.max(0,Math.floor(age))});
@@ -371,6 +373,7 @@ function clearLegacy(){
   for(const k of LEGACY_KEYS)sessionStorage.removeItem(k);
 }
 function setToken(next){
+  if((next||null)!==token)clearBootProfile();
   token=next||null;
   if(token)sessionStorage.setItem(STORAGE_KEY,token);
   else sessionStorage.removeItem(STORAGE_KEY);
@@ -498,10 +501,27 @@ function permitted(p,mod,write=false){
   if(!write)return canRead;
   return p.role==="admin"&&canRead&&p.permissions?.[mod+"_write"]===true;
 }
+// Page-to-page boot: the profile verified on the previous page of this tab (at most
+// BOOT_PROFILE_MS old) lets the page start its data reads while the server re-verifies
+// in the background. Every data request is still authorized by the server; a refused
+// re-verification resets the session and a changed profile re-runs module checks.
+const BOOT_PROFILE_KEY="she_v24_boot_profile",BOOT_PROFILE_MS=120000;
+function bootTag(t){return t?t.slice(-16):"";}
+function saveBootProfile(p){try{if(token&&p)sessionStorage.setItem(BOOT_PROFILE_KEY,JSON.stringify({t:bootTag(token),at:Date.now(),p}));}catch{}}
+function clearBootProfile(){try{sessionStorage.removeItem(BOOT_PROFILE_KEY);}catch{}}
+function readBootProfile(){
+  try{
+    const v=JSON.parse(sessionStorage.getItem(BOOT_PROFILE_KEY)||"null"),now=Date.now();
+    if(!v||v.t!==bootTag(token)||!(now-Number(v.at)<BOOT_PROFILE_MS&&now>=Number(v.at)))return null;
+    const p=normalize(v.p);return p&&p.status==="approved"?p:null;
+  }catch{return null;}
+}
 async function refresh(force=false){
   if(ongoing)return ongoing;
   if(!force&&profile&&Date.now()-verifiedAt<10_000)return profile;
   const epoch=sessionEpoch,session=token;
+  const boot=!profile&&token?readBootProfile():null;
+  if(boot)profile=boot;
   ongoing=(async()=>{
     try{
       if(!token)throw failure("로그인이 필요합니다.",401);
@@ -520,8 +540,10 @@ async function refresh(force=false){
         authorizationEpoch++;inFlightReads.clear();
         versions.clear();fullRows.clear();pendingRows.clear();pendingBatches.clear();void riskCacheClear();
         educationRosterCache=null;educationRosterPending=null;
+        if(boot)queuePermissionHint();
       }
       profile=next;
+      if(profile&&profile.status==="approved")saveBootProfile(profile);
       if(!profile||profile.status!=="approved")throw failure("승인된 계정이 아닙니다.",403);
       verifiedAt=Date.now();
       startPresence(res);
@@ -541,7 +563,13 @@ async function refresh(force=false){
     }
   })();
   const task=ongoing;
-  try{return await task;}finally{if(ongoing===task)ongoing=null;}
+  const settle=()=>{if(ongoing===task)ongoing=null;};
+  if(boot){
+    task.then(settle,settle);
+    if(permitted(boot,"safety")&&notifiedToken!==token){notifiedToken=token;document.dispatchEvent(new CustomEvent("she:authorized",{detail:boot}));}
+    return boot;
+  }
+  try{return await task;}finally{settle();}
 }
 async function guard(mod="safety_view",force=true){
   try{
@@ -572,6 +600,7 @@ async function login(login_id,password){
   setToken(result.token);
   void riskCacheClear();
   profile=normalize(result.account);
+  saveBootProfile(profile);
   startPresence(result,true);
   verifiedAt=Date.now();
   clearLegacy();
@@ -1460,8 +1489,51 @@ window.SHESEC=Object.freeze({
   get profile(){return profile;},
   get realtimeReady(){return rtProof;},
   get syncReady(){return rtSyncProof;},
+  // Routine (timer) permission re-checks are skipped while the realtime channel is proven:
+  // permission changes and revocations arrive there and trigger an immediate check.
+  // A full server check still runs at least every ROUTINE_CHECK_MS.
+  routineCheckDue:()=>!rtProof||!profile||Date.now()-verifiedAt>=ROUTINE_CHECK_MS,
   onReadyFor:async m=>(await guard(m,true)).ok
 });
+// Static-file cache for versioned scripts/styles (sw.js). Pages and server data are never cached.
+(()=>{
+  try{
+    // Local test servers opt in per tab (qa/static-cache-browser.mjs); the live site is https.
+    if(!("serviceWorker" in navigator)||!(location.protocol==="https:"||sessionStorage.getItem("ehs_sw_test")==="1"))return;
+    const register=()=>navigator.serviceWorker.register(new URL("./sw.js",location.href).href,{scope:"./"}).catch(()=>{});
+    if(document.readyState==="complete")register();else window.addEventListener("load",register,{once:true});
+  }catch{}
+})();
+// Warm-up of rarely used Edge Functions. The first request a new server worker serves
+// is slower (12-18 logs, Seoul: first-after-boot p95 1.9 s, warm p95 0.4 s). A CORS
+// preflight-only OPTIONS request (no token, no body, answered 204 without any database
+// work) starts the worker while the user is still on the menu or the page is loading.
+(()=>{
+  const PAGES={"site-standards.html":"site-standards","recurrence.html":"recurrence-v2","nonconformity.html":"nonconformity-v2",
+    "performance.html":"performance","performance-detail.html":"performance","statistics.html":"statistics","community.html":"community",
+    "notices.html":"notices","law.html":"law","national-law.html":"national-law","kosha-resources.html":"kosha-resources",
+    "health_followup.html":"extension-v2"};
+  const KEY="she_v24_warm",GAP=240000;
+  const warm=fn=>{
+    try{
+      if(!fn||!token)return;
+      const seen=JSON.parse(sessionStorage.getItem(KEY)||"{}"),now=Date.now();
+      if(now-Number(seen[fn]||0)<GAP&&now>=Number(seen[fn]||0))return;
+      seen[fn]=now;sessionStorage.setItem(KEY,JSON.stringify(seen));
+      void fetch(ENDPOINT+"she-v24-"+fn,{method:"OPTIONS",mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"}).catch(()=>{});
+    }catch{}
+  };
+  const pageOf=href=>{try{const u=new URL(href,location.href);return u.origin===location.origin?u.pathname.split("/").pop():"";}catch{return "";}};
+  // Menu pages navigate with buttons, so they warm the modules they lead to.
+  const MENUS={"safety_menu.html":["nonconformity-v2","recurrence-v2"],"health_menu.html":["extension-v2"],
+    "performance.html":["performance"],"ehs-preview.html":["site-standards","law","national-law","kosha-resources","community"]};
+  const here=pageOf(location.href);
+  warm(PAGES[here]);
+  const menuWarm=()=>{for(const fn of MENUS[here]||[])warm(fn);};
+  if(MENUS[here])document.addEventListener("she:authorized",menuWarm,{once:true}),setTimeout(menuWarm,1500);
+  const onIntent=e=>{const a=e.target?.closest?.("a[href]");if(a)warm(PAGES[pageOf(a.getAttribute("href"))]);};
+  for(const t of ["pointerover","touchstart","focusin"])document.addEventListener(t,onIntent,{capture:true,passive:true});
+})();
 // Minimal usage analytics (PostHog). One page-view event per page load with the
 // page path, the account role and load timings, plus uncaught script errors
 // ($exception: error type, a scrubbed message and file:line frames of this site's

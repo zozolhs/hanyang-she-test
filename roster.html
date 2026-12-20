@@ -3,27 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
-  <link rel="stylesheet" href="./she-ux2026.css?v=20261123-duewindows1">
-  <script src="./mobile-export-guard.js?v=20261122-1"></script>
-  <script src="./ehs-actions.js?v=20261218-1"></script>
-  <link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261203-3">
-  <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
-  <script src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
-  <script src="./ehs-adaptive-worker.js?v=20261218-struct1"></script>
+  <link rel="stylesheet" href="./roster.bundle.css?v=ef0f44f3da">
+    <script defer src="./mobile-export-guard.js?v=20261122-1"></script>
+  <script defer src="./ehs-actions.js?v=20261218-1"></script>
+      <script defer src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
+  <script defer src="./ehs-adaptive-worker.js?v=20261218-struct1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-Y0AbypW1aTGSrg/1NJKNAS/qJTUHFfsQnXQT9gHfiNE='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
     <title>한양이엔지 EHS 플랫폼 | ROSTER 근로자 연명부 관리</title>
-    <link rel="stylesheet" href="./roster-person-popup.css?v=20261209-1">
-    <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
+        <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script src="./she-v24-index.js?v=20261218-struct1"></script>
+  <script defer src="./she-v24-index.js?v=20261221-opt1"></script>
     <!-- XLSX/ExcelJS load on first import/export; regular roster viewing is lightweight. -->
-    <link rel="stylesheet" href="./roster-dashboard-base.css?v=20261210-roster-split1">
-<link rel="stylesheet" href="./mobile-roster.css?v=20261209-layout1" media="screen">
-
+    
 <style id="rosterCompactToolbar20261201">
 .top-header-bar .page-title{display:flex;align-items:center;gap:9px;color:#16286e}
 .top-header-bar .roster-brand-symbol{width:29px;height:25px;display:block;flex:0 0 auto}
@@ -40,7 +34,7 @@
 <link rel="stylesheet" id="rosterPortalHeader20261201" href="./roster-dashboard-header.css?v=20261210-roster-split1">
 <link rel="stylesheet" id="rosterWorkspace20261201" href="./roster-dashboard-workspace.css?v=20261210-roster-split1">
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1">
-<script src="./ehs-workspace.js?v=20261218-audit1"></script>
+<script defer src="./ehs-workspace.js?v=20261218-audit1"></script>
 <style id="ehsQuietEntry20261201">
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 #rosterAccessOverlay[data-ehs-entry-pending] { display:none !important; }
@@ -339,9 +333,10 @@
     </div>
 </div>
 
-<script src="./roster-dashboard-core.js?v=20261218-struct1"></script>
-<script src="./roster-smart-view.js?v=20261210-state1"></script>
-<script src="./roster-person-popup.js?v=20261209-msds"></script>
+<script defer src="./roster-dashboard-core.js?v=20261221-opt1"></script>
+<script defer src="./roster-smart-view.js?v=20261210-state1"></script>
+<script defer src="./roster-person-popup.js?v=20261209-msds"></script>
+<script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>

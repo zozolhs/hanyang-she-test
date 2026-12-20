@@ -1058,7 +1058,7 @@
       if (document.hidden || !state.ready || state.saving || pollEducationRunning) return;
       pollEducationRunning=true;
       try{
-        if (!(await verifyAccess(true))) return;
+        if (window.SHESEC?.routineCheckDue?.() !== false && !(await verifyAccess(true))) return;
         if(Date.now()-educationLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleEducationSync();
       }finally{pollEducationRunning=false;}
     };

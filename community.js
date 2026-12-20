@@ -43,6 +43,6 @@ document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});
 window.addEventListener("pageshow",e=>{if(e.persisted){lock("접속 권한을 다시 확인합니다.");void verify();}});
 window.addEventListener("beforeunload",e=>{if(dirty||busy){e.preventDefault();e.returnValue="";}});
-setInterval(()=>{if(auth&&!document.hidden)void verify();},45000);
+setInterval(()=>{if(auth&&!document.hidden&&window.SHESEC?.routineCheckDue?.()!==false)void verify();},45000);
 void verify();
 })();
