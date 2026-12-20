@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {expandCssBundles} from './css-bundle-source.mjs';
 // risk.html must use the prebuilt stylesheet, not the in-browser Tailwind compiler.
-const html=fs.readFileSync('risk.html','utf8');
+const html=expandCssBundles('risk.html',fs.readFileSync('risk.html','utf8'));
 assert.ok(!/<script[^>]+cdn\.tailwindcss\.com/.test(html),'Tailwind Play CDN script must not be loaded');
 assert.equal(html.split('href="./risk-tailwind.css?v=20261217-perf1"').length,2);
 const css=fs.readFileSync('risk-tailwind.css','utf8');

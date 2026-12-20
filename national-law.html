@@ -5,9 +5,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co https://us.i.posthog.com; img-src 'self' data: blob:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>한양EHS | 국가법령정보</title>
 <link rel="stylesheet" href="./ehs-preview.css?v=20261207-lawhub">
-<script src="./she-v24-index.js?v=20261218-struct1"></script>
+<script defer src="./she-v24-index.js?v=20261221-opt1"></script>
 
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><script src="./ehs-workspace.js?v=20261218-audit1" defer></script><link rel="stylesheet" href="./community-workspace.css?v=20261202-leftedge1"><script src="./national-law.js?v=20261218-struct1" defer></script><link rel="stylesheet" href="./national-law.css?v=20261207-2"><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><link rel="stylesheet" href="./community-workspace.css?v=20261202-leftedge1"><link rel="stylesheet" href="./national-law.css?v=20261207-2"><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
 </head><body>
 <header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 44 36" aria-hidden="true"><path d="M2 10C2 8.5 3.5 8 5 9C11 13 17.5 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10ZM42 10C42 8.5 40.5 8 39 9C33 13 26.5 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10ZM13.5 4.5C13.2 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.8 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="currentColor"/></svg><strong>HANYANG ENG</strong><span>EHS 통합 플랫폼</span></a><a class="home" href="index.html">EHS 메인으로</a></header>
 <main>
@@ -24,4 +24,7 @@
 <section class="nl-panel"><p class="eyebrow">HANYANG EHS · 자료실</p><h1>국가법령정보</h1><p>법제처 국가법령정보센터 공식 API · 공포일 기준 검색 · 시행 예정 법령도 포함됩니다. 실제 적용 전 시행일 및 개정 여부를 확인하세요.</p><a class="law-back-link" href="ehs-preview.html?module=law&amp;v=20261207-lawhub">‹ 안전보건 법령 모듈 선택</a><div class="nl-search"><select id="nlScope" aria-label="검색범위"><option value="name">법령명</option><option value="body">본문</option></select><input id="nlQuery" maxlength="100" placeholder="법령명 또는 키워드" aria-label="검색어"><button id="nlSearch">검색</button></div><div class="nl-quick"><button data-query="산업안전보건법">산업안전보건법</button><button data-query="산업안전보건기준에 관한 규칙">산업안전보건기준에 관한 규칙</button><button data-query="중대재해 처벌 등에 관한 법률">중대재해처벌법</button></div><p id="nlStatus" role="status">검색어를 입력해 주세요.</p><a href="https://www.law.go.kr/" target="_blank" rel="noopener noreferrer">국가법령정보센터 원문 사이트</a></section>
 <section id="nlList" class="nl-panel" hidden><h2>검색 결과</h2><div id="nlRows"></div><div class="nl-paging"><button id="nlPrev">이전</button><span id="nlPage"></span><button id="nlNext">다음</button></div></section>
 <section id="nlDetail" class="nl-panel" hidden><button id="nlBack">검색 결과로</button><h2 id="nlTitle"></h2><p id="nlMeta"></p><a id="nlOfficial" target="_blank" rel="noopener noreferrer">별표·서식 및 공식 원문 확인</a><div class="nl-search"><input id="nlFilter" placeholder="이 법령 안에서 조문 검색" aria-label="조문 검색"><button id="nlClear">초기화</button></div><div id="nlArticles"></div><details id="nlAppendix"><summary>부칙</summary><div id="nlAppendixText"></div></details></section>
-</div></div></main><script src="./mobile-back.js?v=20261121" defer></script></body></html>
+</div></div></main><script src="./ehs-workspace.js?v=20261218-audit1" defer></script>
+<script src="./national-law.js?v=20261221-opt1" defer></script>
+<script src="./mobile-back.js?v=20261121" defer></script>
+</body></html>

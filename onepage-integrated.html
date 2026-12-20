@@ -2,10 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
-  <script src="./mobile-export-guard.js?v=20261122-1"></script>
-  <script src="./ehs-actions.js?v=20261218-1"></script>
+  <script defer src="./mobile-export-guard.js?v=20261122-1"></script>
+  <script defer src="./ehs-actions.js?v=20261218-1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
@@ -14,7 +15,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" media="print" data-async-css>
 <noscript><link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"></noscript>
-<script src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
+<script defer src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
 <style>
 body:not([data-v24-ready="true"]) .top button,body:not([data-v24-ready="true"]) .months,
 body:not([data-v24-ready="true"]) .sum,body:not([data-v24-ready="true"]) .wrap,
@@ -50,6 +51,6 @@ body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{
 <div id="printArea"></div>
 <input type="file" id="fx" accept=".xlsx,.xls" hidden>
 <input type="file" id="fp" accept="image/*" multiple hidden>
-<script src="./onepage-dashboard-core.js?v=20261218-struct1"></script>
+<script defer src="./onepage-dashboard-core.js?v=20261218-struct1"></script>
 </body>
 </html>

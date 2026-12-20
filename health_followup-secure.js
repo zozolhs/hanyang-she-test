@@ -205,7 +205,7 @@ document.addEventListener('she:permission-hint',async()=>{
 document.addEventListener('she:session-reset',()=>{healthSyncPending=false;healthSyncCandidates=false;clearTimeout(healthSyncTimer);healthSyncTimer=null;lock('로그인 세션이 변경되었습니다.');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authorized){verify();scheduleHealthSync();}});
 window.addEventListener('pageshow',e=>{if(e.persisted)verify();});
-setInterval(()=>{if(!document.hidden&&authorized){verify();if(Date.now()-healthLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleHealthSync();}},45000);
+setInterval(()=>{if(!document.hidden&&authorized){if(window.SHESEC?.routineCheckDue?.()!==false)verify();if(Date.now()-healthLastCatchup>=(window.SHESEC?.syncReady?180000:60000))scheduleHealthSync();}},45000);
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
 document.addEventListener('DOMContentLoaded',async()=>{if(await verify())await loadPage({candidates:true});},{once:true});
 })();

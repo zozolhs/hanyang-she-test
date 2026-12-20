@@ -12,7 +12,7 @@ for (const page of pages) {
   const directives = Object.fromEntries(csp.split(';').map(d => d.trim()).filter(Boolean).map(d => { const [k, ...v] = d.split(/\s+/); return [k, v]; }));
   assert.deepEqual(directives['script-src-attr'], ["'none'"], page + ': inline handlers forbidden');
   assert.equal(html.match(/\son[a-z]+\s*=/gi), null, page + ': no inline event attributes');
-  assert.match(html, /<script src="\.\/ehs-actions\.js\?v=[^"]+"><\/script>/, page + ' loads ehs-actions.js');
+  assert.match(html, /<script (?:defer )?src="\.\/ehs-actions\.js\?v=[^"]+"><\/script>/, page + ' loads ehs-actions.js');
   const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
   if (directives['script-src-elem']) {
     assert.ok(!directives['script-src-elem'].includes("'unsafe-inline'"), page + ': no unsafe-inline scripts');

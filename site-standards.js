@@ -67,5 +67,5 @@ function changeFont(delta){if(busy)return;fontIndex=Math.max(0,Math.min(fontSize
 $("stFontDown").onclick=()=>changeFont(-1);$("stFontUp").onclick=()=>changeFont(1);
 
 $("stPrev").onclick=()=>{const i=rows.findIndex(r=>r.document_no===current?.document_no);if(i>0)void run(()=>open(rows[i-1].document_no));};$("stNext").onclick=()=>{const i=rows.findIndex(r=>r.document_no===current?.document_no);if(i>=0&&i+1<rows.length)void run(()=>open(rows[i+1].document_no));};
-document.addEventListener("she:session-reset",()=>lock("로그인 세션이 종료되었습니다."));document.addEventListener("she:permission-hint",()=>void verify());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});window.addEventListener("pageshow",e=>{if(e.persisted){lock("접속 확인이 필요합니다.");void verify();}});setInterval(()=>{if(auth&&!document.hidden)void verify();},45000);void verify();
+document.addEventListener("she:session-reset",()=>lock("로그인 세션이 종료되었습니다."));document.addEventListener("she:permission-hint",()=>void verify());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});window.addEventListener("pageshow",e=>{if(e.persisted){lock("접속 확인이 필요합니다.");void verify();}});setInterval(()=>{if(auth&&!document.hidden&&window.SHESEC?.routineCheckDue?.()!==false)void verify();},45000);void verify();
 })();

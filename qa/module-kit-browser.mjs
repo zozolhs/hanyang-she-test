@@ -88,12 +88,15 @@ try {
   };
   for (const [page, want] of Object.entries(expected)) for (const status of [200, 401, 500]) {
     const reqs = [];
-    const m = await context(r => { const q = r.request(), h = q.headers(); reqs.push({url: q.url(), ct: h['content-type'] || '', body: q.postData(), auth: h.authorization}); return r.fulfill({status, contentType: 'application/json', body: JSON.stringify(status === 200 ? {} : {error: '검증 오류 ' + status})}); });
+    const warms = [];
+    const m = await context(r => { const q = r.request(), h = q.headers(); if (q.method() === 'OPTIONS') { warms.push({url: q.url(), auth: h.authorization, body: q.postData()}); return r.fulfill({status: 204}); } reqs.push({url: q.url(), ct: h['content-type'] || '', body: q.postData(), auth: h.authorization}); return r.fulfill({status, contentType: 'application/json', body: JSON.stringify(status === 200 ? {} : {error: '검증 오류 ' + status})}); });
     const pg = await m.newPage(); const errors = []; pg.on('pageerror', e => errors.push(e.message)); pg.on('dialog', d => d.dismiss());
     await pg.goto(base + page);
     if (page === 'national-law.html') { await pg.locator('#nlQuery').waitFor({state: 'visible'}); await pg.fill('#nlQuery', '산업안전'); await pg.press('#nlQuery', 'Enter'); }
     await pg.waitForTimeout(1500);
     assert.equal(reqs.length, 1, page + ' ' + status);
+    // Warm-up requests carry no token and no body (she-v24-index.js warm-up, 20261221).
+    assert.ok(warms.every(w => w.url === want.url.split('?')[0] && !w.auth && !w.body), page + ' warm-up');
     assert.deepEqual({url: reqs[0].url, ct: reqs[0].ct, body: reqs[0].body}, want, page);
     assert.equal(reqs[0].auth, 'Bearer ' + TOKEN);
     assert.deepEqual(errors, [], page + ' page errors');

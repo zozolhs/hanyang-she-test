@@ -51,6 +51,6 @@ document.addEventListener("she:session-reset",()=>{pending=null;lock("로그인 
 document.addEventListener("she:permission-hint",()=>void verify());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void verify();});
 window.addEventListener("pageshow",e=>{if(e.persisted){generation++;pending=null;authorized=false;$("app").hidden=true;void verify();}});
-setInterval(()=>{if(authorized&&!document.hidden)void verify();},45000);
+setInterval(()=>{if(authorized&&!document.hidden&&window.SHESEC?.routineCheckDue?.()!==false)void verify();},45000);
 void verify();
 })();

@@ -20,7 +20,7 @@ const filters = args.filter(a => !a.startsWith('--'));
 // tests/: every *.mjs file is a test. Helper modules imported by tests are listed here.
 const STATIC_HELPERS = new Set([
   'tests/education-source.mjs', 'tests/health-source.mjs', 'tests/onepage-source.mjs',
-  'tests/portal-source.mjs', 'tests/roster-source.mjs',
+  'tests/portal-source.mjs', 'tests/roster-source.mjs', 'tests/css-bundle-source.mjs',
 ]);
 // tests/security-live-smoke.mjs calls the deployed site; it runs in its own workflow.
 const STATIC_EXCLUDED = new Set(['tests/security-live-smoke.mjs']);
@@ -32,7 +32,7 @@ const STATIC_EXCLUDED = new Set(['tests/security-live-smoke.mjs']);
 // and the 2026-12-10 risk split snapshots (risk-split-browser, risk-phase4-browser), replaced by
 // qa/risk-behavior-browser.mjs.
 const BROWSER = [
-  'qa/adaptive-worker.mjs', 'qa/adaptive-worker-browser.mjs',
+  'qa/adaptive-worker.mjs', 'qa/adaptive-worker-browser.mjs', 'qa/auth-boot-browser.mjs', 'qa/static-cache-browser.mjs',
   'qa/edu-schedule-merge.mjs', 'qa/education-attendance-word.mjs', 'qa/education-schedule-batch.mjs',
   'qa/health-check-browser.mjs', 'qa/home-redesign-browser.mjs', 'qa/portal-refactor-browser.mjs',
   'qa/mobile-roster-privacy.mjs', 'qa/navigation-progressive.mjs', 'qa/nonconformity-regdate-browser.mjs',
