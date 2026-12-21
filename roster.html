@@ -283,7 +283,7 @@
             <thead>
                 <tr>
                     <th width="56"><label class="roster-check-hit"><input type="checkbox" id="selectAll" data-on-click="toggleSelectAll" data-pass="this" aria-label="현재 검색 결과 전체 선택" title="검색 결과 전체 선택"></label></th>
-                    <th width="60">NO</th>
+                    <th width="60" id="sortRosterNoHead" aria-sort="none"><button type="button" class="roster-date-sort" id="sortRosterNo" aria-label="NO 오름차순 정렬">NO <span aria-hidden="true">↕</span></button></th>
                     <th width="110" class="roster-worker-no-column">근로번호</th>
                     <th width="72" class="roster-name-column">이름</th>
                     <th width="82" class="roster-birth-column">생년월일</th>
@@ -334,7 +334,7 @@
     </div>
 </div>
 
-<script defer src="./roster-dashboard-core.js?v=20261221-opt1"></script>
+<script defer src="./roster-dashboard-core.js?v=20261221-nosort1"></script>
 <script defer src="./roster-smart-view.js?v=20261210-state1"></script>
 <script defer src="./roster-person-popup.js?v=20261209-msds"></script>
 <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
