@@ -23,5 +23,5 @@ export const portalManifest=[
     "tag": "<link rel=\"stylesheet\" id=\"shePortalDesign20261130\" href=\"./portal-design.css?v=20261211-main-split1\">"
   }
 ];
-export const portalCore={"path":"portal-master.js","open":"<script id=\"sheIndexMasterScript\" data-version=\"20261202-structure1\">","close":"</script>","tag":"<script id=\"sheIndexMasterScript\" data-version=\"20261202-structure1\" src=\"./portal-master.js?v=20261211-main-split4\"></script>"};
+export const portalCore={"path":"portal-master.js","open":"<script id=\"sheIndexMasterScript\" data-version=\"20261202-structure1\">","close":"</script>","tag":"<script id=\"sheIndexMasterScript\" data-version=\"20261202-structure1\" src=\"./portal-master.js?v=20261221-sec1\"></script>"};
 export function readPortalSource(historical=false){const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');let html=expandCssBundles('index.html',read('index.html').replaceAll('<script defer ','<script '));for(const m of portalManifest){assert.equal(html.split(m.tag).length,2,m.path);html=html.replace(m.tag,()=>m.open+read(m.path)+m.close);}assert.equal(html.split(portalCore.tag).length,2);return html.replace(portalCore.tag,()=>portalCore.open+(historical?verifyPhase3().old:readCurrentCore())+portalCore.close);}

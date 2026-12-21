@@ -82,6 +82,15 @@ function reply(req: Request, code: number, data: Record<string, unknown>): Respo
 class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+// Client network as seen by Supabase's Cloudflare edge (set by Cloudflare, not by the browser).
+// Used only for the IP/country policy and incident records; never as proof of identity.
+function clientNet(req: Request): { ip: string | null; country: string | null } {
+  const raw = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "").trim();
+  const ip = raw.length <= 45 && /^[0-9a-fA-F:.]+$/.test(raw) ? raw : null;
+  const c = (req.headers.get("cf-ipcountry") || "").trim().toUpperCase();
+  return { ip, country: /^[A-Z0-9]{2}$/.test(c) ? c : null };
+}
+const NETWORK_DENIED = "접속이 허용되지 않은 네트워크입니다. 최고관리자에게 문의하세요.";
 function requiredString(value: unknown, name: string, maxLength: number): string {
   if (typeof value !== "string" || value.length > maxLength) throw new ApiError(400, name + " 입력 오류");
   return value;
@@ -161,12 +170,14 @@ async function requireAccount(req: Request, onlySuper = false) {
   const hash = await digest(match[1]);
   if(deniedHash(hash))throw new ApiError(401,"로그인 세션이 만료되었습니다.");
   // One round trip: session + account + maintenance (same rules as before).
-  const { data: ctx, error } = await db.rpc("she_v24_auth_context", { p_hash: hash });
+  const net = clientNet(req);
+  const { data: ctx, error } = await db.rpc("she_v24_auth_context_net", { p_hash: hash, p_ip: net.ip, p_country: net.country });
   if (error || !ctx) throw new ApiError(503, "세션 검증을 할 수 없습니다.");
   if (ctx.code === 401) {
     if (ctx.cacheable === true) cacheBadHash(hash);
     throw new ApiError(401, "로그인 세션이 만료되었습니다.");
   }
+  if (ctx.code === 403 && ctx.network === true) throw new ApiError(403, NETWORK_DENIED);
   if (ctx.code === 403) throw new ApiError(403, "승인된 계정이 아닙니다.");
   if (ctx.code === 503) throw new ApiError(503, "시스템 점검 중입니다.");
   if (ctx.code !== 200 || !ctx.session || !ctx.account) throw new ApiError(503, "세션 검증을 할 수 없습니다.");
@@ -233,7 +244,7 @@ async function notifyPermissionChanged(accountId:string){
     await Promise.all(data.slice(0,10).map(t=>sendSessionSignal(t.topic,"permission_changed",{kind:"permission_changed"})));
   }catch{/* retain successful account mutation */}
 }
-async function login(body: Record<string, unknown>) {
+async function login(req: Request, body: Record<string, unknown>) {
   const { loginId, password } = credentials(body);
   // Atomic server-side throttling is applied BEFORE expensive PBKDF2 work.
   // Existing username/password, approval and 8-hour session behavior are unchanged.
@@ -270,6 +281,17 @@ async function login(body: Record<string, unknown>) {
   if(account.status==="blocked"||account.status==="rejected")throw new ApiError(403,"계정 접속이 제한되었습니다. 최고관리자에게 문의하세요.");
   if(account.status!=="approved")throw new ApiError(403,"승인 상태를 확인할 수 없습니다. 최고관리자에게 문의하세요.");
   if (await maintenance() && account.role !== "super_admin") throw new ApiError(503, "시스템 점검 중입니다.");
+  // IP / country policy (exempt accounts always pass). Checked after the password so that a
+  // blocked network cannot probe which login IDs exist.
+  {
+    const net = clientNet(req);
+    const { data: denial, error: netError } = await db.rpc("she_v24_network_denial", { p_account: account.id, p_ip: net.ip, p_country: net.country });
+    if (netError) throw new ApiError(503, "접속 네트워크를 확인할 수 없습니다.");
+    if (denial) {
+      try { await db.rpc("she_v24_record_network_denial", { p_account: account.id, p_ip: net.ip, p_country: net.country, p_reason: denial, p_module: "login" }); } catch { /* record is best effort */ }
+      throw new ApiError(403, NETWORK_DENIED);
+    }
+  }
   // Recheck credentials and approved status inside the account-row-locked transaction.
   // A confirmation is bound to the exact session observed by the previous login.
   const expected = body.replace_session_id;
@@ -437,6 +459,35 @@ async function mobileExportAttempt(req: Request, body: Record<string, unknown>) 
   return {status:data.status,enforced:true,count:data.count,
     locked_until:data.locked_until||null};
 }
+// Developer-tools shortcut report. The account and session come only from the verified
+// bearer token, never from the request body, so nobody can report (and block) someone else.
+// The database decides: exempt account, policy off, record only, or block + revoke all sessions.
+const DEVTOOLS_SIGNALS = new Set(["f12","ctrl_shift_i","ctrl_shift_j","ctrl_shift_c","ctrl_u",
+  "cmd_opt_i","cmd_opt_j","cmd_opt_c","cmd_opt_u","cmd_shift_c","ctrl_u_editable","webdriver"]);
+const DEVTOOLS_HIGH = new Set(["f12","ctrl_shift_i","ctrl_shift_j","ctrl_shift_c","ctrl_u","cmd_opt_i","cmd_opt_j","cmd_opt_c","cmd_opt_u","cmd_shift_c"]);
+async function devtoolsSignal(req: Request, body: Record<string, unknown>) {
+  const { account, session } = await requireAccount(req);
+  const signal = String(body.signal || "");
+  if (!DEVTOOLS_SIGNALS.has(signal)) throw new ApiError(400, "보안 이벤트 형식 오류");
+  const module = typeof body.module === "string" && /^[a-z0-9_.-]{1,60}$/.test(body.module) ? body.module : null;
+  const net = clientNet(req);
+  // Topics are read before the sessions are revoked, so every open tab of the account hears it.
+  let topics: string[] = [];
+  try {
+    const { data } = await db.rpc("she_v24_sync_targets", { p_areas: [], p_account: account.id });
+    if (Array.isArray(data)) topics = data.slice(0, 10).map((t: { topic: string }) => t.topic);
+  } catch { /* the revoke is still enforced on the next request */ }
+  const { data, error } = await db.rpc("she_v24_report_devtools", {
+    p_account: account.id, p_session: session.id, p_signal: signal,
+    p_confidence: DEVTOOLS_HIGH.has(signal) ? "high" : "low", p_module: module, p_ip: net.ip, p_country: net.country,
+  });
+  if (error || !data) throw new ApiError(503, "보안 이벤트 기록 실패");
+  if (data.status === "blocked") {
+    await Promise.all(topics.map(t => sendSessionSignal(t, "session_revoked", { kind: "session_revoked", reason: "security_block" })));
+    console.warn("SHE_V24_DEVTOOLS_BLOCK", JSON.stringify({ account_id: account.id, signal, module, sessions_revoked: data.sessions_revoked }));
+  }
+  return { status: data.status };
+}
 async function changePassword(req: Request, body: Record<string, unknown>) {
   const { account } = await requireAccount(req);
   // A stolen session cannot request unlimited PBKDF2 password guesses.
@@ -484,7 +535,7 @@ Deno.serve(async (req: Request) => {
     let result: Record<string, unknown>;
     switch (body.action) {
       case "register": result = await register(body); break;
-      case "login": result = await login(body); break;
+      case "login": result = await login(req, body); break;
       case "bootstrap": result = await bootstrap(req, body); break;
       case "me": {
         const { account, session, maintenanceActive } = await requireAccount(req);
@@ -531,9 +582,11 @@ Deno.serve(async (req: Request) => {
         if(!match)throw new ApiError(401,"로그인 세션이 만료되었습니다.");
         const hash=await digest(match[1]);
         if(deniedHash(hash))throw new ApiError(401,"로그인 세션이 만료되었습니다.");
-        const {data,error}=await db.rpc("she_v24_gateway_auth",{p_hash:hash});
+        const net=clientNet(req);
+        const {data,error}=await db.rpc("she_v24_gateway_auth_net",{p_hash:hash,p_ip:net.ip,p_country:net.country});
         if(error)throw new ApiError(503,"세션 확인 실패");
         if(data?.code===401){if(data.cacheable===true)cacheBadHash(hash);throw new ApiError(401,"로그인 세션이 만료되었습니다.");}
+        if(data?.code===403&&data.network===true)throw new ApiError(403,NETWORK_DENIED);
         if(data?.code===403)throw new ApiError(403,"승인된 계정이 아닙니다.");
         if(data?.code===503)throw new ApiError(503,"시스템 점검 중입니다.");
         if(data?.code!==200)throw new ApiError(503,"세션 확인 실패");
@@ -614,6 +667,62 @@ Deno.serve(async (req: Request) => {
           .select("id,created_at,actor_id,target_id,event_type,severity,details").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200);
         if(error)throw new ApiError(503,"보안 이력 조회 실패");
         result={events:data||[]};break;
+      }
+      case "devtools_policy": {
+        const {account}=await requireAccount(req);
+        const {data,error}=await db.rpc("she_v24_devtools_policy",{p_account:account.id});
+        if(error||!data)throw new ApiError(503,"보안 정책 확인 실패");
+        result={enabled:data.enabled===true,action:data.action,exempt:data.exempt===true};break;
+      }
+      case "devtools_signal": result = await devtoolsSignal(req, body); break;
+      case "security_overview": {
+        await requireAccount(req,true);
+        const {data,error}=await db.rpc("she_v24_security_overview");
+        if(error||!data)throw new ApiError(503,"보안 관리 정보 조회 실패");
+        result={...data,your_ip:clientNet(req).ip,your_country:clientNet(req).country};break;
+      }
+      case "security_review": {
+        const {account}=await requireAccount(req,true);
+        const id=body.incident_id,decision=body.decision;
+        if(!Number.isSafeInteger(id)||(id as number)<1||!["restore","keep"].includes(String(decision)))throw new ApiError(400,"검토 요청 형식 오류");
+        const {data,error}=await db.rpc("she_v24_security_review",{p_actor:account.id,p_incident:id,p_decision:decision});
+        if(error||!data)throw new ApiError(503,"차단 검토 저장 실패");
+        if(data.code===409)throw new ApiError(409,data.deleted?"삭제된 계정입니다.":"이미 처리됐거나 계정 상태가 바뀌었습니다. 새로고침하세요.");
+        if(data.code!==200)throw new ApiError(data.code===403?403:data.code===404?404:400,"차단 검토를 처리할 수 없습니다.");
+        await notifyPermissionChanged(String(data.account_id));
+        result={verified:true};break;
+      }
+      case "set_security_policy": {
+        const {account}=await requireAccount(req,true);
+        const countries=body.allowed_countries;
+        if(typeof body.devtools_guard!=="boolean"||typeof body.ip_guard!=="boolean"||!["block","record"].includes(String(body.devtools_action))||
+          !Array.isArray(countries)||countries.length>50||countries.some(c=>typeof c!=="string"||!/^[A-Z]{2}$/.test(c)))throw new ApiError(400,"보안 정책 형식 오류");
+        const {data,error}=await db.rpc("she_v24_set_security_policy",{p_actor:account.id,p_devtools_guard:body.devtools_guard,p_devtools_action:body.devtools_action,p_ip_guard:body.ip_guard,p_allowed_countries:countries,p_actor_country:clientNet(req).country});
+        if(error||!data)throw new ApiError(503,"보안 정책 저장 실패");
+        if(data.code===409)throw new ApiError(409,"현재 접속한 국가가 허용 목록에 없어 저장하지 않았습니다. (잠금 방지)");
+        if(data.code!==200)throw new ApiError(data.code===403?403:400,"보안 정책을 저장할 수 없습니다.");
+        result={verified:true};break;
+      }
+      case "ip_block_add": {
+        const {account}=await requireAccount(req,true);
+        const cidr=requiredString(body.cidr,"IP",50).trim(),reason=typeof body.reason==="string"?body.reason.trim().slice(0,100):"";
+        const minutes=body.minutes===null||body.minutes===undefined?null:body.minutes;
+        if(minutes!==null&&(!Number.isSafeInteger(minutes)||(minutes as number)<5||(minutes as number)>525600))throw new ApiError(400,"차단 기간 오류");
+        const {data,error}=await db.rpc("she_v24_ip_block_add",{p_actor:account.id,p_cidr:cidr,p_reason:reason,p_minutes:minutes,p_actor_ip:clientNet(req).ip});
+        if(error||!data)throw new ApiError(503,"IP 차단 저장 실패");
+        if(data.reason==="too_broad")throw new ApiError(400,"대역이 너무 넓습니다. (IPv4 /16, IPv6 /32 이하만 허용)");
+        if(data.reason==="self_ip")throw new ApiError(409,"현재 접속한 IP가 포함되어 저장하지 않았습니다. (잠금 방지)");
+        if(data.reason==="limit")throw new ApiError(409,"차단 목록이 500건을 넘을 수 없습니다.");
+        if(data.code!==200)throw new ApiError(data.code===403?403:400,"IP 형식을 확인하세요. 예: 203.0.113.7 또는 203.0.113.0/24");
+        result={verified:true,id:data.id};break;
+      }
+      case "ip_block_remove": {
+        const {account}=await requireAccount(req,true);
+        if(!Number.isSafeInteger(body.id)||(body.id as number)<1)throw new ApiError(400,"차단 항목 오류");
+        const {data,error}=await db.rpc("she_v24_ip_block_remove",{p_actor:account.id,p_id:body.id});
+        if(error||!data)throw new ApiError(503,"IP 차단 해제 실패");
+        if(data.code!==200)throw new ApiError(data.code===403?403:404,"이미 해제된 항목입니다.");
+        result={verified:true};break;
       }
       case "delete_user": result = await deleteUser(req, body); break;
       case "set_maintenance": result = await setMaintenance(req, body); break;

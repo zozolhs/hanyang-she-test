@@ -390,7 +390,7 @@ function request(kind,action,data={}){
     kind==="statistics"&&["monthly","home"].includes(action)||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   if(!share||!token){
     // Any mutation or auth request separates subsequent reads from older ones.
-    if(!["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action)||kind!=="auth")inFlightReads.clear();
+    if(!["me","presence","presence_users","security_events","security_overview","devtools_policy","session_check","realtime_probe","realtime_sync_watch"].includes(action)||kind!=="auth")inFlightReads.clear();
     return requestDirect(kind,action,data);
   }
   const key=JSON.stringify([sessionEpoch,authorizationEpoch,kind,action,data]);
@@ -408,7 +408,7 @@ async function requestDirect(kind,action,data={}){
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
-  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
+  const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","security_overview","devtools_policy","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
     kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action) ||
     kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && ["monthly","home"].includes(action) || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
@@ -622,6 +622,21 @@ async function securityEvents(){
     throw failure("로그인 세션이 변경되었습니다.",401);
   return Array.isArray(result.events)?result.events:[];
 }
+async function superAuth(action,data={}){
+  if(profile?.role!=="super_admin"||!token)throw failure("최고관리자 권한이 필요합니다.",403);
+  const epoch=sessionEpoch,session=token;
+  const result=await request("auth",action,data);
+  if(epoch!==sessionEpoch||session!==token||profile?.role!=="super_admin")
+    throw failure("로그인 세션이 변경되었습니다.",401);
+  return result;
+}
+const securityAdmin=Object.freeze({
+  overview:()=>superAuth("security_overview"),
+  review:(incident_id,decision)=>superAuth("security_review",{incident_id,decision}),
+  setPolicy:(policy)=>superAuth("set_security_policy",policy),
+  addIpBlock:(cidr,reason,minutes)=>superAuth("ip_block_add",{cidr,reason,minutes:minutes??null}),
+  removeIpBlock:(id)=>superAuth("ip_block_remove",{id})
+});
 async function connectedUsers(){
   if(profile?.role!=="super_admin"||!token)throw failure("최고관리자 권한이 필요합니다.",403);
   const result=await request("auth","presence_users");
@@ -1475,7 +1490,7 @@ window.SHESEC=Object.freeze({
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  edge:edgeCall,client,healthFollowup,educationScoped:Object.freeze({
+  edge:edgeCall,client,healthFollowup,securityAdmin,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
@@ -1495,6 +1510,108 @@ window.SHESEC=Object.freeze({
   routineCheckDue:()=>!rtProof||!profile||Date.now()-verifiedAt>=ROUTINE_CHECK_MS,
   onReadyFor:async m=>(await guard(m,true)).ok
 });
+// 12단계: developer-tools shortcuts. Browsers cannot reliably detect or stop every way of
+// opening developer tools (browser menu, tools opened before the page, remote debugging), so
+// this only handles clearly identified shortcut key presses, event-driven (no polling, no
+// debugger loops). The server decides what happens: it reads the account from the session
+// token (never from this script), skips exempt accounts, and may block the account and end
+// every session. Editing this script can only stop reports; it cannot unblock or exempt anyone.
+(()=>{
+  const POLICY_KEY="she_v24_devtools_policy",DEV_KEY="ehs_dev_device",TTL=600000;
+  const page=(location.pathname.split("/").pop()||"index.html").toLowerCase().replace(/[^a-z0-9_.-]/g,"").slice(0,60)||"index.html";
+  let policy=null,fetching=null,ending=false;const sent=new Set();
+  const tag=()=>token?token.slice(-16):"";
+  const fresh=v=>v&&v.t===tag()&&Date.now()-v.at<TTL;
+  function cached(){
+    if(policy&&policy.t===tag())return policy;
+    try{const v=JSON.parse(sessionStorage.getItem(POLICY_KEY)||"null");if(v&&v.t===tag()){policy=v;return v;}}catch{}
+    return null;
+  }
+  function remember(v){
+    policy={enabled:v.enabled!==false,exempt:v.exempt===true,t:tag(),at:Date.now()};
+    try{sessionStorage.setItem(POLICY_KEY,JSON.stringify(policy));}catch{}
+    // Only used before login (where nothing is reported) so the owner's own browser keeps F12.
+    try{if(policy.exempt)localStorage.setItem(DEV_KEY,"1");else localStorage.removeItem(DEV_KEY);}catch{}
+  }
+  function loadPolicy(){
+    if(!token||fetching||fresh(cached()))return fetching;
+    const t=tag();
+    fetching=request("auth","devtools_policy").then(r=>{if(t===tag())remember(r);}).catch(()=>{}).finally(()=>{fetching=null;});
+    return fetching;
+  }
+  function allowed(){
+    if(!token){try{return localStorage.getItem(DEV_KEY)==="1";}catch{return false;}}
+    const p=cached();
+    if(!fresh(p))void loadPolicy();
+    return !!p&&(p.exempt||!p.enabled);
+  }
+  function editable(t){
+    return !!t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||""));
+  }
+  function classify(e){
+    const code=e.code||"",key=String(e.key||"").toLowerCase();
+    if(code==="F12"||key==="f12")return "f12";
+    // e.code is the physical key, so Korean input mode and macOS Option characters still match.
+    const letter=/^Key[A-Z]$/.test(code)?code.slice(3).toLowerCase():key.length===1?key:"";
+    const c=e.ctrlKey,m=e.metaKey,a=e.altKey,s=e.shiftKey;
+    if(c&&s&&!a&&!m&&["i","j","c"].includes(letter))return "ctrl_shift_"+letter;
+    if(c&&!s&&!a&&!m&&letter==="u")return editable(e.target)?"ctrl_u_editable":"ctrl_u";
+    if(m&&a&&!c&&["i","j","c","u"].includes(letter))return "cmd_opt_"+letter;
+    if(m&&s&&!a&&!c&&letter==="c")return "cmd_shift_c";
+    return null;
+  }
+  function showBlocked(){
+    if(ending)return;ending=true;
+    try{if(activityKey())writeLocal(activityKey(),0);}catch{}
+    reset();
+    const paint=()=>{
+      let shield=document.getElementById("sheSecurityBlock");
+      if(!shield){
+        shield=document.createElement("div");shield.id="sheSecurityBlock";shield.setAttribute("role","alert");
+        shield.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#f8fafc;display:grid;place-items:center;padding:24px;text-align:center;color:#7f1d1d;font:700 16px/1.7 sans-serif;";
+        const box=document.createElement("div");
+        const msg=document.createElement("p");msg.textContent="보안 정책에 따라 개발자 도구 실행 시도가 감지되어 계정 접속이 차단되었습니다.";
+        const sub=document.createElement("p");sub.style.cssText="font-weight:400;color:#334155;font-size:14px";sub.textContent="실수로 누른 경우 최고관리자에게 확인을 요청하면 기존 권한 그대로 복구할 수 있습니다.";
+        const link=document.createElement("a");link.href="./index.html";link.textContent="처음 화면으로";
+        box.append(msg,sub,link);shield.append(box);document.body.append(shield);
+      }
+      for(const child of document.body.children)if(child!==shield)child.inert=true;
+    };
+    if(document.body)paint();else document.addEventListener("DOMContentLoaded",paint,{once:true});
+  }
+  async function report(signal){
+    if(!token||sent.has(signal)||ending)return;
+    sent.add(signal);
+    try{
+      const r=await request("auth","devtools_signal",{signal,module:page});
+      if(r?.status==="blocked")showBlocked();
+      else if(r?.status==="exempt")remember({enabled:true,exempt:true});
+      else if(r?.status==="disabled")remember({enabled:false,exempt:false});
+    }catch(e){
+      // Already blocked or signed out elsewhere: the normal session check ends this tab.
+      if(e?.status!==401&&e?.status!==403)sent.delete(signal);
+    }
+  }
+  window.addEventListener("keydown",e=>{
+    if(!e.isTrusted)return;
+    const signal=classify(e);
+    if(!signal||allowed())return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat)void report(signal);
+  },true);
+  // Browser automation flag (Playwright/Selenium set navigator.webdriver). Recorded only.
+  function automation(){
+    try{
+      if(navigator.webdriver!==true||!token)return;
+      const k="she_v24_webdriver_reported:"+tag();
+      if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");void report("webdriver");
+    }catch{}
+  }
+  document.addEventListener("she:authorized",()=>{void loadPolicy();automation();});
+  document.addEventListener("she:session-reset",()=>{policy=null;sent.clear();try{sessionStorage.removeItem(POLICY_KEY);}catch{}});
+  const later=()=>setTimeout(()=>{if(token&&profile){void loadPolicy();automation();}},4000);
+  if(document.readyState==="complete")later();else window.addEventListener("load",later,{once:true});
+})();
 // Static-file cache for versioned scripts/styles (sw.js). Pages and server data are never cached.
 (()=>{
   try{

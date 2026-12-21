@@ -118,14 +118,25 @@ export async function readBounded(req:Request,max:number){
  pieces.push(decoder.decode());return pieces.join("");
  }finally{try{reader.releaseLock();}catch{}}
 }
+// Client network as seen by Supabase's Cloudflare edge (cf-connecting-ip / cf-ipcountry are
+// set by Cloudflare and overwrite any value the browser sends). Used only for the IP/country
+// policy and the security incident record; never as proof of identity.
+export function clientNet(req:Request):{ip:string|null;country:string|null}{
+ const raw=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||"").trim();
+ const ip=raw.length<=45&&/^[0-9a-fA-F:.]+$/.test(raw)?raw:null;
+ const c=(req.headers.get("cf-ipcountry")||"").trim().toUpperCase();
+ return {ip,country:/^[A-Z0-9]{2}$/.test(c)?c:null};
+}
 export async function authenticate(req:Request):Promise<Account>{
  const bearer=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("Authorization")||"");
  if(!bearer)throw new ApiError(401,"로그인이 필요합니다.");
  const digest=await hashToken(bearer[1]);
  if(knownInvalid(digest))throw new ApiError(401,"로그인 세션이 만료되었습니다.");
- const {data,error}=await db.rpc("she_v24_gateway_auth",{p_hash:digest});
+ const net=clientNet(req);
+ const {data,error}=await db.rpc("she_v24_gateway_auth_net",{p_hash:digest,p_ip:net.ip,p_country:net.country});
  if(error||!data)throw new ApiError(503,"세션 검증을 할 수 없습니다.");
  if(data.code===401){if(data.cacheable===true)rememberInvalid(digest);throw new ApiError(401,"로그인 세션이 만료되었습니다.");}
+ if(data.code===403&&data.network===true)throw new ApiError(403,"접속이 허용되지 않은 네트워크입니다. 최고관리자에게 문의하세요.");
  if(data.code===403)throw new ApiError(403,"승인되지 않은 계정입니다.");
  if(data.code===503)throw new ApiError(503,"시스템 점검 중입니다.");
  if(data.code!==200||!data.account)throw new ApiError(503,"계정 검증을 할 수 없습니다.");

@@ -5,7 +5,9 @@ import fs from 'node:fs';
 const shared = fs.readFileSync('supabase/functions/_shared/gateway.ts', 'utf8');
 for (const name of ['headers', 'send', 'hashToken', 'knownInvalid', 'rememberInvalid', 'observeRead', 'readBounded', 'authenticate', 'trafficObserveStatus', 'trafficObserveAccount'])
   assert.match(shared, new RegExp(`^export (async )?function ${name}\\(`, 'm'), name);
-assert.match(shared, /db\.rpc\("she_v24_gateway_auth",\{p_hash:digest\}\)/);
+// 2026-12-21: authentication also applies the IP/country policy (she_v24_gateway_auth_net).
+assert.match(shared, /db\.rpc\("she_v24_gateway_auth_net",\{p_hash:digest,p_ip:net\.ip,p_country:net\.country\}\)/);
+assert.match(shared, /data\.code===403&&data\.network===true/);
 const services = {
   community: 'community', 'extension-v2': 'extension', law: 'library_law', 'national-law': 'national_law',
   'nonconformity-v2': 'nonconformity_v2', notices: 'library_notices', performance: 'performance',
