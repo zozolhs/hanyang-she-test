@@ -54,10 +54,10 @@ jobs:
               await ctx.close();
             }
           }finally{await browser.close();}
-          for(const [slug,action] of [["she-v24-auth","me"],["she-v24-data","list"],["she-v24-store","store_get"],["she-v24-extension","health_list"],["she-v24-extension-v2","education_scoped_read"],["she-v24-permission-v2","list"],["she-v24-nonconformity","list"],["she-v24-nonconformity-v2","list"],["she-v24-recurrence","list"],["she-v24-recurrence-v2","list"],["she-v24-performance","accident_list"],["she-v24-statistics","monthly"],["she-v24-community","list"],["she-v24-site-standards","list"],["she-v24-notices","list"]]){
+          for(const [slug,action] of [["she-v24-auth","me"],["she-v24-data","list"],["she-v24-store","store_get"],["she-v24-extension-v2","education_scoped_read"],["she-v24-permission-v2","list"],["she-v24-nonconformity-v2","list"],["she-v24-recurrence-v2","list"],["she-v24-performance","accident_list"],["she-v24-statistics","monthly"],["she-v24-community","list"],["she-v24-site-standards","list"],["she-v24-notices","list"]]){
             try{const r=await fetch(base+slug,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({action,month:"2026-12",id:"main_v1_roster_master",scope:"education_schedule"}),signal:AbortSignal.timeout(12000)});mark(slug,[401,403].includes(r.status),String(r.status));}catch(e){mark(slug,false,e.name);}
           }
-          for(const slug of ["she-v24-isolated-qa-20261203","she-v24-isolated-browser-load-20261203","she-v24-isolated-browser-retest-20261203","she-v24-final-permission-qa-20261203"]){
+          for(const slug of ["she-v24-extension","she-v24-nonconformity","she-v24-recurrence","she-v24-store-canary-20261216","she-v24-isolated-qa-20261203","she-v24-isolated-browser-load-20261203","she-v24-isolated-browser-retest-20261203","she-v24-final-permission-qa-20261203"]){
             try{const r=await fetch(base+slug,{method:"POST",signal:AbortSignal.timeout(10000)});mark(slug,[404,410].includes(r.status),String(r.status));}catch(e){mark(slug,false,e.name);}
           }
           console.log("LIVE_TOTAL",passed,passed+failed);

@@ -1,1 +1,2 @@
 supabase/migrations/20261218120000_baseline_functions_not_in_repo.sql -text
+supabase/migrations/20261221_sync_functions_with_prod.sql -text
