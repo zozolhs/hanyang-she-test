@@ -18,7 +18,7 @@ for(const file of ['supabase/functions/she-v24-store/index.ts','supabase/functio
  const delta={protocol:2,id,updated_at:v2,base_count:1,item_count:1,ops:[{kind:'delete',uid:'qa-1'},{kind:'add',uid:'qa-2',item:original}],documents:[{private:'never project'}],users:[{private:'never project'}]};
  const db={rpc:async(name,args)=>{
   requests.push({name,args});
-  if(name==='she_v24_gateway_auth')return {data:{code:200,account:{id:'10000000-0000-4000-8000-000000000001',role,status:'approved',permissions}}};
+  if(name==='she_v24_gateway_auth'||name==='she_v24_gateway_auth_net')return {data:{code:200,account:{id:'10000000-0000-4000-8000-000000000001',role,status:'approved',permissions}}};
   if(name==='she_v24_roster_read_delta_v2')return {data:delta};
   if(name==='she_v24_roster_stage_v2')return {data:{status:'ok',part_index:args.p_index}};
   if(name==='she_v24_roster_abort_v2')return {data:{status:'ok'}};

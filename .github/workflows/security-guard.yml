@@ -1,0 +1,44 @@
+name: Security guard (devtools auto-block, IP/country) isolated PostgreSQL regression
+on:
+  push:
+    paths: ['supabase/migrations/20261221_security_guard.sql','supabase/functions/she-v24-auth/**','supabase/functions/_shared/**','qa/security-guard*','.github/workflows/security-guard.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: sgqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Database functions (block, exemption, forged session, review, IP, country, grants)
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          P="psql -h 127.0.0.1 -U postgres -d sgqa" bash qa/security-guard-setup.sh
+          psql -h 127.0.0.1 -U postgres -d sgqa -q -f qa/security-guard-db.sql | tee /tmp/db.txt
+          grep -Eq '^ +([0-9]+) \| +\1$' /tmp/db.txt
+      - name: Real she-v24-auth handler and shared gateway against the database
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: test-only-password
+          PGDATABASE: sgqa
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.3 pg@8
+          node qa/security-guard-edge.mjs

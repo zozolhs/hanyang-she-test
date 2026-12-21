@@ -316,7 +316,10 @@ function setupSecureAdmin(templates){
  const securityButton=document.createElement('button');
  securityButton.type='button';securityButton.textContent='🛡 보안 이력';
  securityButton.style.cssText=refreshMembers.style.cssText;
- signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton);
+ const guardButton=document.createElement('button');
+ guardButton.type='button';guardButton.textContent='🚫 보안 차단 관리';guardButton.id='sheSecurityGuardButton';
+ guardButton.style.cssText=refreshMembers.style.cssText;
+ signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton);
  div.querySelector('.she-admin-table-wrap').before(signupBar);
  const maintenanceBox=document.createElement('section');
  maintenanceBox.id='sheAdminMaintenancePanel';
@@ -330,6 +333,7 @@ function setupSecureAdmin(templates){
  $('sheAdminAccessRefresh').onclick=()=>void refreshAdminAccess();
  $('sheAdminOfflineOnly').onchange=paintAdminAccess;
  setupSecurityMonitor(div,maintenanceBox,securityButton);
+ setupSecurityGuard(div,maintenanceBox,guardButton);
  $('sheSettingsApproval').addEventListener('click',()=>void switchSettings('approval'));
  $('sheSettingsPermission').addEventListener('click',()=>void switchSettings('permission'));
  $('sheSettingsServer').addEventListener('click',()=>void switchSettings('server'));
@@ -430,7 +434,7 @@ function setupSecurityMonitor(admin,anchor,trigger){
  for(const label of ['발생시각','계정','대상','이벤트','상세']){const th=make('th',label);th.style.cssText='text-align:left;padding:8px;background:#eaf0fa;position:sticky;top:0';head.append(th);}
  const body=table.createTBody();wrap.append(table);panel.append(heading,notice,status,wrap);anchor.after(panel);
  let rows=[],serial=0;
- const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근',duplicate_login_replaced:'중복 로그인 기존 세션 종료'};
+ const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근',duplicate_login_replaced:'중복 로그인 기존 세션 종료',devtools_auto_block:'개발자 도구 자동 차단',security_block_review:'보안 차단 검토',security_policy_change:'보안 정책 변경',ip_block_change:'IP 차단 변경'};
  const role={worker:'일반',viewer_admin:'조회관리자',admin:'관리자',super_admin:'최고관리자'};
  const stateLabel={pending:'승인대기',approved:'승인완료',blocked:'차단',rejected:'거절'};
  const scopes={roster:'연명부',health:'보건',education_roster:'교육 연명부',health_candidates:'보건 대상자',health_list:'보건 목록',health_history:'보건 이력',health_flags:'보건 상태'};
@@ -443,6 +447,10 @@ function setupSecurityMonitor(admin,anchor,trigger){
   if(e.event_type==='duplicate_login_replaced')return '기존 세션 '+String(d.revoked_count||0)+'개 종료 · '+(d.reason==='policy_rollout'?'단일 세션 정책 적용':'새 기기 로그인 확인');
   if(e.event_type==='permission_change')return '변경 전: '+side(d.before)+'\n변경 후: '+side(d.after);
   if(e.event_type==='permission_change_burst')return '5분 내 '+String(d.changes_at_least||0)+'건 이상 변경';
+  if(e.event_type==='devtools_auto_block')return '감지: '+String(d.signal||'')+' · 화면: '+String(d.module||'—')+' · IP '+String(d.ip||'—')+'\n승인완료 → 차단 · 세션 '+String(d.sessions_revoked||0)+'개 종료';
+  if(e.event_type==='security_block_review')return d.decision==='restore'?'승인완료로 복구':'차단 유지';
+  if(e.event_type==='security_policy_change')return '개발자 도구 감지: '+(d.after?.devtools_guard?(d.after?.devtools_action==='block'?'차단':'기록만'):'꺼짐')+' · IP/국가 제한: '+(d.after?.ip_guard?'켜짐':'꺼짐')+' · 허용 국가: '+((d.after?.allowed_countries||[]).join(',')||'제한 없음');
+  if(e.event_type==='ip_block_change')return (d.op==='add'?'추가 ':'해제 ')+String(d.cidr||'')+(d.minutes?' ('+d.minutes+'분)':'');
   if(e.event_type==='sensitive_read_burst')return (scopes[d.scope]||String(d.scope||''))+' · '+String(d.requests||0)+'회 / '+String(d.rows||0)+'건';
   return '추가 확인 필요';
  }
@@ -467,6 +475,114 @@ function setupSecurityMonitor(admin,anchor,trigger){
  trigger.addEventListener('click',()=>{if(!canControlUsers())return;if(!panel.hidden){clear();return;}panel.hidden=false;void load();});
  reload.addEventListener('click',load);close.addEventListener('click',clear);filter.addEventListener('change',render);
  document.addEventListener('she:session-reset',()=>{securityActorNames.clear();clear();});
+ admin.addEventListener('she:admin-close',clear);
+}
+// 12~15단계: developer-tools auto-block review, IP/country policy. Super-admin only; every
+// action is re-checked on the server (role + approved) and written to the security log.
+function setupSecurityGuard(admin,anchor,trigger){
+ const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);return el;};
+ const btnCss='padding:7px 12px;border:1px solid #cbd5e1;border-radius:7px;background:white;font-weight:700';
+ const button=(text)=>{const b=make('button',text);b.type='button';b.style.cssText=btnCss;return b;};
+ const panel=make('section');panel.id='sheSecurityGuard';panel.hidden=true;
+ panel.style.cssText='border:1px solid #fecaca;border-radius:12px;background:#fff;padding:14px;margin:12px 0';
+ const heading=make('div');heading.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+ const title=make('strong','보안 차단 관리 (개발자 도구 · IP · 국가)');title.style.flex='1';
+ const reload=button('새로고침'),close=button('닫기');heading.append(title,reload,close);
+ const status=make('p','');status.setAttribute('role','status');status.style.cssText='font-size:12px;color:#334155;margin:6px 0';
+ // policy
+ const pol=make('div');pol.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px;padding:10px;background:#fef2f2;border-radius:9px;margin:8px 0';
+ const dg=make('input');dg.type='checkbox';const dgL=make('label');dgL.append(dg,' 개발자 도구 단축키 감지');
+ const act=make('select');act.add(new Option('감지 시 계정 차단','block'));act.add(new Option('기록만','record'));
+ const ig=make('input');ig.type='checkbox';const igL=make('label');igL.append(ig,' IP/국가 제한 적용');
+ const cc=make('input');cc.placeholder='허용 국가 (예: KR, 비우면 제한 없음)';cc.style.cssText='padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;width:220px';
+ const save=button('정책 저장');
+ pol.append(dgL,act,igL,cc,save);
+ const exempt=make('p','');exempt.style.cssText='font-size:12px;color:#475569;margin:4px 0 10px';
+ // ip blocks
+ const ipBar=make('div');ipBar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;margin:8px 0';
+ const ipIn=make('input');ipIn.placeholder='IP 또는 대역 (예: 203.0.113.7, 203.0.113.0/24)';ipIn.style.cssText='padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;width:280px';
+ const ipWhy=make('input');ipWhy.placeholder='사유';ipWhy.maxLength=100;ipWhy.style.cssText='padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;width:160px';
+ const ipDur=make('select');for(const [v,l] of [['60','1시간'],['1440','1일'],['10080','7일'],['43200','30일'],['','영구']])ipDur.add(new Option(l,v));
+ const ipAdd=button('IP 차단 추가');ipBar.append(ipIn,ipWhy,ipDur,ipAdd);
+ const ipList=make('div');ipList.style.cssText='font-size:12px;margin-bottom:10px';
+ const note=make('p','공유 IP(회사·통신사)는 여러 사람이 함께 쓰므로 정상 사용자도 막힐 수 있습니다. IP만으로 개인이나 회사를 확정하지 마세요. 본인 예외 계정은 IP/국가 제한을 받지 않습니다.');
+ note.style.cssText='font-size:12px;color:#92400e;margin:0 0 8px';
+ // incidents
+ const wrap=make('div');wrap.style.cssText='overflow:auto;max-height:460px';
+ const table=make('table');table.style.cssText='width:100%;min-width:820px;border-collapse:collapse;font-size:12px';
+ const head=table.createTHead().insertRow();
+ for(const label of ['발생시각','계정','구분','감지 내용','IP · 화면','처리','검토']){const th=make('th',label);th.style.cssText='text-align:left;padding:8px;background:#fde8e8;position:sticky;top:0';head.append(th);}
+ const body=table.createTBody();wrap.append(table);
+ panel.append(heading,status,pol,exempt,note,ipBar,ipList,make('strong','보안 차단 · 의심 이력 (최근 300건)'),wrap);
+ anchor.after(panel);
+ const kinds={devtools_block:'자동 차단',devtools_suspect:'의심 기록',devtools_protected:'최고관리자 감지(차단 안 함)',network_denied:'네트워크 거부'};
+ const signals={f12:'F12',ctrl_shift_i:'Ctrl+Shift+I',ctrl_shift_j:'Ctrl+Shift+J',ctrl_shift_c:'Ctrl+Shift+C',ctrl_u:'Ctrl+U (소스 보기)',ctrl_u_editable:'입력칸에서 Ctrl+U',cmd_opt_i:'⌘+⌥+I',cmd_opt_j:'⌘+⌥+J',cmd_opt_c:'⌘+⌥+C',cmd_opt_u:'⌘+⌥+U',cmd_shift_c:'⌘+Shift+C',webdriver:'자동화 브라우저',ip_blocked:'차단 IP',country_blocked:'허용 외 국가'};
+ const stateLabel={pending:'승인대기',approved:'승인완료',blocked:'차단',rejected:'거절'};
+ const time=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});};
+ let data=null,serial=0,busy=false;
+ function paint(){
+  const p=data.policy||{};
+  dg.checked=p.devtools_guard===true;act.value=p.devtools_action==='record'?'record':'block';ig.checked=p.ip_guard===true;
+  cc.value=(p.allowed_countries||[]).join(', ');
+  exempt.textContent='예외 계정(개발·유지보수 허용, 서버 계정 ID 기준): '+((data.exempt||[]).map(e=>(e.name||'')+' ('+(e.login_id||'')+')').join(', ')||'없음')+' · 현재 접속: '+(data.your_ip||'—')+' / '+(data.your_country||'—');
+  ipList.replaceChildren();
+  if(!(data.ip_blocks||[]).length)ipList.textContent='차단 중인 IP 없음';
+  for(const b of data.ip_blocks||[]){
+   const row=make('div');row.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #f1f5f9';
+   const t=make('span',b.cidr+' · '+(b.reason||'사유 없음')+' · '+(b.expires_at?time(b.expires_at)+'까지':'영구'));t.style.flex='1';
+   const rm=button('해제');rm.onclick=()=>run(()=>window.SHESEC.securityAdmin.removeIpBlock(b.id),'IP 차단을 해제했습니다.');
+   row.append(t,rm);ipList.append(row);
+  }
+  body.replaceChildren();
+  for(const i of data.incidents||[]){
+   const tr=body.insertRow();
+   const who=(i.name||'삭제된 계정')+(i.login_id?' ('+i.login_id+')':'')+(i.current_status?' · 현재 '+(stateLabel[i.current_status]||i.current_status):'');
+   const what=(signals[i.signal]||i.signal)+' · 신뢰도 '+(i.confidence==='high'?'높음':'낮음')+(i.detect_count>1?' · '+i.detect_count+'회':'');
+   const where=(i.ip||'—')+(i.country?' ('+i.country+')':'')+' · '+(i.module||'—');
+   const done=i.kind==='devtools_block'?(stateLabel[i.prev_status]||'')+' → '+(stateLabel[i.new_status]||'')+' · '+String(i.logout_result||'').replace('sessions_revoked:','세션 종료 ')+'개':'—';
+   const values=[time(i.detected_at),who,kinds[i.kind]||i.kind,what,where,done];
+   for(const v of values){const td=tr.insertCell();td.textContent=v;td.style.cssText='padding:8px;border-bottom:1px solid #f1f5f9;white-space:pre-wrap;overflow-wrap:anywhere';}
+   const td=tr.insertCell();td.style.cssText='padding:8px;border-bottom:1px solid #f1f5f9;white-space:nowrap';
+   if(i.kind!=='devtools_block'){td.textContent='—';continue;}
+   if(i.review_result==='restored'){td.textContent='복구됨 '+time(i.reviewed_at);continue;}
+   if(i.review_result==='kept')td.append(make('div','차단 유지 '+time(i.reviewed_at)));
+   if(i.current_status==='blocked'){
+    const ok=button('승인완료로 복구');ok.style.borderColor='#16a34a';ok.style.color='#166534';
+    ok.onclick=()=>{if(confirm((i.name||'')+' 계정을 승인완료 상태로 복구합니다. 기존 역할과 업무 권한은 그대로 유지됩니다.'))run(()=>window.SHESEC.securityAdmin.review(i.id,'restore'),'승인완료로 복구했습니다.');};
+    td.append(ok);
+    if(i.review_result!=='kept'){const keep=button('차단 유지');keep.style.marginLeft='4px';keep.onclick=()=>run(()=>window.SHESEC.securityAdmin.review(i.id,'keep'),'차단 유지로 기록했습니다.');td.append(keep);}
+   }else if(!i.account_id)td.textContent='계정 삭제됨';
+   else if(!i.review_result)td.textContent='현재 '+(stateLabel[i.current_status]||i.current_status);
+  }
+  status.textContent='이력 '+(data.incidents||[]).length+'건 · 계정 삭제는 회원 권한 관리 목록의 기존 삭제 기능을 사용합니다 (자동 삭제 없음).';
+ }
+ async function load(){
+  if(!canControlUsers()||panel.hidden)return;
+  const n=++serial;status.textContent='조회 중…';
+  try{const r=await window.SHESEC.securityAdmin.overview();if(n!==serial||panel.hidden)return;data=r;paint();}
+  catch(e){if(n===serial)status.textContent='조회 실패: '+(e.message||'다시 시도하세요.');}
+ }
+ async function run(fn,ok){
+  if(busy)return;busy=true;status.textContent='저장 중…';
+  try{await fn();await load();status.textContent=ok+' '+status.textContent;}
+  catch(e){status.textContent='실패: '+(e.message||'다시 시도하세요.');}
+  finally{busy=false;}
+ }
+ save.onclick=()=>{
+  const countries=cc.value.toUpperCase().split(/[\s,]+/).filter(Boolean);
+  if(countries.some(c=>!/^[A-Z]{2}$/.test(c))){status.textContent='국가는 두 글자 코드로 입력하세요. 예: KR';return;}
+  if(countries.length&&!confirm('허용 국가 외 접속(해외 등)은 로그인과 업무 API가 거부됩니다. 저장할까요?'))return;
+  void run(()=>window.SHESEC.securityAdmin.setPolicy({devtools_guard:dg.checked,devtools_action:act.value,ip_guard:ig.checked,allowed_countries:countries}),'정책을 저장했습니다.');
+ };
+ ipAdd.onclick=()=>{
+  const cidr=ipIn.value.trim();if(!cidr){status.textContent='차단할 IP를 입력하세요.';return;}
+  const minutes=ipDur.value?Number(ipDur.value):null;
+  void run(async()=>{await window.SHESEC.securityAdmin.addIpBlock(cidr,ipWhy.value.trim(),minutes);ipIn.value='';ipWhy.value='';},'IP 차단을 추가했습니다.');
+ };
+ function clear(){serial++;data=null;body.replaceChildren();ipList.replaceChildren();status.textContent='';panel.hidden=true;}
+ trigger.addEventListener('click',()=>{if(!canControlUsers())return;if(!panel.hidden){clear();return;}panel.hidden=false;void load();});
+ reload.addEventListener('click',load);close.addEventListener('click',clear);
+ document.addEventListener('she:session-reset',clear);
  admin.addEventListener('she:admin-close',clear);
 }
 async function openSecureAdmin(){
