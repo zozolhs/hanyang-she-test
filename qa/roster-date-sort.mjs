@@ -22,10 +22,15 @@ function verifySort(sort){
  check(ids(batches),"xyzwqv");
  check(ids(sort([batches[4],batches[1]],"educationBatch",1,batchIndex)),"yq");
  check(ids(rows),"abcde");
+ const shuffled=[rows[2],rows[4],rows[0],rows[3],rows[1]];
+ check(ids(sort(shuffled,"__no",1,byIndex)),"abcde");
+ check(ids(sort(shuffled,"__no",-1,byIndex)),"edcba");
+ check(ids(sort([rows[3],rows[1]],"__no",-1,byIndex)),"db");
+ check(ids(shuffled),"ceadb");
  const many=Array.from({length:6000},(_,i)=>({uid:String(i),samsungStartDate:"2026-12-"+String(28-i%28).padStart(2,"0")}));
  const map=new Map(many.map((r,i)=>[r.uid,i]));const sorted=sort(many,"samsungStartDate",1,map);
  check(sorted.length,6000);check(sorted[0].samsungStartDate,"2026-12-01");check(sorted[5999].samsungStartDate,"2026-12-28");
  return n;
 }
 console.log('Roster date sort PASS',verifySort(context.sort));
-for(const marker of ['sortEducationBatch','sortEduCommon','sortSamsungStart','aria-sort','rosterView.filtered = rosterView.dateSortKey ? rosterDateSort','target.dataset.field===rosterView.dateSortKey'])if(!html.includes(marker))throw Error(marker);
+for(const marker of ['sortRosterNo',"toggleRosterDateSort('__no')",'sortEducationBatch','sortEduCommon','sortSamsungStart','aria-sort','rosterView.filtered = rosterView.dateSortKey ? rosterDateSort','target.dataset.field===rosterView.dateSortKey'])if(!html.includes(marker))throw Error(marker);

@@ -1198,6 +1198,10 @@ function matchesEducationHours(value, hours) {
  * 검색어를 연속으로 입력할 때는 직전 결과만 대상으로 좁혀 검사한다.
  * 필터 변경 또는 데이터 변경 시에는 자동으로 전체 데이터를 다시 검사한다. */
 function rosterDateSort(records,key,direction,byIndex){
+ if(key==='__no'){
+  return records.map(record=>({record,index:byIndex.get(record.uid)??0}))
+  .sort((a,b)=>(a.index-b.index)*direction).map(x=>x.record);
+ }
  const dateKey=record=>{
   const raw=String(record[key]??"").trim();
   if(key==="educationBatch"){
@@ -1215,7 +1219,7 @@ function toggleRosterDateSort(key){
   if(rosterView.dateSortKey!==key){rosterView.dateSortKey=key;rosterView.dateSortDirection=1;}
   else if(rosterView.dateSortDirection===1)rosterView.dateSortDirection=-1;
   else {rosterView.dateSortKey='';rosterView.dateSortDirection=1;}
-  for(const [field,id,label] of [['educationBatch','sortEducationBatch','차수'],['eduCommonSupervisor','sortEduCommonSupervisor','관리감독자 공통'],['eduCommonOther','sortEduCommon','기타부서 공통'],['samsungStartDate','sortSamsungStart','홍채등록일']]){
+  for(const [field,id,label] of [['__no','sortRosterNo','NO'],['educationBatch','sortEducationBatch','차수'],['eduCommonSupervisor','sortEduCommonSupervisor','관리감독자 공통'],['eduCommonOther','sortEduCommon','기타부서 공통'],['samsungStartDate','sortSamsungStart','홍채등록일']]){
     const button=$(id),on=rosterView.dateSortKey===field,asc=rosterView.dateSortDirection===1;
     button.querySelector('span').textContent=on?(asc?'▲':'▼'):'↕';
     button.setAttribute('aria-pressed',String(on));
@@ -2395,6 +2399,7 @@ function bindTableEvents() {
   $('excelUpload').addEventListener('change',event => importRosterExcel(event.target.files?.[0]));
   $('overwriteExcelUpload').addEventListener('change',event=>importRosterExcel(event.target.files?.[0],'latest'));
   bindRosterSearchInput($('searchInput'),debounceRosterSearch,()=>{clearTimeout(rosterView.searchTimer);rosterView.searchTimer=null;});
+  $('sortRosterNo').addEventListener('click',()=>toggleRosterDateSort('__no'));
   $('sortEducationBatch').addEventListener('click',()=>toggleRosterDateSort('educationBatch'));
   $('sortEduCommon').addEventListener('click',()=>toggleRosterDateSort('eduCommonOther'));
   $('sortEduCommonSupervisor').addEventListener('click',()=>toggleRosterDateSort('eduCommonSupervisor'));
