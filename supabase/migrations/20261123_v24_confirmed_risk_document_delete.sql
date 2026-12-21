@@ -117,8 +117,7 @@ BEGIN
     'deleted_items',removed_count,'total_items',remaining_count,
     'document_count',jsonb_array_length(remaining_docs));
 END;
-$function$
-
+$function$;
 
 REVOKE ALL ON FUNCTION public.she_v24_delete_safety_document(uuid,text,text,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.she_v24_delete_safety_document(uuid,text,text,timestamptz) TO service_role;

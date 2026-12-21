@@ -1,4 +1,4 @@
-# Snapshot of deployed Edge Function settings, 2026-12-04. V24 uses opaque sessions validated within each business gateway; closed QA endpoints return 410. Do not deploy blindly.
+# Snapshot of deployed Edge Function settings, 2026-12-04. V24 uses opaque sessions validated within each business gateway; closed QA endpoints return 410. Retired 410 stubs (v1 extension/nonconformity/recurrence, QA, canary) removed 2026-12-21; source in git history before that date. Do not deploy blindly.
 [functions.she-v24-auth]
 verify_jwt = false
 
@@ -8,13 +8,7 @@ verify_jwt = false
 [functions.she-v24-data]
 verify_jwt = false
 
-[functions.she-v24-extension]
-verify_jwt = false
-
 [functions.she-v24-extension-v2]
-verify_jwt = false
-
-[functions.she-v24-nonconformity]
 verify_jwt = false
 
 [functions.she-v24-nonconformity-v2]
@@ -27,9 +21,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.she-v24-permission-v2]
-verify_jwt = false
-
-[functions.she-v24-recurrence]
 verify_jwt = false
 
 [functions.she-v24-recurrence-v2]
