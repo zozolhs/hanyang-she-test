@@ -32,7 +32,7 @@ const STATIC_EXCLUDED = new Set(['tests/security-live-smoke.mjs']);
 // and the 2026-12-10 risk split snapshots (risk-split-browser, risk-phase4-browser), replaced by
 // qa/risk-behavior-browser.mjs.
 const BROWSER = [
-  'qa/adaptive-worker.mjs', 'qa/adaptive-worker-browser.mjs', 'qa/auth-boot-browser.mjs', 'qa/devtools-guard-browser.mjs', 'qa/security-guard-admin-browser.mjs', 'qa/static-cache-browser.mjs',
+  'qa/adaptive-worker.mjs', 'qa/adaptive-worker-browser.mjs', 'qa/auth-boot-browser.mjs', 'qa/devtools-guard-browser.mjs', 'qa/watermark-browser.mjs', 'qa/security-guard-admin-browser.mjs', 'qa/static-cache-browser.mjs',
   'qa/edu-schedule-merge.mjs', 'qa/education-attendance-word.mjs', 'qa/education-schedule-batch.mjs',
   'qa/health-check-browser.mjs', 'qa/home-redesign-browser.mjs', 'qa/portal-refactor-browser.mjs',
   'qa/mobile-roster-privacy.mjs', 'qa/navigation-progressive.mjs', 'qa/nonconformity-regdate-browser.mjs',
