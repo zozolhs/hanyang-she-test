@@ -1,0 +1,31 @@
+name: Roster one-row-per-worker parity
+on:
+  push:
+    paths: ['supabase/migrations/20261221_roster_rows.sql','supabase/rollback/20261221_roster_rows_rollback.sql','qa/roster-rows-*','perf-lab/seed.sql','perf-lab/prod-schema-20261217.sql','.github/workflows/roster-rows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Old vs new answers, rollback
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: test-only-password
+        run: ./qa/roster-rows-lab.sh

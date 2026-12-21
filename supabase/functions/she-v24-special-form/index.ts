@@ -8,7 +8,7 @@ const max=48000;
 function send(req:Request,status:number,body:unknown=null){
  const h:Record<string,string>={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","Vary":"Origin","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"POST,OPTIONS"};
  if(req.headers.get("Origin")===origin)h["Access-Control-Allow-Origin"]=origin;
- if(status===204)h["Access-Control-Max-Age"]="600";
+ if(status===204)h["Access-Control-Max-Age"]="7200";
  return new Response(status===204?null:JSON.stringify(body),{status,headers:h});
 }
 Deno.serve(async req=>{

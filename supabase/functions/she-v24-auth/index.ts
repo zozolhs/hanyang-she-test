@@ -27,7 +27,7 @@ function headers(req: Request): HeadersInit {
     ...(origin === ALLOWED_ORIGIN ? { "Access-Control-Allow-Origin": origin } : {}),
     "Access-Control-Allow-Headers": "authorization,content-type,x-she-bootstrap-secret",
     "Access-Control-Allow-Methods": "POST,OPTIONS",
-    ...(req.method==="OPTIONS" && req.headers.get("Origin")===ALLOWED_ORIGIN ? {"Access-Control-Max-Age":"600"} : {}),
+    ...(req.method==="OPTIONS" && req.headers.get("Origin")===ALLOWED_ORIGIN ? {"Access-Control-Max-Age":"7200"} : {}),
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
