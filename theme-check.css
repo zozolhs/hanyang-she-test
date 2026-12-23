@@ -1,4 +1,9 @@
 /* 일일테마점검: the sheet on screen follows the registered PPTX form. */
+.theme-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid #d7e2ee}.theme-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:9px 18px;font-weight:700;color:#526d8a}.theme-tabs button[aria-selected=true]{color:#16286e;border-bottom-color:#16286e}
+.theme-off{display:none}#message{white-space:pre-line}[role=tabpanel][hidden]{display:none}
+.theme-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}.theme-kpi div{border:1px solid #d7e2ee;border-radius:8px;padding:10px;text-align:center}.theme-kpi span{display:block;font-size:13px;color:#526d8a}.theme-kpi strong{font-size:24px;color:#16286e;font-variant-numeric:tabular-nums}
+.theme-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:16px}.theme-board h3{margin:0 0 6px;font-size:15px;color:#16286e}.theme-board table{min-width:0}.theme-board td:not(:first-child),.theme-board th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.theme-sum td{background:#eaf0fa;font-weight:700}
+.theme-short{flex:0 1 150px}#issueForm h2{margin:0 0 12px;font-size:18px;color:#16286e}#issueForm textarea{width:100%}
 .theme-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.theme-tools input[type=month]{min-width:150px}.theme-tools .grow{flex:1}
 .theme-work{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 @media(min-width:701px){.theme-work .tablewrap{max-height:300px;overflow:auto}.theme-work th{white-space:nowrap}}
@@ -30,6 +35,7 @@
 .theme-drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.theme-drop:focus-within,.theme-over .theme-drop{border-color:#1d6ce0;background:#eff6ff}
 .theme-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.theme-actions .perf-danger{margin-right:auto}
 @media(max-width:700px){
+ .theme-kpi{grid-template-columns:1fr 1fr}.theme-board td:not(:first-child){text-align:left}.theme-tabs button{flex:1;padding:9px 6px}
  .theme-grid{grid-template-columns:34px 1fr 1fr 1fr}.theme-th{display:none}.theme-no{grid-column:1}.theme-text{grid-column:2/-1;border-right:0}
  .theme-num,.theme-note{flex-direction:column;align-items:stretch;border-top:0}.theme-num::before,.theme-note::before{content:attr(data-label);font-size:11px;color:#64748b;padding:3px 6px 0}
  .theme-num[data-label="점검수"]{grid-column:2}.theme-note{grid-column:2/-1}.theme-td input,.theme-td textarea{min-height:44px;height:auto;font-size:16px}

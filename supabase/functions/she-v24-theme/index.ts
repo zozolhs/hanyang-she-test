@@ -3,9 +3,9 @@
 // The form file and photos stay in a private bucket and are only streamed through this function.
 import {ORIGIN, db, type Account, ApiError, headers, send, readBounded, authenticate, setTrafficService} from "../_shared/gateway.ts";
 setTrafficService("theme");
-const B="she-theme-private",MAX_BODY=64_000,MAX_PHOTO=600*1024,MAX_FORM=4*1024*1024;
+const B="she-theme-private",MAX_BODY=2_000_000,MAX_PHOTO=600*1024,MAX_FORM=4*1024*1024;
 const PPTX="application/vnd.openxmlformats-officedocument.presentationml.presentation";
-const JSON_ACTIONS=["list","save","delete","photo_delete"];
+const JSON_ACTIONS=["list","save","delete","photo_delete","issue_save","issue_delete","import"];
 function fail(status:number,message:string):never{throw new ApiError(status,message);}
 function uuid(v:unknown){if(typeof v!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail(400,"식별번호 오류");return (v as string).toLowerCase();}
 function int(v:unknown){const n=Number(v);if(!Number.isInteger(n)||n<1||n>4000)fail(400,"사진 크기 오류");return n;}
@@ -77,6 +77,7 @@ Deno.serve(async(req:Request)=>{
    const gone=await db.storage.from(B).remove(["photos/"+r.check_id+"/"+r.id+".jpg"]);
    if(gone.error)console.warn("SHE_V24_THEME_ORPHAN","photos/"+r.check_id+"/"+r.id+".jpg");
   }
+  if(x.action==="issue_delete"||x.action==="import")console.info("SHE_V24_AUDIT",JSON.stringify({event:"theme_"+x.action,record_id:r.id,account_id:a.id}));
   if(x.action==="delete")console.info("SHE_V24_AUDIT",JSON.stringify({event:"theme_check_delete",record_id:r.id,account_id:a.id}));
   return send(req,200,r);
  }catch(e){if(e instanceof ApiError)return send(req,e.status,{error:e.message});console.error("theme request failed");return send(req,500,{error:"서버 오류"});}

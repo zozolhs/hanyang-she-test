@@ -43,6 +43,23 @@ begin
  assert public.she_theme_api(w,'delete',jsonb_build_object('id',i,'revision',2))->>'code'='200','delete';
  assert jsonb_array_length(public.she_theme_api(v,'list',jsonb_build_object('month',mon))->'rows')=0,'gone';
  assert public.she_theme_api(w,'photo_check',jsonb_build_object('check_id',i,'kind','after'))->>'code'='404','deleted sheet';
+ -- Import: add, repeat, change; a screen edit of the item rows survives; one bad row stores nothing.
+ one=jsonb_build_object('no','T-1','check_from',d,'kind','일일','theme_name','T','trade','A','zone','1F','team','X','inspector','','teams',2,'good',1,'bad',1,'summary','s','remark','','form_id',f,'theme','mon','items',its);
+ its=jsonb_build_array(jsonb_build_object('no','I-1','issue_date',d,'kind','일일','content','c','status','종결','photo','X'));
+ assert public.she_theme_api(v,'import',jsonb_build_object('checks',jsonb_build_array(one),'issues',its))->>'code'='403','viewer import';
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one,one||'{"no":"T-2","kind":"주간","theme":null}'),'issues',its));
+ assert r->'checks'->>'added'='2' and r->'issues'->>'added'='1','import '||r::text;
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one),'issues',its));assert r->'checks'->>'same'='1' and r->'issues'->>'same'='1','same '||r::text;
+ r=public.she_theme_api(v,'list',jsonb_build_object('month',mon));i=(select (x->>'id')::uuid from jsonb_array_elements(r->'rows') x where x->>'no'='T-1');
+ assert (r->'stats'->'checks'->0->>'teams')::integer>0 and jsonb_array_length(r->'issues')=1 and jsonb_array_length(r->'rows')=2,'stats';
+ assert public.she_theme_api(w,'save',one||jsonb_build_object('id',i,'revision',1,'check_to',d,'inspector','점검','items','[{"t":9},{}]'::jsonb))->>'code'='200','edit imported';
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one||'{"zone":"2F"}'),'issues','[]'::jsonb));assert r->'checks'->>'changed'='1','changed';
+ assert (select items->0->>'t'='9' and zone='2F' from public.she_v24_theme_checks where id=i),'screen edit kept';
+ begin perform public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one||'{"no":"T-3"}',one||'{"no":"T-4","teams":5}'),'issues','[]'::jsonb));raise exception 'accepted' using errcode='XX000';exception when check_violation then null;end;
+ assert not exists(select 1 from public.she_v24_theme_checks where no='T-3'),'all or nothing';
+ r=public.she_theme_api(w,'issue_save',jsonb_build_object('request_id',gen_random_uuid(),'issue_date',d,'content','x','status','접수'));assert r->>'code'='200','issue';
+ assert public.she_theme_api(v,'issue_delete',r)->>'code'='403' and public.she_theme_api(w,'issue_delete',r||'{"revision":9}')->>'code'='409' and public.she_theme_api(w,'issue_delete',r)->>'code'='200','issue delete';
+ assert (select no~'^EHS불합리-[0-9]{6}-001$' from public.she_v24_theme_issues where id=(r->>'id')::uuid),'issue no';
 end$$;
 reset role;
 do $$begin assert not has_table_privilege('anon','public.she_v24_theme_checks','select') and not has_function_privilege('authenticated','public.she_theme_api(uuid,text,jsonb)','execute'),'closed to browsers';end$$;

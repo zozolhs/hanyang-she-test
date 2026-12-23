@@ -103,14 +103,75 @@ function fill(doc,sheet,pictures){
   });
  }
 }
+// ---- report slides (dashboard, 실적, 불합리): drawn on the form's own slide layout, under its own title style.
+const NAVY="1F4E79",BLUE="5B9BD5",SOFT="DEEBF7",SUM="BDD7EE",C="http://schemas.openxmlformats.org/drawingml/2006/chart";
+const esc=v=>clean(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const EMU=914400,emu=n=>Math.round(n*EMU);
+/** x,y,widths,heights in inches; a cell is text or {t,fill,color,bold,align,span,size}. */
+function tableXml(id,name,x,y,widths,rows,heights,size){
+ const edge=["L","R","T","B"].map(k=>'<a:ln'+k+' w="6350"><a:solidFill><a:srgbClr val="BFBFBF"/></a:solidFill></a:ln'+k+'>').join("");
+ const body=rows.map((row,i)=>'<a:tr h="'+emu(heights[i])+'">'+row.map(v=>{const c=typeof v==="object"&&v?v:{t:v},z=c.size||size;
+  const pr='lang="ko-KR" sz="'+z+'"'+(c.bold?' b="1"':''),fmt='<a:solidFill><a:srgbClr val="'+(c.color||"000000")+'"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/>';
+  return '<a:tc'+(c.span?' gridSpan="'+c.span+'"':'')+'><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="'+(c.align||"ctr")+'"/>'+(c.t===""||c.t===null||c.t===undefined?'':'<a:r><a:rPr '+pr+'>'+fmt+'</a:rPr><a:t>'+esc(c.t)+'</a:t></a:r>')+'<a:endParaRPr lang="ko-KR" sz="'+z+'"/></a:p></a:txBody><a:tcPr marL="27432" marR="27432" marT="13716" marB="13716" anchor="ctr">'+edge+(c.fill?'<a:solidFill><a:srgbClr val="'+c.fill+'"/></a:solidFill>':'<a:noFill/>')+'</a:tcPr></a:tc>'+(c.span?'<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ko-KR"/></a:p></a:txBody><a:tcPr/></a:tc>'.repeat(c.span-1):'');}).join("")+'</a:tr>').join("");
+ return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="'+id+'" name="'+esc(name)+'"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="'+emu(x)+'" y="'+emu(y)+'"/><a:ext cx="'+emu(widths.reduce((a,b)=>a+b,0))+'" cy="'+emu(heights.reduce((a,b)=>a+b,0))+'"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid>'+widths.map(w=>'<a:gridCol w="'+emu(w)+'"/>').join("")+'</a:tblGrid>'+body+'</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+}
+const chartFrame=(id,rel,x,y,w,h)=>'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="'+id+'" name="월별 추이 차트" descr="월별 점검팀 · 불량팀 막대 그래프"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="'+emu(x)+'" y="'+emu(y)+'"/><a:ext cx="'+emu(w)+'" cy="'+emu(h)+'"/></p:xfrm><a:graphic><a:graphicData uri="'+C+'"><c:chart xmlns:c="'+C+'" r:id="'+rel+'"/></a:graphicData></a:graphic></p:graphicFrame>';
+function chartXml(title,names,series){
+ const fmt=(z,b)=>'<a:defRPr sz="'+z+'" b="'+b+'"><a:solidFill><a:srgbClr val="404040"/></a:solidFill><a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/></a:defRPr>',txt=z=>'<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>'+fmt(z,0)+'</a:pPr><a:endParaRPr lang="ko-KR"/></a:p></c:txPr>';
+ const col=i=>String.fromCharCode(66+i),pt=list=>'<c:ptCount val="'+list.length+'"/>'+list.map((v,i)=>'<c:pt idx="'+i+'"><c:v>'+esc(v)+'</c:v></c:pt>').join("");
+ const ser=series.map((s,i)=>'<c:ser><c:idx val="'+i+'"/><c:order val="'+i+'"/><c:tx><c:strRef><c:f>Sheet1!$'+col(i)+'$1</c:f><c:strCache>'+pt([s.name])+'</c:strCache></c:strRef></c:tx><c:spPr><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/><c:cat><c:strRef><c:f>Sheet1!$A$2:$A$'+(names.length+1)+'</c:f><c:strCache>'+pt(names)+'</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$'+col(i)+'$2:$'+col(i)+'$'+(names.length+1)+'</c:f><c:numCache><c:formatCode>General</c:formatCode>'+pt(s.values)+'</c:numCache></c:numRef></c:val></c:ser>').join("");
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="'+C+'" xmlns:a="'+A+'" xmlns:r="'+R+'"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>'+fmt(900,1)+'</a:pPr><a:r><a:rPr lang="ko-KR" sz="900" b="1"/><a:t>'+esc(title)+'</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'+ser+'<c:gapWidth val="60"/><c:axId val="111"/><c:axId val="112"/></c:barChart><c:catAx><c:axId val="111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'+txt(800)+'<c:crossAx val="112"/><c:crosses val="autoZero"/></c:catAx><c:valAx><c:axId val="112"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'+txt(800)+'<c:crossAx val="111"/><c:crosses val="autoZero"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/>'+txt(800)+'</c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="6350"><a:solidFill><a:srgbClr val="BFBFBF"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+}
+const th=(t,o={})=>({t,fill:BLUE,color:"FFFFFF",bold:true,...o}),bar=(t,span)=>({t,fill:NAVY,color:"FFFFFF",bold:true,align:"l",span}),left=t=>({t,align:"l"}),bad=n=>Number(n)?{t:n,color:"C00000",bold:true}:n;
+// Lines a text needs in a cell, for page breaks and row heights.
+const linesOf=(t,w,size)=>Math.max(1,Math.ceil(units(clean(t))*1.08/Math.max(1,(w*72-5)/(size/100))));
+/** Pages of one long table: header repeated, rows never split. */
+function pages(widths,header,rows,size,top,bottom){
+ const headH=.3,out=[];let page=[],heights=[],y=top+headH;
+ for(const row of rows){const h=Math.max(.24,Math.max(...row.map((c,i)=>linesOf(c?.t??c,widths[i],size)))*size/100*1.3/72+.05);
+  if(page.length&&y+h>bottom){out.push({page,heights});page=[];heights=[];y=top+headH;}page.push(row);heights.push(h);y+=h;}
+ if(page.length)out.push({page,heights});
+ return out.map(p=>({rows:[header,...p.page],heights:[headH,...p.heights]}));
+}
+/** [{title,sub,shapes(top) → xml[], chart?}] in slide order. */
+function reportSlides(rep,W,top,bottom){
+ const [y,m]=rep.month.split("-"),label=y+"년 "+Number(m)+"월",out=[],D=window.EHSThemeData,t=rep.total,x0=(W-9.8)/2;
+ const kpi=[[["점검횟수",t.n],["점검팀",t.teams],["불량팀",t.bad],["불량률",t.rate||"-"]],[["누적 점검팀",t.allTeams],["누적 불량팀",t.allBad],["미종결 (접수+조치중)",rep.open],["누적 종결률",rep.closed||"-"]]];
+ const cards=kpi.flatMap(r=>[r.map(([k])=>th(k)),r.map(([,v])=>({t:v,size:1600,bold:true,color:NAVY}))]);
+ const lineOf=(r,names)=>[...names,r.n,r.teams,bad(r.bad),r.rate,r.allTeams,bad(r.allBad)],heads=["횟수","팀","불량","불량률","누적팀","누적불량"];
+ const total=(first,r)=>[{...first,fill:SUM,bold:true},...[r.n,r.teams,r.bad,r.rate,r.allTeams,r.allBad].map(v=>({t:v,fill:SUM,bold:true}))];
+ // A long list keeps the first rows and folds the rest into one line, so the page never overflows.
+ const fold=(list,max,name)=>{if(list.length<=max)return list;const rest=list.slice(max-1),s=k=>rest.reduce((n,r)=>n+r[k],0);return [...list.slice(0,max-1),{...name("외 "+rest.length+"개"),n:s("n"),teams:s("teams"),bad:s("bad"),rate:D.rate(s("bad"),s("teams")),allTeams:s("allTeams"),allBad:s("allBad")}];};
+ const y1=top+.05,y2=y1+1.55,themes=fold(rep.themes,14,n=>({kind:"",name:n})),trades=fold(rep.trades,14,n=>({name:n}));
+ const themeRows=[[bar("테마별 점검 현황",8)],[th("구분"),th("테마명"),...heads.map(h=>th(h))],...themes.map(r=>lineOf(r,[{t:r.kind,fill:SOFT},{t:r.name,fill:SOFT,align:"l"}])),total({t:"합 계",span:2},t)];
+ const tradeRows=[[bar("공종별 현황",7)],[th("공종"),...heads.map(h=>th(h))],...trades.map(r=>lineOf(r,[{t:r.name,fill:SOFT,align:"l"}])),total({t:"합 계"},t)];
+ out.push({title:"테마점검 실적 대시보드",sub:label+" · 누적은 "+label+"까지",shapes:id=>[
+  tableXml(id(),"핵심 지표",x0,y1,[2.45,2.45,2.45,2.45],cards,[.25,.42,.25,.42],900),
+  tableXml(id(),"테마별 점검 현황",x0,y2,[.45,2.05,.5,.5,.5,.6,.55,.6],themeRows,themeRows.map(()=>.24),800),
+  tableXml(id(),"공종별 현황",x0+5.95,y2,[.75,.45,.45,.45,.6,.55,.6],tradeRows,tradeRows.map(()=>.24),800)]});
+ const st=[[bar("불합리 조치상태 현황",3)],[th("조치상태"),th("선택월"),th("누적")],...rep.statuses.map(s=>[{t:s.name,fill:SOFT},s.n,s.all]),[{t:"합 계",fill:SUM,bold:true},...["n","all"].map(k=>({t:rep.statuses.reduce((n,s)=>n+s[k],0),fill:SUM,bold:true}))]];
+ const small=(title,first,list,sum)=>[[bar(title,5)],[th(first),...["횟수","점검팀","불량팀","불량률"].map(h=>th(h))],...list.map(r=>[{t:r.name,fill:SOFT},r.n,r.teams,bad(r.bad),r.rate]),[{t:"합 계",fill:SUM,bold:true},...[sum.n,sum.teams,sum.bad,sum.rate].map(v=>({t:v,fill:SUM,bold:true}))]];
+ const wk=small("주차별 현황","주차",rep.weeks,t),mo=small("월별 추이 ("+y+"년)","월",rep.months,rep.year),h=.24;
+ out.push({title:"테마점검 월별 · 주차별 추이",sub:label,chart:chartXml(y+"년 월별 점검팀 · 불량팀",rep.months.map(r=>r.name),[{name:"점검팀",color:"4F81BD",values:rep.months.map(r=>r.teams)},{name:"불량팀",color:"C0504D",values:rep.months.map(r=>r.bad)}]),shapes:(id,rel)=>[
+  tableXml(id(),"월별 추이",x0,y1,[.8,.8,.8,.8,.8],mo,mo.map(()=>h),800),tableXml(id(),"불합리 조치상태 현황",x0+4.2,y1,[.9,.75,.75],st,st.map(()=>h),800),
+  tableXml(id(),"주차별 현황",x0+6.75,y1,[.65,.55,.6,.6,.65],wk,wk.map(()=>h),800),chartFrame(id(),rel,x0+4.2,y1+2.4,5.6,Math.min(3,bottom-y1-2.4))]});
+ const photosOf=r=>r.photos?.length?"O":"X",size=700;
+ const lists=[["테마점검 실적",[1.06,.6,.27,.27,.32,.74,.52,.85,.93,.44,.4,.3,.3,.42,1.26,.27,.85],["관리번호","일자","주차","요일","구분","테마명","공종","점검구간","점검팀","점검자","점검수","양호","불량","불량률","불합리 요약","사진","비고"],
+   rep.rows.map(r=>[r.no,r.check_from,D.week(r.check_from),D.DOW[D.weekday(r.check_from)],r.kind,r.theme_name,r.trade,r.zone,left(r.team),r.inspector,r.teams,r.good,bad(r.bad),D.rate(r.bad||0,r.teams||0),left(r.summary),photosOf(r),r.remark])],
+  ["테마점검 불합리",[.98,.6,.34,.78,.52,.78,.46,.4,1.62,1.42,.46,.5,.28,.66],["관리번호","일시","구분","테마명","공종","위치","적발자","소속","내용","조치사항","조치상태","조치담당자","사진","비고"],
+   rep.issues.map(r=>[r.no,r.issue_date,r.kind,r.theme_name,r.trade,r.place,r.finder,r.org,left(r.content),left(r.measure),r.status==="종결"?r.status:{t:r.status,color:"C00000",bold:true},r.manager,r.photo||"",r.remark])]];
+ for(const [title,widths,names,rows] of lists){if(!rows.length)continue;const list=pages(widths,names.map(n=>th(n)),rows,size,top+.05,bottom);
+  list.forEach((p,i)=>out.push({title,sub:label+" · 총 "+rows.length+"건 · "+(i+1)+"/"+list.length,shapes:id=>[tableXml(id(),title,x0,top+.05,widths.map(w=>w*9.8/widths.reduce((a,b)=>a+b,0)),p.rows,p.heights,size)]}));}
+ return out;
+}
 /** sheets: [{form_id,theme,check_from,check_to,trade,team,inspector,items,pictures:[{kind,width,height,data}]}] in slide order.
  *  templates: Map(form_id → PPTX bytes). Returns a Blob. */
-async function build(sheets,templates){
- if(!sheets.length)throw Error("내려받을 점검표가 없습니다.");
+async function build(sheets,templates,report=null){
+ if(!sheets.length&&!report)throw Error("내려받을 점검표가 없습니다.");
  const forms=new Map();
- for(const id of new Set(sheets.map(s=>s.form_id))){const zip=await open(templates.get(id)),days={};for(const path of await slidePaths(zip)){const xml=await read(zip,path),d=describe(parse(xml));if(d)days[d.day]={xml,path,rels:parse(await read(zip,relsOf(path)))};}forms.set(id,{zip,days});}
+ for(const id of new Set([...sheets.map(s=>s.form_id),...(report?[report.form_id]:[])])){const zip=await open(templates.get(id)),days={};for(const path of await slidePaths(zip)){const xml=await read(zip,path),d=describe(parse(xml));if(d)days[d.day]={xml,path,rels:parse(await read(zip,relsOf(path)))};}forms.set(id,{zip,days});}
  // The package of the last sheet's form carries theme, logo and layout for the whole file.
- const baseId=sheets[sheets.length-1].form_id,out=await open(templates.get(baseId));
+ const baseId=report?report.form_id:sheets[sheets.length-1].form_id,out=await open(templates.get(baseId));
  const types=parse(await read(out,"[Content_Types].xml")),pres=parse(await read(out,"ppt/presentation.xml")),prels=parse(await read(out,"ppt/_rels/presentation.xml.rels"));
  const CT=types.documentElement.namespaceURI,addType=(tag,attrs)=>{const n=types.createElementNS(CT,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(tag==="Default")types.documentElement.prepend(n);else types.documentElement.append(n);};
  const hasDefault=ext=>[...types.getElementsByTagName("Default")].some(n=>n.getAttribute("Extension").toLowerCase()===ext);
@@ -122,6 +183,31 @@ async function build(sheets,templates){
  const list=pres.getElementsByTagNameNS(P,"sldIdLst")[0];list.replaceChildren();
  for(const n of [...pres.getElementsByTagName("*")])if(n.localName==="sectionLst")n.parentNode.remove();
  let media=0,slideNo=0;const copied=new Map();
+ const place=(path,doc,rels)=>{
+  out.file(path,write(doc));out.file(relsOf(path),write(rels));
+  addType("Override",{PartName:"/"+path,ContentType:"application/vnd.openxmlformats-officedocument.presentationml.slide+xml"});
+  const link=prels.createElementNS(REL,"Relationship");link.setAttribute("Id","rIdCheck"+slideNo);link.setAttribute("Type",R+"/slide");link.setAttribute("Target","slides/slide"+slideNo+".xml");prels.documentElement.append(link);
+  const sld=pres.createElementNS(P,"p:sldId");sld.setAttribute("id",String(1000+slideNo));sld.setAttributeNS(R,"r:id","rIdCheck"+slideNo);list.append(sld);
+ };
+ if(report){
+  // The form's first slide lends its layout and title box; its table and the other boxes are taken off.
+  const tpl=forms.get(baseId).days.mon,size=pres.getElementsByTagNameNS(P,"sldSz")[0],first=parse(tpl.xml),frame=[...first.getElementsByTagNameNS(P,"graphicFrame")].find(f=>f.getElementsByTagNameNS(A,"tbl").length);
+  const top=Number(frame.getElementsByTagNameNS(A,"off")[0].getAttribute("y"))/EMU,bottom=Math.min(Number(size.getAttribute("cy"))/EMU-.4,top+[...frame.getElementsByTagNameNS(A,"tr")].reduce((n,r)=>n+Number(r.getAttribute("h")),0)/EMU);
+  let charts=0;
+  for(const page of reportSlides(report,Number(size.getAttribute("cx"))/EMU,top,bottom)){
+   const path="ppt/slides/slide"+(++slideNo)+".xml",doc=parse(tpl.xml),tree=doc.getElementsByTagNameNS(P,"spTree")[0],rels=tpl.rels.cloneNode(true);
+   const boxes=[...tree.children].filter(n=>n.localName==="sp"),head=boxes.find(n=>/월요일/.test(text(n))),basis=boxes.find(n=>/근거/.test(text(n)));
+   for(const n of [...tree.children])if(!["nvGrpSpPr","grpSpPr","extLst"].includes(n.localName)&&n!==head&&n!==basis)n.remove();
+   for(const n of [...doc.documentElement.children])if(n.localName==="timing")n.remove();
+   for(const [box,value] of [[head,page.title],[basis,page.sub]]){if(!box)continue;const ts=[...box.getElementsByTagNameNS(A,"t")];ts.forEach((t,i)=>{t.textContent=i?"":value;});}
+   for(const r of [...rels.getElementsByTagNameNS(REL,"Relationship")])if(!/\/slideLayout$/.test(r.getAttribute("Type")))r.remove();
+   let id=Math.max(...[...doc.getElementsByTagNameNS(P,"cNvPr")].map(n=>Number(n.getAttribute("id"))||0));
+   if(page.chart){const name="ppt/charts/chartTheme"+(++charts)+".xml",n=rels.createElementNS(REL,"Relationship");out.file(name,page.chart);addType("Override",{PartName:"/"+name,ContentType:"application/vnd.openxmlformats-officedocument.drawingml.chart+xml"});n.setAttribute("Id","rIdChart");n.setAttribute("Type",R+"/chart");n.setAttribute("Target","../charts/chartTheme"+charts+".xml");rels.documentElement.append(n);}
+   const ext=[...tree.children].find(c=>c.localName==="extLst");
+   for(const xml of page.shapes(()=>++id,"rIdChart")){const node=doc.importNode(parse('<x xmlns:p="'+P+'" xmlns:a="'+A+'" xmlns:r="'+R+'">'+xml+'</x>').documentElement.firstElementChild,true);if(ext)ext.before(node);else tree.append(node);}
+   place(path,doc,rels);
+  }
+ }
  for(const s of sheets){
   const f=forms.get(s.form_id),tpl=f.days[s.theme];if(!tpl)throw Error("양식에 해당 요일이 없습니다.");
   slideNo++;const path="ppt/slides/slide"+slideNo+".xml",doc=parse(tpl.xml),rels=tpl.rels.cloneNode(true);
@@ -137,10 +223,7 @@ async function build(sheets,templates){
   }
   const pictures=(s.pictures||[]).map((p,i)=>{const name="check"+(++media)+".jpg",rel="rIdPhoto"+(i+1);out.file("ppt/media/"+name,p.data,{compression:"STORE"});needType("jpg");const n=rels.createElementNS(REL,"Relationship");n.setAttribute("Id",rel);n.setAttribute("Type",R+"/image");n.setAttribute("Target","../media/"+name);rels.documentElement.append(n);return {...p,rel};});
   fill(doc,s,pictures);
-  out.file(path,write(doc));out.file(relsOf(path),write(rels));
-  addType("Override",{PartName:"/"+path,ContentType:"application/vnd.openxmlformats-officedocument.presentationml.slide+xml"});
-  const link=prels.createElementNS(REL,"Relationship");link.setAttribute("Id","rIdCheck"+slideNo);link.setAttribute("Type",R+"/slide");link.setAttribute("Target","slides/slide"+slideNo+".xml");prels.documentElement.append(link);
-  const sld=pres.createElementNS(P,"p:sldId");sld.setAttribute("id",String(1000+slideNo));sld.setAttributeNS(R,"r:id","rIdCheck"+slideNo);list.append(sld);
+  place(path,doc,rels);
  }
  out.file("[Content_Types].xml",write(types));out.file("ppt/presentation.xml",write(pres));out.file("ppt/_rels/presentation.xml.rels",write(prels));
  // Folder entries are not part of an Office package; some cloud viewers refuse files that have them.
