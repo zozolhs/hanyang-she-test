@@ -32,7 +32,8 @@ jobs:
           P="psql -h 127.0.0.1 -U postgres -d themeqa"
           P="$P" bash qa/security-guard-setup.sh
           P="$P -v ON_ERROR_STOP=1"
-          $P -q -c 'create schema if not exists storage; create table if not exists storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[])'
+          # Supabase's service_role bypasses row security; the role made by the setup script does not.
+          $P -q -c 'alter role service_role bypassrls; create schema if not exists storage; create table if not exists storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[])'
           $P -q -f supabase/migrations/20261224_theme_checks.sql
           $P -f qa/theme-checks-test.sql 2>&1 | tee /tmp/theme.txt
           grep -q 'THEME_CHECKS_DB PASS' /tmp/theme.txt
