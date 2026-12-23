@@ -1,0 +1,39 @@
+name: Daily theme checks isolated PostgreSQL regression
+on:
+  push:
+    paths: ['supabase/migrations/20261224_theme_checks.sql','supabase/rollback/20261224_theme_checks_rollback.sql','supabase/functions/she-v24-theme/**','qa/theme-check*','.github/workflows/theme-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: themeqa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules, permissions, conflicts, limits, rollback
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          set -euo pipefail
+          P="psql -h 127.0.0.1 -U postgres -d themeqa"
+          P="$P" bash qa/security-guard-setup.sh
+          P="$P -v ON_ERROR_STOP=1"
+          $P -q -c 'create schema if not exists storage; create table if not exists storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[])'
+          $P -q -f supabase/migrations/20261224_theme_checks.sql
+          $P -f qa/theme-checks-test.sql 2>&1 | tee /tmp/theme.txt
+          grep -q 'THEME_CHECKS_DB PASS' /tmp/theme.txt
+          $P -q -f supabase/rollback/20261224_theme_checks_rollback.sql
