@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co https://us.i.posthog.com; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<title>한양EHS | 일일테마점검</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><link rel="stylesheet" href="./performance.css?v=20261204-response1"><link rel="stylesheet" href="./theme-check.css?v=20261224-theme3">
+<title>한양EHS | 일일테마점검</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><link rel="stylesheet" href="./performance.css?v=20261204-response1"><link rel="stylesheet" href="./theme-check.css?v=20261224-theme4">
 <script defer src="./she-v24-index.js?v=20261221-sec1"></script>
 <script defer src="./she-watermark.js?v=20261221-wm1"></script><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
 </head>
@@ -28,8 +28,9 @@
 </aside><div class="perf-main"><nav class="perf-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><a href="performance.html" id="perfMenuLink">실적</a><span aria-hidden="true">›</span><span id="perfCrumb" aria-current="page">일일테마점검</span></nav><div class="perf-page-head">
 <h1 class="perf-title" id="pageTitle">일일테마점검</h1><p class="perf-sub" id="pageSub">실적 · 불합리 · 대시보드 · 월~금 체크시트 · 월간 PPTX</p>
 </div>
-<div class="theme-tools"><label class="hint" for="month">점검 월</label><input id="month" type="month"><button id="refresh" type="button">새로고침</button><span class="grow"></span><button id="formOpen" type="button" hidden>양식 등록</button><input id="formFile" type="file" accept=".pptx" aria-label="PPTX 양식 파일" hidden><button id="importOpen" type="button" hidden>시트 가져오기</button><input id="importFile" type="file" accept=".xlsx,.xlsm" aria-label="실적 · 불합리 엑셀 파일" hidden><button id="download" type="button">월간 PPTX 다운로드</button><button id="create" class="primary" type="button" hidden>새 점검표</button></div>
+<div class="theme-tools"><label class="hint" for="month">점검 월</label><input id="month" type="month"><button id="refresh" type="button">새로고침</button><span class="grow"></span><button id="formOpen" type="button" hidden>양식 등록</button><input id="formFile" type="file" accept=".pptx" aria-label="PPTX 양식 파일" hidden><button id="linkOpen" type="button" aria-expanded="false" aria-controls="linkPanel" hidden>시트 연동</button><button id="importOpen" type="button" hidden>시트 가져오기</button><input id="importFile" type="file" accept=".xlsx,.xlsm" aria-label="실적 · 불합리 엑셀 파일" hidden><button id="download" type="button">월간 PPTX 다운로드</button><button id="create" class="primary" type="button" hidden>새 점검표</button></div>
 <div id="message" class="msg" role="status" hidden></div>
+<section id="linkPanel" class="panel theme-link-panel" aria-label="구글시트 자동 연동" hidden></section>
 <div class="theme-tabs" role="tablist" aria-label="테마점검 화면"><button type="button" role="tab" id="tabChecks" data-view="viewChecks" aria-controls="viewChecks" aria-selected="true">실적</button><button type="button" role="tab" id="tabIssues" data-view="viewIssues" aria-controls="viewIssues" aria-selected="false">불합리</button><button type="button" role="tab" id="tabBoard" data-view="viewBoard" aria-controls="viewBoard" aria-selected="false">대시보드</button></div>
 <div class="theme-work" id="viewChecks" role="tabpanel" aria-labelledby="tabChecks"><section class="panel"><div class="heading"><h2 id="listTitle">월간 실적</h2><span id="count" class="hint"></span></div>
 <div class="tablewrap"><table><thead><tr><th>점검일</th><th>관리번호</th><th>테마</th><th>공종</th><th>점검팀</th><th>점검자</th><th>점검구간</th><th>점검수</th><th>양호</th><th>불량</th><th>사진 (점검/조치)</th></tr></thead><tbody id="rows" class="perf-rows"></tbody></table></div></section>
@@ -39,9 +40,9 @@
 <div class="tablewrap"><table><thead><tr><th>일시</th><th>관리번호</th><th>테마</th><th>공종</th><th>위치</th><th>적발자</th><th>내용</th><th>조치사항</th><th>조치상태</th><th>조치담당자</th></tr></thead><tbody id="issueRows" class="perf-rows"></tbody></table></div></section>
 <section id="issuePanel" class="panel" hidden><form id="issueForm" novalidate></form></section></div>
 <div id="viewBoard" class="panel" role="tabpanel" aria-labelledby="tabBoard" hidden></div></div></main><script src="./ehs-workspace.js?v=20261218-audit1" defer></script>
-<script src="./theme-check-pptx.js?v=20261224-theme3" defer></script>
-<script src="./theme-check-data.js?v=20261224-theme3" defer></script>
+<script src="./theme-check-pptx.js?v=20261224-theme4" defer></script>
+<script src="./theme-check-data.js?v=20261224-theme4" defer></script>
 <script src="./ehs-deferred-libs.js?v=20261218-struct1" defer></script>
-<script src="./theme-check.js?v=20261224-theme3" defer></script>
+<script src="./theme-check.js?v=20261224-theme4" defer></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body></html>

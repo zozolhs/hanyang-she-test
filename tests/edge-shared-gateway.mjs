@@ -1,4 +1,4 @@
-// The 13 business Edge Functions use one copy of the gateway core (supabase/functions/_shared/gateway.ts).
+// The 14 Edge Functions use one copy of the gateway core (supabase/functions/_shared/gateway.ts).
 // Guards against a function growing its own diverging copy again, and keeps the traffic service names.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ const services = {
   community: 'community', 'extension-v2': 'extension', law: 'library_law', 'national-law': 'national_law',
   'nonconformity-v2': 'nonconformity_v2', notices: 'library_notices', performance: 'performance',
   'permission-v2': 'permission_v2_staging', 'recurrence-v2': 'recurrence_v2', 'site-standards': 'site_standards',
-  statistics: 'statistics', store: 'store', theme: 'theme',
+  statistics: 'statistics', store: 'store', theme: 'theme', 'theme-sync': 'theme_sync',
 };
 for (const [fn, svc] of Object.entries(services)) {
   const src = fs.readFileSync(`supabase/functions/she-v24-${fn}/index.ts`, 'utf8');

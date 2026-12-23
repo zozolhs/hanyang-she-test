@@ -97,13 +97,27 @@ create table public.she_v24_theme_photos(
 );
 create index she_theme_photos_check on public.she_v24_theme_photos(check_id,kind,created_at);
 
+-- The key a Google Sheet uses to send its rows. Only the SHA-256 is kept; one key is active at a time.
+create table public.she_v24_theme_links(
+ id uuid primary key default gen_random_uuid(),
+ key_hash text not null unique check(key_hash~'^[0-9a-f]{64}$'),
+ created_by uuid not null references public.she_v24_accounts(id),
+ created_at timestamptz not null default now(),
+ revoked_at timestamptz,
+ last_at timestamptz,
+ last_result jsonb
+);
+create unique index she_theme_links_active on public.she_v24_theme_links((true)) where revoked_at is null;
+create index she_theme_links_by on public.she_v24_theme_links(created_by);
+alter table public.she_v24_theme_links enable row level security;
+
 alter table public.she_v24_theme_forms enable row level security;
 alter table public.she_v24_theme_checks enable row level security;
 alter table public.she_v24_theme_photos enable row level security;
 alter table public.she_v24_theme_issues enable row level security;
-revoke all on public.she_v24_theme_forms,public.she_v24_theme_checks,public.she_v24_theme_issues,public.she_v24_theme_photos from public,anon,authenticated,service_role;
+revoke all on public.she_v24_theme_forms,public.she_v24_theme_checks,public.she_v24_theme_issues,public.she_v24_theme_photos,public.she_v24_theme_links from public,anon,authenticated,service_role;
 grant select,insert on public.she_v24_theme_forms to service_role;
-grant select,insert,update on public.she_v24_theme_checks,public.she_v24_theme_issues to service_role;
+grant select,insert,update on public.she_v24_theme_checks,public.she_v24_theme_issues,public.she_v24_theme_links to service_role;
 grant select,insert,delete on public.she_v24_theme_photos to service_role;
 
 -- One item row: {"t":점검수,"g":양호,"b":불량,"n":불합리 내용 및 조치 결과}; empty cells are null / "".
@@ -151,7 +165,7 @@ end$$;
 create function public.she_theme_api(p_actor uuid,p_action text,p_data jsonb default '{}'::jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare a public.she_v24_accounts%rowtype;c public.she_v24_theme_checks%rowtype;f public.she_v24_theme_forms%rowtype;p public.she_v24_theme_photos%rowtype;
  can_w boolean;m date;d1 date;d2 date;th text;who text;tr text;tm text;req uuid;v jsonb;result jsonb;n integer;
- i public.she_v24_theme_issues%rowtype;x jsonb;w jsonb;st jsonb;c2 public.she_v24_theme_checks%rowtype;i2 public.she_v24_theme_issues%rowtype;added integer=0;changed integer=0;same integer=0;
+ i public.she_v24_theme_issues%rowtype;x jsonb;w jsonb;st jsonb;c2 public.she_v24_theme_checks%rowtype;i2 public.she_v24_theme_issues%rowtype;added integer=0;changed integer=0;same integer=0;auto boolean=coalesce(p_data->>'auto','')='true';
 begin
  if jsonb_typeof(p_data) is distinct from 'object' then return jsonb_build_object('code',400);end if;
  select * into a from public.she_v24_accounts where id=p_actor for share;
@@ -206,6 +220,14 @@ begin
   insert into public.she_v24_theme_forms(id,forms,file_name,file_size,created_by)
   values((p_data->>'id')::uuid,v,left(p_data->>'file_name',250),(p_data->>'file_size')::integer,p_actor) returning * into f;
   return jsonb_build_object('code',200,'id',f.id,'version',f.version);
+ end if;
+
+ if p_action in('link_status','link_create','link_revoke') then
+  if a.role<>'super_admin' then return jsonb_build_object('code',403);end if;
+  perform pg_advisory_xact_lock(hashtextextended('she_theme_link',0));
+  if p_action<>'link_status' then update public.she_v24_theme_links set revoked_at=now() where revoked_at is null;end if;
+  if p_action='link_create' then insert into public.she_v24_theme_links(key_hash,created_by) values(p_data->>'key_hash',p_actor);end if;
+  return jsonb_build_object('code',200,'link',(select jsonb_build_object('created_at',l.created_at,'last_at',l.last_at,'last_result',l.last_result) from public.she_v24_theme_links l where l.revoked_at is null));
  end if;
 
  if not can_w then return jsonb_build_object('code',403);end if;
@@ -281,6 +303,7 @@ begin
 
  -- One file of the 실적 · 불합리 sheets, all or nothing. A known 관리번호 is updated, a new one added;
  -- photos, and item rows edited on screen, are kept. Rows missing from the file are never deleted.
+ -- auto (Google Sheet): a row deleted on screen is not brought back; importing a file does bring it back.
  if p_action='import' then
   if jsonb_typeof(p_data->'checks') is distinct from 'array' or jsonb_typeof(p_data->'issues') is distinct from 'array' or jsonb_array_length(p_data->'checks')>2000 or jsonb_array_length(p_data->'issues')>2000 then return jsonb_build_object('code',400);end if;
   perform pg_advisory_xact_lock(hashtextextended('she_theme_import',0));
@@ -295,7 +318,8 @@ begin
     c2.items=public.she_theme_items(x->'items',jsonb_array_length(f.forms->c2.theme->'items'));
    end if;
    select * into c from public.she_v24_theme_checks where no=c2.no and deleted_at is null for update;
-   if not found then
+   if not found and auto and exists(select 1 from public.she_v24_theme_checks where no=c2.no) then same=same+1;
+   elsif not found then
     insert into public.she_v24_theme_checks(request_id,no,kind,theme_name,form_id,theme,check_from,check_to,trade,zone,team,inspector,teams,good,bad,summary,remark,items,created_by,updated_by)
     values(gen_random_uuid(),c2.no,c2.kind,c2.theme_name,c2.form_id,c2.theme,c2.check_from,c2.check_from,c2.trade,c2.zone,c2.team,c2.inspector,c2.teams,c2.good,c2.bad,c2.summary,c2.remark,c2.items,p_actor,p_actor);added=added+1;
    else
@@ -312,7 +336,8 @@ begin
    i.place=public.she_perf_text(x,'place',200,false);i.finder=public.she_perf_text(x,'finder',60,false);i.org=public.she_perf_text(x,'org',60,false);i.content=public.she_perf_text(x,'content',1000,true);i.measure=public.she_perf_text(x,'measure',1000,false);
    i.status=x->>'status';i.manager=public.she_perf_text(x,'manager',60,false);i.photo=public.she_perf_text(x,'photo',10,false);i.remark=public.she_perf_text(x,'remark',1000,false);
    select * into i2 from public.she_v24_theme_issues where no=i.no and deleted_at is null for update;
-   if not found then
+   if not found and auto and exists(select 1 from public.she_v24_theme_issues where no=i.no) then same=same+1;
+   elsif not found then
     insert into public.she_v24_theme_issues(no,issue_date,kind,theme_name,trade,place,finder,org,content,measure,status,manager,photo,remark,created_by,updated_by)
     values(i.no,i.issue_date,i.kind,i.theme_name,i.trade,i.place,i.finder,i.org,i.content,i.measure,i.status,i.manager,i.photo,i.remark,p_actor,p_actor);added=added+1;
    elsif (i2.issue_date,i2.kind,i2.theme_name,i2.trade,i2.place,i2.finder,i2.org,i2.content,i2.measure,i2.status,i2.manager,i2.photo,i2.remark) is not distinct from (i.issue_date,i.kind,i.theme_name,i.trade,i.place,i.finder,i.org,i.content,i.measure,i.status,i.manager,i.photo,i.remark) then same=same+1;
@@ -341,5 +366,24 @@ begin
  end if;
  return jsonb_build_object('code',400);
 end$$;
+-- What the sheet's key may do: read the form's item texts for placing findings, and import. Nothing else.
+create function public.she_theme_sync(p_hash text,p_action text,p_data jsonb default '{}'::jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
+declare l public.she_v24_theme_links%rowtype;f jsonb;r jsonb;
+begin
+ select * into l from public.she_v24_theme_links where key_hash=p_hash and revoked_at is null;
+ if not found or not exists(select 1 from public.she_v24_accounts a where a.id=l.created_by and a.status='approved' and a.role='super_admin') then return jsonb_build_object('code',401);end if;
+ if p_action='context' then
+  select jsonb_build_object('id',x.id,'forms',x.forms) into f from public.she_v24_theme_forms x order by x.version desc limit 1;
+  return jsonb_build_object('code',200,'form',f,'today',to_char(public.she_perf_today(),'YYYY-MM-DD'));
+ end if;
+ if p_action='import' then
+  r=public.she_theme_api(l.created_by,'import',jsonb_build_object('checks',p_data->'checks','issues',p_data->'issues','auto',true));
+  if r->>'code'='200' then update public.she_v24_theme_links set last_at=now(),last_result=jsonb_build_object('checks',r->'checks','issues',r->'issues','problems',coalesce(p_data->'problems','[]'::jsonb)) where id=l.id;end if;
+  return r;
+ end if;
+ return jsonb_build_object('code',400);
+end$$;
+revoke all on function public.she_theme_sync(text,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.she_theme_sync(text,text,jsonb) to service_role;
 revoke all on function public.she_theme_items(jsonb,integer),public.she_theme_count(jsonb,text),public.she_theme_day(jsonb,text),public.she_theme_next(text,date,boolean),public.she_theme_api(uuid,text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.she_theme_items(jsonb,integer),public.she_theme_count(jsonb,text),public.she_theme_day(jsonb,text),public.she_theme_next(text,date,boolean),public.she_theme_api(uuid,text,jsonb) to service_role;

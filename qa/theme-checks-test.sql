@@ -59,6 +59,15 @@ begin
  assert not exists(select 1 from public.she_v24_theme_checks where no='T-3'),'all or nothing';
  r=public.she_theme_api(w,'issue_save',jsonb_build_object('request_id',gen_random_uuid(),'issue_date',d,'content','x','status','접수'));assert r->>'code'='200','issue';
  assert public.she_theme_api(v,'issue_delete',r)->>'code'='403' and public.she_theme_api(w,'issue_delete',r||'{"revision":9}')->>'code'='409' and public.she_theme_api(w,'issue_delete',r)->>'code'='200','issue delete';
+ -- Sheet key: super admin only, one active key, import only, deleted rows stay deleted, revoked key refused.
+ assert public.she_theme_api(w,'link_create',jsonb_build_object('key_hash',repeat('a',64)))->>'code'='403','link admin';
+ assert public.she_theme_api(o,'link_create',jsonb_build_object('key_hash',repeat('a',64)))->>'code'='200' and public.she_theme_api(o,'link_create',jsonb_build_object('key_hash',repeat('b',64)))->>'code'='200','link';
+ assert public.she_theme_sync(repeat('a',64),'context')->>'code'='401' and public.she_theme_sync(repeat('b',64),'context')->'form'->>'id'=f::text and public.she_theme_sync(repeat('b',64),'list','{"month":"2026-12"}')->>'code'='400','key scope';
+ update public.she_v24_theme_checks set deleted_at=now() where no='T-2';
+ r=public.she_theme_sync(repeat('b',64),'import',jsonb_build_object('checks',jsonb_build_array(one||'{"no":"T-2"}',one||'{"no":"T-5"}'),'issues',its,'problems','["p"]'::jsonb));assert r->'checks'->>'added'='1' and r->'checks'->>'same'='1','sync '||r::text;
+ assert public.she_theme_api(o,'link_status')->'link'->'last_result'->'problems'->>0='p' and public.she_theme_api(v,'link_status')->>'code'='403','link status';
+ assert public.she_theme_api(o,'link_revoke')->>'code'='200' and public.she_theme_sync(repeat('b',64),'import',jsonb_build_object('checks','[]'::jsonb,'issues','[]'::jsonb))->>'code'='401','revoked';
+ r=(select jsonb_build_object('id',id) from public.she_v24_theme_issues where no like 'EHS불합리-%' limit 1);
  assert (select no~'^EHS불합리-[0-9]{6}-001$' from public.she_v24_theme_issues where id=(r->>'id')::uuid),'issue no';
 end$$;
 reset role;

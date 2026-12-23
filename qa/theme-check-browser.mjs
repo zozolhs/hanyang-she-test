@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const need = createRequire(process.env.RUNNER_TEMP + '/ehsqa/package.json');
 const {chromium} = need('playwright-core'), ts = need('typescript'), JSZip = need('jszip');
@@ -28,6 +29,7 @@ function memory(actor, action, d) {
   if (action === 'photo_view') { const p = mem.photos.find(x => x.id === d.id); return p ? {code: 200, id: p.id, check_id: p.check_id} : no(404); }
   if (action === 'form_view') return mem.forms.some(f => f.id === d.id) ? {code: 200, id: d.id} : no(404);
   if (!w) return no(403);
+  if (action.startsWith('link_')) { if (action !== 'link_status') mem.link = action === 'link_create' ? {hash: d.key_hash, created_at: new Date().toISOString(), last_at: null, last_result: null} : null; return {code: 200, link: mem.link || null}; }
   if (action === 'form_add') { mem.forms.push({id: d.id, version: mem.forms.length + 1, forms: d.forms, file_name: d.file_name}); return {code: 200, id: d.id}; }
   if (action === 'save') {
     if (d.id) { const c = live(d.id); if (c.revision !== d.revision) return no(409); Object.assign(c, {check_from: d.check_from, check_to: d.check_to, zone: d.zone, teams: d.teams, good: d.good, bad: d.bad, summary: d.summary, remark: d.remark, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: c.revision + 1}); return {code: 200, id: c.id, revision: c.revision}; }
@@ -66,10 +68,10 @@ class ApiError extends Error { constructor(status, message) { super(message); th
   let src = ts.transpileModule(fs.readFileSync('supabase/functions/she-v24-theme/index.ts', 'utf8'), {compilerOptions: {target: 'ES2022', module: 'ESNext'}}).outputText;
   src = src.replace(/import \{[^}]*\} from "\.\.\/_shared\/gateway\.ts";/, '').replaceAll('ORIGIN', 'ORIGIN()');
   const send = (req, status, body) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
-  new Function('ORIGIN', 'db', 'ApiError', 'headers', 'send', 'readBounded', 'authenticate', 'setTrafficService', 'Deno', src)(
+  new Function('ORIGIN', 'db', 'ApiError', 'headers', 'send', 'readBounded', 'authenticate', 'setTrafficService', 'hashToken', 'Deno', src)(
     () => base.slice(0, -1), {rpc, storage}, ApiError, () => ({}), send, async r => r.text(),
     async r => { const a = accounts[(r.headers.get('Authorization') || '').slice(7)]; if (!a) throw new ApiError(401, '로그인이 필요합니다.'); return a; },
-    () => {}, {serve: f => { handler = f; }});
+    () => {}, async k => createHash('sha256').update(k).digest('hex'), {serve: f => { handler = f; }});
 }
 const mime = {html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8'};
 const server = http.createServer(async (req, res) => {
@@ -213,11 +215,16 @@ try {
     const has = t => all.filter(x => x.includes(t)).length; assert.equal(all.filter(x => x.includes('점검기간')).length, count + 41, 'one sheet per daily check'); assert.ok(has('총 ' + (count + 42) + '건') >= 2, 'list split over pages'); assert.equal(has('T-202612-049'), 1); assert.equal(has('F-202612-002'), 1); assert.ok(has('6.5%') >= 2); }
   if (process.env.THEME_XLSX) { /* local only: a real workbook */ if (PG) execFileSync(PG[0], [...PG.slice(1), '-qc', 'truncate she_v24_theme_issues,she_v24_theme_photos,she_v24_theme_checks']);
     await page.locator('#tabChecks').click(); await upload(fs.readFileSync(process.env.THEME_XLSX)); await page.getByText('가져오기 완료').waitFor(); console.log(await page.locator('#message').innerText()); await shot(page, 'real-list.png'); await page.locator('#tabBoard').click(); await shot(page, 'real-board.png'); const [d3] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]); await d3.saveAs(path.join(OUT, 'real.pptx')); await browser.close(); server.close(); process.exit(0); }
+  // Google Sheet key: made by the super admin, shown once, replaced, revoked.
+  await page.locator('#linkOpen').click(); await page.getByRole('button', {name: '키 만들기'}).click(); await page.locator('#linkKey').waitFor(); const made = await page.locator('#linkKey').inputValue(); assert.match(made, /^ehs_[0-9a-f]{64}$/); await shot(page, 'link.png');
+  if (!PG) assert.equal(mem.link.hash, createHash('sha256').update(made).digest('hex'));
+  await page.locator('#linkPanel').getByRole('button', {name: '닫기'}).click(); await page.locator('#linkOpen').click(); await page.getByText('아직 시트에서 받은 내용이 없습니다.').waitFor(); assert.equal(await page.locator('#linkKey').count(), 0);
+  await page.getByRole('button', {name: '새 키로 바꾸기'}).click(); await page.locator('#linkKey').waitFor(); assert.notEqual(await page.locator('#linkKey').inputValue(), made); await page.getByRole('button', {name: '연동 중지'}).click(); await page.getByRole('button', {name: '키 만들기'}).waitFor(); await page.locator('#linkOpen').click();
   await page.locator('#tabChecks').click(); await page.locator('#rows tr', {hasText: '수정 점검자'}).locator('.theme-link').click();
   assert.deepEqual(errors, []); console.log('THEME sheet import, findings, dashboard, report slides PASS');
   // Viewer: reads and downloads, never edits.
   const v = await open('viewer'); await v.page.goto(base + 'theme-check.html'); if (!monday.startsWith(today.slice(0, 7))) { await v.page.locator('#month').fill(monday.slice(0, 7)); await v.page.locator('#month').dispatchEvent('change'); }
-  assert.equal(await v.page.locator('#importOpen').isVisible(), false); await v.page.locator('#rows tr', {hasText: '수정 점검자'}).locator('.theme-link').click(); await v.page.locator('.theme-paper').waitFor();
+  assert.equal(await v.page.locator('#importOpen').isVisible(), false); assert.equal(await v.page.locator('#linkOpen').isVisible(), false); await v.page.locator('#rows tr', {hasText: '수정 점검자'}).locator('.theme-link').click(); await v.page.locator('.theme-paper').waitFor();
   assert.equal(await v.page.locator('#create').isVisible(), false); assert.equal(await v.page.locator('#formOpen').isVisible(), false); assert.equal(await v.page.locator('#sheet button').count(), 0); assert.equal(await v.page.locator('#sheet input[type=file]').count(), 0); assert.equal(await v.page.locator('[data-cell="0t"]').getAttribute('readonly'), '');
   assert.equal(await v.page.evaluate(async () => (await fetch('/fn', {method: 'POST', headers: {Authorization: 'Bearer viewer', 'Content-Type': 'application/json'}, body: '{"action":"save","check_from":"2026-12-01","check_to":"2026-12-01","inspector":"x"}'})).status), 403);
   assert.equal(await v.page.evaluate(async () => (await fetch('/fn', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"action":"list"}'})).status), 401);

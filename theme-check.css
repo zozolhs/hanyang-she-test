@@ -3,6 +3,7 @@
 .theme-off{display:none}#message{white-space:pre-line}[role=tabpanel][hidden]{display:none}
 .theme-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}.theme-kpi div{border:1px solid #d7e2ee;border-radius:8px;padding:10px;text-align:center}.theme-kpi span{display:block;font-size:13px;color:#526d8a}.theme-kpi strong{font-size:24px;color:#16286e;font-variant-numeric:tabular-nums}
 .theme-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:16px}.theme-board h3{margin:0 0 6px;font-size:15px;color:#16286e}.theme-board table{min-width:0}.theme-board td:not(:first-child),.theme-board th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.theme-sum td{background:#eaf0fa;font-weight:700}
+.theme-link-panel{margin:0 0 14px}.theme-link-panel h2{margin:0 0 8px;font-size:18px;color:#16286e}.theme-link-panel p{margin:0 0 8px}.theme-link-panel ul{margin:0 0 10px;padding-left:20px}.theme-key{display:flex;gap:8px;margin:0 0 10px}.theme-key input{flex:1;min-width:0;font-family:monospace}
 .theme-short{flex:0 1 150px}#issueForm h2{margin:0 0 12px;font-size:18px;color:#16286e}#issueForm textarea{width:100%}
 .theme-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.theme-tools input[type=month]{min-width:150px}.theme-tools .grow{flex:1}
 .theme-work{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}

@@ -1,11 +1,11 @@
 // HANYANG SHE V24 — 실적 > 일일테마점검 gateway.
 // Every request is re-authenticated; permissions and data rules live in public.she_theme_api.
 // The form file and photos stay in a private bucket and are only streamed through this function.
-import {ORIGIN, db, type Account, ApiError, headers, send, readBounded, authenticate, setTrafficService} from "../_shared/gateway.ts";
+import {ORIGIN, db, type Account, ApiError, headers, send, readBounded, authenticate, hashToken, setTrafficService} from "../_shared/gateway.ts";
 setTrafficService("theme");
 const B="she-theme-private",MAX_BODY=2_000_000,MAX_PHOTO=600*1024,MAX_FORM=4*1024*1024;
 const PPTX="application/vnd.openxmlformats-officedocument.presentationml.presentation";
-const JSON_ACTIONS=["list","save","delete","photo_delete","issue_save","issue_delete","import"];
+const JSON_ACTIONS=["list","save","delete","photo_delete","issue_save","issue_delete","import","link_status","link_create","link_revoke"];
 function fail(status:number,message:string):never{throw new ApiError(status,message);}
 function uuid(v:unknown){if(typeof v!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail(400,"식별번호 오류");return (v as string).toLowerCase();}
 function int(v:unknown){const n=Number(v);if(!Number.isInteger(n)||n<1||n>4000)fail(400,"사진 크기 오류");return n;}
@@ -72,7 +72,13 @@ Deno.serve(async(req:Request)=>{
   if(x.action==="form_view"&&/Android|iPhone|iPad|Mobile|iPod/i.test(req.headers.get("User-Agent")||""))fail(403,"모바일에서는 PPTX 다운로드가 제한됩니다.");
   if(x.action==="photo_view"||x.action==="form_view")return await binary(req,a,x);
   if(!JSON_ACTIONS.includes(x.action as string))fail(400,"지원하지 않는 요청입니다.");
+  if(x.action==="link_create"){
+   // Shown once to the super admin; only its hash is stored.
+   const key="ehs_"+[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,"0")).join(""),r=await rpc(a,"link_create",{key_hash:await hashToken(key)});
+   console.info("SHE_V24_AUDIT",JSON.stringify({event:"theme_link_create",account_id:a.id}));return send(req,200,{...r,key});
+  }
   const r=await rpc(a,x.action as string,x);
+  if(x.action==="link_revoke")console.info("SHE_V24_AUDIT",JSON.stringify({event:"theme_link_revoke",account_id:a.id}));
   if(x.action==="photo_delete"){
    const gone=await db.storage.from(B).remove(["photos/"+r.check_id+"/"+r.id+".jpg"]);
    if(gone.error)console.warn("SHE_V24_THEME_ORPHAN","photos/"+r.check_id+"/"+r.id+".jpg");

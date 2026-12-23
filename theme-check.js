@@ -11,7 +11,7 @@ const canWrite=()=>["accident","penalty"].some(m=>window.SHESEC?.canWrite(profil
 function msg(text="",error=false){$("message").textContent=text;$("message").className="msg"+(error?" error":" success");$("message").hidden=!text;}
 function dropUrls(){for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();}
 function clearSheet(){current=issue=null;dirty=false;$("issueForm").replaceChildren();$("issuePanel").hidden=true;dropUrls();$("sheet").replaceChildren();$("sheet").hidden=true;$("empty").hidden=false;mark();}
-function lock(text){epoch++;profile=null;busy=writable=formAdmin=loaded=false;rows=[];issues=[];stats={checks:[],issues:[]};forms=[];clearSheet();for(const id of ["rows","issueRows","viewBoard"])$(id).replaceChildren();$("app").hidden=true;$("gateText").textContent=text;$("gate").hidden=false;msg("");window.SHEWorkspace?.clear();}
+function lock(text){epoch++;profile=null;busy=writable=formAdmin=loaded=false;rows=[];issues=[];stats={checks:[],issues:[]};forms=[];clearSheet();for(const id of ["rows","issueRows","viewBoard","linkPanel"])$(id).replaceChildren();$("linkPanel").hidden=true;$("app").hidden=true;$("gateText").textContent=text;$("gate").hidden=false;msg("");window.SHEWorkspace?.clear();}
 function leave(){return !busy&&(!dirty||confirm("입력 중인 내용을 저장하지 않고 이동하시겠습니까?"));}
 async function api(action,data={}){const n=epoch;return window.SHESEC.edge(FN,{json:{action,...data},isCurrent:()=>n===epoch&&!!profile,onDenied:()=>void verify()});}
 async function file(action,id){const n=epoch;return window.SHESEC.edge(FN,{json:{action,id},binary:"blob",isCurrent:()=>n===epoch&&!!profile,onDenied:()=>void verify()});}
@@ -19,6 +19,7 @@ async function send(fields){const body=new FormData(),n=epoch;for(const [k,v] of
 function controls(){
  $("create").hidden=!writable;$("create").disabled=busy||!newest();$("month").disabled=$("refresh").disabled=busy;
  $("download").hidden=mobile();$("download").disabled=busy||!newest()||!(rows.length||issues.length);
+ $("linkOpen").hidden=!formAdmin||mobile();$("linkOpen").disabled=busy;for(const n of $("linkPanel").querySelectorAll("button"))n.disabled=busy;if(!formAdmin){$("linkPanel").hidden=true;$("linkPanel").replaceChildren();$("linkOpen").setAttribute("aria-expanded","false");}
  $("importOpen").hidden=!writable;$("importOpen").disabled=busy;$("issueCreate").hidden=!writable;$("issueCreate").disabled=busy;
  for(const n of document.querySelectorAll("#issueForm :is(button,input,select,textarea),#issueRows button,.theme-tabs button"))n.disabled=busy;
  $("formOpen").hidden=!formAdmin||mobile();$("formOpen").disabled=busy;$("formOpen").textContent=newest()?"양식 교체":"양식 등록";
@@ -75,6 +76,20 @@ async function saveIssue(){
  let r=await api("issue_save",s.id?{...body,id:s.id,revision:s.revision}:{...body,request_id:s.request_id});if(r.repeated)r=await api("issue_save",{...body,id:r.id,revision:r.revision});
  dirty=false;if(!s.issue_date.startsWith(month)){month=s.issue_date.slice(0,7);$("month").value=month;}clearSheet();await load();const saved=issues.find(x=>x.id===r.id);if(saved)openIssue(saved);msg("저장 완료");
 }
+const stamp=t=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"}).format(new Date(t));
+// The key is shown once, right after it is made; the server keeps only its hash.
+function renderLink(link,key){
+ const root=$("linkPanel"),bar=el("div",undefined,"actions");root.replaceChildren(el("h2","구글시트 자동 연동"));
+ if(key){const box=el("input");box.type="text";box.readOnly=true;box.value=key;box.id="linkKey";box.setAttribute("aria-label","연동 키");const w=el("div",undefined,"theme-key");w.append(box,btn("복사",()=>{box.select();navigator.clipboard?.writeText(key).then(()=>msg("키를 복사했습니다."),()=>msg("키를 선택했습니다. Ctrl+C로 복사하세요."));}));root.append(el("p","이 키는 지금 한 번만 보입니다. 구글시트의 'EHS 연동 > 자동 연동 시작'에 붙여 넣으세요. 다른 사람에게 보내지 마세요."),w);}
+ else if(link){const x=link.last_result,t=v=>"추가 "+v.added+" · 변경 "+v.changed+" · 그대로 "+v.same;root.append(el("p","연동 중입니다. 키 생성: "+stamp(link.created_at)),el("p",link.last_at?"마지막 수신: "+stamp(link.last_at)+(x?" — 실적 ("+t(x.checks)+"), 불합리 ("+t(x.issues)+")":""):"아직 시트에서 받은 내용이 없습니다."));
+  if(x?.problems?.length){const ul=el("ul");for(const p of x.problems)ul.append(el("li",p));root.append(el("p","받지 않은 행 (시트에서 고치면 다음 전송 때 들어옵니다)","theme-bad"),ul);}}
+ else root.append(el("p","구글시트의 실적 · 불합리 내용을 1시간마다 받습니다. 키를 만들어 시트에 넣으면 시작됩니다. 키로는 테마점검 자료를 넣는 것만 할 수 있습니다."));
+ root.append(el("p","시트에서 온 자료는 시트 값이 우선합니다. 사진과 화면에서 고친 점검표 항목은 유지되고, 화면에서 삭제한 자료는 다시 들어오지 않습니다.","hint"));
+ bar.append(btn(link||key?"새 키로 바꾸기":"키 만들기",()=>{if((link||key)&&!confirm("새 키를 만들면 지금 키는 바로 중지됩니다. 계속하시겠습니까?"))return;void run("키 만드는 중",async()=>{const r=await api("link_create",{});renderLink(r.link,r.key);msg("");});},link||key?"":"primary"));
+ if(link||key)bar.append(btn("연동 중지",()=>{if(!confirm("시트에서 더 이상 받지 않습니다. 이미 받은 자료는 유지됩니다. 중지하시겠습니까?"))return;void run("중지 중",async()=>{const r=await api("link_revoke",{});renderLink(r.link);msg("연동을 중지했습니다.");});},"perf-danger"));
+ bar.append(btn("닫기",()=>toggleLink(false)));root.append(bar);
+}
+function toggleLink(on){$("linkPanel").hidden=!on;$("linkOpen").setAttribute("aria-expanded",String(on));if(!on){$("linkPanel").replaceChildren();return;}void run("조회 중",async()=>{renderLink((await api("link_status",{})).link);msg("");});}
 function importSheets(f){
  if(!f||!writable||!leave())return;void run("시트 읽는 중",async()=>{if(f.size>15*1048576)throw Error("엑셀 파일은 15MB 이하여야 합니다.");const [XLSX,data]=await Promise.all([window.EHSLibs.ensure("xlsx"),f.arrayBuffer()]),form=newest(),d=Data.readSheets(XLSX,data,form,kst());
   const days=[...d.checks.map(x=>x.check_from),...d.issues.map(x=>x.issue_date)].sort();
@@ -186,7 +201,7 @@ $("month").onchange=()=>{const v=$("month").value;if(!/^20\d\d-(0[1-9]|1[0-2])$/
 $("refresh").onclick=()=>{if(!leave())return;if(issue)clearSheet();void reload();};$("create").onclick=create;$("download").onclick=download;
 for(const b of document.querySelectorAll(".theme-tabs button"))b.onclick=()=>{if(b.getAttribute("aria-selected")==="true"||!leave())return;clearSheet();msg("");showView(b.dataset.view);};
 $("issueForm").onsubmit=e=>e.preventDefault();$("issueCreate").onclick=()=>{if(!leave())return;msg("");const t=kst(),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);openIssue({id:null,request_id:crypto.randomUUID(),kind:"일일",issue_date:last<t?last:t,content:"",status:"접수"});};
-$("importOpen").onclick=()=>$("importFile").click();$("importFile").onchange=()=>{const f=$("importFile").files[0];$("importFile").value="";importSheets(f);};
+$("linkOpen").onclick=()=>toggleLink($("linkPanel").hidden);$("importOpen").onclick=()=>$("importFile").click();$("importFile").onchange=()=>{const f=$("importFile").files[0];$("importFile").value="";importSheets(f);};
 $("formOpen").onclick=()=>$("formFile").click();$("formFile").onchange=()=>{const f=$("formFile").files[0];$("formFile").value="";void registerForm(f);};
 $("perfMenuLink").addEventListener("click",e=>{if(!leave()){e.preventDefault();return;}dirty=false;try{sessionStorage.setItem("she_nav_from_portal","performance.html");}catch{}});
 // A photo dropped beside the boxes must not replace the page.

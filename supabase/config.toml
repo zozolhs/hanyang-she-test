@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.she-v24-theme]
 verify_jwt = false
+
+[functions.she-v24-theme-sync]
+verify_jwt = false

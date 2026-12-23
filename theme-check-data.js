@@ -1,5 +1,6 @@
 /* 일일테마점검: reads the 실적 · 불합리 sheets of an Excel file and computes the monthly figures.
-   Screen and PPTX share report(), so both always show the same numbers. No DOM, no network. */
+   Screen and PPTX share report(), so both always show the same numbers. No DOM, no network.
+   she-v24-theme-sync carries an identical copy (tests/theme-sync.mjs compares them). */
 (()=>{"use strict";
 const ORDER=["mon","tue","wed","thu","fri"],DOW=["일","월","화","수","목","금","토"],STATUS=["접수","조치중","종결"];
 const flat=v=>String(v??"").replace(/[\u0000-\u001f\u007f\u00a0\s]+/g," ").trim(),key=v=>flat(v).replace(/\(팀\)/g,"").replace(/\s/g,"");
@@ -8,7 +9,7 @@ const weekday=d=>new Date(d+"T00:00:00Z").getUTCDay();
 const week=d=>{const first=(weekday(d.slice(0,8)+"01")+6)%7;return Math.floor((Number(d.slice(8))+first-1)/7)+1;};
 const strip=t=>flat(t).replace(/^\(\s*|\s*\)$/g,""),shortName=t=>strip(t).split(/\s+[—–-]\s+/)[0].trim();
 function day(v,XLSX){
- let y,m,d;if(typeof v==="number"){const p=XLSX.SSF.parse_date_code(v);if(!p)return "";({y,m,d}=p);}
+ let y,m,d;if(typeof v==="number"){if(!XLSX)return "";const p=XLSX.SSF.parse_date_code(v);if(!p)return "";({y,m,d}=p);}
  else{const t=/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/.exec(flat(v));if(!t)return "";[y,m,d]=t.slice(1).map(Number);}
  const s=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"),t=new Date(s+"T00:00:00Z");return !isNaN(t)&&t.toISOString().startsWith(s)?s:"";
 }
@@ -28,9 +29,8 @@ function fillItems(form,found){
 const CHECK={no:"관리번호",date:"일자",kind:"구분",theme_name:"테마명",trade:"공종",zone:"점검구간",team:"점검팀",inspector:"점검자",teams:"점검수",good:"양호",bad:"불량",summary:"불합리요약",remark:"비고",sample:"예시구분"};
 const ISSUE={no:"관리번호",date:"일시",kind:"구분",theme_name:"테마명",trade:"공종",place:"위치",finder:"적발자",org:"적발소속",content:"내용",measure:"조치사항",status:"조치상태",manager:"조치담당자",photo:"사진",remark:"비고",sample:"예시구분"};
 const LIMIT={no:60,theme_name:100,trade:60,zone:200,place:200,team:200,inspector:60,finder:60,org:60,manager:60,summary:1000,content:1000,measure:1000,remark:1000,photo:10};
-function table(XLSX,book,spec,mark){
- for(const name of book.SheetNames){
-  const rows=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:"",blankrows:true});
+function table(tables,spec,mark){
+ for(const {name,rows} of tables){
   for(let h=0;h<Math.min(rows.length,20);h++){const names=(rows[h]||[]).map(key);if(!names.includes("관리번호")||!names.includes(mark))continue;
    const at={};for(const [k,label] of Object.entries(spec)){const i=names.findIndex(n=>n===label||(k==="date"&&(n==="일자"||n==="일시")));if(i>=0)at[k]=i;}
    const missing=Object.keys(spec).filter(k=>at[k]===undefined&&!["sample","photo","remark"].includes(k));if(missing.length)throw Error("'"+name+"' 시트에 "+missing.map(k=>spec[k]).join(" · ")+" 열이 없습니다.");
@@ -38,32 +38,37 @@ function table(XLSX,book,spec,mark){
  }
  return null;
 }
-/** {checks,issues,skipped,missed} ready for the server, or throws with every wrong row named. */
-function readSheets(XLSX,data,form,today){
- let book;try{book=XLSX.read(data,{type:"array",cellFormula:false,cellHTML:false});}catch{throw Error("엑셀 파일을 열 수 없습니다.");}
- const a=table(XLSX,book,CHECK,"점검수"),b=table(XLSX,book,ISSUE,"조치상태");
+const sheetTables=(XLSX,data)=>{let book;try{book=XLSX.read(data,{type:"array",cellFormula:false,cellHTML:false});}catch{throw Error("엑셀 파일을 열 수 없습니다.");}
+ return book.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:"",blankrows:true})}));};
+/** The same for a file: every wrong row is named and nothing is taken. */
+const readSheets=(XLSX,data,form,today)=>readTables(sheetTables(XLSX,data),form,today,true,XLSX);
+/** tables: [{name,rows:[[cell]]}]. strict: any wrong row throws. Otherwise wrong rows are left out and
+    returned in problems (the Google Sheet sends while someone may still be typing a row).
+    {checks,issues,skipped,missed,problems} ready for the server, or throws with every wrong row named. */
+function readTables(tables,form,today,strict,XLSX){
+ const a=table(tables,CHECK,"점검수"),b=table(tables,ISSUE,"조치상태");
  if(!a&&!b)throw Error("실적(점검수) 또는 불합리(조치상태) 시트를 찾을 수 없습니다.");
  const bad=[],checks=[],issues=[];let skipped=0;
  const each=(t,spec,out,build)=>{if(!t)return;const seen=new Set();t.rows.forEach((r,i)=>{
-  const line="'"+t.name+"' "+(t.first+i+1)+"행",no=flat(r.no),filled=Object.keys(spec).some(k=>!["kind"].includes(k)&&flat(r[k])!==""&&k!=="no");
+  const wrong=bad.length,line="'"+t.name+"' "+(t.first+i+1)+"행",no=flat(r.no),filled=Object.keys(spec).some(k=>!["kind"].includes(k)&&flat(r[k])!==""&&k!=="no");
   if(!no){if(flat(r.date)&&filled)bad.push(line+": 관리번호가 없습니다.");return;}
   if(/^예시/.test(no)||/^예시/.test(flat(r.sample))){skipped++;return;}
   const o={};for(const k of Object.keys(LIMIT))if(k in spec){o[k]=flat(r[k]);if(o[k].length>LIMIT[k])bad.push(line+": "+spec[k]+"이(가) 너무 깁니다.");}
   if(seen.has(no))bad.push(line+": 관리번호 "+no+"가 두 번 있습니다.");seen.add(no);
   const d=day(r.date,XLSX);if(!d||d<"2020-01-01")bad.push(line+": 날짜를 확인하세요.");else if(d>today)bad.push(line+": 오늘 이후 날짜입니다.");
-  o.kind=flat(r.kind)||"일일";if(!["일일","주간"].includes(o.kind))bad.push(line+": 구분은 일일 또는 주간이어야 합니다.");build(o,r,d,line);out.push(o);});};
+  o.kind=flat(r.kind)||"일일";if(!["일일","주간"].includes(o.kind))bad.push(line+": 구분은 일일 또는 주간이어야 합니다.");build(o,r,d,line);if(bad.length===wrong)out.push(o);});};
  each(a,CHECK,checks,(o,r,d,line)=>{o.check_from=d;for(const k of ["teams","good","bad"]){const t=flat(r[k]);if(t==="")o[k]=null;else if(/^\d{1,4}$/.test(t))o[k]=Number(t);else{o[k]=null;bad.push(line+": "+CHECK[k]+"는 숫자여야 합니다.");}}
   if(o.teams!==null&&o.teams!==(o.good||0)+(o.bad||0))bad.push(line+": 양호 + 불량이 점검수와 다릅니다.");});
  each(b,ISSUE,issues,(o,r,d,line)=>{o.issue_date=d;o.status=flat(r.status)||"접수";if(!STATUS.includes(o.status))bad.push(line+": 조치상태는 접수 · 조치중 · 종결 중 하나여야 합니다.");if(!o.content)bad.push(line+": 내용이 없습니다.");});
- if(bad.length)throw Error("가져오지 않았습니다. 시트에서 아래를 고친 뒤 다시 시도하세요.\n"+bad.slice(0,12).join("\n")+(bad.length>12?"\n외 "+(bad.length-12)+"건":""));
- if(!checks.length&&!issues.length)throw Error("가져올 내용이 없습니다.");
+ if(strict&&bad.length)throw Error("가져오지 않았습니다. 시트에서 아래를 고친 뒤 다시 시도하세요.\n"+bad.slice(0,12).join("\n")+(bad.length>12?"\n외 "+(bad.length-12)+"건":""));
+ if(strict&&!checks.length&&!issues.length)throw Error("가져올 내용이 없습니다.");
  // The form's spelling wins ("A·B" and "A · B" are one theme), so totals never split.
  if(form)for(const x of [...checks,...issues]){const t=x.kind==="일일"&&ORDER.find(k=>key(shortName(form.forms[k].title))===key(x.theme_name));if(t)x.theme_name=shortName(form.forms[t].title);}
  let missed=0;
  for(const c of checks){const w=weekday(c.check_from),named=form&&ORDER.find(t=>key(shortName(form.forms[t].title))===key(c.theme_name)),theme=c.kind==="일일"&&form?named||(c.theme_name?null:ORDER[w-1]||null):null;
   c.theme=theme;c.form_id=theme?form.id:null;c.items=[];
   if(theme){const own=issues.filter(i=>linked(i.remark).includes(c.no)),found=own.length?own:c.bad>0&&c.summary?[{content:c.summary}]:[],r=fillItems(form.forms[theme],found);c.items=r.items;missed+=r.missed;}}
- return {checks,issues,skipped,missed};
+ return {checks,issues,skipped,missed,problems:bad};
 }
 // "실적 테마-202612-001" in the remark of a finding names the check it came from.
 const linked=t=>(flat(t).match(/[^\s,/]+-\d{6}-\d+(?:-\d+)*/g)||[]);
@@ -87,5 +92,5 @@ function report(month,rows,issues,stats,form){
   themes:themes.map(t=>({...t,...line(s=>s.kind===t.kind&&s.theme===t.name)})),trades:trades.map(t=>({name:t||"미입력",...line(s=>s.trade===t)})),
   statuses,weeks,months,year:{...y,rate:rate(y.bad,y.teams)},rows,issues};
 }
-window.EHSThemeData=Object.freeze({ORDER,DOW,STATUS,weekday,week,shortName,rate,readSheets,report,linked});
+globalThis.EHSThemeData=Object.freeze({ORDER,DOW,STATUS,weekday,week,shortName,rate,readSheets,readTables,report,linked});
 })();

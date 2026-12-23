@@ -1,7 +1,7 @@
 name: Daily theme checks isolated PostgreSQL regression
 on:
   push:
-    paths: ['supabase/migrations/20261224_theme_checks.sql','supabase/rollback/20261224_theme_checks_rollback.sql','supabase/functions/she-v24-theme/**','qa/theme-check*','.github/workflows/theme-checks.yml']
+    paths: ['supabase/migrations/20261224_theme_checks.sql','supabase/rollback/20261224_theme_checks_rollback.sql','supabase/functions/she-v24-theme*/**','qa/theme-check*','.github/workflows/theme-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
