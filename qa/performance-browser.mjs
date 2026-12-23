@@ -38,7 +38,7 @@ try{
  await page.goto(base+'performance.html');await page.locator('#accidentOpen').waitFor({state:'visible'});
  assert.equal(await page.locator('#menuTitle').textContent(),'실적관리');assert.equal(await page.locator('#penaltyOpen').isEnabled(),true);
  assert.equal(await page.locator('.portal-header').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
- assert.equal(await page.locator('.cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.locator('.cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),3);
  assert.equal(await page.evaluate(()=>window.__perfCalls.length),0);
  await page.locator('.workspace-toggle').click();assert.equal(await page.locator('.workspace-disclosure').evaluate(e=>e.open),false);await page.locator('.workspace-toggle').click();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.cards').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
