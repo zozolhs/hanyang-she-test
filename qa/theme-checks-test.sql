@@ -18,7 +18,7 @@ begin
  assert (public.she_theme_api(w,'form_add',jsonb_build_object('id',f,'forms',form,'file_name','a.pptx','file_size',10))->>'code')='403','form admin only';
  assert (public.she_theme_api(o,'form_add',jsonb_build_object('id',f,'forms',form-'fri','file_name','a.pptx','file_size',10))->>'code')='400','five days';
  assert (public.she_theme_api(o,'form_add',jsonb_build_object('id',f,'forms',form,'file_name','a.pptx','file_size',10))->>'code')='200','form';
- s=jsonb_build_object('request_id',rq,'form_id',f,'theme','mon','check_from',d,'check_to',d,'inspector','점검','items',its);
+ s=jsonb_build_object('request_id',rq,'form_id',f,'theme','mon','check_from',d,'check_to',d,'trade',' 배관 ','team','1팀','inspector','점검','items',its);
  assert (public.she_theme_api(v,'save',s)->>'code')='403','viewer write';
  r=public.she_theme_api(w,'save',s);assert r->>'code'='200','save '||r::text;i=(r->>'id')::uuid;
  r=public.she_theme_api(w,'save',s);assert r->>'id'=i::text and (r->>'repeated')::boolean,'same request twice';
@@ -26,6 +26,7 @@ begin
  assert (select count(*) from public.she_v24_theme_checks)=1,'one row';
  r=public.she_theme_api(v,'list',jsonb_build_object('month',mon));
  assert jsonb_array_length(r->'rows')=1 and (r->>'writable')::boolean is false and r->'rows'->0->'items'->0->>'n'='x' and jsonb_array_length(r->'forms')=1,'list';
+ assert r->'rows'->0->>'trade'='배관' and r->'rows'->0->>'team'='1팀','trade and team';
  assert public.she_theme_api(w,'save',s||jsonb_build_object('id',i,'revision',9))->>'code'='409','stale';
  assert public.she_theme_api(w,'save',s||jsonb_build_object('id',i,'revision',1,'inspector','둘'))->>'revision'='2','update';
  begin perform public.she_theme_api(w,'save',s||jsonb_build_object('request_id',gen_random_uuid(),'items','[]'::jsonb));raise exception 'accepted' using errcode='XX000';exception when raise_exception then null;end;

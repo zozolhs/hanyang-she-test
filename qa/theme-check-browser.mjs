@@ -27,9 +27,9 @@ function memory(actor, action, d) {
   if (!w) return no(403);
   if (action === 'form_add') { mem.forms.push({id: d.id, version: mem.forms.length + 1, forms: d.forms, file_name: d.file_name}); return {code: 200, id: d.id}; }
   if (action === 'save') {
-    if (d.id) { const c = live(d.id); if (c.revision !== d.revision) return no(409); Object.assign(c, {check_from: d.check_from, check_to: d.check_to, inspector: d.inspector, items: d.items, revision: c.revision + 1}); return {code: 200, id: c.id, revision: c.revision}; }
+    if (d.id) { const c = live(d.id); if (c.revision !== d.revision) return no(409); Object.assign(c, {check_from: d.check_from, check_to: d.check_to, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: c.revision + 1}); return {code: 200, id: c.id, revision: c.revision}; }
     const old = mem.checks.find(c => c.request_id === d.request_id); if (old) return {code: 200, id: old.id, revision: old.revision, repeated: true};
-    const c = {id: crypto.randomUUID(), request_id: d.request_id, form_id: d.form_id, theme: d.theme, check_from: d.check_from, check_to: d.check_to, inspector: d.inspector, items: d.items, revision: 1}; mem.checks.push(c); return {code: 200, id: c.id, revision: 1};
+    const c = {id: crypto.randomUUID(), request_id: d.request_id, form_id: d.form_id, theme: d.theme, check_from: d.check_from, check_to: d.check_to, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: 1}; mem.checks.push(c); return {code: 200, id: c.id, revision: 1};
   }
   if (action === 'delete') { live(d.id).gone = true; return {code: 200, id: d.id}; }
   if (action === 'photo_check') return mem.photos.filter(p => p.check_id === d.check_id && p.kind === d.kind).length >= 3 ? no(409) : {code: 200};
@@ -133,7 +133,8 @@ try {
   const back = n => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10), monday = back((new Date(today).getUTCDay() + 6) % 7);
   await dates.first().fill(monday); assert.equal(await page.locator('#themePick').inputValue(), 'mon'); assert.equal(await page.locator('#sheet input[type=date]').nth(1).inputValue(), monday);
   await page.locator('.theme-actions .primary').click(); await page.getByText('점검자를 입력하세요.').waitFor();
-  await page.locator('#inspector').fill('시험 점검자');
+  assert.deepEqual(await page.locator('#trade, #team, #inspector').evaluateAll(n => n.map(x => x.id)), ['trade', 'team', 'inspector']);
+  await page.locator('#trade').fill('배관'); await page.locator('#team').fill('안전1팀'); await page.locator('#inspector').fill('시험 점검자');
   await page.locator('[data-cell="0t"]').fill('1a2'); assert.equal(await page.locator('[data-cell="0t"]').inputValue(), '12');
   await page.locator('[data-cell="0g"]').fill('11'); await page.locator('[data-cell="0b"]').fill('1');
   const long = '통로 자재 방치 1건 확인, 즉시 정리 후 재발방지 교육 실시함. 다음 점검 시 동일 위치 재확인 예정 & <확인>';
@@ -152,8 +153,9 @@ try {
   // A second sheet without photos on another weekday of the same month.
   const other = [1, 2, 3, 4].map(n => new Date(Date.parse(monday) + n * 864e5).toISOString().slice(0, 10)).find(d => d <= today && d.startsWith(monday.slice(0, 7)));
   let count = 1;
-  if (other) { await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(other); await page.locator('#inspector').fill('둘째'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); count = 2; }
+  if (other) { await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(other); await page.locator('#trade').fill('기계배관 및 덕트 보온공사'); await page.locator('#team').fill('안전보건관리 합동점검 2팀'); await page.locator('#inspector').fill('둘째 점검자, 셋째 점검자'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); count = 2; }
   // Edit and conflict.
+  assert.deepEqual((await page.locator('#rows tr').first().locator('td').allInnerTexts()).slice(2, 5).map(t => t.trim()), ['배관', '안전1팀', '시험 점검자']);
   await page.locator('#rows .theme-link').first().click(); await page.locator('#inspector').fill('수정 점검자'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
   assert.equal(dl.suggestedFilename(), '일일테마점검_' + monday.slice(0, 7) + '.pptx');
@@ -161,7 +163,7 @@ try {
   const zip = await JSZip.loadAsync(bytes), slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n));
   assert.equal(slides.length, count);
   const one = await zip.file('ppt/slides/slide1.xml').async('string'), text = [...one.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]);
-  for (const t of ['수정 점검자', monday.replaceAll('-', '.'), '12', '11', '정상', long.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')]) assert.ok(text.includes(t), 'slide has ' + t);
+  for (const t of ['배관 / 안전1팀 / 수정 점검자', monday.replaceAll('-', '.'), '12', '11', '정상', long.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')]) assert.ok(text.includes(t), 'slide has ' + t);
   assert.ok(!text.includes('(date)'), 'placeholder replaced'); assert.equal((one.match(/<p:pic[ >]/g) || []).length, 3);
   // pptxgen itself repeats an id in the synthetic form, so only the added pictures are checked.
   const ids = [...one.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)], added = ids.filter(m => /^(점검|조치)사진/.test(m[2]));

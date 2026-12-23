@@ -76,9 +76,12 @@ const dot=d=>String(d).replace(/-/g,".");
 const period=(a,b)=>a===b?dot(a):dot(a)+" ~ "+dot(a.slice(0,4)===b.slice(0,4)?b.slice(5):b);
 function fill(doc,sheet,pictures){
  const {tbl,rows,cells,head,photo,cols,field}=locate(doc);
- put(field("점검기간"),period(sheet.check_from,sheet.check_to),900,"ctr");put(field("점검자"),sheet.inspector,900,"ctr");
+ put(field("점검기간"),period(sheet.check_from,sheet.check_to),900,"ctr");const who=[sheet.trade,sheet.team,sheet.inspector].filter(Boolean).join(" / "),whoCell=field("점검자");
  const grid=[...tbl.getElementsByTagNameNS(A,"gridCol")].map(g=>Number(g.getAttribute("w")));
  const xOf=(row,i)=>grid.slice(0,i).reduce((a,b)=>a+b,0),wOf=(row,i)=>grid.slice(i,i+span(cells[row][i])).reduce((a,b)=>a+b,0);
+ // 공종 / 점검팀 / 점검자 share the form's one 점검자 cell: one line if it fits, else two smaller ones.
+ const whoRow=cells.findIndex(r=>r.includes(whoCell)),room=wOf(whoRow,cells[whoRow].indexOf(whoCell))/12700-6,need=units(who)*1.06;
+ put(whoCell,who,[900,800].find(z=>need*z/100<=room)||[700,600,500].find(z=>need*z/100<=room*1.8)||400,"ctr");
  const count=photo-head-1,heights=rows.map(r=>Number(r.getAttribute("h"))),notes=[];
  if(sheet.items.length!==count)throw Error("점검표와 양식의 항목 수가 다릅니다.");
  for(let i=0;i<count;i++){const v=sheet.items[i],r=cells[head+1+i];for(const k of ["t","g","b"])put(r[cols[k]],v[k],900,"ctr");notes.push(clean(v.n));}
@@ -100,7 +103,7 @@ function fill(doc,sheet,pictures){
   });
  }
 }
-/** sheets: [{form_id,theme,check_from,check_to,inspector,items,pictures:[{kind,width,height,data}]}] in slide order.
+/** sheets: [{form_id,theme,check_from,check_to,trade,team,inspector,items,pictures:[{kind,width,height,data}]}] in slide order.
  *  templates: Map(form_id → PPTX bytes). Returns a Blob. */
 async function build(sheets,templates){
  if(!sheets.length)throw Error("내려받을 점검표가 없습니다.");

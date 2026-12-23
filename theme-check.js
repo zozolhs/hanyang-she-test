@@ -32,7 +32,7 @@ function renderList(){
  const root=$("rows");root.replaceChildren();
  for(const s of rows){const tr=el("tr");tr.dataset.id=s.id;const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   const link=btn(EHSThemePptx.period(s.check_from,s.check_to)+" ("+DAY[s.theme]+")",()=>{if(current?.id!==s.id&&leave()){msg("");openSheet(s);}},"theme-link");
-  add("점검일",link);add("테마",strip(formOf(s)?.title));add("점검자",s.inspector);const bad=sum(s,"b");add("불량",String(bad),bad?"theme-bad":"");
+  add("점검일",link);add("테마",strip(formOf(s)?.title));add("공종",s.trade||"-");add("점검팀",s.team||"-");add("점검자",s.inspector);const bad=sum(s,"b");add("불량",String(bad),bad?"theme-bad":"");
   add("사진",photos(s,"before")+" / "+photos(s,"after"));root.append(tr);}
  if(!rows.length){const tr=el("tr"),td=el("td",newest()?"이 달에 등록된 점검표가 없습니다.":formAdmin?"먼저 '양식 등록'으로 월~금 PPTX 양식을 올려 주세요.":"등록된 양식이 없습니다. 최고관리자에게 양식 등록을 요청하세요.","empty");td.colSpan=5;tr.append(td);root.append(tr);}
  $("count").textContent=rows.length+"건";mark();
@@ -40,7 +40,7 @@ function renderList(){
 async function load(keep){const n=epoch,want=month,r=await api("list",{month:want});if(n!==epoch||want!==month)return;rows=r.rows||[];forms=r.forms||[];writable=r.writable===true&&canWrite();formAdmin=r.form_admin===true;loaded=true;renderList();
  if(keep){const s=rows.find(x=>x.id===keep);if(s)openSheet(s);else clearSheet();}}
 const reload=(text="조회 중")=>run(text,async()=>{await load(current?.id);msg("");});
-function draftFor(date){let d=date;while([0,6].includes(weekday(d)))d=shift(d,-1);const theme=ORDER[weekday(d)-1],form=newest();return {id:null,request_id:crypto.randomUUID(),form_id:form.id,theme,check_from:d,check_to:d,inspector:"",items:blank(form.forms[theme]),photos:[],revision:0};}
+function draftFor(date){let d=date;while([0,6].includes(weekday(d)))d=shift(d,-1);const theme=ORDER[weekday(d)-1],form=newest();return {id:null,request_id:crypto.randomUUID(),form_id:form.id,theme,check_from:d,check_to:d,trade:"",team:"",inspector:"",items:blank(form.forms[theme]),photos:[],revision:0};}
 const blank=form=>form.items.map(()=>({t:null,g:null,b:null,n:""}));
 function create(){if(!writable||!newest()||!leave())return;msg("");const today=kst(),last=shift(month+"-01",31).slice(0,8)+"01";openSheet(draftFor(today.startsWith(month)?today:shift(last,-1)<today?shift(last,-1):today));$("sheetPanel").scrollIntoView({block:"start",behavior:"instant"});}
 function openSheet(source){
@@ -57,6 +57,8 @@ function renderSheet(){
  const from=input("date",s.check_from,v=>{const same=s.check_to===s.check_from||s.check_to<v;s.check_from=v;if(same&&v){s.check_to=v;to.value=v;}if(!s.id&&v&&![0,6].includes(weekday(v)))setTheme(ORDER[weekday(v)-1],true);});from.max=kst();
  const to=input("date",s.check_to,v=>{s.check_to=v;});from.setAttribute("aria-label","점검기간 시작");to.setAttribute("aria-label","점검기간 끝");
  const range=el("span",undefined,"theme-range");range.append(from,el("span","~"),to);const wrap=el("div",undefined,"theme-field theme-period");wrap.append(el("span","점검기간"),range);info.append(wrap);
+ const br=el("i");br.className="theme-break";info.append(br);
+ for(const [key,label] of [["trade","공종"],["team","점검팀"]]){const box=input("text",s[key]||"",v=>{s[key]=v;});box.maxLength=30;box.id=key;info.append(field(label,box));}
  const who=input("text",s.inspector,v=>{s.inspector=v;});who.maxLength=60;who.id="inspector";info.append(field("점검자",who));
  if(!s.id){const pick=el("select");pick.id="themePick";for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));pick.value=s.theme;pick.onchange=()=>{if(!setTheme(pick.value))pick.value=s.theme;};info.append(field("양식 선택",pick));}
  paper.append(info);
@@ -96,7 +98,7 @@ async function addPhotos(kind,files){
 }
 async function save(){
  const s=current;if(!s.check_from||!s.check_to)throw Error("점검기간을 입력하세요.");if(!s.inspector.trim()){$("inspector")?.focus();throw Error("점검자를 입력하세요.");}
- const body={check_from:s.check_from,check_to:s.check_to,inspector:s.inspector.trim(),items:s.items};let r;
+ const body={check_from:s.check_from,check_to:s.check_to,trade:(s.trade||"").trim(),team:(s.team||"").trim(),inspector:s.inspector.trim(),items:s.items};let r;
  if(s.id)r=await api("save",{...body,id:s.id,revision:s.revision});
  else{r=await api("save",{...body,request_id:s.request_id,form_id:s.form_id,theme:s.theme});
   // The first attempt had been stored although its answer was lost: write the present input over it.

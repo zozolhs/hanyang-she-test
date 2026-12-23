@@ -26,6 +26,8 @@ create table public.she_v24_theme_checks(
  theme text not null check(theme in('mon','tue','wed','thu','fri')),
  check_from date not null,
  check_to date not null,
+ trade text not null default '' check(length(trade)<=30),
+ team text not null default '' check(length(team)<=30),
  inspector text not null check(length(inspector) between 1 and 60),
  items jsonb not null check(jsonb_typeof(items)='array'),
  revision bigint not null default 1,
@@ -80,7 +82,7 @@ end$$;
 
 create function public.she_theme_api(p_actor uuid,p_action text,p_data jsonb default '{}'::jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare a public.she_v24_accounts%rowtype;c public.she_v24_theme_checks%rowtype;f public.she_v24_theme_forms%rowtype;p public.she_v24_theme_photos%rowtype;
- can_w boolean;m date;d1 date;d2 date;th text;who text;req uuid;v jsonb;result jsonb;n integer;
+ can_w boolean;m date;d1 date;d2 date;th text;who text;tr text;tm text;req uuid;v jsonb;result jsonb;n integer;
 begin
  if jsonb_typeof(p_data) is distinct from 'object' then return jsonb_build_object('code',400);end if;
  select * into a from public.she_v24_accounts where id=p_actor for share;
@@ -91,7 +93,7 @@ begin
  if p_action='list' then
   if coalesce(p_data->>'month','')!~'^20[0-9]{2}-(0[1-9]|1[0-2])$' then return jsonb_build_object('code',400);end if;
   m=((p_data->>'month')||'-01')::date;
-  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'form_id',q.form_id,'theme',q.theme,'check_from',q.check_from,'check_to',q.check_to,'inspector',q.inspector,'items',q.items,'revision',q.revision,'updated_at',q.updated_at,
+  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'form_id',q.form_id,'theme',q.theme,'check_from',q.check_from,'check_to',q.check_to,'trade',q.trade,'team',q.team,'inspector',q.inspector,'items',q.items,'revision',q.revision,'updated_at',q.updated_at,
     'photos',(select coalesce(jsonb_agg(jsonb_build_object('id',h.id,'kind',h.kind,'width',h.width,'height',h.height) order by h.created_at,h.id),'[]'::jsonb) from public.she_v24_theme_photos h where h.check_id=q.id))
     order by q.check_from,q.theme_no,q.created_at,q.id),'[]'::jsonb) into result
   from (select t.*,array_position(array['mon','tue','wed','thu','fri'],t.theme) theme_no from public.she_v24_theme_checks t
@@ -136,7 +138,7 @@ begin
   d1=(p_data->>'check_from')::date;d2=(p_data->>'check_to')::date;
   if d1>public.she_perf_today() then return jsonb_build_object('code',400,'error','점검일은 오늘까지 선택할 수 있습니다.');end if;
   if d2<d1 or d2>d1+31 then return jsonb_build_object('code',400,'error','점검기간을 확인하세요.');end if;
-  who=public.she_perf_text(p_data,'inspector',60,true);
+  tr=coalesce(public.she_perf_text(p_data,'trade',30,false),'');tm=coalesce(public.she_perf_text(p_data,'team',30,false),'');who=public.she_perf_text(p_data,'inspector',60,true);
   if coalesce(p_data->>'id','')='' then
    req=(p_data->>'request_id')::uuid;th=p_data->>'theme';
    if req is null or th is null or th not in('mon','tue','wed','thu','fri') then return jsonb_build_object('code',400);end if;
@@ -150,15 +152,15 @@ begin
    select * into f from public.she_v24_theme_forms where id=(p_data->>'form_id')::uuid;
    if not found then return jsonb_build_object('code',404,'error','등록된 양식이 없습니다.');end if;
    v=public.she_theme_items(p_data->'items',jsonb_array_length(f.forms->th->'items'));
-   insert into public.she_v24_theme_checks(request_id,form_id,theme,check_from,check_to,inspector,items,created_by,updated_by)
-   values(req,f.id,th,d1,d2,who,v,p_actor,p_actor) returning * into c;
+   insert into public.she_v24_theme_checks(request_id,form_id,theme,check_from,check_to,trade,team,inspector,items,created_by,updated_by)
+   values(req,f.id,th,d1,d2,tr,tm,who,v,p_actor,p_actor) returning * into c;
   else
    select * into c from public.she_v24_theme_checks where id=(p_data->>'id')::uuid and deleted_at is null for update;
    if not found then return jsonb_build_object('code',404,'error','점검표가 없습니다. 목록을 새로고침하세요.');end if;
    if c.revision is distinct from (p_data->>'revision')::bigint then return jsonb_build_object('code',409,'error','다른 사용자가 먼저 수정했습니다. 목록을 새로고침한 뒤 다시 입력하세요.');end if;
    select * into f from public.she_v24_theme_forms where id=c.form_id;
    v=public.she_theme_items(p_data->'items',jsonb_array_length(f.forms->c.theme->'items'));
-   update public.she_v24_theme_checks set check_from=d1,check_to=d2,inspector=who,items=v,revision=revision+1,updated_by=p_actor,updated_at=now() where id=c.id returning * into c;
+   update public.she_v24_theme_checks set check_from=d1,check_to=d2,trade=tr,team=tm,inspector=who,items=v,revision=revision+1,updated_by=p_actor,updated_at=now() where id=c.id returning * into c;
   end if;
   return jsonb_build_object('code',200,'id',c.id,'revision',c.revision);
  end if;
