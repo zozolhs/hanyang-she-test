@@ -7,6 +7,10 @@
  *  2. 시트로 돌아가 새로고침하면 위쪽에 'EHS 연동' 메뉴가 생깁니다.
  *  3. EHS 연동 > 자동 연동 시작을 누르고 권한을 승인한 뒤, EHS 일일테마점검 화면의 '시트 연동'에서 만든 키를 붙여 넣습니다.
  *
+ * 설문 폼 (선택)
+ *  EHS 연동 > 설문 폼 만들기를 누르면 구글 폼이 만들어지고, 제출한 내용이 실적 DB · 불합리 DB에 한 줄씩 들어갑니다.
+ *  목록 시트의 테마명 · 공종을 바꾼 뒤 한 번 더 누르면 폼의 선택 목록만 새로 고칩니다.
+ *
  * 키는 셀이나 이 코드에 적지 마세요. 시트에 보이지 않는 사용자 속성에 저장됩니다.
  */
 var EHS_URL = 'https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-theme-sync';
@@ -17,6 +21,8 @@ function onOpen() {
     .addItem('자동 연동 시작 (1시간마다)', 'ehsStart')
     .addItem('지금 보내기', 'ehsSendNow')
     .addItem('자동 연동 중지', 'ehsStop')
+    .addSeparator()
+    .addItem('설문 폼 만들기 / 선택 목록 새로고침', 'ehsMakeForm')
     .addToUi();
 }
 
@@ -27,7 +33,7 @@ function ehsStart() {
   var key = answer.getResponseText().trim();
   if (!/^ehs_[0-9a-f]{64}$/.test(key)) { ui.alert('키 형식이 맞지 않습니다. 전체를 복사했는지 확인하세요.'); return; }
   PropertiesService.getUserProperties().setProperty(ehsKeyName_(), key);
-  ehsRemoveTriggers_();
+  ehsRemoveTriggers_('ehsHourly');
   var result = ehsSend_();
   if (result.ok) ScriptApp.newTrigger('ehsHourly').timeBased().everyHours(1).create();
   ui.alert(result.ok ? '자동 연동을 시작했습니다. 1시간마다 보냅니다.\n\n' + result.text : '시작하지 못했습니다.\n\n' + result.text);
@@ -36,7 +42,7 @@ function ehsStart() {
 function ehsSendNow() { SpreadsheetApp.getUi().alert(ehsSend_().text); }
 
 function ehsStop() {
-  ehsRemoveTriggers_();
+  ehsRemoveTriggers_('ehsHourly');
   PropertiesService.getUserProperties().deleteProperty(ehsKeyName_());
   SpreadsheetApp.getUi().alert('자동 연동을 중지했습니다. EHS에 이미 모인 자료는 그대로 있습니다.');
 }
@@ -45,8 +51,19 @@ function ehsHourly() { ehsSend_(); }
 
 function ehsKeyName_() { return 'EHS_KEY_' + SpreadsheetApp.getActiveSpreadsheet().getId(); }
 
-function ehsRemoveTriggers_() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'ehsHourly') ScriptApp.deleteTrigger(t); });
+function ehsRemoveTriggers_(name) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === name) ScriptApp.deleteTrigger(t); });
+}
+
+/** 머리글 행을 찾습니다. {row: 머리글 줄(0부터), names: 칸 이름, kind: 'check' 또는 'issue'} */
+function ehsHead_(rows) {
+  for (var i = 0; i < Math.min(rows.length, 20); i++) {
+    var names = rows[i].map(function (v) { return String(v).replace(/\(팀\)/g, '').replace(/\s/g, ''); });
+    if (names.indexOf('관리번호') < 0) continue;
+    if (names.indexOf('점검수') >= 0) return { row: i, names: names, kind: 'check' };
+    if (names.indexOf('조치상태') >= 0) return { row: i, names: names, kind: 'issue' };
+  }
+  return null;
 }
 
 /** 관리번호 머리글이 있는 실적 · 불합리 시트만 골라, 마지막 입력 행까지 읽습니다. */
@@ -54,12 +71,9 @@ function ehsSheets_(book) {
   var zone = book.getSpreadsheetTimeZone(), out = [];
   book.getSheets().forEach(function (sheet) {
     if (sheet.getName() === EHS_STATUS || !sheet.getLastRow()) return;
-    var rows = sheet.getDataRange().getValues(), head = -1, id = -1;
-    for (var i = 0; i < Math.min(rows.length, 20) && head < 0; i++) {
-      var names = rows[i].map(function (v) { return String(v).replace(/\(팀\)/g, '').replace(/\s/g, ''); });
-      if (names.indexOf('관리번호') >= 0 && (names.indexOf('점검수') >= 0 || names.indexOf('조치상태') >= 0)) { head = i; id = names.indexOf('관리번호'); }
-    }
-    if (head < 0) return;
+    var rows = sheet.getDataRange().getValues(), found = ehsHead_(rows);
+    if (!found) return;
+    var head = found.row, id = found.names.indexOf('관리번호');
     // 자동 계산 칸 때문에 비어 보이는 아래쪽 행은 보내지 않습니다. 관리번호 옆 칸(일자)까지 비어야 빈 행입니다.
     var last = rows.length;
     while (last > head + 1 && String(rows[last - 1][id]).trim() === '' && String(rows[last - 1][id + 1]).trim() === '') last--;
@@ -78,6 +92,8 @@ function ehsSend_() {
   if (!lock.tryLock(20000)) return { ok: false, text: '다른 전송이 진행 중입니다. 잠시 뒤 다시 시도하세요.' };
   var book = SpreadsheetApp.getActiveSpreadsheet(), result;
   try {
+    var late = '';
+    try { ehsCollect_(book); } catch (e) { late = '설문 응답을 시트에 옮기지 못했습니다. ' + (e && e.message ? e.message : ''); }
     var key = PropertiesService.getUserProperties().getProperty(ehsKeyName_());
     if (!key) result = { ok: false, text: "연동 키가 없습니다. 'EHS 연동 > 자동 연동 시작'을 먼저 누르세요.", problems: [] };
     else {
@@ -93,6 +109,7 @@ function ehsSend_() {
           + ((body.problems || []).length ? '\n\n보내지 않은 행:\n' + body.problems.join('\n') : '') };
       } else result = { ok: false, problems: [], text: body.error || 'EHS에 보내지 못했습니다. (' + response.getResponseCode() + ')' };
     }
+    if (late) { result.problems = [late].concat(result.problems); result.text += '\n\n' + late; }
   } catch (e) {
     result = { ok: false, problems: [], text: 'EHS에 보내지 못했습니다. ' + (e && e.message ? e.message : '') };
   } finally {
@@ -109,4 +126,140 @@ function ehsStatus_(book, result) {
   sheet.clearContents();
   sheet.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
   sheet.setColumnWidth(1, 120).setColumnWidth(2, 620);
+}
+
+// ---------------------------------------------------------------- 설문 폼
+
+function ehsFormName_() { return 'EHS_FORM_' + SpreadsheetApp.getActiveSpreadsheet().getId(); }
+
+/** 목록 시트의 구분 · 테마명 · 공종 · 조치상태 */
+function ehsLists_(book) {
+  var out = null;
+  book.getSheets().forEach(function (sheet) {
+    if (out || !sheet.getLastRow()) return;
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 0; i < Math.min(rows.length, 10); i++) {
+      var names = rows[i].map(function (v) { return String(v).trim(); }), k = names.indexOf('구분'), t = names.indexOf('테마명'), g = names.indexOf('공종');
+      if (k < 0 || t < 0 || g < 0 || names.indexOf('관리번호') >= 0) continue;
+      out = { themes: [], trades: [], status: ['접수', '조치중', '종결'] };
+      rows.slice(i + 1).forEach(function (r) {
+        var theme = String(r[t]).trim(), trade = String(r[g]).trim();
+        if (theme) { var label = '[' + (String(r[k]).trim() || '일일') + '] ' + theme; if (out.themes.indexOf(label) < 0) out.themes.push(label); }
+        if (trade && out.trades.indexOf(trade) < 0) out.trades.push(trade);
+      });
+      break;
+    }
+  });
+  return out && out.themes.length && out.trades.length ? out : null;
+}
+
+function ehsMakeForm() {
+  var ui = SpreadsheetApp.getUi(), book = SpreadsheetApp.getActiveSpreadsheet(), props = PropertiesService.getUserProperties();
+  var lists = ehsLists_(book), kinds = ehsSheets_(book).map(function (s) { return ehsHead_(s.rows).kind; });
+  if (!lists || kinds.indexOf('check') < 0 || kinds.indexOf('issue') < 0) { ui.alert('실적 DB · 불합리 DB · 목록 시트가 있어야 합니다. 테마점검_입력시트를 먼저 가져오세요.'); return; }
+  var saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null'), form = null;
+  if (saved) { try { form = FormApp.openById(saved.form); form.getItemById(saved.items.theme).asListItem().setChoiceValues(lists.themes); form.getItemById(saved.items.trade).asListItem().setChoiceValues(lists.trades); } catch (e) { form = null; } }
+  if (form) { ehsWatchForm_(form); ehsLinks_(book, form); ui.alert('폼의 테마명 · 공종 목록을 새로 고쳤습니다. 링크는 그대로입니다.'); return; }
+  if (saved && ui.alert('전에 만든 폼을 열 수 없습니다(삭제했거나 필수 문항을 지운 경우). 새로 만들까요?', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+
+  form = FormApp.create('일일테마점검 입력');
+  form.setDescription('제출하면 테마점검 시트에 자동으로 기록됩니다. 사진은 나중에 EHS 화면에서 넣습니다.').setConfirmationMessage('제출되었습니다. 감사합니다.');
+  var items = { finds: [] }, id = function (item) { return item.getId(); };
+  var count = FormApp.createTextValidation().setHelpText('1 이상의 숫자만 입력하세요.').requireTextMatchesPattern('^[1-9][0-9]{0,3}$').build();
+  items.date = id(form.addDateItem().setTitle('점검일').setHelpText('비워 두면 제출한 날짜로 기록됩니다.'));
+  items.theme = id(form.addListItem().setTitle('테마명').setChoiceValues(lists.themes).setRequired(true));
+  items.trade = id(form.addListItem().setTitle('공종').setChoiceValues(lists.trades).setRequired(true));
+  items.zone = id(form.addTextItem().setTitle('점검구간').setHelpText('예: 1F M39'));
+  items.team = id(form.addTextItem().setTitle('점검팀').setHelpText('여러 팀이면 쉼표로 구분합니다.').setRequired(true));
+  items.inspector = id(form.addTextItem().setTitle('점검자').setRequired(true));
+  items.teams = id(form.addTextItem().setTitle('점검한 팀 수').setHelpText('한 팀이면 1').setValidation(count).setRequired(true));
+  var ask = form.addMultipleChoiceItem().setTitle('불합리가 있었나요?').setRequired(true);
+  items.found = id(ask);
+  for (var n = 1; n <= 3; n++) {
+    var page = form.addPageBreakItem().setTitle('불합리 ' + n), f = {};
+    ask.setChoices([ask.createChoice('없음', FormApp.PageNavigationType.SUBMIT), ask.createChoice('있음', page)]);
+    if (n === 1) items.bad = id(form.addTextItem().setTitle('불합리가 나온 팀 수').setHelpText('한 팀이면 1').setValidation(count).setRequired(true));
+    f.content = id(form.addParagraphTextItem().setTitle('불합리 내용').setRequired(true));
+    f.place = id(form.addTextItem().setTitle('위치').setHelpText('비워 두면 점검구간으로 기록됩니다.'));
+    f.org = id(form.addTextItem().setTitle('적발소속'));
+    f.measure = id(form.addParagraphTextItem().setTitle('조치사항'));
+    f.status = id(form.addListItem().setTitle('조치상태').setChoiceValues(lists.status).setRequired(true));
+    f.manager = id(form.addTextItem().setTitle('조치담당자'));
+    items.finds.push(f);
+    if (n < 3) ask = form.addMultipleChoiceItem().setTitle('불합리가 더 있나요?').setRequired(true);
+  }
+  // 새 폼은 게시하지 않은 상태로 만들어질 수 있습니다.
+  if (typeof form.setPublished === 'function') form.setPublished(true);
+  form.setAcceptingResponses(true);
+  props.setProperty(ehsFormName_(), JSON.stringify({ form: form.getId(), items: items, last: Date.now(), done: [] }));
+  ehsWatchForm_(form); ehsLinks_(book, form);
+  ui.alert("설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 바로 들어가고, EHS에는 다음 전송 때 들어갑니다.");
+}
+
+function ehsWatchForm_(form) { ehsRemoveTriggers_('ehsFormSubmit'); ScriptApp.newTrigger('ehsFormSubmit').forForm(form).onFormSubmit().create(); }
+
+function ehsLinks_(book, form) {
+  var name = '설문 링크', sheet = book.getSheetByName(name) || book.insertSheet(name, book.getNumSheets());
+  sheet.clearContents();
+  sheet.getRange(1, 1, 3, 2).setValues([['작성 링크 (점검자에게 보내기)', form.getPublishedUrl()], ['편집 링크 (관리자용, 보내지 마세요)', form.getEditUrl()], ['안내', '작성 링크를 아는 사람은 누구나 제출할 수 있습니다.']]);
+  sheet.setColumnWidth(1, 260).setColumnWidth(2, 620);
+}
+
+/** 폼을 제출할 때마다 실행됩니다. 여기서 놓친 응답은 1시간마다 보낼 때 다시 확인합니다. */
+function ehsFormSubmit() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try { ehsCollect_(SpreadsheetApp.getActiveSpreadsheet()); } finally { lock.releaseLock(); }
+}
+
+/** 아직 옮기지 않은 응답을 시트에 적습니다. 잠금을 잡은 상태에서만 부릅니다. */
+function ehsCollect_(book) {
+  var props = PropertiesService.getUserProperties(), saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null');
+  if (!saved) return 0;
+  var hour = 3600000, from = saved.last - hour, zone = book.getSpreadsheetTimeZone();
+  var list = FormApp.openById(saved.form).getResponses(new Date(from)).map(function (r) { return { at: r.getTimestamp().getTime(), r: r }; })
+    .filter(function (x) { return x.at > from && saved.done.indexOf(x.at) < 0; }).sort(function (a, b) { return a.at - b.at; });
+  list.forEach(function (x) {
+    var got = {}; x.r.getItemResponses().forEach(function (i) { got[i.getItem().getId()] = i.getResponse(); });
+    var val = function (id) { return ehsText_(got[id]); }, q = saved.items;
+    var day = val(q.date) || Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd'), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(val(q.theme)) || ['', '일일', val(q.theme)];
+    var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0, date = Utilities.parseDate(day, zone, 'yyyy-MM-dd');
+    var finds = any ? q.finds.map(function (f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val(f[k]); }); return o; }).filter(function (o) { return o.content; }) : [];
+    var no = ehsAdd_(book, 'check', day, { '일자': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '점검구간': val(q.zone), '점검팀': val(q.team), '점검자': val(q.inspector),
+      '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': finds.map(function (o) { return o.content; }).join(' / ').slice(0, 1000), '비고': '설문' });
+    finds.forEach(function (o) {
+      ehsAdd_(book, 'issue', day, { '일시': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '위치': o.place || val(q.zone), '적발자': val(q.inspector), '적발소속': o.org,
+        '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no });
+    });
+    saved.last = Math.max(saved.last, x.at);
+    saved.done = saved.done.concat(x.at).filter(function (t) { return t > saved.last - 2 * hour; });
+    props.setProperty(ehsFormName_(), JSON.stringify(saved));
+  });
+  return list.length;
+}
+
+/** 줄바꿈을 없애고, 수식으로 읽히지 않게 앞의 = 와 + 를 뺍니다. */
+function ehsText_(v) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').replace(/^[\s=+]+/, '').trim().slice(0, 1000); }
+
+/** 다음 빈 행에 적고 관리번호를 돌려줍니다. 자동 계산 칸은 건드리지 않습니다. */
+function ehsAdd_(book, kind, day, values) {
+  var sheet = null, rows, head;
+  book.getSheets().forEach(function (s) { if (sheet || !s.getLastRow()) return; var r = s.getDataRange().getValues(), h = ehsHead_(r); if (h && h.kind === kind) { sheet = s; rows = r; head = h; } });
+  if (!sheet) throw Error((kind === 'check' ? '실적 DB' : '불합리 DB') + ' 시트를 찾을 수 없습니다.');
+  var id = head.names.indexOf('관리번호'), last = rows.length;
+  while (last > head.row + 1 && String(rows[last - 1][id]).trim() === '' && String(rows[last - 1][id + 1]).trim() === '') last--;
+  // 지운 행의 번호를 다시 쓰면 EHS의 이전 자료를 덮어쓰므로, 쓴 번호 중 가장 큰 값을 기억합니다.
+  var props = PropertiesService.getUserProperties(), prefix = '테마-' + day.slice(0, 7).replace('-', '') + '-', mark = 'EHS_NO_' + book.getId() + '_' + kind + '_' + prefix;
+  var top = rows.reduce(function (m, r) { var t = String(r[id]).trim(), n = t.indexOf(prefix) === 0 ? Number(t.slice(prefix.length)) : 0; return n > m ? n : m; }, Number(props.getProperty(mark) || 0)) + 1;
+  var no = prefix + ('00' + top).slice(-Math.max(3, String(top).length)), row = last + 1;
+  props.setProperty(mark, String(top));
+  if (row > sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
+  if (last > head.row + 1) sheet.getRange(last, 1, 1, head.names.length).getFormulasR1C1()[0].forEach(function (f, c) { if (f) sheet.getRange(row, c + 1).setFormulaR1C1(f); });
+  values['관리번호'] = no;
+  head.names.forEach(function (name, c) {
+    if (!(name in values)) return;
+    var v = values[name];
+    sheet.getRange(row, c + 1).setNumberFormat(v instanceof Date ? 'yyyy-mm-dd' : typeof v === 'number' ? '0' : '@').setValue(v);
+  });
+  return no;
 }
