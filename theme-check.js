@@ -52,10 +52,10 @@ function renderList(){
  const root=$("rows");root.replaceChildren();
  for(const s of sorted(rows,"rows")){const tr=el("tr");tr.dataset.id=s.id;const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   const link=btn(EHSThemePptx.period(s.check_from,s.check_to)+" ("+Data.DOW[Data.weekday(s.check_from)]+")",()=>{if(current?.id!==s.id&&leave()){msg("");openSheet(s);$("sheetPanel").scrollIntoView({block:"nearest",behavior:"instant"});}},"theme-link");
-  add("점검일",pick(s,link));add("관리번호",s.no);add("테마",(s.kind==="주간"?"[주간] ":"")+(s.theme_name||strip(formOf(s)?.title)));add("공종",s.trade||"-");add("점검팀",s.team||"-");add("점검자",s.inspector||"-");add("점검구간",s.zone||"-");
+  add("점검일",pick(s,link));add("관리번호",s.no);add("테마",(s.kind==="주간"?"[주간] ":"")+(s.theme_name||strip(formOf(s)?.title)));add("공종",s.trade||"-");add("점검자",s.inspector||"-");add("점검구간",s.zone||"-");
   add("점검수",String(s.teams??"-"));add("양호",String(s.good??"-"));add("불량",String(s.bad??"-"),s.bad?"theme-bad":"");
   add("사진",photos(s,"before")+" / "+photos(s,"after"));root.append(tr);}
- if(!rows.length){const tr=el("tr"),td=el("td",newest()?"이 달에 등록된 실적이 없습니다.":formAdmin?"먼저 '양식 등록'으로 월~금 PPTX 양식을 올려 주세요.":"등록된 양식이 없습니다. 최고관리자에게 양식 등록을 요청하세요.","empty");td.colSpan=11;tr.append(td);root.append(tr);}
+ if(!rows.length){const tr=el("tr"),td=el("td",newest()?"이 달에 등록된 실적이 없습니다.":formAdmin?"먼저 '양식 등록'으로 월~금 PPTX 양식을 올려 주세요.":"등록된 양식이 없습니다. 최고관리자에게 양식 등록을 요청하세요.","empty");td.colSpan=10;tr.append(td);root.append(tr);}
  {const live=new Set([...rows,...issues].map(x=>x.id));for(const id of picked)if(!live.has(id))picked.delete(id);}
  $("count").textContent=rows.length+"건";mark();renderIssues();picks();renderBoard();
 }
@@ -136,7 +136,8 @@ function renderSheet(){
  const to=input("date",s.check_to,v=>{s.check_to=v;});from.setAttribute("aria-label","점검기간 시작");to.setAttribute("aria-label","점검기간 끝");
  const range=el("span",undefined,"theme-range");range.append(from,el("span","~"),to);const wrap=el("div",undefined,"theme-field theme-period");wrap.append(el("span","점검기간"),range);info.append(wrap);
  const br=el("i");br.className="theme-break";info.append(br);
- for(const [key,label,max] of [["trade","공종",60],["team","점검팀",200]]){const box=input("text",s[key]||"",v=>{s[key]=v;});box.maxLength=max;box.id=key;info.append(field(label,box));}
+ // 점검팀 is no longer asked or shown (same people as 점검자, 2026-12-24); a saved value is sent back unchanged.
+ const trade=input("text",s.trade||"",v=>{s.trade=v;});trade.maxLength=60;trade.id="trade";info.append(field("공종",trade));
  const who=input("text",s.inspector,v=>{s.inspector=v;});who.maxLength=60;who.id="inspector";info.append(field("점검자",who));
  const br2=el("i");br2.className="theme-break";info.append(br2);
  const zone=input("text",s.zone||"",v=>{s.zone=v;});zone.maxLength=200;zone.id="zone";info.append(field("점검구간",zone));

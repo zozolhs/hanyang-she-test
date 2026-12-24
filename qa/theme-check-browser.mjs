@@ -146,8 +146,8 @@ try {
   const back = n => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10), monday = back((new Date(today).getUTCDay() + 6) % 7);
   await dates.first().fill(monday); assert.equal(await page.locator('#themePick').inputValue(), 'mon'); assert.equal(await page.locator('#sheet input[type=date]').nth(1).inputValue(), monday);
   await page.locator('.theme-actions .primary').click(); await page.getByText('점검자를 입력하세요.').waitFor();
-  assert.deepEqual(await page.locator('#trade, #team, #inspector').evaluateAll(n => n.map(x => x.id)), ['trade', 'team', 'inspector']);
-  await page.locator('#trade').fill('배관'); await page.locator('#team').fill('안전1팀'); await page.locator('#inspector').fill('시험 점검자');
+  assert.deepEqual(await page.locator('#trade, #team, #inspector').evaluateAll(n => n.map(x => x.id)), ['trade', 'inspector']);
+  await page.locator('#trade').fill('배관'); await page.locator('#inspector').fill('시험 점검자');
   await page.locator('[data-cell="0t"]').fill('1a2'); assert.equal(await page.locator('[data-cell="0t"]').inputValue(), '12');
   await page.locator('#zone').fill('1F'); await page.locator('#n_teams').fill('2'); await page.locator('#n_good').fill('1'); await page.locator('.theme-actions .primary').first().click(); await page.getByText('양호 + 불량이 점검수(팀)와 같아야 합니다.').waitFor(); await page.locator('#n_bad').fill('1');
   await page.locator('[data-cell="0g"]').fill('11'); await page.locator('[data-cell="0b"]').fill('1');
@@ -167,9 +167,9 @@ try {
   // A second sheet without photos on another weekday of the same month.
   const other = [1, 2, 3, 4].map(n => new Date(Date.parse(monday) + n * 864e5).toISOString().slice(0, 10)).find(d => d <= today && d.startsWith(monday.slice(0, 7)));
   let count = 1;
-  if (other) { await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(other); await page.locator('#trade').fill('기계배관 및 덕트 보온공사'); await page.locator('#team').fill('안전보건관리 합동점검 2팀'); await page.locator('#inspector').fill('둘째 점검자, 셋째 점검자'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); count = 2; }
+  if (other) { await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(other); await page.locator('#trade').fill('기계배관 및 덕트 보온공사'); await page.locator('#inspector').fill('둘째 점검자, 셋째 점검자'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); count = 2; }
   // Edit and conflict.
-  assert.deepEqual((await page.locator('#rows tr').first().locator('td').allInnerTexts()).slice(3, 6).map(t => t.trim()), ['배관', '안전1팀', '시험 점검자']);
+  assert.deepEqual((await page.locator('#rows tr').first().locator('td').allInnerTexts()).slice(3, 5).map(t => t.trim()), ['배관', '시험 점검자']);
   await page.locator('#rows .theme-link').first().click(); await page.locator('#inspector').fill('수정 점검자'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
   assert.equal(dl.suggestedFilename(), '일일테마점검_' + monday.slice(0, 7) + '.pptx');
@@ -179,7 +179,7 @@ try {
   const texts = async n => [...(await zip.file('ppt/slides/slide' + n + '.xml').async('string')).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]);
   assert.equal(slides.length, 3 + count); assert.ok((await texts(1)).includes('테마점검 실적 대시보드')); assert.ok(zip.file('ppt/charts/chartTheme1.xml')); assert.ok((await texts(3)).includes('테마점검 실적'));
   const one = await zip.file('ppt/slides/slide4.xml').async('string'), text = [...one.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]);
-  for (const t of ['배관 / 안전1팀 / 수정 점검자', monday.replaceAll('-', '.'), '12', '11', '정상', long.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')]) assert.ok(text.includes(t), 'slide has ' + t);
+  for (const t of ['배관 / 수정 점검자', monday.replaceAll('-', '.'), '12', '11', '정상', long.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')]) assert.ok(text.includes(t), 'slide has ' + t);
   assert.ok(!text.includes('(date)'), 'placeholder replaced'); assert.equal((one.match(/<p:pic[ >]/g) || []).length, 3);
   // pptxgen itself repeats an id in the synthetic form, so only the added pictures are checked.
   const ids = [...one.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)], added = ids.filter(m => /^(점검|조치)사진/.test(m[2]));
@@ -189,7 +189,9 @@ try {
   for (const n of Object.keys(zip.files).filter(n => n.endsWith('.rels'))) { const dir = n.replace(/_rels\/[^/]+$/, ''); for (const m of (await zip.file(n).async('string')).matchAll(/Target="([^"]+)"(?![^>]*External)/g)) { const p = m[1].startsWith('/') ? m[1].slice(1) : path.posix.normalize(dir + m[1]); assert.ok(zip.file(p), n + ' → ' + p); } }
   if (other) assert.equal(((await zip.file('ppt/slides/slide5.xml').async('string')).match(/<p:pic[ >]/g) || []).length, 0, 'sheet without photos stays empty');
   // 불량팀 has its own cell on screen and stands before the finding in the form, which has no such cell.
-  await page.locator('#rows .theme-link').first().click(); await page.locator('.theme-crew textarea').nth(4).fill('홍길동팀'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); assert.equal(await page.locator('.theme-crew textarea').nth(4).inputValue(), '홍길동팀'); await shot(page, 'team.png');
+  // 점검팀 is not shown any more; a value saved earlier survives an edit.
+  const kept = mem.checks.find(c => c.no === 'EHS-0'); if (kept) { kept.team = '보관 팀'; await Promise.all([page.waitForResponse(r => r.request().method() === 'POST'), page.locator('#refresh').click()]); await page.waitForTimeout(300); }
+  await page.locator('#rows .theme-link').first().click(); await page.locator('.theme-crew textarea').nth(4).fill('홍길동팀'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); assert.equal(await page.locator('.theme-crew textarea').nth(4).inputValue(), '홍길동팀'); assert.ok(!kept || (kept.team === '보관 팀' && kept.items[4].w === '홍길동팀')); await shot(page, 'team.png');
   // Weekly forms: added next to the daily ones, picked for a new sheet, printed on their own slide.
   await page.setInputFiles('#formFile', {name: 'week.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: await dummyForm(page, true)}); await page.getByText('주간 양식 등록 완료').waitFor();
   await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(monday); assert.deepEqual((await page.locator('#themePick option').allInnerTexts()).slice(4), ['금요일 양식', '주간 · 가나다라 · 마바사아 하나 전수점검', '주간 · 가나다라 · 마바사아 둘 전수점검']);

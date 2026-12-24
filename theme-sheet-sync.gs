@@ -175,7 +175,7 @@ function ehsLists_(book) {
 function ehsItems_(form) {
   var by = {}, one = function (title, n) { var a = by[title] || []; if (a.length <= (n || 0)) throw Error("설문 폼에서 '" + title + "' 문항을 찾을 수 없습니다."); return a[n || 0]; };
   form.getItems().forEach(function (i) { var t = String(i.getTitle()).trim(); (by[t] = by[t] || []).push(i.getId()); });
-  return { date: one('점검일'), theme: one('테마명'), trade: one('공종'), zone: one('점검구간'), team: one('점검팀'), inspector: one('점검자'), teams: one('점검한 팀 수'), found: one('불합리가 있었나요?'), bad: one('불합리가 나온 팀 수'),
+  return { date: one('점검일'), theme: one('테마명'), trade: one('공종'), zone: one('점검구간'), team: by['점검팀'] ? one('점검팀') : null, inspector: one('점검자'), teams: one('점검한 팀 수'), found: one('불합리가 있었나요?'), bad: one('불합리가 나온 팀 수'),
     finds: [0, 1, 2].map(function (n) { return { content: one('불합리 내용', n), place: one('위치', n), org: one('적발소속', n), measure: one('조치사항', n), status: one('조치상태', n), manager: one('조치담당자', n) }; }),
     grids: Object.keys(by).reduce(function (o, t) { if (t.indexOf('점검 항목: ') === 0) o[t.slice(7)] = by[t][by[t].length - 1]; return o; }, {}) };
 }
@@ -218,8 +218,7 @@ function ehsMakeForm_(ui) {
   items.theme = id(form.addListItem().setTitle('테마명').setChoiceValues(lists.themes).setRequired(true));
   items.trade = id(form.addListItem().setTitle('공종').setChoiceValues(lists.trades).setRequired(true));
   items.zone = id(form.addTextItem().setTitle('점검구간').setHelpText('예: 1F M39'));
-  items.team = id(form.addTextItem().setTitle('점검팀').setHelpText('여러 팀이면 쉼표로 구분합니다.').setRequired(true));
-  items.inspector = id(form.addTextItem().setTitle('점검자').setRequired(true));
+  items.inspector = id(form.addTextItem().setTitle('점검자').setHelpText('여러 명이면 쉼표로 구분합니다.').setRequired(true));
   items.teams = id(form.addTextItem().setTitle('점검한 팀 수').setHelpText('한 팀이면 1').setValidation(count).setRequired(true));
   var ask = form.addMultipleChoiceItem().setTitle('불합리가 있었나요?').setRequired(true);
   items.found = id(ask);
@@ -431,7 +430,7 @@ function ehsRecord_(book, x, q, zone, mark) {
 /** 점검 하나를 실적 한 줄과 불합리 줄로 적고 관리번호를 돌려줍니다. 폼과 설문 화면이 같이 씁니다. */
 function ehsWrite_(book, zone, mark, w) {
   var date = Utilities.parseDate(w.day, zone, 'yyyy-MM-dd'), wrong = w.marks.split('').map(function (m, i) { return m === '×' ? i + 1 : 0; }).filter(Number);
-  var no = ehsAdd_(book, 'check', w.day, [{ '일자': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '점검구간': w.zone, '점검팀': w.team, '점검자': w.inspector,
+  var no = ehsAdd_(book, 'check', w.day, [{ '일자': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '점검구간': w.zone, '점검팀': w.team || '', '점검자': w.inspector,
     '점검수': w.teams, '양호': w.bad > w.teams ? '' : w.teams - w.bad, '불량': w.bad, '불합리요약': (w.finds.map(function (o) { return o.content; }).join(' / ') || (wrong.length ? '불량 항목: ' + wrong.join(', ') + '번째 줄' : '')).slice(0, 1000), '비고': mark, '항목결과': w.marks }])[0];
   ehsAdd_(book, 'issue', w.day, w.finds.map(function (o) {
     return { '일시': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '위치': o.place || w.zone, '적발자': w.inspector, '적발소속': o.org,
@@ -561,7 +560,7 @@ function ehsSurveyWrite_(d) {
     var label = String(d.theme), day = String(d.day), marks = String(d.marks || ''), points = now.points[label] || [], teams = count(d.teams), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(label);
     if (now.themes.indexOf(label) < 0 || !theme || now.trades.indexOf(d.trade) < 0) return no('테마명과 공종을 다시 고르세요.');
     if (!/^20[2-9]\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day) || day > now.today) return no('점검일을 확인하세요.');
-    if (!teams || !text(d.team, 200) || !text(d.inspector, 60)) return no('점검팀 · 점검자 · 점검한 팀 수를 확인하세요.');
+    if (!teams || !text(d.inspector, 60)) return no('점검자 · 점검한 팀 수를 확인하세요.');
     if (marks.length !== points.length || !/^[○×-]*$/.test(marks)) return no('점검 항목이 바뀌었습니다. 화면을 새로고침한 뒤 다시 작성하세요.');
     var wrong = marks.split('×').length - 1, finds = Array.isArray(d.finds) ? d.finds : [];
     if (finds.length > 40 || (points.length && finds.length !== wrong)) return no('불량 문항과 부적합 내용의 수가 다릅니다.');
@@ -572,7 +571,7 @@ function ehsSurveyWrite_(d) {
     var bad = ehsCrews_(finds.map(function (f) { return f.team; }).join(',')).length;
     if (bad > teams) return no('불량팀이 점검한 팀 수보다 많습니다. 팀 이름을 똑같이 적었는지 확인하세요.');
     var zone = book.getSpreadsheetTimeZone(), made = ehsWrite_(book, zone, '설문화면 ' + Utilities.formatDate(new Date(), zone, 'yyyy-MM-dd HH:mm:ss'),
-      { day: day, kind: theme[1], theme: theme[2], trade: d.trade, zone: text(d.zone, 200), team: text(d.team, 200), inspector: text(d.inspector, 60), teams: teams, bad: bad, marks: marks, finds: finds });
+      { day: day, kind: theme[1], theme: theme[2], trade: d.trade, zone: text(d.zone, 200), inspector: text(d.inspector, 60), teams: teams, bad: bad, marks: marks, finds: finds });
     // 잠금을 풀기 전에 시트에 반영해, 다음 제출이 같은 줄에 적지 않게 합니다.
     SpreadsheetApp.flush();
     cache.put('EHS_S_' + d.id, made, 21600);
@@ -595,8 +594,8 @@ input,select,textarea{display:block;width:100%;margin-top:5px;padding:10px 11px;
 </style></head><body><main><header><h1>일일테마점검</h1><p id="step" aria-live="polite"></p></header><div id="msg" role="alert" hidden></div>
 <section id="p1"><div class="card">
 <label class="f">점검일 <b class="r">*</b><input id="day" type="date"></label><label class="f">테마명 <b class="r">*</b><select id="theme"></select></label><label class="f">공종 <b class="r">*</b><select id="trade"></select></label>
-<label class="f">점검구간 <small>예: 1F M39</small><input id="zone" maxlength="200"></label><label class="f">점검팀 <b class="r">*</b> <small>점검을 나간 팀, 여러 팀이면 쉼표로 구분</small><input id="team" maxlength="200"></label>
-<label class="f">점검자 <b class="r">*</b><input id="inspector" maxlength="60"></label><label class="f">점검자 소속<input id="org" maxlength="60"></label><label class="f">점검한 팀 수 <b class="r">*</b> <small>점검을 받은 팀의 수</small><input id="teams" inputmode="numeric" maxlength="4" value="1"></label></div></section>
+<label class="f">점검구간 <small>예: 1F M39</small><input id="zone" maxlength="200"></label>
+<label class="f">점검자 <b class="r">*</b> <small>여러 명이면 쉼표로 구분</small><input id="inspector" maxlength="60"></label><label class="f">점검자 소속<input id="org" maxlength="60"></label><label class="f">점검한 팀 수 <b class="r">*</b> <small>점검을 받은 팀의 수</small><input id="teams" inputmode="numeric" maxlength="4" value="1"></label></div></section>
 <section id="p2" hidden></section><section id="p3" hidden></section><div id="done" class="card" hidden><strong>제출되었습니다</strong><span id="doneText"></span></div>
 <div class="bar"><button id="back" type="button">이전</button><button id="next" type="button" class="go">다음</button></div></main>
 <script>(function(){"use strict";
@@ -632,10 +631,10 @@ function last(){return step===3||(step===2&&!wrong().length&&marks.filter(Boolea
 function draw(){for(var i=1;i<4;i++)$("p"+i).hidden=step!==i;$("done").hidden=step!==4;if(step===3)finds();label();}
 function label(){$("step").textContent=step===1?"기본 정보":step===2?"점검표 · "+$("theme").value:step===3?(points.length?"불량 문항 부적합 작성 · "+wrong().length+"건":"불합리 작성"):"완료";$("back").hidden=step===1||step===4;$("next").textContent=busy?"제출 중입니다…":step===4?"하나 더 작성":last()?"제출":"다음";$("back").disabled=$("next").disabled=busy;}
 function go(n){step=n;say("");draw();window.scrollTo(0,0);}
-function check1(){var need=[["day","점검일을"],["theme","테마명을"],["trade","공종을"],["team","점검팀을"],["inspector","점검자를"]];for(var i=0;i<need.length;i++)if(!$(need[i][0]).value.trim())return say(need[i][1]+" 입력하세요.",$(need[i][0]));if($("day").value>D.today)return say("점검일은 오늘까지 고를 수 있습니다.",$("day"));if(!/^[1-9][0-9]{0,3}$/.test($("teams").value))return say("점검한 팀 수는 1 이상의 숫자로 입력하세요.",$("teams"));return true;}
+function check1(){var need=[["day","점검일을"],["theme","테마명을"],["trade","공종을"],["inspector","점검자를"]];for(var i=0;i<need.length;i++)if(!$(need[i][0]).value.trim())return say(need[i][1]+" 입력하세요.",$(need[i][0]));if($("day").value>D.today)return say("점검일은 오늘까지 고를 수 있습니다.",$("day"));if(!/^[1-9][0-9]{0,3}$/.test($("teams").value))return say("점검한 팀 수는 1 이상의 숫자로 입력하세요.",$("teams"));return true;}
 function check2(){var miss=null,c=$("p2").children;for(var n=0;n<points.length;n++){c[n].classList.toggle("miss",!marks[n]);if(!marks[n]&&!miss)miss=c[n];}return miss?say("고르지 않은 문항이 있습니다.",miss):true;}
 function check3(){if(!points.length&&!any)return say("불합리가 있었는지 고르세요.");var a=$("p3").querySelectorAll('[data-k="content"],[data-k="team"]'),names=[];for(var i=0;i<a.length;i++){var t=a[i].dataset.k==="team",v=a[i].value.trim();if(t?!crews(v).length:!v)return say(t?"불량팀을 입력하세요.":"부적합 내용을 입력하세요.",a[i]);if(t)names.push(v);}names=crews(names.join(","));if(names.length>Number($("teams").value))return say("불량팀("+names.join(", ")+")이 점검한 팀 수보다 많습니다. 팀 이름을 똑같이 적었는지 확인하세요.");return true;}
-function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:written().map(function(o){var x=Object.assign({},o);if(Number($("teams").value)===1)x.team=crew;return x;})};["day","theme","trade","zone","team","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
+function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:written().map(function(o){var x=Object.assign({},o);if(Number($("teams").value)===1)x.team=crew;return x;})};["day","theme","trade","zone","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
  busy=true;say("");label();google.script.run.withSuccessHandler(function(r){busy=false;if(!r||!r.ok){label();say(r&&r.error||"제출하지 못했습니다. 다시 눌러 주세요.");return;}$("doneText").textContent="관리번호 "+r.no+" · EHS로 전송 중입니다.";go(4);var no=r.no,end=function(ok){if($("doneText").textContent.indexOf(no)>=0)$("doneText").textContent="관리번호 "+no+(ok===true?" · EHS에 전송했습니다.":" · EHS에는 1시간 안에 전송됩니다.");};google.script.run.withSuccessHandler(end).withFailureHandler(function(){end(false);}).ehsSurveySend(b.id);}).withFailureHandler(function(){busy=false;label();say("제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 같은 내용이 두 번 들어가지는 않습니다.");}).ehsSurveySave(b);}
 $("next").onclick=function(){if(busy)return;
  if(step===4){marks=[];wrote=[];free=[];any="";crew="";req="";shown="";$("theme").value="";go(1);return;}
