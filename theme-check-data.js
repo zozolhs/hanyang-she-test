@@ -56,7 +56,7 @@ function table(tables,spec,mark){
  for(const {name,rows} of tables){
   for(let h=0;h<Math.min(rows.length,20);h++){const names=(rows[h]||[]).map(key);if(!names.includes("관리번호")||!names.includes(mark))continue;
    const at={};for(const [k,label] of Object.entries(spec)){const i=names.findIndex(n=>n===label||(k==="date"&&(n==="일자"||n==="일시")));if(i>=0)at[k]=i;}
-   const missing=Object.keys(spec).filter(k=>at[k]===undefined&&!["sample","photo","remark","marks","bad_team"].includes(k));if(missing.length)throw Error("'"+name+"' 시트에 "+missing.map(k=>spec[k]).join(" · ")+" 열이 없습니다.");
+   const missing=Object.keys(spec).filter(k=>at[k]===undefined&&!["sample","photo","remark","marks","team","bad_team"].includes(k));if(missing.length)throw Error("'"+name+"' 시트에 "+missing.map(k=>spec[k]).join(" · ")+" 열이 없습니다.");
    return {name,first:h+1,rows:rows.slice(h+1).map(r=>Object.fromEntries(Object.keys(at).map(k=>[k,r[at[k]]])))};}
  }
  return null;

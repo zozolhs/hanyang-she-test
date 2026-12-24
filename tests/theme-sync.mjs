@@ -53,6 +53,8 @@ vm.runInContext('ehsStop()', g); assert.equal(triggers.length, 0); assert.equal(
   const wk = (id, version, text) => ({id, version, forms: {w1: {title: '( 가나다라 · 마바사아 · 자차블럭  전수점검 )', items: [{no: '1', text}]}, w2: {title: '( 전혀 다른 것 )', items: items(2)}}}), weekly = D.weekly([wk('W2', 3, '새'), wk('W1', 2, '옛')]); assert.deepEqual(weekly.map(w => [w.id, w.theme]), [['W2', 'w1'], ['W2', 'w2']]);
   const w = D.readTables([{name: '실적', rows: [H, ['T-202612-001', '2026-12-21', '주간', '가나다라·마바사아·자차블록', '', '', '', '', 2, 1, 1, '', '', '×'], ['T-202612-002', '2026-12-21', '주간', '없는 테마', '', '', '', '', 1, 1, 0, '', '', '']]}, {name: '불합리', rows: [I, ['F-1', '2026-12-21', '주간', '가나다라·마바사아·자차블록', '', '', '', '', '내용', '', '접수', '', '실적 T-202612-001', '']]}], {weekly}, '2026-12-24', true);
   assert.deepEqual([w.checks[0].form_id, w.checks[0].theme, w.checks[0].theme_name, w.checks[0].items], ['W2', 'w1', '가나다라 · 마바사아 · 자차블럭 전수점검', [{t: 2, g: 1, b: 1, n: '내용'}]]); assert.equal(w.issues[0].theme_name, w.checks[0].theme_name); assert.equal(w.checks[1].form_id, null);
+  // The sheet may lose its 점검팀 column.
+  const slim = r => r.filter((_, i) => i !== 6), s = D.readTables([{name: '실적', rows: [H, ['T-202612-001', '2026-12-21', '일일', 'mon 테마·가', '덕트', '2F', '', '나', 1, 1, 0, '', '', '○○○']].map(slim)}], form, '2026-12-24', true).checks[0]; assert.deepEqual([s.team, s.zone, s.inspector, s.teams], ['', '2F', '나', 1]);
   const old = parse([f('F-1', '가', ''), f('F-2', '나', '')]); assert.deepEqual(old.checks[0].items[0], {t: 3, g: 1, b: 2, n: '가'}); assert.ok(!('bad_team' in old.issues[0])); assert.deepEqual(parse([f('F-1', '가', ''), f('F-2', '나', '')], 13), old);
 }
 console.log('THEME sheet sync: script, key, parsing, partial rows PASS');

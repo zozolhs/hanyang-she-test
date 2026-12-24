@@ -35,7 +35,7 @@ assert.ok(form.published); assert.equal(triggers.length, 1); assert.deepEqual([.
 const asks = form.items.filter(i => i.kind === 'MultipleChoice'), pages = form.items.filter(i => i.kind === 'PageBreak'); assert.equal(asks.length, 3); assert.equal(pages.length, 3); asks.forEach((a, i) => { assert.equal(a.choices[0].to, 'SUBMIT'); assert.equal(a.choices[1].to, pages[i]); });
 assert.ok(new RegExp(validation.p).test('12')); assert.ok(!new RegExp(validation.p).test('0'));
 // ---- answers
-let t = Date.now() + 1000; const send = a => form.responses.push({at: t += 1000, a}), base = {[q.date]: '2026-12-21', [q.theme]: '[일일] 가 테마', [q.trade]: '덕트', [q.zone]: '3-2', [q.team]: 'A팀', [q.inspector]: '나', [q.teams]: '2', [q.found]: '없음'}, F = q.finds;
+let t = Date.now() + 1000; const send = a => form.responses.push({at: t += 1000, a}), base = {[q.date]: '2026-12-21', [q.theme]: '[일일] 가 테마', [q.trade]: '덕트', [q.zone]: '3-2', [q.inspector]: '나', [q.teams]: '2', [q.found]: '없음'}, F = q.finds;
 send(base); away = true; run('ehsFormSubmit()'); away = false; send({...base, [q.found]: '있음', [q.bad]: '1', [F[0].content]: '=IMPORTXML("x")\n누락', [F[0].status]: '종결', [F[0].measure]: '즉시 조치', [F[1].content]: '둘째', [F[1].status]: '접수', [F[1].place]: '옥상'}); run('ehsFormSubmit()'); run('ehsFormSubmit()');
 assert.deepEqual(checks.grid.slice(4).map(r => r[0]), ['테마-202612-001', '테마-202612-002']); assert.equal(checks.formulas['6,3'], '=W'); assert.equal(checks.grid[4][2], undefined, 'calculated cells stay untouched'); assert.equal(issues.grid.length, 5); assert.equal(issues.grid[3][8], 'IMPORTXML("x") 누락'); assert.equal(issues.grid[3][5], '3-2'); assert.equal(issues.grid[4][5], '옥상');
 // a removed row's number is not used again; a weekly theme and a missing date work; more bad than checked teams is reported, not hidden
@@ -48,7 +48,7 @@ lists.grid.push(['일일', '다 테마', '보온', '']); run('ehsMakeForm()'); a
 delete forms[form.id]; run('ehsMakeForm()'); assert.equal(Object.keys(forms).length, 1); assert.equal(triggers.length, 1);
 // the script watches another form than the one in the link tab: it moves to the linked one, and rows already copied are not doubled
 const linked = Object.values(forms)[0], before = checks.grid.length; props.EHS_FORM_B = JSON.stringify({form: 'OTHER', items: {}, last: Date.now(), done: []});
-const it = vm.runInContext('ehsItems_', g)(seen(linked)), ans = who => ({[it.theme]: '[일일] 가 테마', [it.trade]: '덕트', [it.team]: 'A', [it.inspector]: who, [it.teams]: '1', [it.found]: '없음'}), old = Date.now() - 9e6;
+const it = vm.runInContext('ehsItems_', g)(seen(linked)), ans = who => ({[it.theme]: '[일일] 가 테마', [it.trade]: '덕트', [it.inspector]: who, [it.teams]: '1', [it.found]: '없음'}), old = Date.now() - 9e6;
 linked.responses.push({at: old, a: ans('이미')}, {at: old + 5000, a: ans('새로')}); const stamp = '설문 ' + new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium'}).format(old);
 checks.max = 40; checks.grid.push(['테마-202612-090', new Date(), '', '', '일일', '가 테마', '덕트', '', 'A', '이미', 1, 1, 0, '', '', '', stamp, '']);
 run('ehsMakeForm()'); assert.equal(Object.keys(forms).length, 1); assert.equal(triggers[0].f.raw, linked); assert.equal(JSON.parse(props.EHS_FORM_B).form, linked.id); run('ehsFormSubmit()'); run('ehsFormSubmit()');
@@ -71,7 +71,7 @@ assert.deepEqual(checks.grid.slice(before).map(r => r[9]), ['이미', '새로'])
   const size = f.items.length, lost = f.items.findIndex(i => i.id === qs().bads[A].measure); f.items.splice(lost, 1); pts.grid.push(['가 테마', '3', '사다리 고정']); run('ehsMakeForm()'); assert.equal(f.items.length, size + 1);
   assert.deepEqual(part(A).slice(0, 6), ['부적합 작성: ' + A, '안전모 착용', '소화기 비치', '통로 정리', '사다리 고정', tail[0]]); assert.deepEqual(part(A).slice(5).sort(), [...tail].sort()); assert.equal(part(B).length, 6);
   pts.grid.pop(); run('ehsMakeForm()'); assert.equal(f.items.length, size + 1); assert.equal(part(A)[4], '(쓰지 않는 칸)'); assert.equal(qs().bads[A].boxes.length, 3); { const same = titles(); run('ehsMakeForm()'); assert.deepEqual(titles(), same); }
-  const Q = qs(), one = o => ({...base2(Q), ...o}), F2 = Q.finds, n0 = checks.grid.length; function base2(q) { return {[q.theme]: '[일일] 가 테마', [q.trade]: '덕트', [q.team]: 'A', [q.inspector]: '표', [q.teams]: '1', [q.found]: '없음'}; }
+  const Q = qs(), one = o => ({...base2(Q), ...o}), F2 = Q.finds, n0 = checks.grid.length; function base2(q) { return {[q.theme]: '[일일] 가 테마', [q.trade]: '덕트', [q.inspector]: '표', [q.teams]: '1', [q.found]: '없음'}; }
   let when = Date.now() + 9000; const send = a => f.responses.push({at: when += 1000, a}), G = Q.grids['[일일] 가 테마'];
   send(one({[G]: ['양호', '불량', '해당없음'], [Q.found]: '있음', [Q.bad]: '1', [F2[0].content]: '낡음', [F2[0].measure]: '교체', [F2[0].status]: '종결'})); send(one({[G]: ['불량', '양호', '양호']})); send(one({[Q.teams]: '3', [G]: ['양호', '양호', '양호']})); run('ehsFormSubmit()');
   const got = checks.grid.slice(n0); assert.deepEqual(got.map(r => r[18]), ['○×-', '×○○', '○○○']); assert.deepEqual(got.map(r => [r[10], r[11], r[12]]), [[1, 0, 1], [1, 0, 1], [3, 3, 0]]); assert.match(got[1][14], /1번째/);

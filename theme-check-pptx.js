@@ -78,10 +78,10 @@ const dot=d=>String(d).replace(/-/g,".");
 const period=(a,b)=>a===b?dot(a):dot(a)+" ~ "+dot(a.slice(0,4)===b.slice(0,4)?b.slice(5):b);
 function fill(doc,sheet,pictures){
  const {tbl,rows,cells,head,photo,cols,field}=locate(doc);
- put(field("점검기간"),period(sheet.check_from,sheet.check_to),900,"ctr");const who=[sheet.trade,sheet.team,sheet.inspector].filter(Boolean).join(" / "),whoCell=field("점검자");
+ put(field("점검기간"),period(sheet.check_from,sheet.check_to),900,"ctr");const who=[sheet.trade,sheet.inspector].filter(Boolean).join(" / "),whoCell=field("점검자");
  const grid=[...tbl.getElementsByTagNameNS(A,"gridCol")].map(g=>Number(g.getAttribute("w")));
  const xOf=(row,i)=>grid.slice(0,i).reduce((a,b)=>a+b,0),wOf=(row,i)=>grid.slice(i,i+span(cells[row][i])).reduce((a,b)=>a+b,0);
- // 공종 / 점검팀 / 점검자 share the form's one 점검자 cell: one line if it fits, else two smaller ones.
+ // 공종 / 점검자 share the form's one 점검자 cell: one line if it fits, else two smaller ones.
  const whoRow=cells.findIndex(r=>r.includes(whoCell)),room=wOf(whoRow,cells[whoRow].indexOf(whoCell))/12700-6,need=units(who)*1.06;
  put(whoCell,who,[900,800].find(z=>need*z/100<=room)||[700,600,500].find(z=>need*z/100<=room*1.8)||400,"ctr");
  const count=photo-head-1,heights=rows.map(r=>Number(r.getAttribute("h"))),notes=[];
@@ -158,15 +158,15 @@ function reportSlides(rep,W,top,bottom){
   tableXml(id(),"월별 추이",x0,y1,[.8,.8,.8,.8,.8],mo,mo.map(()=>h),800),tableXml(id(),"불합리 조치상태 현황",x0+4.2,y1,[.9,.75,.75],st,st.map(()=>h),800),
   tableXml(id(),"주차별 현황",x0+6.75,y1,[.65,.55,.6,.6,.65],wk,wk.map(()=>h),800),chartFrame(id(),rel,x0+4.2,y1+2.4,5.6,Math.min(3,bottom-y1-2.4))]});
  const photosOf=r=>r.photos?.length?"O":"X",size=700;
- const lists=[["테마점검 실적",[1.06,.6,.27,.27,.32,.74,.52,.85,.93,.44,.4,.3,.3,.42,1.26,.27,.85],["관리번호","일자","주차","요일","구분","테마명","공종","점검구간","점검팀","점검자","점검수","양호","불량","불량률","불합리 요약","사진","비고"],
-   rep.rows.map(r=>[r.no,r.check_from,D.week(r.check_from),D.DOW[D.weekday(r.check_from)],r.kind,r.theme_name,r.trade,r.zone,left(r.team),r.inspector,r.teams,r.good,bad(r.bad),D.rate(r.bad||0,r.teams||0),left(r.summary),photosOf(r),r.remark])],
+ const lists=[["테마점검 실적",[1.06,.6,.27,.27,.32,.74,.6,1,.7,.4,.3,.3,.42,1.26,.27,.85],["관리번호","일자","주차","요일","구분","테마명","공종","점검구간","점검자","점검수","양호","불량","불량률","불합리 요약","사진","비고"],
+   rep.rows.map(r=>[r.no,r.check_from,D.week(r.check_from),D.DOW[D.weekday(r.check_from)],r.kind,r.theme_name,r.trade,r.zone,r.inspector,r.teams,r.good,bad(r.bad),D.rate(r.bad||0,r.teams||0),left(r.summary),photosOf(r),r.remark])],
   ["테마점검 불합리",[.98,.6,.34,.78,.52,.7,.46,.4,.6,1.5,1.3,.46,.5,.28,.66],["관리번호","일시","구분","테마명","공종","위치","적발자","소속","불량팀","내용","조치사항","조치상태","조치담당자","사진","비고"],
    rep.issues.map(r=>[r.no,r.issue_date,r.kind,r.theme_name,r.trade,r.place,r.finder,r.org,left(r.bad_team||""),left(r.content),left(r.measure),r.status==="종결"?r.status:{t:r.status,color:"C00000",bold:true},r.manager,r.photo||"",r.remark])]];
  for(const [title,widths,names,rows] of lists){if(!rows.length)continue;const list=pages(widths,names.map(n=>th(n)),rows,size,top+.05,bottom);
   list.forEach((p,i)=>out.push({title,sub:label+" · 총 "+rows.length+"건 · "+(i+1)+"/"+list.length,shapes:id=>[tableXml(id(),title,x0,top+.05,widths.map(w=>w*9.8/widths.reduce((a,b)=>a+b,0)),p.rows,p.heights,size)]}));}
  return out;
 }
-/** sheets: [{form_id,theme,check_from,check_to,trade,team,inspector,items,pictures:[{kind,width,height,data}]}] in slide order.
+/** sheets: [{form_id,theme,check_from,check_to,trade,inspector,items,pictures:[{kind,width,height,data}]}] in slide order.
  *  templates: Map(form_id → PPTX bytes). Returns a Blob. */
 async function build(sheets,templates,report=null){
  if(!sheets.length&&!report)throw Error("내려받을 점검표가 없습니다.");
