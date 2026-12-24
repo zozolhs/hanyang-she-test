@@ -124,7 +124,7 @@ function create(){if(!writable||!newest()||!leave())return;msg("");const today=k
 function openSheet(source){
  clearSheet();current=structuredClone(source);dirty=false;$("empty").hidden=true;$("sheet").hidden=false;renderSheet();mark();controls();}
 function touch(){dirty=true;$("sheetState").textContent="저장 전";}
-function field(label,input){const w=el("label",undefined,"theme-field");w.append(el("span",label),input);return w;}
+function field(label,input,cls){const w=el("label",undefined,"theme-field"+(cls?" "+cls:""));w.append(el("span",label),input);return w;}
 function renderSheet(){
  const s=current,form=formOf(s),root=$("sheet"),edit=writable;root.replaceChildren();
  const paper=el("div",undefined,"theme-paper"),head=el("div",undefined,"theme-head");
@@ -134,18 +134,15 @@ function renderSheet(){
  if(form)info.append(field("현장명",Object.assign(el("output",form.site||"—"))),field("현장소장",el("output",form.manager||"—")));
  const from=input("date",s.check_from,v=>{const same=s.check_to===s.check_from||s.check_to<v;s.check_from=v;if(same&&v){s.check_to=v;to.value=v;}if(!s.id&&s.kind!=="주간"&&v&&![0,6].includes(weekday(v)))setTheme(ORDER[weekday(v)-1],true);});from.max=kst();
  const to=input("date",s.check_to,v=>{s.check_to=v;});from.setAttribute("aria-label","점검기간 시작");to.setAttribute("aria-label","점검기간 끝");
- const range=el("span",undefined,"theme-range");range.append(from,el("span","~"),to);const wrap=el("div",undefined,"theme-field theme-period");wrap.append(el("span","점검기간"),range);info.append(wrap);
- const br=el("i");br.className="theme-break";info.append(br);
+ const range=el("span",undefined,"theme-range");range.append(from,el("span","~"),to);const wrap=el("div",undefined,"theme-field theme-period theme-half");wrap.append(el("span","점검기간"),range);info.append(wrap);
  // 점검팀 is no longer asked or shown (same people as 점검자, 2026-12-24); a saved value is sent back unchanged.
- const trade=input("text",s.trade||"",v=>{s.trade=v;});trade.maxLength=60;trade.id="trade";info.append(field("공종",trade));
- const who=input("text",s.inspector,v=>{s.inspector=v;});who.maxLength=60;who.id="inspector";info.append(field("점검자",who));
- const br2=el("i");br2.className="theme-break";info.append(br2);
+ const trade=input("text",s.trade||"",v=>{s.trade=v;});trade.maxLength=60;trade.id="trade";info.append(field("공종",trade,"theme-half"));
+ const who=input("text",s.inspector,v=>{s.inspector=v;});who.maxLength=60;who.id="inspector";info.append(field("점검자",who,"theme-half"));
  const zone=input("text",s.zone||"",v=>{s.zone=v;});zone.maxLength=200;zone.id="zone";info.append(field("점검구간",zone));
- for(const [k,label] of [["teams","점검수(팀)"],["good","양호(팀)"],["bad","불량(팀)"]]){const n=input("text",s[k]??"",()=>{});n.inputMode="numeric";n.maxLength=4;n.id="n_"+k;n.addEventListener("input",()=>{const x=n.value.replace(/\D/g,"");if(x!==n.value)n.value=x;s[k]=x===""?null:Number(x);});info.append(Object.assign(field(label,n),{className:"theme-field theme-short"}));}
- const br3=el("i");br3.className="theme-break";info.append(br3);
+ for(const [k,label] of [["teams","점검수(팀)"],["good","양호(팀)"],["bad","불량(팀)"]]){const n=input("text",s[k]??"",()=>{});n.inputMode="numeric";n.maxLength=4;n.id="n_"+k;n.addEventListener("input",()=>{const x=n.value.replace(/\D/g,"");if(x!==n.value)n.value=x;s[k]=x===""?null:Number(x);});info.append(field(label,n,k==="teams"?"":"theme-pair"));}
  // The sheet's 불합리 요약 is kept as it is but not shown: the form has no such box, the text is in its item rows.
- for(const [k,label] of [["remark","비고"]]){const n=input("text",s[k]||"",v=>{s[k]=v;});n.maxLength=1000;n.id=k;info.append(field(label,n));}
- if(!s.id){const pick=el("select");pick.id="themePick";const now=()=>s.kind==="주간"?s.form_id+":"+s.theme:s.theme;for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));for(const w of weekly())pick.add(new Option("주간 · "+Data.shortName(w.form.title),w.id+":"+w.theme));pick.value=now();pick.onchange=()=>{const [a,b]=pick.value.split(":");if(!setTheme(b||a,false,b?a:newest().id))pick.value=now();};info.append(field("양식 선택",pick));}
+ for(const [k,label] of [["remark","비고"]]){const n=input("text",s[k]||"",v=>{s[k]=v;});n.maxLength=1000;n.id=k;info.append(field(label,n,"theme-full"));}
+ if(!s.id){const pick=el("select");pick.id="themePick";const now=()=>s.kind==="주간"?s.form_id+":"+s.theme:s.theme;for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));for(const w of weekly())pick.add(new Option("주간 · "+Data.shortName(w.form.title),w.id+":"+w.theme));pick.value=now();pick.onchange=()=>{const [a,b]=pick.value.split(":");if(!setTheme(b||a,false,b?a:newest().id))pick.value=now();};info.append(field("양식 선택",pick,"theme-full"));}
  paper.append(info);
  const grid=el("div",undefined,"theme-grid");if(form)for(const t of ["No.","점검 내용","점검수","양호","불량","불량팀","불합리 내용 및 조치 결과"])grid.append(el("div",t,"theme-th"));
  form?.items.forEach((it,i)=>{const v=s.items[i],first=!!it.no,cell=(node,cls)=>{node.classList.add("theme-td",...cls.split(" "));if(first)node.classList.add("theme-first");grid.append(node);return node;};
