@@ -54,7 +54,7 @@ function ehsStart() {
   ui.alert(result.ok ? '자동 연동을 시작했습니다. 1시간마다 보냅니다.\n\n' + result.text : '시작하지 못했습니다.\n\n' + result.text);
 }
 
-function ehsSendNow() { var ui = SpreadsheetApp.getUi(); ui.alert(ehsSend_().text); }
+function ehsSendNow() { var ui = SpreadsheetApp.getUi(); CacheService.getScriptCache().remove('EHS_LISTS'); ui.alert(ehsSend_().text); }
 
 function ehsStop() {
   // 설문 화면(웹 앱)에서 불러도 여기서 멈추도록, 화면 확인을 맨 앞에 둡니다.
@@ -457,7 +457,9 @@ function ehsRows_(sheet) {
 function ehsAdd_(book, kind, day, list) {
   if (!list.length) return [];
   var sheet = null, rows, head;
-  book.getSheets().forEach(function (s) { if (sheet) return; var r = ehsRows_(s), h = r.length ? ehsHead_(r) : null; if (h && h.kind === kind) { sheet = s; rows = r; head = h; } });
+  // 이름이 맞는 시트부터 봅니다. 보통 한 장만 읽고 끝납니다.
+  var first = book.getSheetByName(kind === 'check' ? '실적 DB' : '불합리 DB');
+  (first ? [first] : []).concat(book.getSheets()).forEach(function (s) { if (sheet) return; var r = ehsRows_(s), h = r.length ? ehsHead_(r) : null; if (h && h.kind === kind) { sheet = s; rows = r; head = h; } });
   if (!sheet) throw Error((kind === 'check' ? '실적 DB' : '불합리 DB') + ' 시트를 찾을 수 없습니다.');
   var id = head.names.indexOf('관리번호'), last = rows.length;
   while (last > head.row + 1 && String(rows[last - 1][id]).trim() === '' && String(rows[last - 1][id + 1]).trim() === '') last--;
@@ -483,12 +485,25 @@ function ehsAdd_(book, kind, day, list) {
 
 /** 배포한 주소를 열면 나오는 화면. 시트의 목록 · 점검항목을 그대로 씁니다. */
 function doGet() {
-  EHS_SEEN = {};
-  var data = JSON.stringify(ehsSurveyData_(ehsBook_())).replace(/[<\u2028\u2029]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
+  var data = JSON.stringify(ehsSurveyQuick_()).replace(/[<\u2028\u2029]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
   return HtmlService.createHtmlOutput(EHS_PAGE.replace('/*DATA*/null', function () { return data; })).setTitle('일일테마점검').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function ehsToday_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+
+/** 테마 · 공종 · 점검항목은 10분 동안 기억해, 화면을 열 때마다 시트를 다시 읽지 않습니다. '지금 보내기'를 누르면 바로 새로 읽습니다. */
+function ehsSurveyQuick_() {
+  var cache = CacheService.getScriptCache(), kept = cache.get('EHS_LISTS'), data;
+  if (kept) data = JSON.parse(kept);
+  else {
+    var alone = !EHS_SEEN;
+    if (alone) EHS_SEEN = {};
+    try { data = ehsSurveyData_(ehsBook_()); } finally { if (alone) EHS_SEEN = null; }
+    try { cache.put('EHS_LISTS', JSON.stringify(data), 600); } catch (e) { /* 너무 길면 기억하지 않고 매번 읽습니다. */ }
+  }
+  data.today = ehsToday_();
+  return data;
+}
 
 function ehsSurveyData_(book) {
   var lists = ehsLists_(book), points = ehsPoints_(book), out = {};
@@ -524,7 +539,7 @@ function ehsSurveyWrite_(d) {
     // 응답이 끊겨 다시 누른 경우: 처음에 적은 관리번호를 돌려주고 또 적지 않습니다.
     var cache = CacheService.getScriptCache(), before = cache.get('EHS_S_' + d.id);
     if (before) return { ok: true, no: before };
-    var book = ehsBook_(), now = ehsSurveyData_(book), text = function (v, max) { return ehsText_(v).slice(0, max); }, count = function (v) { return /^[1-9][0-9]{0,3}$/.test(String(v)) ? Number(v) : 0; };
+    var book = ehsBook_(), now = ehsSurveyQuick_(), text = function (v, max) { return ehsText_(v).slice(0, max); }, count = function (v) { return /^[1-9][0-9]{0,3}$/.test(String(v)) ? Number(v) : 0; };
     var label = String(d.theme), day = String(d.day), marks = String(d.marks || ''), points = now.points[label] || [], teams = count(d.teams), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(label);
     if (now.themes.indexOf(label) < 0 || !theme || now.trades.indexOf(d.trade) < 0) return no('테마명과 공종을 다시 고르세요.');
     if (!/^20[2-9]\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day) || day > now.today) return no('점검일을 확인하세요.');

@@ -47,7 +47,7 @@ try {
   const ok = {...sent[0], id: 'another-id-1'}, rows = checks.grid.length, bad = (o, t) => { const r = call('ehsSurveySave', {...ok, ...o}); assert.equal(r.ok, false); assert.match(r.error, t); };
   bad({theme: '[일일] 없는 테마'}, /테마명/); bad({day: '2999-01-01'}, /점검일/); bad({marks: '○○×'}, /항목이 바뀌/); bad({marks: '○○○○'}, /수가 다릅니다/); bad({finds: [{content: ' = '}]}, /부적합 내용/); bad({teams: '0'}, /점검한 팀 수/); bad({teams: '2', badTeams: '3'}, /불량이 나온 팀/); bad({id: 'x'}, /새로고침/); assert.equal(call('ehsSurveySave', null).ok, false); assert.equal(checks.grid.length, rows);
   // Many findings are read and written in one go: this is what made an answer slow.
-  reads = writes = 0; const many = call('ehsSurveySave', {...ok, id: 'another-id-2', marks: '××××', finds: Array.from({length: 4}, (_, i) => ({content: '여럿 ' + i}))}); assert.ok(many.ok); assert.ok(reads <= sheets.length, 'each sheet is read once: ' + reads); assert.ok(writes <= 4, 'writes: ' + writes);
+  reads = writes = 0; const many = call('ehsSurveySave', {...ok, id: 'another-id-2', marks: '××××', finds: Array.from({length: 4}, (_, i) => ({content: '여럿 ' + i}))}); assert.ok(many.ok); assert.equal(reads, 2, 'only the two sheets that get rows are read'); reads = 0; call('doGet'); assert.equal(reads, 0, 'opening the page again reads no sheet'); assert.ok(writes <= 4, 'writes: ' + writes);
   assert.deepEqual(issues.grid.slice(-4).map(r => r[8]), ['여럿 0', '여럿 1', '여럿 2', '여럿 3']); assert.equal(new Set(issues.grid.map(r => r[0])).size, issues.grid.length, 'numbers never repeat');
   console.log('THEME survey page: failed items only, resend, weekly, refused input PASS');
 } finally { await browser.close(); }
