@@ -1,6 +1,6 @@
 /**
  * 한양 EHS 테마점검 — 구글시트 자동 연동
- * 이 시트의 실적 DB · 불합리 DB 내용을 1시간마다 EHS로 보냅니다. EHS의 값을 읽어 오지는 않습니다.
+ * 이 시트의 실적 DB · 불합리 DB 내용을 설문을 제출할 때와 1시간마다 EHS로 보냅니다. EHS의 값을 읽어 오지는 않습니다.
  *
  * 설치 (처음 한 번)
  *  1. 구글시트에서 확장 프로그램 > Apps Script를 열고, 원래 있던 내용을 지운 뒤 이 파일 전체를 붙여 넣고 저장합니다.
@@ -242,7 +242,7 @@ function ehsMakeForm_(ui) {
   form.setAcceptingResponses(true);
   props.setProperty(ehsFormName_(), JSON.stringify({ form: form.getId(), items: items, last: Date.now(), done: [] }));
   ehsWatchForm_(form); ehsLinks_(book, form);
-  return "설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 바로 들어가고, EHS에는 다음 전송 때 들어갑니다.";
+  return "설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 들어간 뒤 바로 EHS로 전송됩니다.";
 }
 
 /** 점검항목 시트(테마명 · 점검 항목)를 {테마명: [항목]}으로 읽습니다. 시트가 없으면 비어 있습니다. */
@@ -374,6 +374,7 @@ function ehsFormSubmit() {
   try { book = ehsBook_(); ehsCollect_(book); }
   catch (e) { if (book) ehsStatus_(book, { ok: false, problems: [], text: '설문 응답을 시트에 옮기지 못했습니다. ' + (e && e.message ? e.message : '') }); else throw e; }
   finally { lock.releaseLock(); }
+  ehsSendSoon_();
 }
 
 /** 아직 옮기지 않은 응답을 시트에 적습니다. 잠금을 잡은 상태에서만 부릅니다. */
@@ -484,6 +485,17 @@ function ehsSurveyData_(book) {
 
 /** 설문 화면의 제출. 주소를 아는 누구나 부를 수 있으므로 화면에서 확인한 것도 모두 다시 확인합니다. */
 function ehsSurveySave(d) {
+  var r = ehsSurveyWrite_(d);
+  if (r.ok) r.sent = ehsSendSoon_();
+  return r;
+}
+
+/** 제출 직후 EHS로 보냅니다. 실패해도 제출은 시트에 남아 있고, 1시간마다 보낼 때 다시 보냅니다. */
+function ehsSendSoon_() {
+  try { return !!PropertiesService.getUserProperties().getProperty(ehsKeyName_()) && ehsSend_().ok; } catch (e) { return false; }
+}
+
+function ehsSurveyWrite_(d) {
   var lock = LockService.getScriptLock(), no = function (t) { return { ok: false, error: t }; };
   if (!d || typeof d !== 'object' || !/^[\w-]{8,60}$/.test(String(d.id))) return no('제출 내용을 읽을 수 없습니다. 화면을 새로고침하세요.');
   if (!lock.tryLock(30000)) return no('다른 제출을 처리하는 중입니다. 잠시 뒤 다시 눌러 주세요.');
@@ -558,7 +570,7 @@ function check1(){var need=[["day","점검일을"],["theme","테마명을"],["tr
 function check2(){var miss=null,c=$("p2").children;for(var n=0;n<points.length;n++){c[n].classList.toggle("miss",!marks[n]);if(!marks[n]&&!miss)miss=c[n];}return miss?say("고르지 않은 문항이 있습니다.",miss):true;}
 function check3(){if(!points.length&&!any)return say("불합리가 있었는지 고르세요.");var a=$("p3").querySelectorAll('[data-k="content"]');for(var i=0;i<a.length;i++)if(!a[i].value.trim())return say("부적합 내용을 입력하세요.",a[i]);var t=$("badTeams");if(t&&(!/^[1-9][0-9]{0,3}$/.test(badTeams)||Number(badTeams)>Number($("teams").value)))return say("불량이 나온 팀 수는 1부터 점검한 팀 수까지 입력하세요.",t);return true;}
 function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:points.length?wrong().map(function(n){return wrote[n];}):any==="있음"?free:[],badTeams:badTeams};["day","theme","trade","zone","team","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
- busy=true;say("");label();google.script.run.withSuccessHandler(function(r){busy=false;if(!r||!r.ok){label();say(r&&r.error||"제출하지 못했습니다. 다시 눌러 주세요.");return;}$("doneText").textContent="관리번호 "+r.no;go(4);}).withFailureHandler(function(){busy=false;label();say("제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 같은 내용이 두 번 들어가지는 않습니다.");}).ehsSurveySave(b);}
+ busy=true;say("");label();google.script.run.withSuccessHandler(function(r){busy=false;if(!r||!r.ok){label();say(r&&r.error||"제출하지 못했습니다. 다시 눌러 주세요.");return;}$("doneText").textContent="관리번호 "+r.no+(r.sent?" · EHS에 전송했습니다.":" · EHS에는 1시간 안에 전송됩니다.");go(4);}).withFailureHandler(function(){busy=false;label();say("제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 같은 내용이 두 번 들어가지는 않습니다.");}).ehsSurveySave(b);}
 $("next").onclick=function(){if(busy)return;
  if(step===4){marks=[];wrote=[];free=[];any="";badTeams="";req="";shown="";$("theme").value="";go(1);return;}
  if(step===1){if(!check1())return;var t=$("theme").value;if(shown!==t){shown=t;points=D.points[t]||[];marks=points.map(function(){return "";});wrote=[];free=[];any="";table();}go(points.length?2:3);return;}
