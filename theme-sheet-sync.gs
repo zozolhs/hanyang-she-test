@@ -9,7 +9,7 @@
  *
  * 설문 폼 (선택)
  *  EHS 연동 > 설문 폼 만들기를 누르면 구글 폼이 만들어지고, 제출한 내용이 실적 DB · 불합리 DB에 한 줄씩 들어갑니다.
- *  목록 시트의 테마명 · 공종을 바꾼 뒤 한 번 더 누르면 폼의 선택 목록만 새로 고칩니다.
+ *  목록 · 점검항목 시트를 바꾼 뒤 한 번 더 누르면 같은 폼의 선택 목록과 항목 표를 새로 고칩니다. 링크는 그대로입니다.
  *
  * 키는 셀이나 이 코드에 적지 마세요. 시트에 보이지 않는 사용자 속성에 저장됩니다.
  */
@@ -169,7 +169,8 @@ function ehsItems_(form) {
   var by = {}, one = function (title, n) { var a = by[title] || []; if (a.length <= (n || 0)) throw Error("설문 폼에서 '" + title + "' 문항을 찾을 수 없습니다."); return a[n || 0]; };
   form.getItems().forEach(function (i) { var t = String(i.getTitle()).trim(); (by[t] = by[t] || []).push(i.getId()); });
   return { date: one('점검일'), theme: one('테마명'), trade: one('공종'), zone: one('점검구간'), team: one('점검팀'), inspector: one('점검자'), teams: one('점검한 팀 수'), found: one('불합리가 있었나요?'), bad: one('불합리가 나온 팀 수'),
-    finds: [0, 1, 2].map(function (n) { return { content: one('불합리 내용', n), place: one('위치', n), org: one('적발소속', n), measure: one('조치사항', n), status: one('조치상태', n), manager: one('조치담당자', n) }; }) };
+    finds: [0, 1, 2].map(function (n) { return { content: one('불합리 내용', n), place: one('위치', n), org: one('적발소속', n), measure: one('조치사항', n), status: one('조치상태', n), manager: one('조치담당자', n) }; }),
+    grids: Object.keys(by).reduce(function (o, t) { if (t.indexOf('점검 항목: ') === 0) o[t.slice(7)] = by[t][by[t].length - 1]; return o; }, {}) };
 }
 
 /** 점검자에게 보낸 링크(설문 링크 시트)의 폼과 스크립트가 보는 폼이 다르면, 보낸 링크의 폼으로 맞춥니다. */
@@ -198,8 +199,8 @@ function ehsMakeForm_(ui) {
   if (!lists || kinds.indexOf('check') < 0 || kinds.indexOf('issue') < 0) return '실적 DB · 불합리 DB · 목록 시트가 있어야 합니다. 테마점검_입력시트를 먼저 가져오세요.';
   try { ehsAdoptForm_(book); } catch (e) { /* 열 수 없는 폼은 아래에서 새로 만들지 묻습니다. */ }
   var saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null'), form = null;
-  if (saved) { try { form = FormApp.openById(saved.form); form.getItemById(saved.items.theme).asListItem().setChoiceValues(lists.themes); form.getItemById(saved.items.trade).asListItem().setChoiceValues(lists.trades); } catch (e) { form = null; } }
-  if (form) { ehsWatchForm_(form); ehsLinks_(book, form); return '폼의 테마명 · 공종 목록을 새로 고쳤습니다. 링크는 그대로입니다.'; }
+  if (saved) { try { form = FormApp.openById(saved.form); form.getItemById(saved.items.theme).asListItem().getId(); form.getItemById(saved.items.trade).asListItem().setChoiceValues(lists.trades); } catch (e) { form = null; } }
+  if (form) { saved.items.grids = ehsGrids_(book, form, saved.items, lists.themes); props.setProperty(ehsFormName_(), JSON.stringify(saved)); ehsWatchForm_(form); ehsLinks_(book, form); return '폼의 테마명 · 공종 · 점검 항목을 새로 고쳤습니다. 링크는 그대로입니다.'; }
   if (saved && ui.alert('전에 만든 폼을 열 수 없습니다(삭제했거나 필수 문항을 지운 경우). 새로 만들까요?', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return '';
 
   form = FormApp.create('일일테마점검 입력');
@@ -228,12 +229,73 @@ function ehsMakeForm_(ui) {
     items.finds.push(f);
     if (n < 3) ask = form.addMultipleChoiceItem().setTitle('불합리가 더 있나요?').setRequired(true);
   }
+  items.grids = ehsGrids_(book, form, items, lists.themes);
   // 새 폼은 게시하지 않은 상태로 만들어질 수 있습니다.
   if (typeof form.setPublished === 'function') form.setPublished(true);
   form.setAcceptingResponses(true);
   props.setProperty(ehsFormName_(), JSON.stringify({ form: form.getId(), items: items, last: Date.now(), done: [] }));
   ehsWatchForm_(form); ehsLinks_(book, form);
   return "설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 바로 들어가고, EHS에는 다음 전송 때 들어갑니다.";
+}
+
+/** 점검항목 시트(테마명 · 점검 항목)를 {테마명: [항목]}으로 읽습니다. 시트가 없으면 비어 있습니다. */
+function ehsPoints_(book) {
+  var out = {};
+  book.getSheets().forEach(function (sheet) {
+    if (!sheet.getLastRow()) return;
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 0; i < Math.min(rows.length, 10); i++) {
+      var names = rows[i].map(function (v) { return String(v).replace(/\s/g, ''); }), t = names.indexOf('테마명'), p = names.indexOf('점검항목');
+      if (t < 0 || p < 0) continue;
+      rows.slice(i + 1).forEach(function (r) { var k = String(r[t]).replace(/\s/g, ''), v = String(r[p]).replace(/\s+/g, ' ').trim(); if (k && v) (out[k] = out[k] || []).push(v); });
+      return;
+    }
+  });
+  return out;
+}
+
+/**
+ * 테마를 고르면 그 테마의 항목 표가 나오게 합니다. 다시 불러도 같은 문항을 고쳐 쓰므로 링크와 이전 응답이 유지됩니다.
+ * 순서: 기본 문항 | 테마별 항목 표 ... | 점검 결과(불합리 여부) | 불합리 1~3
+ */
+function ehsGrids_(book, form, items, themes) {
+  var HEAD = '점검 항목: ', END = '점검 결과', points = ehsPoints_(book), type = FormApp.ItemType, pages = {}, grids = {}, end = null;
+  form.getItems(type.PAGE_BREAK).forEach(function (i) { var t = i.getTitle(); if (t.indexOf(HEAD) === 0) pages[t.slice(HEAD.length)] = i.asPageBreakItem(); else if (t === END) end = i.asPageBreakItem(); });
+  form.getItems(type.GRID).forEach(function (i) { var t = i.getTitle(); if (t.indexOf(HEAD) === 0) grids[t.slice(HEAD.length)] = i.asGridItem(); });
+  var list = form.getItemById(items.theme).asListItem(), rowsOf = function (label) { return points[label.replace(/^\[.+?\] /, '').replace(/\s/g, '')]; };
+  var used = themes.filter(function (l) { return /^\[일일\]/.test(l) && rowsOf(l); });
+  if (!used.length && !end) { list.setChoiceValues(themes); return {}; }
+  if (!end) end = form.addPageBreakItem().setTitle(END);
+  used.forEach(function (label) {
+    if (!pages[label]) pages[label] = form.addPageBreakItem().setTitle(HEAD + label);
+    if (!grids[label]) grids[label] = form.addGridItem().setTitle(HEAD + label);
+    grids[label].setHelpText('해당하지 않는 항목은 해당없음을 고르세요.').setRows(rowsOf(label)).setColumns(['양호', '불량', '해당없음']).setRequired(true);
+  });
+  // 자리 맞추기: 표와 점검 결과를 첫 불합리 쪽 앞으로 옮깁니다. 쓰지 않게 된 표도 남겨 두지만 그 쪽으로는 가지 않습니다.
+  var order = [], all = Object.keys(pages).filter(function (l) { return grids[l]; });
+  all.forEach(function (l) { order.push(pages[l].getId(), grids[l].getId()); });
+  order.push(end.getId(), items.found);
+  var rest = form.getItems().map(function (i) { return i.getId(); }).filter(function (i) { return order.indexOf(i) < 0; }), cut = rest.indexOf(items.bad) - 1;
+  var want = rest.slice(0, cut).concat(order, rest.slice(cut));
+  want.forEach(function (i, at) { var from = form.getItemById(i).getIndex(); if (from !== at) form.moveItem(from, at); });
+  // 쪽 나누기의 이동 설정은 바로 앞 쪽이 끝났을 때 갈 곳입니다.
+  all.forEach(function (l) { pages[l].setGoToPage(end); });
+  list.setChoices(themes.map(function (l) { return list.createChoice(l, used.indexOf(l) < 0 ? end : pages[l]); }));
+  form.getItems(type.PAGE_BREAK).forEach(function (i) { if (i.getTitle() === '불합리 1') i.asPageBreakItem().setHelpText("앞에서 '불량'으로 고른 항목 순서대로 한 건씩 적습니다."); });
+  ehsMarkColumn_(book);
+  var out = {}; used.forEach(function (l) { out[l] = grids[l].getId(); });
+  return out;
+}
+
+/** 실적 DB 오른쪽 끝에 항목결과 칸이 없으면 만듭니다. ○ 양호, × 불량, - 해당없음 */
+function ehsMarkColumn_(book) {
+  book.getSheets().forEach(function (sheet) {
+    if (!sheet.getLastRow()) return;
+    var rows = sheet.getDataRange().getValues(), h = ehsHead_(rows);
+    if (!h || h.kind !== 'check' || h.names.indexOf('항목결과') >= 0) return;
+    var c = h.names.length; while (c > 0 && !h.names[c - 1]) c--;
+    sheet.getRange(h.row + 1, c + 1).setValue('항목결과');
+  });
 }
 
 function ehsWatchForm_(form) { ehsRemoveTriggers_('ehsFormSubmit'); ScriptApp.newTrigger('ehsFormSubmit').forForm(form).onFormSubmit().create(); }
@@ -287,9 +349,13 @@ function ehsRecord_(book, x, q, zone, mark) {
   var val = function (id) { return ehsText_(got[id]); };
   var day = val(q.date) || Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd'), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(val(q.theme)) || ['', '일일', val(q.theme)];
   var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0, date = Utilities.parseDate(day, zone, 'yyyy-MM-dd');
+  // 항목 표: 줄 순서대로 양호 · 불량 · 해당없음. 불량이 있는데 불합리 '없음'이면 불량 1팀으로 적습니다.
+  var grid = q.grids && got[q.grids[val(q.theme)]], marks = Array.isArray(grid) ? grid.map(function (v) { return v === '양호' ? '○' : v === '불량' ? '×' : '-'; }).join('') : '';
+  var wrong = marks.split('').map(function (m, i) { return m === '×' ? i + 1 : 0; }).filter(Number);
+  if (wrong.length && !bad) bad = 1;
   var finds = any ? q.finds.map(function (f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val(f[k]); }); return o; }).filter(function (o) { return o.content; }) : [];
   var no = ehsAdd_(book, 'check', day, { '일자': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '점검구간': val(q.zone), '점검팀': val(q.team), '점검자': val(q.inspector),
-    '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': finds.map(function (o) { return o.content; }).join(' / ').slice(0, 1000), '비고': mark });
+    '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': (finds.map(function (o) { return o.content; }).join(' / ') || (wrong.length ? '불량 항목: ' + wrong.join(', ') + '번째 줄' : '')).slice(0, 1000), '비고': mark, '항목결과': marks });
   finds.forEach(function (o) {
     ehsAdd_(book, 'issue', day, { '일시': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '위치': o.place || val(q.zone), '적발자': val(q.inspector), '적발소속': o.org,
       '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no });
