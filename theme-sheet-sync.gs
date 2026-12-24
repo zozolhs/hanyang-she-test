@@ -12,6 +12,10 @@
  *  항목 표에서 불량이 있으면 '부적합 작성' 쪽에서 문항별로 내용을 적고, 불량 문항마다 불합리 DB에 한 건씩 들어갑니다.
  *  목록 · 점검항목 시트를 바꾼 뒤 한 번 더 누르면 같은 폼의 선택 목록과 항목 표를 새로 고칩니다. 링크는 그대로입니다.
  *
+ * 설문 화면 (불량 문항만 부적합을 적는 화면)
+ *  Apps Script에서 배포 > 새 배포 > 유형 '웹 앱', 실행 '나', 액세스 '모든 사용자'로 배포하고 나온 주소를 점검자에게 보냅니다.
+ *  이 파일을 바꾸면 배포 > 배포 관리 > 수정(연필) > 버전 '새 버전' > 배포를 눌러야 주소는 그대로 두고 화면이 바뀝니다.
+ *
  * 키는 셀이나 이 코드에 적지 마세요. 시트에 보이지 않는 사용자 속성에 저장됩니다.
  */
 var EHS_URL = 'https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-theme-sync';
@@ -50,12 +54,14 @@ function ehsStart() {
   ui.alert(result.ok ? '자동 연동을 시작했습니다. 1시간마다 보냅니다.\n\n' + result.text : '시작하지 못했습니다.\n\n' + result.text);
 }
 
-function ehsSendNow() { SpreadsheetApp.getUi().alert(ehsSend_().text); }
+function ehsSendNow() { var ui = SpreadsheetApp.getUi(); ui.alert(ehsSend_().text); }
 
 function ehsStop() {
+  // 설문 화면(웹 앱)에서 불러도 여기서 멈추도록, 화면 확인을 맨 앞에 둡니다.
+  var ui = SpreadsheetApp.getUi();
   ehsRemoveTriggers_('ehsHourly');
   PropertiesService.getUserProperties().deleteProperty(ehsKeyName_());
-  SpreadsheetApp.getUi().alert('자동 연동을 중지했습니다. EHS에 이미 모인 자료는 그대로 있습니다.');
+  ui.alert('자동 연동을 중지했습니다. EHS에 이미 모인 자료는 그대로 있습니다.');
 }
 
 function ehsHourly() { ehsSend_(); }
@@ -401,18 +407,16 @@ function ehsRecord_(book, x, q, zone, mark) {
   var got = {}; x.r.getItemResponses().forEach(function (i) { got[i.getItem().getId()] = i.getResponse(); });
   var val = function (id) { return ehsText_(got[id]); };
   var day = val(q.date) || Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd'), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(val(q.theme)) || ['', '일일', val(q.theme)];
-  var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0, date = Utilities.parseDate(day, zone, 'yyyy-MM-dd');
+  var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0;
   // 항목 표: 줄 순서대로 양호 · 불량 · 해당없음. 불량이 있는데 불합리 '없음'이면 불량 1팀으로 적습니다.
   var grid = q.grids && got[q.grids[val(q.theme)]], signs = Array.isArray(grid) ? grid.map(function (v) { return v === '양호' ? '○' : v === '불량' ? '×' : '-'; }) : [], own = [];
   var page = !any && signs.length && q.bads && q.bads[val(q.theme)];
   if (page && got[page.ask] !== undefined) {
-    // 불량 문항마다 불합리 한 건. 내용을 비워도 빠뜨리지 않고, 양호로 두고 내용을 적었으면 불량으로 봅니다.
+    // 불량 문항마다 불합리 한 건. 내용을 비워도 빠뜨리지 않고, 불량이 아닌 문항에 적은 내용과 조치상태는 쓰지 않습니다.
     var names = x.r.getItemResponses().filter(function (i) { return i.getItem().getId() === q.grids[val(q.theme)]; })[0].getItem().asGridItem().getRows(), states = got[page.status] || [];
     signs.forEach(function (sign, n) {
-      var text = val(page.boxes[n]);
-      if (sign !== '×' && (!text || /^(이상 ?없음|해당 ?없음|없음|양호|[-.xX○]+)$/.test(text))) return;
-      signs[n] = '×';
-      own.push({ content: text || '내용 미입력: ' + ehsText_(names[n]), place: '', org: '', measure: val(page.measure), status: ehsText_(states[n]) || '접수', manager: val(page.manager) });
+      if (sign !== '×') return;
+      own.push({ content: val(page.boxes[n]) || '내용 미입력: ' + ehsText_(names[n]), place: '', org: '', measure: val(page.measure), status: ehsText_(states[n]) || '접수', manager: val(page.manager) });
     });
     if (own.length) bad = Number(val(page.teams)) || 1;
   }
@@ -420,12 +424,19 @@ function ehsRecord_(book, x, q, zone, mark) {
   var wrong = marks.split('').map(function (m, i) { return m === '×' ? i + 1 : 0; }).filter(Number);
   if (wrong.length && !bad) bad = 1;
   var finds = any ? q.finds.map(function (f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val(f[k]); }); return o; }).filter(function (o) { return o.content; }) : own;
-  var no = ehsAdd_(book, 'check', day, { '일자': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '점검구간': val(q.zone), '점검팀': val(q.team), '점검자': val(q.inspector),
-    '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': (finds.map(function (o) { return o.content; }).join(' / ') || (wrong.length ? '불량 항목: ' + wrong.join(', ') + '번째 줄' : '')).slice(0, 1000), '비고': mark, '항목결과': marks });
-  finds.forEach(function (o) {
-    ehsAdd_(book, 'issue', day, { '일시': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '위치': o.place || val(q.zone), '적발자': val(q.inspector), '적발소속': o.org,
+  ehsWrite_(book, zone, mark, { day: day, kind: theme[1], theme: theme[2], trade: val(q.trade), zone: val(q.zone), team: val(q.team), inspector: val(q.inspector), teams: teams, bad: bad, marks: marks, finds: finds });
+}
+
+/** 점검 하나를 실적 한 줄과 불합리 줄로 적고 관리번호를 돌려줍니다. 폼과 설문 화면이 같이 씁니다. */
+function ehsWrite_(book, zone, mark, w) {
+  var date = Utilities.parseDate(w.day, zone, 'yyyy-MM-dd'), wrong = w.marks.split('').map(function (m, i) { return m === '×' ? i + 1 : 0; }).filter(Number);
+  var no = ehsAdd_(book, 'check', w.day, { '일자': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '점검구간': w.zone, '점검팀': w.team, '점검자': w.inspector,
+    '점검수': w.teams, '양호': w.bad > w.teams ? '' : w.teams - w.bad, '불량': w.bad, '불합리요약': (w.finds.map(function (o) { return o.content; }).join(' / ') || (wrong.length ? '불량 항목: ' + wrong.join(', ') + '번째 줄' : '')).slice(0, 1000), '비고': mark, '항목결과': w.marks });
+  w.finds.forEach(function (o) {
+    ehsAdd_(book, 'issue', w.day, { '일시': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '위치': o.place || w.zone, '적발자': w.inspector, '적발소속': o.org,
       '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no });
   });
+  return no;
 }
 
 /** 줄바꿈을 없애고, 수식으로 읽히지 않게 앞의 = 와 + 를 뺍니다. */
@@ -453,3 +464,106 @@ function ehsAdd_(book, kind, day, values) {
   });
   return no;
 }
+
+// ---------------------------------------------------------------- 설문 화면 (웹 앱)
+
+/** 배포한 주소를 열면 나오는 화면. 시트의 목록 · 점검항목을 그대로 씁니다. */
+function doGet() {
+  var data = JSON.stringify(ehsSurveyData_(ehsBook_())).replace(/[<\u2028\u2029]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
+  return HtmlService.createHtmlOutput(EHS_PAGE.replace('/*DATA*/null', function () { return data; })).setTitle('일일테마점검').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function ehsToday_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+
+function ehsSurveyData_(book) {
+  var lists = ehsLists_(book), points = ehsPoints_(book), out = {};
+  if (!lists) throw Error('목록 시트를 찾을 수 없습니다.');
+  lists.themes.forEach(function (l) { var p = /^\[일일\]/.test(l) && points[l.replace(/^\[.+?\] /, '').replace(/\s/g, '')]; if (p) out[l] = p; });
+  return { themes: lists.themes, trades: lists.trades, status: lists.status, points: out, today: ehsToday_() };
+}
+
+/** 설문 화면의 제출. 주소를 아는 누구나 부를 수 있으므로 화면에서 확인한 것도 모두 다시 확인합니다. */
+function ehsSurveySave(d) {
+  var lock = LockService.getScriptLock(), no = function (t) { return { ok: false, error: t }; };
+  if (!d || typeof d !== 'object' || !/^[\w-]{8,60}$/.test(String(d.id))) return no('제출 내용을 읽을 수 없습니다. 화면을 새로고침하세요.');
+  if (!lock.tryLock(30000)) return no('다른 제출을 처리하는 중입니다. 잠시 뒤 다시 눌러 주세요.');
+  try {
+    // 응답이 끊겨 다시 누른 경우: 처음에 적은 관리번호를 돌려주고 또 적지 않습니다.
+    var cache = CacheService.getScriptCache(), before = cache.get('EHS_S_' + d.id);
+    if (before) return { ok: true, no: before };
+    var book = ehsBook_(), now = ehsSurveyData_(book), text = function (v, max) { return ehsText_(v).slice(0, max); }, count = function (v) { return /^[1-9][0-9]{0,3}$/.test(String(v)) ? Number(v) : 0; };
+    var label = String(d.theme), day = String(d.day), marks = String(d.marks || ''), points = now.points[label] || [], teams = count(d.teams), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(label);
+    if (now.themes.indexOf(label) < 0 || !theme || now.trades.indexOf(d.trade) < 0) return no('테마명과 공종을 다시 고르세요.');
+    if (!/^20[2-9]\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day) || day > now.today) return no('점검일을 확인하세요.');
+    if (!teams || !text(d.team, 200) || !text(d.inspector, 60)) return no('점검팀 · 점검자 · 점검한 팀 수를 확인하세요.');
+    if (marks.length !== points.length || !/^[○×-]*$/.test(marks)) return no('점검 항목이 바뀌었습니다. 화면을 새로고침한 뒤 다시 작성하세요.');
+    var wrong = marks.split('×').length - 1, finds = Array.isArray(d.finds) ? d.finds : [];
+    if (finds.length > 40 || (points.length && finds.length !== wrong)) return no('불량 문항과 부적합 내용의 수가 다릅니다.');
+    finds = finds.map(function (f) { f = f || {}; return { content: text(f.content, 1000), measure: text(f.measure, 1000), status: now.status.indexOf(f.status) < 0 ? now.status[0] : f.status, place: text(f.place, 200), manager: text(f.manager, 60), org: text(d.org, 60) }; });
+    if (finds.some(function (f) { return !f.content; })) return no('부적합 내용을 입력하세요.');
+    var bad = !finds.length ? 0 : teams === 1 ? 1 : count(d.badTeams);
+    if (finds.length && (!bad || bad > teams)) return no('불량이 나온 팀 수를 확인하세요.');
+    var zone = book.getSpreadsheetTimeZone(), made = ehsWrite_(book, zone, '설문화면 ' + Utilities.formatDate(new Date(), zone, 'yyyy-MM-dd HH:mm:ss'),
+      { day: day, kind: theme[1], theme: theme[2], trade: d.trade, zone: text(d.zone, 200), team: text(d.team, 200), inspector: text(d.inspector, 60), teams: teams, bad: bad, marks: marks, finds: finds });
+    cache.put('EHS_S_' + d.id, made, 21600);
+    return { ok: true, no: made };
+  } catch (e) { return no('시트에 적지 못했습니다. ' + (e && e.message ? e.message : '')); }
+  finally { lock.releaseLock(); }
+}
+
+var EHS_PAGE = String.raw`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><base target="_top"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#eef3fa;color:#1c2740;font:16px/1.5 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:680px;margin:0 auto;padding:16px 14px 40px}header{background:#16286e;color:#fff;border-radius:10px;padding:16px 18px;margin-bottom:12px}h1{margin:0;font-size:21px}header p{margin:4px 0 0;font-size:14px;color:#d5def5}
+.card{background:#fff;border:1px solid #d7e2ee;border-radius:10px;padding:14px 16px;margin-bottom:10px}.card.miss{border-color:#b42318;box-shadow:0 0 0 1px #b42318}.card h2{margin:0 0 10px;font-size:16px;line-height:1.45}
+label.f{display:block;margin-bottom:14px;font-weight:700;font-size:15px}label.f:last-child{margin-bottom:0}label.f small{font-weight:400;color:#526d8a}b.r{color:#b42318}
+input,select,textarea{display:block;width:100%;margin-top:5px;padding:10px 11px;min-height:46px;border:1px solid #b9c7d8;border-radius:7px;background:#fff;color:inherit;font:inherit}textarea{min-height:76px;resize:vertical}
+:is(input,select,textarea,button):focus-visible,.seg input:focus-visible+span{outline:3px solid #7fb0f5;outline-offset:1px}
+.seg{display:flex;gap:6px;border:0;margin:0;padding:0}.seg label{flex:1;position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;min-height:0;cursor:pointer}.seg span{display:grid;place-items:center;min-height:46px;border:1px solid #b9c7d8;border-radius:7px;font-weight:700;font-size:15px;color:#40546e}
+.seg input:checked+span{background:#16286e;border-color:#16286e;color:#fff}.seg input[value="×"]:checked+span{background:#b42318;border-color:#b42318}.seg input[value="-"]:checked+span{background:#5b6b80;border-color:#5b6b80}.cap{font-weight:700;font-size:15px;margin:14px 0 5px}
+.bar{display:flex;gap:8px;margin-top:16px}button{min-height:50px;padding:0 20px;border:1px solid #b9c7d8;border-radius:8px;background:#fff;color:#16286e;font:inherit;font-weight:700;cursor:pointer}button.go{flex:1;background:#16286e;border-color:#16286e;color:#fff}button:disabled{opacity:.55;cursor:default}
+#msg{background:#fdeceb;color:#8f1c13;border-radius:8px;padding:11px 14px;margin-bottom:10px;font-weight:700}.card .x{float:right;min-height:36px;padding:0 12px;font-size:14px;color:#b42318}#done{text-align:center;padding:36px 16px}#done strong{display:block;font-size:20px;margin-bottom:6px}
+</style></head><body><main><header><h1>일일테마점검</h1><p id="step" aria-live="polite"></p></header><div id="msg" role="alert" hidden></div>
+<section id="p1"><div class="card">
+<label class="f">점검일 <b class="r">*</b><input id="day" type="date"></label><label class="f">테마명 <b class="r">*</b><select id="theme"></select></label><label class="f">공종 <b class="r">*</b><select id="trade"></select></label>
+<label class="f">점검구간 <small>예: 1F M39</small><input id="zone" maxlength="200"></label><label class="f">점검팀 <b class="r">*</b> <small>여러 팀이면 쉼표로 구분</small><input id="team" maxlength="200"></label>
+<label class="f">점검자 <b class="r">*</b><input id="inspector" maxlength="60"></label><label class="f">점검자 소속<input id="org" maxlength="60"></label><label class="f">점검한 팀 수 <b class="r">*</b><input id="teams" inputmode="numeric" maxlength="4" value="1"></label></div></section>
+<section id="p2" hidden></section><section id="p3" hidden></section><div id="done" class="card" hidden><strong>제출되었습니다</strong><span id="doneText"></span></div>
+<div class="bar"><button id="back" type="button">이전</button><button id="next" type="button" class="go">다음</button></div></main>
+<script>(function(){"use strict";
+var D=/*DATA*/null;
+var $=function(i){return document.getElementById(i);},el=function(t,x,c){var n=document.createElement(t);if(x!==undefined)n.textContent=x;if(c)n.className=c;return n;};
+var step=1,busy=false,marks=[],wrote=[],free=[],any="",badTeams="",req="",points=[],shown="";
+var SIGN=[["○","양호"],["×","불량"],["-","해당없음"]];
+function id(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"r"+Date.now()+Math.random().toString(36).slice(2);}
+function pick(sel,list){sel.replaceChildren(new Option("선택하세요",""));list.forEach(function(x){sel.add(new Option(x,x));});}
+function say(t,at){$("msg").textContent=t||"";$("msg").hidden=!t;if(t)(at||$("msg")).scrollIntoView({block:"center"});return false;}
+function seg(name,list,value,change,label){var box=el("div",undefined,"seg");box.setAttribute("role","radiogroup");box.setAttribute("aria-label",label);list.forEach(function(o){var l=el("label"),i=el("input");i.type="radio";i.name=name;i.value=o[0];i.checked=o[0]===value;i.onchange=function(){change(o[0]);};l.append(i,el("span",o[1]));box.append(l);});return box;}
+function field(o,k,label,need,max,area){var l=el("label",label+" ","f"),i=el(area?"textarea":"input");if(need)l.append(el("b","*","r"));i.maxLength=max;i.value=o[k]||"";i.dataset.k=k;i.oninput=function(){o[k]=i.value;};l.append(i);return l;}
+function blank(){return {content:"",measure:"",status:D.status[0],place:"",manager:""};}
+function table(){var r=$("p2");r.replaceChildren();points.forEach(function(t,n){var c=el("div",undefined,"card");c.append(el("h2",(n+1)+". "+t),seg("m"+n,SIGN,marks[n],function(v){marks[n]=v;c.classList.remove("miss");},t));r.append(c);});}
+function finding(o,key,title,remove){var c=el("div",undefined,"card");if(remove){var x=el("button","빼기","x");x.type="button";x.onclick=remove;c.append(x);}c.append(el("h2",title),field(o,"content","부적합 내용",true,1000,true),field(o,"measure","조치사항",false,1000,true),el("div","조치상태","cap"),seg("s"+key,D.status.map(function(s){return [s,s];}),o.status,function(v){o.status=v;},title+" 조치상태"));var p=field(o,"place","위치",false,200),m=field(o,"manager","조치담당자",false,60);p.style.marginTop="14px";p.querySelector("input").placeholder=$("zone").value.trim();c.append(p,m);return c;}
+function wrong(){var o=[];marks.forEach(function(m,n){if(m==="×")o.push(n);});return o;}
+// 불량으로 고른 문항만 그립니다. 양호 · 해당없음 문항은 칸 자체가 없습니다.
+function finds(){var r=$("p3");r.replaceChildren();
+ if(points.length)wrong().forEach(function(n){wrote[n]=wrote[n]||blank();r.append(finding(wrote[n],n,(n+1)+". "+points[n]));});
+ else{var c=el("div",undefined,"card");c.append(el("h2","불합리가 있었나요?"),seg("any",[["없음","없음"],["있음","있음"]],any,function(v){any=v;if(v==="있음"&&!free.length)free.push(blank());draw();},"불합리 여부"));r.append(c);
+  if(any==="있음"){free.forEach(function(o,n){r.append(finding(o,"f"+n,"불합리 "+(n+1),free.length>1?function(){free.splice(n,1);draw();}:null));});if(free.length<20){var a=el("button","불합리 추가");a.type="button";a.onclick=function(){free.push(blank());draw();};r.append(a);}}}
+ if(Number($("teams").value)>1&&(points.length||any==="있음")){var t=el("div",undefined,"card"),o={v:badTeams},f=field(o,"v","불량이 나온 팀 수",true,4);f.querySelector("input").inputMode="numeric";f.querySelector("input").id="badTeams";f.oninput=function(){badTeams=o.v;};t.append(f);r.prepend(t);}
+}
+function last(){return step===3||(step===2&&!wrong().length&&marks.filter(Boolean).length===points.length);}
+function draw(){for(var i=1;i<4;i++)$("p"+i).hidden=step!==i;$("done").hidden=step!==4;if(step===3)finds();label();}
+function label(){$("step").textContent=step===1?"기본 정보":step===2?"점검표 · "+$("theme").value:step===3?(points.length?"불량 문항 부적합 작성 · "+wrong().length+"건":"불합리 작성"):"완료";$("back").hidden=step===1||step===4;$("next").textContent=busy?"제출 중입니다…":step===4?"하나 더 작성":last()?"제출":"다음";$("back").disabled=$("next").disabled=busy;}
+function go(n){step=n;say("");draw();window.scrollTo(0,0);}
+function check1(){var need=[["day","점검일을"],["theme","테마명을"],["trade","공종을"],["team","점검팀을"],["inspector","점검자를"]];for(var i=0;i<need.length;i++)if(!$(need[i][0]).value.trim())return say(need[i][1]+" 입력하세요.",$(need[i][0]));if($("day").value>D.today)return say("점검일은 오늘까지 고를 수 있습니다.",$("day"));if(!/^[1-9][0-9]{0,3}$/.test($("teams").value))return say("점검한 팀 수는 1 이상의 숫자로 입력하세요.",$("teams"));return true;}
+function check2(){var miss=null,c=$("p2").children;for(var n=0;n<points.length;n++){c[n].classList.toggle("miss",!marks[n]);if(!marks[n]&&!miss)miss=c[n];}return miss?say("고르지 않은 문항이 있습니다.",miss):true;}
+function check3(){if(!points.length&&!any)return say("불합리가 있었는지 고르세요.");var a=$("p3").querySelectorAll('[data-k="content"]');for(var i=0;i<a.length;i++)if(!a[i].value.trim())return say("부적합 내용을 입력하세요.",a[i]);var t=$("badTeams");if(t&&(!/^[1-9][0-9]{0,3}$/.test(badTeams)||Number(badTeams)>Number($("teams").value)))return say("불량이 나온 팀 수는 1부터 점검한 팀 수까지 입력하세요.",t);return true;}
+function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:points.length?wrong().map(function(n){return wrote[n];}):any==="있음"?free:[],badTeams:badTeams};["day","theme","trade","zone","team","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
+ busy=true;say("");label();google.script.run.withSuccessHandler(function(r){busy=false;if(!r||!r.ok){label();say(r&&r.error||"제출하지 못했습니다. 다시 눌러 주세요.");return;}$("doneText").textContent="관리번호 "+r.no;go(4);}).withFailureHandler(function(){busy=false;label();say("제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 같은 내용이 두 번 들어가지는 않습니다.");}).ehsSurveySave(b);}
+$("next").onclick=function(){if(busy)return;
+ if(step===4){marks=[];wrote=[];free=[];any="";badTeams="";req="";shown="";$("theme").value="";go(1);return;}
+ if(step===1){if(!check1())return;var t=$("theme").value;if(shown!==t){shown=t;points=D.points[t]||[];marks=points.map(function(){return "";});wrote=[];free=[];any="";table();}go(points.length?2:3);return;}
+ if(step===2){if(!check2())return;if(wrong().length)go(3);else submit();return;}
+ if(check3())submit();};
+$("back").onclick=function(){if(!busy)go(step===3&&points.length?2:1);};$("p2").addEventListener("change",label);
+pick($("theme"),D.themes);pick($("trade"),D.trades);$("day").value=$("day").max=D.today;draw();
+})();</script></body></html>`;
