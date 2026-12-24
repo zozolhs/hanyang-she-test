@@ -82,9 +82,9 @@ assert.deepEqual(checks.grid.slice(before).map(r => r[9]), ['이미', '새로'])
   const P = Q.bads['[일일] 가 테마'], i0 = issues.grid.length, n1 = checks.grid.length, bare = o => { const a = one(o); delete a[Q.found]; return a; }; issues.max = checks.max = 60;
   send(bare({[G]: ['불량', '양호', '불량'], [P.ask]: '있음', [P.boxes[0]]: '턱끈 풀림', [P.boxes[1]]: '없음', [P.boxes[2]]: '자재 적치', [P.status]: ['종결', null, null], [P.measure]: '즉시 정리', [P.manager]: '담당'}));
   send(bare({[G]: ['양호', '불량', '해당없음'], [P.ask]: '없음'})); send(bare({[G]: ['양호', '양호', '양호'], [P.ask]: '없음'})); send(bare({[Q.teams]: '4', [G]: ['양호', '양호', '불량'], [P.ask]: '있음', [P.boxes[0]]: '파손', [P.teams]: '2'})); run('ehsFormSubmit()');
-  assert.deepEqual(checks.grid.slice(n1).map(r => [r[10], r[11], r[12], r[18]]), [[1, 0, 1, '×○×'], [1, 0, 1, '○×-'], [1, 1, 0, '○○○'], [4, 2, 2, '×○×']]);
-  assert.deepEqual(issues.grid.slice(i0).map(r => [r[8], r[9], r[10], r[11]]), [['턱끈 풀림', '즉시 정리', '종결', '담당'], ['자재 적치', '즉시 정리', '접수', '담당'], ['내용 미입력: 소화기 비치', '', '접수', ''], ['파손', '', '접수', ''], ['내용 미입력: 통로 정리', '', '접수', '']]);
-  const r2 = EHSThemeData.readTables([cells(checks), cells(issues)], form5, '2099-01-01', false).checks.slice(-4); assert.deepEqual(r2[0].items.map(i => i.n), ['턱끈 풀림 → 즉시 정리', '', '자재 적치 → 즉시 정리']); assert.deepEqual(r2[3].items[0], {t: 4, g: 2, b: 2, n: '파손'});
+  assert.deepEqual(checks.grid.slice(n1).map(r => [r[10], r[11], r[12], r[18]]), [[1, 0, 1, '×○×'], [1, 0, 1, '○×-'], [1, 1, 0, '○○○'], [4, 2, 2, '○○×']]);
+  assert.deepEqual(issues.grid.slice(i0).map(r => [r[8], r[9], r[10], r[11]]), [['턱끈 풀림', '즉시 정리', '종결', '담당'], ['자재 적치', '즉시 정리', '접수', '담당'], ['내용 미입력: 소화기 비치', '', '접수', ''], ['내용 미입력: 통로 정리', '', '접수', '']]);
+  const r2 = EHSThemeData.readTables([cells(checks), cells(issues)], form5, '2099-01-01', false).checks.slice(-4); assert.deepEqual(r2[0].items.map(i => i.n), ['턱끈 풀림 → 즉시 정리', '', '자재 적치 → 즉시 정리']); assert.deepEqual(r2[3].items[0], {t: 4, g: 4, b: 0, n: ''}, 'text on an item that passed is not used');
   form5.forms.mon.items.pop(); const w = EHSThemeData.readTables([cells(checks), cells(issues)], form5, '2099-01-01', false); assert.equal(w.checks.length, r.checks.length + 4, 'a wrong item count never drops the row'); assert.equal(w.problems.filter(p => /항목 수/.test(p)).length, 7); }
 // a failure while collecting is written where the person can see it
 linked.getResponses = () => { throw Error('막힘'); }; run('ehsFormSubmit()'); assert.match(book.getSheetByName('EHS 연동 상태').grid[2][1], /막힘/);

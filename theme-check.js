@@ -138,7 +138,8 @@ function renderSheet(){
  const zone=input("text",s.zone||"",v=>{s.zone=v;});zone.maxLength=200;zone.id="zone";info.append(field("점검구간",zone));
  for(const [k,label] of [["teams","점검수(팀)"],["good","양호(팀)"],["bad","불량(팀)"]]){const n=input("text",s[k]??"",()=>{});n.inputMode="numeric";n.maxLength=4;n.id="n_"+k;n.addEventListener("input",()=>{const x=n.value.replace(/\D/g,"");if(x!==n.value)n.value=x;s[k]=x===""?null:Number(x);});info.append(Object.assign(field(label,n),{className:"theme-field theme-short"}));}
  const br3=el("i");br3.className="theme-break";info.append(br3);
- for(const [k,label] of [["summary","불합리 요약"],["remark","비고"]]){const n=input("text",s[k]||"",v=>{s[k]=v;});n.maxLength=1000;n.id=k;info.append(field(label,n));}
+ // The sheet's 불합리 요약 is kept as it is but not shown: the form has no such box, the text is in its item rows.
+ for(const [k,label] of [["remark","비고"]]){const n=input("text",s[k]||"",v=>{s[k]=v;});n.maxLength=1000;n.id=k;info.append(field(label,n));}
  if(!s.id){const pick=el("select");pick.id="themePick";for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));pick.value=s.theme;pick.onchange=()=>{if(!setTheme(pick.value))pick.value=s.theme;};info.append(field("양식 선택",pick));}
  paper.append(info);
  const grid=el("div",undefined,"theme-grid");if(form)for(const t of ["No.","점검 내용","점검수","양호","불량","불합리 내용 및 조치 결과"])grid.append(el("div",t,"theme-th"));
