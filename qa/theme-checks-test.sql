@@ -1,4 +1,4 @@
--- 일일테마점검 rules, on the database built by qa/security-guard-setup.sh plus 20261224_theme_checks.sql.
+-- 일일테마점검 rules, on the database built by qa/security-guard-setup.sh plus 20261224_theme_checks.sql and 20261224_theme_checks_team_weekly.sql.
 -- Runs as service_role (what the edge function uses) and rolls back.
 \set ON_ERROR_STOP 1
 begin;
@@ -57,6 +57,26 @@ begin
  assert (select items->0->>'t'='9' and zone='2F' from public.she_v24_theme_checks where id=i),'screen edit kept';
  begin perform public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one||'{"no":"T-3"}',one||'{"no":"T-4","teams":5}'),'issues','[]'::jsonb));raise exception 'accepted' using errcode='XX000';exception when check_violation then null;end;
  assert not exists(select 1 from public.she_v24_theme_checks where no='T-3'),'all or nothing';
+ -- 불량팀: stored, kept by a blank sheet cell or an older page, changed by a written one; item rows gain "w" only when written.
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks','[]'::jsonb,'issues',jsonb_build_array(its->0||'{"bad_team":"가팀"}')));assert r->'issues'->>'changed'='1','team added';
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks','[]'::jsonb,'issues',its));assert r->'issues'->>'same'='1','blank keeps the team';
+ assert (select bad_team='가팀' from public.she_v24_theme_issues where no='I-1'),'team kept';
+ assert public.she_theme_api(w,'issue_save',its->0||jsonb_build_object('id',(select id from public.she_v24_theme_issues where no='I-1'),'revision',2))->>'code'='200' and (select bad_team='가팀' from public.she_v24_theme_issues where no='I-1'),'older page keeps the team';
+ assert public.she_theme_api(w,'issue_save',its->0||jsonb_build_object('id',(select id from public.she_v24_theme_issues where no='I-1'),'revision',3,'bad_team',''))->>'code'='200','clear team';
+ assert (select bad_team='' from public.she_v24_theme_issues where no='I-1'),'cleared on screen';
+ assert public.she_theme_items('[{"t":1,"w":" 가팀 "},{"w":""}]',2)='[{"t":1,"g":null,"b":null,"n":"","w":"가팀"},{"t":null,"g":null,"b":null,"n":""}]','item team';
+ -- Weekly sheets: only with their own form, never in place of the daily one.
+ assert public.she_theme_api(o,'form_add',jsonb_build_object('id',gen_random_uuid(),'forms','{"w2":{"title":"W","items":[{"text":"a"}]}}'::jsonb,'file_name','w.pptx','file_size',10))->>'code'='400','weekly keys start at w1';
+ assert public.she_theme_api(o,'form_add',jsonb_build_object('id',gen_random_uuid(),'forms',form||'{"x":{"title":"W","items":[{"text":"a"}]}}','file_name','w.pptx','file_size',10))->>'code'='400','unknown key';
+ assert public.she_theme_api(o,'form_add',jsonb_build_object('id',gen_random_uuid(),'forms',(form-'tue')||'{"w1":{"title":"W","items":[{"text":"a"}]}}','file_name','w.pptx','file_size',10))->>'code'='400','days are all or none';
+ ph=gen_random_uuid();assert public.she_theme_api(o,'form_add',jsonb_build_object('id',ph,'forms','{"w1":{"title":"W","items":[{"text":"a"}]}}'::jsonb,'file_name','w.pptx','file_size',10))->>'code'='200','weekly form';
+ assert jsonb_array_length(public.she_theme_api(v,'list','{"month":"2020-01"}')->'forms')=2,'newest daily and weekly listed';
+ assert public.she_theme_api(w,'save',s||jsonb_build_object('request_id',gen_random_uuid(),'form_id',ph,'theme','mon'))->>'code'='400','day of a weekly form';
+ r=public.she_theme_api(w,'save',s||jsonb_build_object('request_id',gen_random_uuid(),'form_id',ph,'theme','w1','items','[{"t":2,"g":1,"b":1,"n":"x","w":"나팀"}]'::jsonb));
+ assert (select kind='주간' and theme='w1' and items->0->>'w'='나팀' from public.she_v24_theme_checks where id=(r->>'id')::uuid),'weekly sheet';
+ r=public.she_theme_api(w,'delete',jsonb_build_object('id',r->>'id','revision',1));
+ r=public.she_theme_api(w,'import',jsonb_build_object('checks',jsonb_build_array(one||jsonb_build_object('no','T-W','kind','주간','form_id',ph,'theme','w1','items','[{"t":2}]'::jsonb)),'issues','[]'::jsonb));assert r->'checks'->>'added'='1','weekly import';
+ update public.she_v24_theme_checks set deleted_at=now() where no='T-W';
  r=public.she_theme_api(w,'issue_save',jsonb_build_object('request_id',gen_random_uuid(),'issue_date',d,'content','x','status','접수'));assert r->>'code'='200','issue';
  assert public.she_theme_api(v,'issue_delete',r)->>'code'='403' and public.she_theme_api(w,'issue_delete',r||'{"revision":9}')->>'code'='409' and public.she_theme_api(w,'issue_delete',r)->>'code'='200','issue delete';
  -- Sheet key: super admin only, one active key, import only, deleted rows stay deleted, revoked key refused.

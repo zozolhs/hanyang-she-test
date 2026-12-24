@@ -12,7 +12,7 @@ const forms = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri'].map(k => [k
 const calls = [], invalid = new Set(); let active = true, handler;
 class ApiError extends Error { constructor(status, m) { super(m); this.status = status; } }
 const db = {rpc: async (name, a) => { assert.equal(name, 'she_theme_sync'); calls.push(a); if (!active || a.p_hash !== 'h:' + KEY) return {data: {code: 401}}; if (a.p_action === 'context') return {data: {code: 200, form: {id: 'F', forms}, today: '2026-12-24'}}; const n = l => ({added: l.length, changed: 0, same: 0}); return {data: {code: 200, checks: n(a.p_data.checks), issues: n(a.p_data.issues)}}; }};
-const source = read('supabase/functions/she-v24-theme-sync/index.ts').replace(/^import .*$/gm, '').replace(/^type .*$/gm, '').replace('(globalThis as unknown as {EHSThemeData:{readTables:(t:Table[],form:unknown,today:string,strict:boolean)=>Parsed}})', 'globalThis').replace(/\(e as Error\)/g, 'e').replace(/ as Table\[\]/g, '').replace('let x:{sheets?:unknown}', 'let x').replace('let d:Parsed', 'let d')
+const source = read('supabase/functions/she-v24-theme-sync/index.ts').replace(/^import .*$/gm, '').replace(/^type .*$/gm, '').replace('(globalThis as unknown as {EHSThemeData:{readTables:(t:Table[],form:unknown,today:string,strict:boolean)=>Parsed;weekly:(l:unknown)=>unknown}})', 'globalThis').replace(/\(e as Error\)/g, 'e').replace(/ as Table\[\]/g, '').replace('let x:{sheets?:unknown}', 'let x').replace('let d:Parsed', 'let d')
   .replace(/\((status):number,body:Record<string,unknown>\)/, '(status,body)').replace('(hash:string,action:string,data:Record<string,unknown>={})', '(hash,action,data={})').replace('(raw:string):Table[]', '(raw)').replace('(r:unknown)', '(r)').replace('(req:Request)', '(req)');
 new Function('db', 'ApiError', 'readBounded', 'hashToken', 'knownInvalid', 'rememberInvalid', 'setTrafficService', 'Deno', source)(db, ApiError, r => r.text(), async k => 'h:' + k, h => invalid.has(h), h => invalid.add(h), () => {}, {serve: f => { handler = f; }});
 const post = (body, headers = {Authorization: 'Bearer ' + KEY}) => handler(new Request('https://x/', {method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body)}));
@@ -43,4 +43,16 @@ const status = sheets.find(s => s.getName() === 'EHS 연동 상태').out; assert
 await exchange('ehsStart()'); assert.equal(triggers.length, 1, 'starting twice keeps one trigger');
 active = false; await exchange('ehsHourly()'); assert.equal(sheets.at(-1).out[1][1], '실패'); assert.match(sheets.at(-1).out[2][1], /새 키/);
 vm.runInContext('ehsStop()', g); assert.equal(triggers.length, 0); assert.equal(Object.keys(props).length, 0);
+// 불량팀: an item counts the teams its findings name, and a sheet without the column sends nothing for it.
+{
+  const D = globalThis.EHSThemeData, form = {id: 'F', forms}, H = ['관리번호', '일자', '구분', '테마명', '공종', '점검구간', '점검팀', '점검자', '점검수', '양호', '불량', '불합리요약', '비고', '항목결과'], I = ['관리번호', '일시', '구분', '테마명', '공종', '위치', '적발자', '적발소속', '내용', '조치사항', '조치상태', '조치담당자', '비고', '불량팀'];
+  const f = (no, text, team) => [no, '2026-12-21', '일일', 'mon 테마·가', '', '', '', '', text, '', '접수', '', '실적 T-202612-001', team];
+  const parse = (finds, cols = 14) => D.readTables([{name: '실적', rows: [H, ['T-202612-001', '2026-12-21', '일일', 'mon 테마·가', '', '', '', '', 3, 1, 2, '', '', '×○×']]}, {name: '불합리', rows: [I, ...finds].map(r => r.slice(0, cols))}], form, '2026-12-24', true);
+  const a = parse([f('F-1', '가', '홍길동팀'), f('F-2', '나', '임꺽정팀, 홍길동 팀, 홍길동')]); assert.deepEqual(a.checks[0].items, [{t: 3, g: 2, b: 1, n: '가', w: '홍길동팀'}, {t: 3, g: 3, b: 0, n: ''}, {t: 3, g: 1, b: 2, n: '나', w: '임꺽정팀, 홍길동 팀'}]); assert.equal(a.issues[0].bad_team, '홍길동팀');
+  // Weekly: the closest weekly form, the newest file of a title, and never a daily one.
+  const wk = (id, version, text) => ({id, version, forms: {w1: {title: '( 가나다라 · 마바사아 · 자차블럭  전수점검 )', items: [{no: '1', text}]}, w2: {title: '( 전혀 다른 것 )', items: items(2)}}}), weekly = D.weekly([wk('W2', 3, '새'), wk('W1', 2, '옛')]); assert.deepEqual(weekly.map(w => [w.id, w.theme]), [['W2', 'w1'], ['W2', 'w2']]);
+  const w = D.readTables([{name: '실적', rows: [H, ['T-202612-001', '2026-12-21', '주간', '가나다라·마바사아·자차블록', '', '', '', '', 2, 1, 1, '', '', '×'], ['T-202612-002', '2026-12-21', '주간', '없는 테마', '', '', '', '', 1, 1, 0, '', '', '']]}, {name: '불합리', rows: [I, ['F-1', '2026-12-21', '주간', '가나다라·마바사아·자차블록', '', '', '', '', '내용', '', '접수', '', '실적 T-202612-001', '']]}], {weekly}, '2026-12-24', true);
+  assert.deepEqual([w.checks[0].form_id, w.checks[0].theme, w.checks[0].theme_name, w.checks[0].items], ['W2', 'w1', '가나다라 · 마바사아 · 자차블럭 전수점검', [{t: 2, g: 1, b: 1, n: '내용'}]]); assert.equal(w.issues[0].theme_name, w.checks[0].theme_name); assert.equal(w.checks[1].form_id, null);
+  const old = parse([f('F-1', '가', ''), f('F-2', '나', '')]); assert.deepEqual(old.checks[0].items[0], {t: 3, g: 1, b: 2, n: '가'}); assert.ok(!('bad_team' in old.issues[0])); assert.deepEqual(parse([f('F-1', '가', ''), f('F-2', '나', '')], 13), old);
+}
 console.log('THEME sheet sync: script, key, parsing, partial rows PASS');

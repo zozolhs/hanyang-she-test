@@ -435,7 +435,7 @@ function ehsWrite_(book, zone, mark, w) {
     '점검수': w.teams, '양호': w.bad > w.teams ? '' : w.teams - w.bad, '불량': w.bad, '불합리요약': (w.finds.map(function (o) { return o.content; }).join(' / ') || (wrong.length ? '불량 항목: ' + wrong.join(', ') + '번째 줄' : '')).slice(0, 1000), '비고': mark, '항목결과': w.marks }])[0];
   ehsAdd_(book, 'issue', w.day, w.finds.map(function (o) {
     return { '일시': date, '구분': w.kind, '테마명': w.theme, '공종': w.trade, '위치': o.place || w.zone, '적발자': w.inspector, '적발소속': o.org,
-      '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no };
+      '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '불량팀': o.team || '', '비고': '실적 ' + no };
   }));
   return no;
 }
@@ -453,6 +453,23 @@ function ehsRows_(sheet) {
   return rows;
 }
 
+/** 불합리 DB에 '불량팀' 칸이 없으면 머리글 맨 끝에 하나 만듭니다. 이미 있는 칸은 옮기지 않습니다. */
+function ehsCrewColumn_(sheet, head) {
+  var c = head.names.length;
+  while (c > 0 && !head.names[c - 1]) c--;
+  if (c + 1 > sheet.getMaxColumns()) sheet.insertColumnAfter(sheet.getMaxColumns());
+  var cell = sheet.getRange(head.row + 1, c + 1);
+  sheet.getRange(head.row + 1, c).copyTo(cell, { formatOnly: true });
+  cell.setValue('불량팀');
+  head.names[c] = '불량팀';
+}
+
+/** '홍길동팀, 임꺽정팀'을 팀 이름으로 나눕니다. '홍길동팀' · '홍길동 팀' · '홍길동'은 한 팀입니다. */
+function ehsCrews_(v) {
+  var seen = {};
+  return ehsText_(v).split(/[,，、\/]+/).map(function (t) { return t.trim(); }).filter(function (t) { var k = '#' + t.replace(/\s/g, '').replace(/팀$/, ''); if (k === '#' || seen[k]) return false; return seen[k] = true; });
+}
+
 /** 다음 빈 행부터 여러 줄을 한꺼번에 적고 관리번호들을 돌려줍니다. 자동 계산 칸은 건드리지 않습니다. */
 function ehsAdd_(book, kind, day, list) {
   if (!list.length) return [];
@@ -461,6 +478,7 @@ function ehsAdd_(book, kind, day, list) {
   var first = book.getSheetByName(kind === 'check' ? '실적 DB' : '불합리 DB');
   (first ? [first] : []).concat(book.getSheets()).forEach(function (s) { if (sheet) return; var r = ehsRows_(s), h = r.length ? ehsHead_(r) : null; if (h && h.kind === kind) { sheet = s; rows = r; head = h; } });
   if (!sheet) throw Error((kind === 'check' ? '실적 DB' : '불합리 DB') + ' 시트를 찾을 수 없습니다.');
+  if ('불량팀' in list[0] && head.names.indexOf('불량팀') < 0) ehsCrewColumn_(sheet, head);
   var id = head.names.indexOf('관리번호'), last = rows.length;
   while (last > head.row + 1 && String(rows[last - 1][id]).trim() === '' && String(rows[last - 1][id + 1]).trim() === '') last--;
   // 지운 행의 번호를 다시 쓰면 EHS의 이전 자료를 덮어쓰므로, 쓴 번호 중 가장 큰 값을 기억합니다.
@@ -508,7 +526,7 @@ function ehsSurveyQuick_() {
 function ehsSurveyData_(book) {
   var lists = ehsLists_(book), points = ehsPoints_(book), out = {};
   if (!lists) throw Error('목록 시트를 찾을 수 없습니다.');
-  lists.themes.forEach(function (l) { var p = /^\[일일\]/.test(l) && points[l.replace(/^\[.+?\] /, '').replace(/\s/g, '')]; if (p) out[l] = p; });
+  lists.themes.forEach(function (l) { var p = points[l.replace(/^\[.+?\] /, '').replace(/\s/g, '')]; if (p) out[l] = p; });
   return { themes: lists.themes, trades: lists.trades, status: lists.status, points: out, today: ehsToday_() };
 }
 
@@ -547,10 +565,12 @@ function ehsSurveyWrite_(d) {
     if (marks.length !== points.length || !/^[○×-]*$/.test(marks)) return no('점검 항목이 바뀌었습니다. 화면을 새로고침한 뒤 다시 작성하세요.');
     var wrong = marks.split('×').length - 1, finds = Array.isArray(d.finds) ? d.finds : [];
     if (finds.length > 40 || (points.length && finds.length !== wrong)) return no('불량 문항과 부적합 내용의 수가 다릅니다.');
-    finds = finds.map(function (f) { f = f || {}; return { content: text(f.content, 1000), measure: text(f.measure, 1000), status: now.status.indexOf(f.status) < 0 ? now.status[0] : f.status, place: text(f.place, 200), manager: text(f.manager, 60), org: text(d.org, 60) }; });
+    finds = finds.map(function (f) { f = f || {}; return { team: ehsCrews_(f.team).join(', ').slice(0, 200), content: text(f.content, 1000), measure: text(f.measure, 1000), status: now.status.indexOf(f.status) < 0 ? now.status[0] : f.status, place: text(f.place, 200), manager: text(f.manager, 60), org: text(d.org, 60) }; });
     if (finds.some(function (f) { return !f.content; })) return no('부적합 내용을 입력하세요.');
-    var bad = !finds.length ? 0 : teams === 1 ? 1 : count(d.badTeams);
-    if (finds.length && (!bad || bad > teams)) return no('불량이 나온 팀 수를 확인하세요.');
+    if (finds.some(function (f) { return !f.team; })) return no('불량팀을 입력하세요. 칸이 보이지 않으면 화면을 새로고침하세요.');
+    // 불량팀 이름을 세어 불량(팀) 수를 정합니다.
+    var bad = ehsCrews_(finds.map(function (f) { return f.team; }).join(',')).length;
+    if (bad > teams) return no('불량팀이 점검한 팀 수보다 많습니다. 팀 이름을 똑같이 적었는지 확인하세요.');
     var zone = book.getSpreadsheetTimeZone(), made = ehsWrite_(book, zone, '설문화면 ' + Utilities.formatDate(new Date(), zone, 'yyyy-MM-dd HH:mm:ss'),
       { day: day, kind: theme[1], theme: theme[2], trade: d.trade, zone: text(d.zone, 200), team: text(d.team, 200), inspector: text(d.inspector, 60), teams: teams, bad: bad, marks: marks, finds: finds });
     // 잠금을 풀기 전에 시트에 반영해, 다음 제출이 같은 줄에 적지 않게 합니다.
@@ -570,35 +590,43 @@ input,select,textarea{display:block;width:100%;margin-top:5px;padding:10px 11px;
 :is(input,select,textarea,button):focus-visible,.seg input:focus-visible+span{outline:3px solid #7fb0f5;outline-offset:1px}
 .seg{display:flex;gap:6px;border:0;margin:0;padding:0}.seg label{flex:1;position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;min-height:0;cursor:pointer}.seg span{display:grid;place-items:center;min-height:46px;border:1px solid #b9c7d8;border-radius:7px;font-weight:700;font-size:15px;color:#40546e}
 .seg input:checked+span{background:#16286e;border-color:#16286e;color:#fff}.seg input[value="×"]:checked+span{background:#b42318;border-color:#b42318}.seg input[value="-"]:checked+span{background:#5b6b80;border-color:#5b6b80}.cap{font-weight:700;font-size:15px;margin:14px 0 5px}
-.bar{display:flex;gap:8px;margin-top:16px}button{min-height:50px;padding:0 20px;border:1px solid #b9c7d8;border-radius:8px;background:#fff;color:#16286e;font:inherit;font-weight:700;cursor:pointer}button.go{flex:1;background:#16286e;border-color:#16286e;color:#fff}button:disabled{opacity:.55;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips:not(:empty){margin:-6px 0 14px}.chips button{min-height:38px;padding:0 12px;font-size:14px}.bar{display:flex;gap:8px;margin-top:16px}button{min-height:50px;padding:0 20px;border:1px solid #b9c7d8;border-radius:8px;background:#fff;color:#16286e;font:inherit;font-weight:700;cursor:pointer}button.go{flex:1;background:#16286e;border-color:#16286e;color:#fff}button:disabled{opacity:.55;cursor:default}
 #msg{background:#fdeceb;color:#8f1c13;border-radius:8px;padding:11px 14px;margin-bottom:10px;font-weight:700}.card .x{float:right;min-height:36px;padding:0 12px;font-size:14px;color:#b42318}#done{text-align:center;padding:36px 16px}#done strong{display:block;font-size:20px;margin-bottom:6px}
 </style></head><body><main><header><h1>일일테마점검</h1><p id="step" aria-live="polite"></p></header><div id="msg" role="alert" hidden></div>
 <section id="p1"><div class="card">
 <label class="f">점검일 <b class="r">*</b><input id="day" type="date"></label><label class="f">테마명 <b class="r">*</b><select id="theme"></select></label><label class="f">공종 <b class="r">*</b><select id="trade"></select></label>
-<label class="f">점검구간 <small>예: 1F M39</small><input id="zone" maxlength="200"></label><label class="f">점검팀 <b class="r">*</b> <small>여러 팀이면 쉼표로 구분</small><input id="team" maxlength="200"></label>
-<label class="f">점검자 <b class="r">*</b><input id="inspector" maxlength="60"></label><label class="f">점검자 소속<input id="org" maxlength="60"></label><label class="f">점검한 팀 수 <b class="r">*</b><input id="teams" inputmode="numeric" maxlength="4" value="1"></label></div></section>
+<label class="f">점검구간 <small>예: 1F M39</small><input id="zone" maxlength="200"></label><label class="f">점검팀 <b class="r">*</b> <small>점검을 나간 팀, 여러 팀이면 쉼표로 구분</small><input id="team" maxlength="200"></label>
+<label class="f">점검자 <b class="r">*</b><input id="inspector" maxlength="60"></label><label class="f">점검자 소속<input id="org" maxlength="60"></label><label class="f">점검한 팀 수 <b class="r">*</b> <small>점검을 받은 팀의 수</small><input id="teams" inputmode="numeric" maxlength="4" value="1"></label></div></section>
 <section id="p2" hidden></section><section id="p3" hidden></section><div id="done" class="card" hidden><strong>제출되었습니다</strong><span id="doneText"></span></div>
 <div class="bar"><button id="back" type="button">이전</button><button id="next" type="button" class="go">다음</button></div></main>
 <script>(function(){"use strict";
 var D=/*DATA*/null;
 var $=function(i){return document.getElementById(i);},el=function(t,x,c){var n=document.createElement(t);if(x!==undefined)n.textContent=x;if(c)n.className=c;return n;};
-var step=1,busy=false,marks=[],wrote=[],free=[],any="",badTeams="",req="",points=[],shown="";
+var step=1,busy=false,marks=[],wrote=[],free=[],any="",crew="",req="",points=[],shown="";
 var SIGN=[["○","양호"],["×","불량"],["-","해당없음"]];
 function id(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"r"+Date.now()+Math.random().toString(36).slice(2);}
 function pick(sel,list){sel.replaceChildren(new Option("선택하세요",""));list.forEach(function(x){sel.add(new Option(x,x));});}
 function say(t,at){$("msg").textContent=t||"";$("msg").hidden=!t;if(t)(at||$("msg")).scrollIntoView({block:"center"});return false;}
 function seg(name,list,value,change,label){var box=el("div",undefined,"seg");box.setAttribute("role","radiogroup");box.setAttribute("aria-label",label);list.forEach(function(o){var l=el("label"),i=el("input");i.type="radio";i.name=name;i.value=o[0];i.checked=o[0]===value;i.onchange=function(){change(o[0]);};l.append(i,el("span",o[1]));box.append(l);});return box;}
 function field(o,k,label,need,max,area){var l=el("label",label+" ","f"),i=el(area?"textarea":"input");if(need)l.append(el("b","*","r"));i.maxLength=max;i.value=o[k]||"";i.dataset.k=k;i.oninput=function(){o[k]=i.value;};l.append(i);return l;}
-function blank(){return {content:"",measure:"",status:D.status[0],place:"",manager:""};}
+function blank(){return {content:"",measure:"",status:D.status[0],place:"",manager:"",team:""};}
+function crews(v){var seen={};return v.split(/[,，、\/]+/).map(function(t){return t.trim();}).filter(function(t){var k="#"+t.replace(/\s/g,"").replace(/팀$/,"");if(k==="#"||seen[k])return false;return seen[k]=true;});}
+function written(){return points.length?wrong().map(function(n){return wrote[n];}):any==="있음"?free:[];}
+// 다른 문항에 이미 적은 팀 이름은 눌러서 넣을 수 있게 버튼으로 보여줍니다.
+var fields=[];
+function chips(){var all=crews(written().map(function(x){return x.team;}).join(","));fields.forEach(function(f){var mine=crews(f.o.team);f.box.replaceChildren();all.filter(function(t){return crews(mine.concat(t).join(",")).length>mine.length;}).forEach(function(t){var b=el("button","+ "+t);b.type="button";b.onclick=function(){f.o.team=f.i.value=mine.concat(t).join(", ");f.i.oninput();};f.box.append(b);});});}
+function crewField(o){var f=field(o,"team","불량팀",true,200),i=f.querySelector("input"),box=el("div",undefined,"chips"),w=el("div");i.placeholder="예: 홍길동팀 (여러 팀이면 쉼표)";i.oninput=function(){o.team=i.value;chips();};fields.push({o:o,i:i,box:box});w.append(f,box);return w;}
 function table(){var r=$("p2");r.replaceChildren();points.forEach(function(t,n){var c=el("div",undefined,"card");c.append(el("h2",(n+1)+". "+t),seg("m"+n,SIGN,marks[n],function(v){marks[n]=v;c.classList.remove("miss");},t));r.append(c);});}
-function finding(o,key,title,remove){var c=el("div",undefined,"card");if(remove){var x=el("button","빼기","x");x.type="button";x.onclick=remove;c.append(x);}c.append(el("h2",title),field(o,"content","부적합 내용",true,1000,true),field(o,"measure","조치사항",false,1000,true),el("div","조치상태","cap"),seg("s"+key,D.status.map(function(s){return [s,s];}),o.status,function(v){o.status=v;},title+" 조치상태"));var p=field(o,"place","위치",false,200),m=field(o,"manager","조치담당자",false,60);p.style.marginTop="14px";p.querySelector("input").placeholder=$("zone").value.trim();c.append(p,m);return c;}
+function finding(o,key,title,remove){var c=el("div",undefined,"card");if(remove){var x=el("button","빼기","x");x.type="button";x.onclick=remove;c.append(x);}c.append(el("h2",title));if(Number($("teams").value)>1)c.append(crewField(o));c.append(field(o,"content","부적합 내용",true,1000,true),field(o,"measure","조치사항",false,1000,true),el("div","조치상태","cap"),seg("s"+key,D.status.map(function(s){return [s,s];}),o.status,function(v){o.status=v;},title+" 조치상태"));var p=field(o,"place","위치",false,200),m=field(o,"manager","조치담당자",false,60);p.style.marginTop="14px";p.querySelector("input").placeholder=$("zone").value.trim();c.append(p,m);return c;}
 function wrong(){var o=[];marks.forEach(function(m,n){if(m==="×")o.push(n);});return o;}
 // 불량으로 고른 문항만 그립니다. 양호 · 해당없음 문항은 칸 자체가 없습니다.
-function finds(){var r=$("p3");r.replaceChildren();
+function finds(){var r=$("p3");r.replaceChildren();fields=[];
  if(points.length)wrong().forEach(function(n){wrote[n]=wrote[n]||blank();r.append(finding(wrote[n],n,(n+1)+". "+points[n]));});
  else{var c=el("div",undefined,"card");c.append(el("h2","불합리가 있었나요?"),seg("any",[["없음","없음"],["있음","있음"]],any,function(v){any=v;if(v==="있음"&&!free.length)free.push(blank());draw();},"불합리 여부"));r.append(c);
   if(any==="있음"){free.forEach(function(o,n){r.append(finding(o,"f"+n,"불합리 "+(n+1),free.length>1?function(){free.splice(n,1);draw();}:null));});if(free.length<20){var a=el("button","불합리 추가");a.type="button";a.onclick=function(){free.push(blank());draw();};r.append(a);}}}
- if(Number($("teams").value)>1&&(points.length||any==="있음")){var t=el("div",undefined,"card"),o={v:badTeams},f=field(o,"v","불량이 나온 팀 수",true,4);f.querySelector("input").inputMode="numeric";f.querySelector("input").id="badTeams";f.oninput=function(){badTeams=o.v;};t.append(f);r.prepend(t);}
+ // 한 팀만 점검했으면 불량팀을 한 번만 묻습니다.
+ if(Number($("teams").value)===1&&(points.length||any==="있음")){var t=el("div",undefined,"card"),o={team:crew},f=crewField(o);f.addEventListener("input",function(){crew=o.team;});t.append(f);r.prepend(t);}
+ chips();
 }
 function last(){return step===3||(step===2&&!wrong().length&&marks.filter(Boolean).length===points.length);}
 function draw(){for(var i=1;i<4;i++)$("p"+i).hidden=step!==i;$("done").hidden=step!==4;if(step===3)finds();label();}
@@ -606,11 +634,11 @@ function label(){$("step").textContent=step===1?"기본 정보":step===2?"점검
 function go(n){step=n;say("");draw();window.scrollTo(0,0);}
 function check1(){var need=[["day","점검일을"],["theme","테마명을"],["trade","공종을"],["team","점검팀을"],["inspector","점검자를"]];for(var i=0;i<need.length;i++)if(!$(need[i][0]).value.trim())return say(need[i][1]+" 입력하세요.",$(need[i][0]));if($("day").value>D.today)return say("점검일은 오늘까지 고를 수 있습니다.",$("day"));if(!/^[1-9][0-9]{0,3}$/.test($("teams").value))return say("점검한 팀 수는 1 이상의 숫자로 입력하세요.",$("teams"));return true;}
 function check2(){var miss=null,c=$("p2").children;for(var n=0;n<points.length;n++){c[n].classList.toggle("miss",!marks[n]);if(!marks[n]&&!miss)miss=c[n];}return miss?say("고르지 않은 문항이 있습니다.",miss):true;}
-function check3(){if(!points.length&&!any)return say("불합리가 있었는지 고르세요.");var a=$("p3").querySelectorAll('[data-k="content"]');for(var i=0;i<a.length;i++)if(!a[i].value.trim())return say("부적합 내용을 입력하세요.",a[i]);var t=$("badTeams");if(t&&(!/^[1-9][0-9]{0,3}$/.test(badTeams)||Number(badTeams)>Number($("teams").value)))return say("불량이 나온 팀 수는 1부터 점검한 팀 수까지 입력하세요.",t);return true;}
-function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:points.length?wrong().map(function(n){return wrote[n];}):any==="있음"?free:[],badTeams:badTeams};["day","theme","trade","zone","team","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
+function check3(){if(!points.length&&!any)return say("불합리가 있었는지 고르세요.");var a=$("p3").querySelectorAll('[data-k="content"],[data-k="team"]'),names=[];for(var i=0;i<a.length;i++){var t=a[i].dataset.k==="team",v=a[i].value.trim();if(t?!crews(v).length:!v)return say(t?"불량팀을 입력하세요.":"부적합 내용을 입력하세요.",a[i]);if(t)names.push(v);}names=crews(names.join(","));if(names.length>Number($("teams").value))return say("불량팀("+names.join(", ")+")이 점검한 팀 수보다 많습니다. 팀 이름을 똑같이 적었는지 확인하세요.");return true;}
+function submit(){var b={id:req=req||id(),marks:marks.join(""),finds:written().map(function(o){var x=Object.assign({},o);if(Number($("teams").value)===1)x.team=crew;return x;})};["day","theme","trade","zone","team","inspector","org","teams"].forEach(function(k){b[k]=$(k).value;});
  busy=true;say("");label();google.script.run.withSuccessHandler(function(r){busy=false;if(!r||!r.ok){label();say(r&&r.error||"제출하지 못했습니다. 다시 눌러 주세요.");return;}$("doneText").textContent="관리번호 "+r.no+" · EHS로 전송 중입니다.";go(4);var no=r.no,end=function(ok){if($("doneText").textContent.indexOf(no)>=0)$("doneText").textContent="관리번호 "+no+(ok===true?" · EHS에 전송했습니다.":" · EHS에는 1시간 안에 전송됩니다.");};google.script.run.withSuccessHandler(end).withFailureHandler(function(){end(false);}).ehsSurveySend(b.id);}).withFailureHandler(function(){busy=false;label();say("제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. 같은 내용이 두 번 들어가지는 않습니다.");}).ehsSurveySave(b);}
 $("next").onclick=function(){if(busy)return;
- if(step===4){marks=[];wrote=[];free=[];any="";badTeams="";req="";shown="";$("theme").value="";go(1);return;}
+ if(step===4){marks=[];wrote=[];free=[];any="";crew="";req="";shown="";$("theme").value="";go(1);return;}
  if(step===1){if(!check1())return;var t=$("theme").value;if(shown!==t){shown=t;points=D.points[t]||[];marks=points.map(function(){return "";});wrote=[];free=[];any="";table();}go(points.length?2:3);return;}
  if(step===2){if(!check2())return;if(wrong().length)go(3);else submit();return;}
  if(check3())submit();};

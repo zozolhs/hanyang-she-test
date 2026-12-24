@@ -34,19 +34,21 @@ function locate(doc){
 function describe(doc){
  const loc=locate(doc),{cells,head,photo,cols,field}=loc;
  const outside=[...doc.getElementsByTagNameNS(P,"sp")].map(text),day=DAYS.find(([,k])=>outside.some(t=>t.includes(k+"요일")));
- if(!day)return null;
- if(!field("점검기간")||!field("점검자"))throw Error(day[1]+"요일 양식의 점검기간 · 점검자 칸을 확인하세요.");
+ // A weekly sheet names no weekday; its key (w1, w2 …) comes from its place among the weekly slides.
+ const week=!day&&outside.some(t=>/주간\s*테마\s*점검/.test(t));if(!day&&!week)return null;
+ if(!field("점검기간")||!field("점검자"))throw Error((day?day[1]+"요일":"주간")+" 양식의 점검기간 · 점검자 칸을 확인하세요.");
  const items=[];for(let r=head+1;r<photo;r++){const raw=cells[r][cols.text].textContent;items.push({no:clean(text(cells[r][cols.no])),text:clean(text(cells[r][cols.text])).replace(/^\s*-\s*/,""),sub:/^\s*-\s/.test(raw)});}
  const value=l=>{const c=field(l);return c?clean(text(c)):"";};
- return {day:day[0],form:{title:clean(text(cells[0][0])),basis:clean(outside.find(t=>/근거/.test(t))||""),site:value("현장명"),manager:value("현장소장"),items}};
+ return {day:day?day[0]:"week",form:{title:clean(text(cells[0][0])),basis:clean(outside.find(t=>/근거/.test(t))||""),site:value("현장명"),manager:value("현장소장"),items}};
 }
 async function open(data){const Z=window.JSZip;if(!Z)throw Error("PPTX 처리 라이브러리를 불러오지 못했습니다.");try{return await Z.loadAsync(data);}catch{throw Error("PPTX 파일을 열 수 없습니다.");}}
-/** Reads the five day sheets of a form file: {mon:{title,basis,site,manager,items:[{no,text,sub}]},…} */
+/** Reads a form file: the five day sheets {mon:{title,basis,site,manager,items:[{no,text,sub}]},…}, weekly sheets {w1:…}, or both. */
 async function readForm(data){
- const zip=await open(data),forms={};
- for(const path of await slidePaths(zip)){const d=describe(parse(await read(zip,path)));if(!d)continue;if(forms[d.day])throw Error("같은 요일의 양식이 두 장 있습니다.");forms[d.day]=d.form;}
+ const zip=await open(data),forms={};let weeks=0;
+ for(const path of await slidePaths(zip)){const d=describe(parse(await read(zip,path)));if(!d)continue;if(d.day==="week"){if(Object.entries(forms).some(([k,f])=>/^w/.test(k)&&squash(f.title)===squash(d.form.title)))throw Error("같은 주간 테마의 양식이 두 장 있습니다.");if(weeks>=20)throw Error("주간 양식은 한 파일에 20장까지 넣을 수 있습니다.");forms["w"+(++weeks)]=d.form;continue;}if(forms[d.day])throw Error("같은 요일의 양식이 두 장 있습니다.");forms[d.day]=d.form;}
  const missing=DAYS.filter(([k])=>!forms[k]).map(([,k])=>k);
- if(missing.length)throw Error(missing.join(" · ")+"요일 양식이 없습니다. 제목에 '(월요일)'처럼 요일이 있어야 합니다.");
+ if(missing.length===DAYS.length&&weeks)return forms;
+ if(missing.length)throw Error(missing.join(" · ")+"요일 양식이 없습니다. 제목에 '(월요일)'처럼 요일이 있거나 '주간테마점검'이라고 적혀 있어야 합니다.");
  return forms;
 }
 const el=(d,name,attrs={},...children)=>{const n=d.createElementNS(A,"a:"+name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));n.append(...children);return n;};
@@ -84,7 +86,7 @@ function fill(doc,sheet,pictures){
  put(whoCell,who,[900,800].find(z=>need*z/100<=room)||[700,600,500].find(z=>need*z/100<=room*1.8)||400,"ctr");
  const count=photo-head-1,heights=rows.map(r=>Number(r.getAttribute("h"))),notes=[];
  if(sheet.items.length!==count)throw Error("점검표와 양식의 항목 수가 다릅니다.");
- for(let i=0;i<count;i++){const v=sheet.items[i],r=cells[head+1+i];for(const k of ["t","g","b"])put(r[cols[k]],v[k],900,"ctr");notes.push(clean(v.n));}
+ for(let i=0;i<count;i++){const v=sheet.items[i],r=cells[head+1+i];for(const k of ["t","g","b"])put(r[cols[k]],v[k],900,"ctr");notes.push(clean((v.w?"["+v.w+"] ":"")+v.n));}
  const body=photo+1,plan=noteLayout(notes,wOf(head,cols.n),heights.slice(head+1,photo),Math.max(0,heights[body]-620000));
  notes.forEach((n,i)=>{const r=head+1+i;put(cells[r][cols.n],n,plan.size,"l");heights[r]=plan.tall[i];rows[r].setAttribute("h",String(plan.tall[i]));});
  heights[body]=Math.max(620000,heights[body]-plan.extra);rows[body].setAttribute("h",String(heights[body]));
@@ -158,8 +160,8 @@ function reportSlides(rep,W,top,bottom){
  const photosOf=r=>r.photos?.length?"O":"X",size=700;
  const lists=[["테마점검 실적",[1.06,.6,.27,.27,.32,.74,.52,.85,.93,.44,.4,.3,.3,.42,1.26,.27,.85],["관리번호","일자","주차","요일","구분","테마명","공종","점검구간","점검팀","점검자","점검수","양호","불량","불량률","불합리 요약","사진","비고"],
    rep.rows.map(r=>[r.no,r.check_from,D.week(r.check_from),D.DOW[D.weekday(r.check_from)],r.kind,r.theme_name,r.trade,r.zone,left(r.team),r.inspector,r.teams,r.good,bad(r.bad),D.rate(r.bad||0,r.teams||0),left(r.summary),photosOf(r),r.remark])],
-  ["테마점검 불합리",[.98,.6,.34,.78,.52,.78,.46,.4,1.62,1.42,.46,.5,.28,.66],["관리번호","일시","구분","테마명","공종","위치","적발자","소속","내용","조치사항","조치상태","조치담당자","사진","비고"],
-   rep.issues.map(r=>[r.no,r.issue_date,r.kind,r.theme_name,r.trade,r.place,r.finder,r.org,left(r.content),left(r.measure),r.status==="종결"?r.status:{t:r.status,color:"C00000",bold:true},r.manager,r.photo||"",r.remark])]];
+  ["테마점검 불합리",[.98,.6,.34,.78,.52,.7,.46,.4,.6,1.5,1.3,.46,.5,.28,.66],["관리번호","일시","구분","테마명","공종","위치","적발자","소속","불량팀","내용","조치사항","조치상태","조치담당자","사진","비고"],
+   rep.issues.map(r=>[r.no,r.issue_date,r.kind,r.theme_name,r.trade,r.place,r.finder,r.org,left(r.bad_team||""),left(r.content),left(r.measure),r.status==="종결"?r.status:{t:r.status,color:"C00000",bold:true},r.manager,r.photo||"",r.remark])]];
  for(const [title,widths,names,rows] of lists){if(!rows.length)continue;const list=pages(widths,names.map(n=>th(n)),rows,size,top+.05,bottom);
   list.forEach((p,i)=>out.push({title,sub:label+" · 총 "+rows.length+"건 · "+(i+1)+"/"+list.length,shapes:id=>[tableXml(id(),title,x0,top+.05,widths.map(w=>w*9.8/widths.reduce((a,b)=>a+b,0)),p.rows,p.heights,size)]}));}
  return out;
@@ -169,7 +171,7 @@ function reportSlides(rep,W,top,bottom){
 async function build(sheets,templates,report=null){
  if(!sheets.length&&!report)throw Error("내려받을 점검표가 없습니다.");
  const forms=new Map();
- for(const id of new Set([...sheets.map(s=>s.form_id),...(report?[report.form_id]:[])])){const zip=await open(templates.get(id)),days={};for(const path of await slidePaths(zip)){const xml=await read(zip,path),d=describe(parse(xml));if(d)days[d.day]={xml,path,rels:parse(await read(zip,relsOf(path)))};}forms.set(id,{zip,days});}
+ for(const id of new Set([...sheets.map(s=>s.form_id),...(report?[report.form_id]:[])])){const zip=await open(templates.get(id)),days={};let weeks=0;for(const path of await slidePaths(zip)){const xml=await read(zip,path),d=describe(parse(xml));if(d)days[d.day==="week"?"w"+(++weeks):d.day]={xml,path,rels:parse(await read(zip,relsOf(path)))};}forms.set(id,{zip,days});}
  // The package of the last sheet's form carries theme, logo and layout for the whole file.
  const baseId=report?report.form_id:sheets[sheets.length-1].form_id,out=await open(templates.get(baseId));
  const types=parse(await read(out,"[Content_Types].xml")),pres=parse(await read(out,"ppt/presentation.xml")),prels=parse(await read(out,"ppt/_rels/presentation.xml.rels"));
@@ -209,7 +211,7 @@ async function build(sheets,templates,report=null){
   }
  }
  for(const s of sheets){
-  const f=forms.get(s.form_id),tpl=f.days[s.theme];if(!tpl)throw Error("양식에 해당 요일이 없습니다.");
+  const f=forms.get(s.form_id),tpl=f.days[s.theme];if(!tpl)throw Error("양식에 해당 점검표가 없습니다.");
   slideNo++;const path="ppt/slides/slide"+slideNo+".xml",doc=parse(tpl.xml),rels=tpl.rels.cloneNode(true);
   for(const r of [...rels.getElementsByTagNameNS(REL,"Relationship")]){
    const type=r.getAttribute("Type");if(/\/(notesSlide|comments)$/.test(type)){r.remove();continue;}
