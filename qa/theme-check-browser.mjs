@@ -192,6 +192,9 @@ try {
   // 점검팀 is not shown any more; a value saved earlier survives an edit.
   const kept = mem.checks.find(c => c.no === 'EHS-0'); if (kept) { kept.team = '보관 팀'; await Promise.all([page.waitForResponse(r => r.request().method() === 'POST'), page.locator('#refresh').click()]); await page.waitForTimeout(300); }
   await page.locator('#rows .theme-link').first().click(); await page.locator('.theme-crew textarea').nth(4).fill('홍길동팀'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); assert.equal(await page.locator('.theme-crew textarea').nth(4).inputValue(), '홍길동팀'); assert.ok(!kept || (kept.team === '보관 팀' && kept.items[4].w === '홍길동팀')); await shot(page, 'team.png');
+  // The boxes above the table share their column lines.
+  const at = async w => { await page.setViewportSize({width: w, height: 900}); return page.locator('.theme-info .theme-field').evaluateAll(n => [...new Set(n.map(x => Math.round(x.getBoundingClientRect().left)))].length); }, size = page.viewportSize();
+  assert.deepEqual([await at(1700), await at(1000)], [4, 2]); await shot(page, 'narrow.png'); await page.setViewportSize(size);
   // Weekly forms: added next to the daily ones, picked for a new sheet, printed on their own slide.
   await page.setInputFiles('#formFile', {name: 'week.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: await dummyForm(page, true)}); await page.getByText('주간 양식 등록 완료').waitFor();
   await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(monday); assert.deepEqual((await page.locator('#themePick option').allInnerTexts()).slice(4), ['금요일 양식', '주간 · 가나다라 · 마바사아 하나 전수점검', '주간 · 가나다라 · 마바사아 둘 전수점검']);
