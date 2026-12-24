@@ -7,6 +7,8 @@
 .theme-short{flex:0 1 150px}#issueForm h2{margin:0 0 12px;font-size:18px;color:#16286e}#issueForm textarea{width:100%}
 .theme-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.theme-tools input[type=month]{min-width:150px}.theme-tools .grow{flex:1}
 .theme-work{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.theme-sort{min-height:32px;padding:2px 6px;margin-left:-6px;border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.theme-sort:hover{text-decoration:underline;text-underline-offset:3px}
+@media(min-width:701px){.theme-work .heading .theme-sort-phone{display:none}}
 @media(min-width:701px){.theme-work .tablewrap{max-height:300px;overflow:auto}.theme-work th{white-space:nowrap}}
 .theme-work .tablewrap table{min-width:0}.theme-work td{overflow-wrap:anywhere}
 .theme-link{padding:4px 8px;min-height:34px;border:0;background:none;color:#155395;text-align:left;text-decoration:underline;text-underline-offset:3px}

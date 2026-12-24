@@ -28,6 +28,10 @@ function controls(){
 }
 // Rows ticked for deletion, in both lists. Only shown to accounts that may delete (the server checks again).
 const LISTS=[["rows","pickChecks","dropChecks",()=>rows],["issueRows","pickIssues","dropIssues",()=>issues]];
+// 관리번호 정렬: 0 = 서버가 준 점검일 순서, 1 = 오름차순, -1 = 내림차순. 대시보드와 PPTX의 순서는 바꾸지 않습니다.
+const order={rows:0,issueRows:0};
+const sorted=(list,k)=>order[k]?[...list].sort((a,b)=>order[k]*String(a.no).localeCompare(String(b.no),"ko",{numeric:true})):list;
+function arrows(){for(const b of document.querySelectorAll("button[data-sort]")){const way=order[b.dataset.sort];b.textContent="관리번호 "+(way>0?"▲":way<0?"▼":"↕");b.setAttribute("aria-label","관리번호 정렬, 현재 "+(way>0?"오름차순":way<0?"내림차순":"점검일순"));b.closest("th")?.setAttribute("aria-sort",way>0?"ascending":way<0?"descending":"none");}}
 function picks(){for(const [root,all,drop,list] of LISTS){const n=list().filter(x=>picked.has(x.id)).length,a=$(all),d=$(drop);a.hidden=d.hidden=!writable;a.disabled=busy||!list().length;a.checked=n>0&&n===list().length;a.indeterminate=n>0&&n<list().length;d.disabled=busy||!n;d.textContent="선택 삭제"+(n?" ("+n+")":"");for(const c of $(root).querySelectorAll("input[data-pick]"))c.checked=picked.has(c.dataset.pick);}}
 function pick(s,link){if(!writable)return link;const w=el("span",undefined,"theme-pick"),c=el("input");c.type="checkbox";c.dataset.pick=s.id;c.setAttribute("aria-label",s.no+" 선택");c.onchange=()=>{if(c.checked)picked.add(s.id);else picked.delete(s.id);picks();};w.append(c,link);return w;}
 function removePicked(isCheck){
@@ -46,7 +50,7 @@ const strip=t=>String(t||"").replace(/^\(\s*|\s*\)$/g,"");
 function mark(){for(const tr of $("rows").querySelectorAll("tr[data-id]"))tr.classList.toggle("theme-on",tr.dataset.id===current?.id);}
 function renderList(){
  const root=$("rows");root.replaceChildren();
- for(const s of rows){const tr=el("tr");tr.dataset.id=s.id;const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
+ for(const s of sorted(rows,"rows")){const tr=el("tr");tr.dataset.id=s.id;const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   const link=btn(EHSThemePptx.period(s.check_from,s.check_to)+" ("+Data.DOW[Data.weekday(s.check_from)]+")",()=>{if(current?.id!==s.id&&leave()){msg("");openSheet(s);$("sheetPanel").scrollIntoView({block:"nearest",behavior:"instant"});}},"theme-link");
   add("점검일",pick(s,link));add("관리번호",s.no);add("테마",(s.kind==="주간"?"[주간] ":"")+(s.theme_name||strip(formOf(s)?.title)));add("공종",s.trade||"-");add("점검팀",s.team||"-");add("점검자",s.inspector||"-");add("점검구간",s.zone||"-");
   add("점검수",String(s.teams??"-"));add("양호",String(s.good??"-"));add("불량",String(s.bad??"-"),s.bad?"theme-bad":"");
@@ -57,7 +61,7 @@ function renderList(){
 }
 function renderIssues(){
  const root=$("issueRows");root.replaceChildren();
- for(const s of issues){const tr=el("tr");tr.classList.toggle("theme-on",issue?.id===s.id);const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
+ for(const s of sorted(issues,"issueRows")){const tr=el("tr");tr.classList.toggle("theme-on",issue?.id===s.id);const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   add("일시",pick(s,btn(EHSThemePptx.period(s.issue_date,s.issue_date),()=>{if(issue?.id!==s.id&&leave()){msg("");openIssue(s);}},"theme-link")));add("관리번호",s.no);add("테마",s.theme_name||"-");add("공종",s.trade||"-");add("위치",s.place||"-");add("적발자",[s.finder,s.org&&"("+s.org+")"].filter(Boolean).join(" ")||"-");
   add("내용",s.content);add("조치사항",s.measure||"-");add("조치상태",s.status,s.status==="종결"?"":"theme-bad");add("조치담당자",s.manager||"-");root.append(tr);}
  if(!issues.length){const tr=el("tr"),td=el("td","이 달에 등록된 불합리가 없습니다.","empty");td.colSpan=10;tr.append(td);root.append(tr);}
@@ -217,6 +221,7 @@ $("refresh").onclick=()=>{if(!leave())return;if(issue)clearSheet();void reload()
 for(const b of document.querySelectorAll(".theme-tabs button"))b.onclick=()=>{if(b.getAttribute("aria-selected")==="true"||!leave())return;clearSheet();msg("");showView(b.dataset.view);};
 $("issueForm").onsubmit=e=>e.preventDefault();$("issueCreate").onclick=()=>{if(!leave())return;msg("");const t=kst(),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);openIssue({id:null,request_id:crypto.randomUUID(),kind:"일일",issue_date:last<t?last:t,content:"",status:"접수"});};
 for(const [,all,drop,list] of LISTS){$(all).onchange=()=>{for(const x of list())if($(all).checked)picked.add(x.id);else picked.delete(x.id);picks();};$(drop).onclick=()=>removePicked(drop==="dropChecks");}
+for(const b of document.querySelectorAll("button[data-sort]"))b.onclick=()=>{const k=b.dataset.sort;order[k]=order[k]===1?-1:1;arrows();if(k==="rows")renderList();else{renderIssues();picks();}};arrows();
 $("linkOpen").onclick=()=>toggleLink($("linkPanel").hidden);$("importOpen").onclick=()=>$("importFile").click();$("importFile").onchange=()=>{const f=$("importFile").files[0];$("importFile").value="";importSheets(f);};
 $("formOpen").onclick=()=>$("formFile").click();$("formFile").onchange=()=>{const f=$("formFile").files[0];$("formFile").value="";void registerForm(f);};
 $("perfMenuLink").addEventListener("click",e=>{if(!leave()){e.preventDefault();return;}dirty=false;try{sessionStorage.setItem("she_nav_from_portal","performance.html");}catch{}});
