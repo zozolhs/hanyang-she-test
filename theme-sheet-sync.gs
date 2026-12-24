@@ -306,7 +306,7 @@ function ehsBadPages_(form, used, rowsOf) {
   var HEAD = '부적합 작성: ', type = FormApp.ItemType, parts = {}, part = null, out = {};
   form.getItems().forEach(function (i) {
     var t = i.getTitle();
-    if (i.getType() == type.PAGE_BREAK) { part = t.indexOf(HEAD) === 0 ? (parts[t.slice(HEAD.length)] = { page: i, boxes: [], by: {}, last: i.getId() }) : null; return; }
+    if (i.getType() == type.PAGE_BREAK) { part = t.indexOf(HEAD) === 0 ? (parts[t.slice(HEAD.length)] = { page: i.asPageBreakItem(), boxes: [], by: {}, last: i.getId() }) : null; return; }
     if (!part) return;
     part.last = i.getId();
     if (i.getType() == type.PARAGRAPH_TEXT) part.boxes.push(i.asParagraphTextItem()); else part.by[t] = i;
@@ -315,7 +315,7 @@ function ehsBadPages_(form, used, rowsOf) {
     var rows = rowsOf(label), p = parts[label], ids = [], fresh = !p;
     if (!p) { var page = form.addPageBreakItem().setTitle(HEAD + label); p = { page: page, boxes: [], by: {}, last: page.getId() }; }
     // 바로 앞 쪽이 끝나면 다음 테마로 넘어가지 않고 제출합니다.
-    p.page.asPageBreakItem().setGoToPage(FormApp.PageNavigationType.SUBMIT).setHelpText("'불량'으로 고른 문항의 칸에만 적고, 나머지는 비워 두세요.");
+    p.page.setGoToPage(FormApp.PageNavigationType.SUBMIT).setHelpText("'불량'으로 고른 문항의 칸에만 적고, 나머지는 비워 두세요.");
     // 새 문항은 폼 맨 뒤에 생기므로, 이 쪽이 맨 뒤가 아니면 쪽 안으로 옮깁니다.
     var place = function (item, after) { if (fresh) return item; var to = form.getItemById(after).getIndex() + 1, from = item.getIndex(); if (from !== to) form.moveItem(from, to); return item; };
     var after = p.page.getId();
