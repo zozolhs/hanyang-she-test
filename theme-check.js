@@ -6,7 +6,7 @@ const btn=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.addEve
 const kst=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const weekday=d=>new Date(d+"T00:00:00Z").getUTCDay(),shift=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);
 const mobile=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)||matchMedia("(max-width:700px)").matches;
-let profile=null,epoch=0,verification=null,busy=false,dirty=false,writable=false,formAdmin=false,rows=[],issues=[],stats={checks:[],issues:[]},forms=[],loaded=false,current=null,issue=null,urls=new Map(),month=kst().slice(0,7);
+let profile=null,epoch=0,verification=null,busy=false,dirty=false,writable=false,formAdmin=false,rows=[],issues=[],stats={checks:[],issues:[]},forms=[],loaded=false,current=null,issue=null,urls=new Map(),picked=new Set(),month=kst().slice(0,7);
 const canWrite=()=>["accident","penalty"].some(m=>window.SHESEC?.canWrite(profile,m)===true);
 function msg(text="",error=false){$("message").textContent=text;$("message").className="msg"+(error?" error":" success");$("message").hidden=!text;}
 function dropUrls(){for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();}
@@ -21,10 +21,23 @@ function controls(){
  $("download").hidden=mobile();$("download").disabled=busy||!newest()||!(rows.length||issues.length);
  $("linkOpen").hidden=!formAdmin||mobile();$("linkOpen").disabled=busy;for(const n of $("linkPanel").querySelectorAll("button"))n.disabled=busy;if(!formAdmin){$("linkPanel").hidden=true;$("linkPanel").replaceChildren();$("linkOpen").setAttribute("aria-expanded","false");}
  $("importOpen").hidden=!writable;$("importOpen").disabled=busy;$("issueCreate").hidden=!writable;$("issueCreate").disabled=busy;
- for(const n of document.querySelectorAll("#issueForm :is(button,input,select,textarea),#issueRows button,.theme-tabs button"))n.disabled=busy;
+ for(const n of document.querySelectorAll("#issueForm :is(button,input,select,textarea),#issueRows :is(button,input),.theme-tabs button"))n.disabled=busy;
  $("formOpen").hidden=!formAdmin||mobile();$("formOpen").disabled=busy;$("formOpen").textContent=newest()?"양식 교체":"양식 등록";
  for(const n of $("sheet").querySelectorAll("button,input,select,textarea"))n.disabled=busy||n.dataset.fixed==="1";
- for(const b of $("rows").querySelectorAll("button"))b.disabled=busy;
+ for(const b of $("rows").querySelectorAll("button,input"))b.disabled=busy;picks();
+}
+// Rows ticked for deletion, in both lists. Only shown to accounts that may delete (the server checks again).
+const LISTS=[["rows","pickChecks","dropChecks",()=>rows],["issueRows","pickIssues","dropIssues",()=>issues]];
+function picks(){for(const [root,all,drop,list] of LISTS){const n=list().filter(x=>picked.has(x.id)).length,a=$(all),d=$(drop);a.hidden=d.hidden=!writable;a.disabled=busy||!list().length;a.checked=n>0&&n===list().length;a.indeterminate=n>0&&n<list().length;d.disabled=busy||!n;d.textContent="선택 삭제"+(n?" ("+n+")":"");for(const c of $(root).querySelectorAll("input[data-pick]"))c.checked=picked.has(c.dataset.pick);}}
+function pick(s,link){if(!writable)return link;const w=el("span",undefined,"theme-pick"),c=el("input");c.type="checkbox";c.dataset.pick=s.id;c.setAttribute("aria-label",s.no+" 선택");c.onchange=()=>{if(c.checked)picked.add(s.id);else picked.delete(s.id);picks();};w.append(c,link);return w;}
+function removePicked(isCheck){
+ const mine=(isCheck?rows:issues).filter(x=>picked.has(x.id));if(!writable||!mine.length||!leave())return;
+ // A finding written for a deleted check goes with it, otherwise it would point at nothing.
+ const nos=new Set(mine.map(x=>x.no)),tied=isCheck?issues.filter(i=>Data.linked(i.remark).some(n=>nos.has(n))):[],shots=isCheck?mine.reduce((n,x)=>n+x.photos.length,0):0;
+ if(!confirm((isCheck?"실적 ":"불합리 ")+mine.length+"건을 삭제하시겠습니까?\n"+mine.slice(0,8).map(x=>x.no).join("\n")+(mine.length>8?"\n외 "+(mine.length-8)+"건":"")+(tied.length?"\n\n연결된 불합리 "+tied.length+"건도 함께 삭제됩니다.":"")+(shots?"\n등록된 사진 "+shots+"장도 화면에서 사라집니다.":"")+"\n\n구글시트의 행은 지워지지 않지만, 자동 연동으로 다시 들어오지는 않습니다."))return;
+ void run("삭제 중",async()=>{const jobs=[...tied.map(x=>["issue_delete",x]),...mine.map(x=>[isCheck?"delete":"issue_delete",x])],bad=[],n=epoch;clearSheet();
+  for(const [i,[action,x]] of jobs.entries()){if(n!==epoch)return;msg("삭제 중 "+(i+1)+"/"+jobs.length);try{await api(action,{id:x.id,revision:x.revision});}catch(e){bad.push(x.no+": "+(e?.message||"삭제 실패"));}}
+  picked.clear();await load();msg(bad.length?(jobs.length-bad.length)+"건 삭제, "+bad.length+"건은 삭제하지 못했습니다.\n"+bad.slice(0,8).join("\n"):"삭제 완료 ("+(isCheck?"실적 "+mine.length+"건"+(tied.length?", 불합리 "+tied.length+"건":""):"불합리 "+mine.length+"건")+")",bad.length>0);});
 }
 async function run(text,fn){if(busy||!profile)return false;const n=epoch;busy=true;controls();msg(text);try{await fn();return n===epoch;}catch(e){if(n===epoch)msg(e?.message||"작업 실패",true);return false;}finally{if(n===epoch){busy=false;controls();}}}
 const newest=()=>forms[0]||null,formOf=s=>forms.find(f=>f.id===s.form_id)?.forms?.[s.theme]||null;
@@ -35,16 +48,17 @@ function renderList(){
  const root=$("rows");root.replaceChildren();
  for(const s of rows){const tr=el("tr");tr.dataset.id=s.id;const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   const link=btn(EHSThemePptx.period(s.check_from,s.check_to)+" ("+Data.DOW[Data.weekday(s.check_from)]+")",()=>{if(current?.id!==s.id&&leave()){msg("");openSheet(s);$("sheetPanel").scrollIntoView({block:"nearest",behavior:"instant"});}},"theme-link");
-  add("점검일",link);add("관리번호",s.no);add("테마",(s.kind==="주간"?"[주간] ":"")+(s.theme_name||strip(formOf(s)?.title)));add("공종",s.trade||"-");add("점검팀",s.team||"-");add("점검자",s.inspector||"-");add("점검구간",s.zone||"-");
+  add("점검일",pick(s,link));add("관리번호",s.no);add("테마",(s.kind==="주간"?"[주간] ":"")+(s.theme_name||strip(formOf(s)?.title)));add("공종",s.trade||"-");add("점검팀",s.team||"-");add("점검자",s.inspector||"-");add("점검구간",s.zone||"-");
   add("점검수",String(s.teams??"-"));add("양호",String(s.good??"-"));add("불량",String(s.bad??"-"),s.bad?"theme-bad":"");
   add("사진",photos(s,"before")+" / "+photos(s,"after"));root.append(tr);}
  if(!rows.length){const tr=el("tr"),td=el("td",newest()?"이 달에 등록된 실적이 없습니다.":formAdmin?"먼저 '양식 등록'으로 월~금 PPTX 양식을 올려 주세요.":"등록된 양식이 없습니다. 최고관리자에게 양식 등록을 요청하세요.","empty");td.colSpan=11;tr.append(td);root.append(tr);}
- $("count").textContent=rows.length+"건";mark();renderIssues();renderBoard();
+ {const live=new Set([...rows,...issues].map(x=>x.id));for(const id of picked)if(!live.has(id))picked.delete(id);}
+ $("count").textContent=rows.length+"건";mark();renderIssues();picks();renderBoard();
 }
 function renderIssues(){
  const root=$("issueRows");root.replaceChildren();
  for(const s of issues){const tr=el("tr");tr.classList.toggle("theme-on",issue?.id===s.id);const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
-  add("일시",btn(EHSThemePptx.period(s.issue_date,s.issue_date),()=>{if(issue?.id!==s.id&&leave()){msg("");openIssue(s);}},"theme-link"));add("관리번호",s.no);add("테마",s.theme_name||"-");add("공종",s.trade||"-");add("위치",s.place||"-");add("적발자",[s.finder,s.org&&"("+s.org+")"].filter(Boolean).join(" ")||"-");
+  add("일시",pick(s,btn(EHSThemePptx.period(s.issue_date,s.issue_date),()=>{if(issue?.id!==s.id&&leave()){msg("");openIssue(s);}},"theme-link")));add("관리번호",s.no);add("테마",s.theme_name||"-");add("공종",s.trade||"-");add("위치",s.place||"-");add("적발자",[s.finder,s.org&&"("+s.org+")"].filter(Boolean).join(" ")||"-");
   add("내용",s.content);add("조치사항",s.measure||"-");add("조치상태",s.status,s.status==="종결"?"":"theme-bad");add("조치담당자",s.manager||"-");root.append(tr);}
  if(!issues.length){const tr=el("tr"),td=el("td","이 달에 등록된 불합리가 없습니다.","empty");td.colSpan=10;tr.append(td);root.append(tr);}
  $("issueCount").textContent=issues.length+"건";
@@ -201,6 +215,7 @@ $("month").onchange=()=>{const v=$("month").value;if(!/^20\d\d-(0[1-9]|1[0-2])$/
 $("refresh").onclick=()=>{if(!leave())return;if(issue)clearSheet();void reload();};$("create").onclick=create;$("download").onclick=download;
 for(const b of document.querySelectorAll(".theme-tabs button"))b.onclick=()=>{if(b.getAttribute("aria-selected")==="true"||!leave())return;clearSheet();msg("");showView(b.dataset.view);};
 $("issueForm").onsubmit=e=>e.preventDefault();$("issueCreate").onclick=()=>{if(!leave())return;msg("");const t=kst(),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);openIssue({id:null,request_id:crypto.randomUUID(),kind:"일일",issue_date:last<t?last:t,content:"",status:"접수"});};
+for(const [,all,drop,list] of LISTS){$(all).onchange=()=>{for(const x of list())if($(all).checked)picked.add(x.id);else picked.delete(x.id);picks();};$(drop).onclick=()=>removePicked(drop==="dropChecks");}
 $("linkOpen").onclick=()=>toggleLink($("linkPanel").hidden);$("importOpen").onclick=()=>$("importFile").click();$("importFile").onchange=()=>{const f=$("importFile").files[0];$("importFile").value="";importSheets(f);};
 $("formOpen").onclick=()=>$("formFile").click();$("formFile").onchange=()=>{const f=$("formFile").files[0];$("formFile").value="";void registerForm(f);};
 $("perfMenuLink").addEventListener("click",e=>{if(!leave()){e.preventDefault();return;}dirty=false;try{sessionStorage.setItem("she_nav_from_portal","performance.html");}catch{}});

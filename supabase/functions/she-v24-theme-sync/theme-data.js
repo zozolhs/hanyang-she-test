@@ -21,19 +21,28 @@ function bestItem(form,content){
  items.forEach((s,i)=>{let n=0;for(const g of s)if(want.has(g))n+=weight(g);n/=Math.sqrt(Math.max(4,s.size));if(n>top){top=n;best=i;}});
  return top>=.45?best:-1;
 }
+const addNote=(v,f)=>{v.n=(v.n?v.n+" / ":"")+f.content+(f.measure?" → "+f.measure:"");if(v.n.length>200)v.n=v.n.slice(0,199)+"…";};
 function fillItems(form,found){
  const items=form.items.map(()=>({t:null,g:null,b:null,n:""}));let missed=0;
- for(const f of found){const i=bestItem(form,f.content);if(i<0){missed++;continue;}const note=f.content+(f.measure?" → "+f.measure:""),v=items[i];v.b=(v.b||0)+1;v.n=(v.n?v.n+" / ":"")+note;if(v.n.length>200)v.n=v.n.slice(0,199)+"…";}
+ for(const f of found){const i=bestItem(form,f.content);if(i<0){missed++;continue;}const v=items[i];v.b=(v.b||0)+1;addNote(v,f);}
  return {items,missed};
 }
-const CHECK={no:"관리번호",date:"일자",kind:"구분",theme_name:"테마명",trade:"공종",zone:"점검구간",team:"점검팀",inspector:"점검자",teams:"점검수",good:"양호",bad:"불량",summary:"불합리요약",remark:"비고",sample:"예시구분"};
+// 항목결과: one sign per check item (○ 양호, × 불량, - 해당없음), written by the survey. Counts are teams.
+// Findings belong to the × items in the order they were written; extra ones go to the last × item.
+const MARKS=/^[○×-]+$/;
+function markItems(form,marks,found,c){
+ const teams=c.teams||1,bad=Math.min(teams,c.bad||1),items=[...marks].map(m=>m==="-"?{t:null,g:null,b:null,n:""}:m==="○"?{t:teams,g:teams,b:0,n:""}:{t:teams,g:teams-bad,b:bad,n:""}),at=[...marks].flatMap((m,i)=>m==="×"?[i]:[]);let missed=0;
+ found.forEach((f,k)=>{const i=at.length?at[Math.min(k,at.length-1)]:bestItem(form,f.content);if(i<0){missed++;return;}const v=items[i];if(!v.b)Object.assign(v,{t:teams,g:teams-bad,b:bad});addNote(v,f);});
+ return {items,missed};
+}
+const CHECK={no:"관리번호",date:"일자",kind:"구분",theme_name:"테마명",trade:"공종",zone:"점검구간",team:"점검팀",inspector:"점검자",teams:"점검수",good:"양호",bad:"불량",summary:"불합리요약",remark:"비고",marks:"항목결과",sample:"예시구분"};
 const ISSUE={no:"관리번호",date:"일시",kind:"구분",theme_name:"테마명",trade:"공종",place:"위치",finder:"적발자",org:"적발소속",content:"내용",measure:"조치사항",status:"조치상태",manager:"조치담당자",photo:"사진",remark:"비고",sample:"예시구분"};
-const LIMIT={no:60,theme_name:100,trade:60,zone:200,place:200,team:200,inspector:60,finder:60,org:60,manager:60,summary:1000,content:1000,measure:1000,remark:1000,photo:10};
+const LIMIT={no:60,theme_name:100,trade:60,zone:200,place:200,team:200,inspector:60,finder:60,org:60,manager:60,summary:1000,content:1000,measure:1000,remark:1000,photo:10,marks:60};
 function table(tables,spec,mark){
  for(const {name,rows} of tables){
   for(let h=0;h<Math.min(rows.length,20);h++){const names=(rows[h]||[]).map(key);if(!names.includes("관리번호")||!names.includes(mark))continue;
    const at={};for(const [k,label] of Object.entries(spec)){const i=names.findIndex(n=>n===label||(k==="date"&&(n==="일자"||n==="일시")));if(i>=0)at[k]=i;}
-   const missing=Object.keys(spec).filter(k=>at[k]===undefined&&!["sample","photo","remark"].includes(k));if(missing.length)throw Error("'"+name+"' 시트에 "+missing.map(k=>spec[k]).join(" · ")+" 열이 없습니다.");
+   const missing=Object.keys(spec).filter(k=>at[k]===undefined&&!["sample","photo","remark","marks"].includes(k));if(missing.length)throw Error("'"+name+"' 시트에 "+missing.map(k=>spec[k]).join(" · ")+" 열이 없습니다.");
    return {name,first:h+1,rows:rows.slice(h+1).map(r=>Object.fromEntries(Object.keys(at).map(k=>[k,r[at[k]]])))};}
  }
  return null;
@@ -66,8 +75,10 @@ function readTables(tables,form,today,strict,XLSX){
  if(form)for(const x of [...checks,...issues]){const t=x.kind==="일일"&&ORDER.find(k=>key(shortName(form.forms[k].title))===key(x.theme_name));if(t)x.theme_name=shortName(form.forms[t].title);}
  let missed=0;
  for(const c of checks){const w=weekday(c.check_from),named=form&&ORDER.find(t=>key(shortName(form.forms[t].title))===key(c.theme_name)),theme=c.kind==="일일"&&form?named||(c.theme_name?null:ORDER[w-1]||null):null;
-  c.theme=theme;c.form_id=theme?form.id:null;c.items=[];
-  if(theme){const own=issues.filter(i=>linked(i.remark).includes(c.no)),found=own.length?own:c.bad>0&&c.summary?[{content:c.summary}]:[],r=fillItems(form.forms[theme],found);c.items=r.items;missed+=r.missed;}}
+  const marks=c.marks||"";delete c.marks;c.theme=theme;c.form_id=theme?form.id:null;c.items=[];
+  if(theme){const own=issues.filter(i=>linked(i.remark).includes(c.no)),found=own.length?own:c.bad>0&&c.summary?[{content:c.summary}]:[],f=form.forms[theme],usable=MARKS.test(marks)&&marks.length===f.items.length;
+   if(marks&&!usable)bad.push("'"+a.name+"' "+c.no+": 항목결과가 양식의 점검 항목 수와 맞지 않아 항목별 칸은 채우지 않았습니다.");
+   const r=usable?markItems(f,marks,own,c):fillItems(f,found);c.items=r.items;missed+=r.missed;}}
  return {checks,issues,skipped,missed,problems:bad};
 }
 // "실적 테마-202612-001" in the remark of a finding names the check it came from.

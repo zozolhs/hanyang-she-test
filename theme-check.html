@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co https://us.i.posthog.com; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<title>한양EHS | 일일테마점검</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><link rel="stylesheet" href="./performance.css?v=20261204-response1"><link rel="stylesheet" href="./theme-check.css?v=20261224-theme4">
+<title>한양EHS | 일일테마점검</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1"><link rel="stylesheet" href="./performance.css?v=20261204-response1"><link rel="stylesheet" href="./theme-check.css?v=20261224-theme6">
 <script defer src="./she-v24-index.js?v=20261221-sec1"></script>
 <script defer src="./she-watermark.js?v=20261221-wm1"></script><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
 </head>
@@ -32,17 +32,17 @@
 <div id="message" class="msg" role="status" hidden></div>
 <section id="linkPanel" class="panel theme-link-panel" aria-label="구글시트 자동 연동" hidden></section>
 <div class="theme-tabs" role="tablist" aria-label="테마점검 화면"><button type="button" role="tab" id="tabChecks" data-view="viewChecks" aria-controls="viewChecks" aria-selected="true">실적</button><button type="button" role="tab" id="tabIssues" data-view="viewIssues" aria-controls="viewIssues" aria-selected="false">불합리</button><button type="button" role="tab" id="tabBoard" data-view="viewBoard" aria-controls="viewBoard" aria-selected="false">대시보드</button></div>
-<div class="theme-work" id="viewChecks" role="tabpanel" aria-labelledby="tabChecks"><section class="panel"><div class="heading"><h2 id="listTitle">월간 실적</h2><span id="count" class="hint"></span></div>
-<div class="tablewrap"><table><thead><tr><th>점검일</th><th>관리번호</th><th>테마</th><th>공종</th><th>점검팀</th><th>점검자</th><th>점검구간</th><th>점검수</th><th>양호</th><th>불량</th><th>사진 (점검/조치)</th></tr></thead><tbody id="rows" class="perf-rows"></tbody></table></div></section>
+<div class="theme-work" id="viewChecks" role="tabpanel" aria-labelledby="tabChecks"><section class="panel"><div class="heading"><h2 id="listTitle">월간 실적</h2><span id="count" class="hint"></span><button id="dropChecks" class="perf-danger" type="button" hidden>선택 삭제</button></div>
+<div class="tablewrap"><table><thead><tr><th><span class="theme-pick"><input id="pickChecks" type="checkbox" aria-label="실적 모두 선택" hidden>점검일</span></th><th>관리번호</th><th>테마</th><th>공종</th><th>점검팀</th><th>점검자</th><th>점검구간</th><th>점검수</th><th>양호</th><th>불량</th><th>사진 (점검/조치)</th></tr></thead><tbody id="rows" class="perf-rows"></tbody></table></div></section>
 <section id="sheetPanel" class="panel"><p id="empty" class="empty">점검표를 선택하거나 '새 점검표'로 작성하세요.</p><div id="sheet" hidden></div></section>
 </div>
-<div class="theme-work" id="viewIssues" role="tabpanel" aria-labelledby="tabIssues" hidden><section class="panel"><div class="heading"><h2>월간 불합리</h2><span id="issueCount" class="hint"></span><button id="issueCreate" type="button" hidden>불합리 추가</button></div>
-<div class="tablewrap"><table><thead><tr><th>일시</th><th>관리번호</th><th>테마</th><th>공종</th><th>위치</th><th>적발자</th><th>내용</th><th>조치사항</th><th>조치상태</th><th>조치담당자</th></tr></thead><tbody id="issueRows" class="perf-rows"></tbody></table></div></section>
+<div class="theme-work" id="viewIssues" role="tabpanel" aria-labelledby="tabIssues" hidden><section class="panel"><div class="heading"><h2>월간 불합리</h2><span id="issueCount" class="hint"></span><button id="dropIssues" class="perf-danger" type="button" hidden>선택 삭제</button><button id="issueCreate" type="button" hidden>불합리 추가</button></div>
+<div class="tablewrap"><table><thead><tr><th><span class="theme-pick"><input id="pickIssues" type="checkbox" aria-label="불합리 모두 선택" hidden>일시</span></th><th>관리번호</th><th>테마</th><th>공종</th><th>위치</th><th>적발자</th><th>내용</th><th>조치사항</th><th>조치상태</th><th>조치담당자</th></tr></thead><tbody id="issueRows" class="perf-rows"></tbody></table></div></section>
 <section id="issuePanel" class="panel" hidden><form id="issueForm" novalidate></form></section></div>
 <div id="viewBoard" class="panel" role="tabpanel" aria-labelledby="tabBoard" hidden></div></div></main><script src="./ehs-workspace.js?v=20261218-audit1" defer></script>
 <script src="./theme-check-pptx.js?v=20261224-theme4" defer></script>
-<script src="./theme-check-data.js?v=20261224-theme4" defer></script>
+<script src="./theme-check-data.js?v=20261224-theme5" defer></script>
 <script src="./ehs-deferred-libs.js?v=20261218-struct1" defer></script>
-<script src="./theme-check.js?v=20261224-theme4" defer></script>
+<script src="./theme-check.js?v=20261224-theme6" defer></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body></html>
