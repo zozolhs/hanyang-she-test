@@ -26,6 +26,15 @@ function onOpen() {
     .addToUi();
 }
 
+/** 폼 제출로 실행될 때는 열려 있는 시트가 없을 수 있어, 기억해 둔 시트를 엽니다. */
+function ehsBook_() {
+  var props = PropertiesService.getScriptProperties(), book = SpreadsheetApp.getActiveSpreadsheet();
+  if (book) { if (props.getProperty('EHS_BOOK') !== book.getId()) props.setProperty('EHS_BOOK', book.getId()); return book; }
+  var id = props.getProperty('EHS_BOOK');
+  if (!id) throw Error('연결된 시트를 찾을 수 없습니다.');
+  return SpreadsheetApp.openById(id);
+}
+
 function ehsStart() {
   var ui = SpreadsheetApp.getUi();
   var answer = ui.prompt('EHS 연동 키', 'EHS 일일테마점검 화면의 시트 연동에서 만든 키(ehs_로 시작)를 붙여 넣으세요.', ui.ButtonSet.OK_CANCEL);
@@ -34,6 +43,7 @@ function ehsStart() {
   if (!/^ehs_[0-9a-f]{64}$/.test(key)) { ui.alert('키 형식이 맞지 않습니다. 전체를 복사했는지 확인하세요.'); return; }
   PropertiesService.getUserProperties().setProperty(ehsKeyName_(), key);
   ehsRemoveTriggers_('ehsHourly');
+  try { ehsAdoptForm_(ehsBook_()); } catch (e) { /* 폼 문제는 아래 전송 결과에 함께 나옵니다. */ }
   var result = ehsSend_();
   if (result.ok) ScriptApp.newTrigger('ehsHourly').timeBased().everyHours(1).create();
   ui.alert(result.ok ? '자동 연동을 시작했습니다. 1시간마다 보냅니다.\n\n' + result.text : '시작하지 못했습니다.\n\n' + result.text);
@@ -49,7 +59,7 @@ function ehsStop() {
 
 function ehsHourly() { ehsSend_(); }
 
-function ehsKeyName_() { return 'EHS_KEY_' + SpreadsheetApp.getActiveSpreadsheet().getId(); }
+function ehsKeyName_() { return 'EHS_KEY_' + ehsBook_().getId(); }
 
 function ehsRemoveTriggers_(name) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === name) ScriptApp.deleteTrigger(t); });
@@ -90,8 +100,9 @@ function ehsSheets_(book) {
 function ehsSend_() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, text: '다른 전송이 진행 중입니다. 잠시 뒤 다시 시도하세요.' };
-  var book = SpreadsheetApp.getActiveSpreadsheet(), result;
+  var book, result;
   try {
+    book = ehsBook_();
     var late = '';
     try { ehsCollect_(book); } catch (e) { late = '설문 응답을 시트에 옮기지 못했습니다. ' + (e && e.message ? e.message : ''); }
     var key = PropertiesService.getUserProperties().getProperty(ehsKeyName_());
@@ -113,7 +124,7 @@ function ehsSend_() {
   } catch (e) {
     result = { ok: false, problems: [], text: 'EHS에 보내지 못했습니다. ' + (e && e.message ? e.message : '') };
   } finally {
-    try { if (result) ehsStatus_(book, result); } finally { lock.releaseLock(); }
+    try { if (result && book) ehsStatus_(book, result); } finally { lock.releaseLock(); }
   }
   return result;
 }
@@ -130,7 +141,7 @@ function ehsStatus_(book, result) {
 
 // ---------------------------------------------------------------- 설문 폼
 
-function ehsFormName_() { return 'EHS_FORM_' + SpreadsheetApp.getActiveSpreadsheet().getId(); }
+function ehsFormName_() { return 'EHS_FORM_' + ehsBook_().getId(); }
 
 /** 목록 시트의 구분 · 테마명 · 공종 · 조치상태 */
 function ehsLists_(book) {
@@ -153,14 +164,43 @@ function ehsLists_(book) {
   return out && out.themes.length && out.trades.length ? out : null;
 }
 
+/** 폼 문항을 제목으로 찾습니다. 불합리 문항은 나온 순서대로 1~3번째입니다. */
+function ehsItems_(form) {
+  var by = {}, one = function (title, n) { var a = by[title] || []; if (a.length <= (n || 0)) throw Error("설문 폼에서 '" + title + "' 문항을 찾을 수 없습니다."); return a[n || 0]; };
+  form.getItems().forEach(function (i) { var t = String(i.getTitle()).trim(); (by[t] = by[t] || []).push(i.getId()); });
+  return { date: one('점검일'), theme: one('테마명'), trade: one('공종'), zone: one('점검구간'), team: one('점검팀'), inspector: one('점검자'), teams: one('점검한 팀 수'), found: one('불합리가 있었나요?'), bad: one('불합리가 나온 팀 수'),
+    finds: [0, 1, 2].map(function (n) { return { content: one('불합리 내용', n), place: one('위치', n), org: one('적발소속', n), measure: one('조치사항', n), status: one('조치상태', n), manager: one('조치담당자', n) }; }) };
+}
+
+/** 점검자에게 보낸 링크(설문 링크 시트)의 폼과 스크립트가 보는 폼이 다르면, 보낸 링크의 폼으로 맞춥니다. */
+function ehsAdoptForm_(book) {
+  var props = PropertiesService.getUserProperties(), saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null'), sheet = book.getSheetByName('설문 링크');
+  var found = sheet && sheet.getLastRow() >= 2 ? /\/forms\/d\/([\w-]{20,})\/edit/.exec(String(sheet.getDataRange().getValues()[1][1])) : null, form = null;
+  if (found && !(saved && saved.form === found[1])) {
+    try { form = FormApp.openById(found[1]); } catch (e) { form = null; }
+    if (form) { saved = { form: found[1], items: ehsItems_(form), last: 0, done: [] }; props.setProperty(ehsFormName_(), JSON.stringify(saved)); }
+  }
+  if (!saved) return;
+  ehsWatchForm_(form || FormApp.openById(saved.form));
+}
+
 function ehsMakeForm() {
-  var ui = SpreadsheetApp.getUi(), book = SpreadsheetApp.getActiveSpreadsheet(), props = PropertiesService.getUserProperties();
+  var ui = SpreadsheetApp.getUi(), lock = LockService.getScriptLock(), text;
+  // 메뉴를 두 번 누르면 폼이 두 개 생기고 링크와 연결이 어긋납니다.
+  if (!lock.tryLock(1000)) { ui.alert('이미 진행 중입니다. 끝났다는 창이 뜰 때까지 기다려 주세요.'); return; }
+  try { text = ehsMakeForm_(ui); } finally { lock.releaseLock(); }
+  if (text) ui.alert(text);
+}
+
+function ehsMakeForm_(ui) {
+  var book = ehsBook_(), props = PropertiesService.getUserProperties();
   var lists = ehsLists_(book), kinds = ehsSheets_(book).map(function (s) { return ehsHead_(s.rows).kind; });
-  if (!lists || kinds.indexOf('check') < 0 || kinds.indexOf('issue') < 0) { ui.alert('실적 DB · 불합리 DB · 목록 시트가 있어야 합니다. 테마점검_입력시트를 먼저 가져오세요.'); return; }
+  if (!lists || kinds.indexOf('check') < 0 || kinds.indexOf('issue') < 0) return '실적 DB · 불합리 DB · 목록 시트가 있어야 합니다. 테마점검_입력시트를 먼저 가져오세요.';
+  try { ehsAdoptForm_(book); } catch (e) { /* 열 수 없는 폼은 아래에서 새로 만들지 묻습니다. */ }
   var saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null'), form = null;
   if (saved) { try { form = FormApp.openById(saved.form); form.getItemById(saved.items.theme).asListItem().setChoiceValues(lists.themes); form.getItemById(saved.items.trade).asListItem().setChoiceValues(lists.trades); } catch (e) { form = null; } }
-  if (form) { ehsWatchForm_(form); ehsLinks_(book, form); ui.alert('폼의 테마명 · 공종 목록을 새로 고쳤습니다. 링크는 그대로입니다.'); return; }
-  if (saved && ui.alert('전에 만든 폼을 열 수 없습니다(삭제했거나 필수 문항을 지운 경우). 새로 만들까요?', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  if (form) { ehsWatchForm_(form); ehsLinks_(book, form); return '폼의 테마명 · 공종 목록을 새로 고쳤습니다. 링크는 그대로입니다.'; }
+  if (saved && ui.alert('전에 만든 폼을 열 수 없습니다(삭제했거나 필수 문항을 지운 경우). 새로 만들까요?', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return '';
 
   form = FormApp.create('일일테마점검 입력');
   form.setDescription('제출하면 테마점검 시트에 자동으로 기록됩니다. 사진은 나중에 EHS 화면에서 넣습니다.').setConfirmationMessage('제출되었습니다. 감사합니다.');
@@ -193,7 +233,7 @@ function ehsMakeForm() {
   form.setAcceptingResponses(true);
   props.setProperty(ehsFormName_(), JSON.stringify({ form: form.getId(), items: items, last: Date.now(), done: [] }));
   ehsWatchForm_(form); ehsLinks_(book, form);
-  ui.alert("설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 바로 들어가고, EHS에는 다음 전송 때 들어갑니다.");
+  return "설문 폼을 만들었습니다.\n\n'설문 링크' 시트의 작성 링크를 점검자에게 보내면 됩니다. 제출한 내용은 실적 DB · 불합리 DB에 바로 들어가고, EHS에는 다음 전송 때 들어갑니다.";
 }
 
 function ehsWatchForm_(form) { ehsRemoveTriggers_('ehsFormSubmit'); ScriptApp.newTrigger('ehsFormSubmit').forForm(form).onFormSubmit().create(); }
@@ -209,33 +249,51 @@ function ehsLinks_(book, form) {
 function ehsFormSubmit() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
-  try { ehsCollect_(SpreadsheetApp.getActiveSpreadsheet()); } finally { lock.releaseLock(); }
+  var book;
+  try { book = ehsBook_(); ehsCollect_(book); }
+  catch (e) { if (book) ehsStatus_(book, { ok: false, problems: [], text: '설문 응답을 시트에 옮기지 못했습니다. ' + (e && e.message ? e.message : '') }); else throw e; }
+  finally { lock.releaseLock(); }
 }
 
 /** 아직 옮기지 않은 응답을 시트에 적습니다. 잠금을 잡은 상태에서만 부릅니다. */
 function ehsCollect_(book) {
   var props = PropertiesService.getUserProperties(), saved = JSON.parse(props.getProperty(ehsFormName_()) || 'null');
   if (!saved) return 0;
-  var hour = 3600000, from = saved.last - hour, zone = book.getSpreadsheetTimeZone();
+  var hour = 3600000, from = Math.max(0, saved.last - hour), zone = book.getSpreadsheetTimeZone();
   var list = FormApp.openById(saved.form).getResponses(new Date(from)).map(function (r) { return { at: r.getTimestamp().getTime(), r: r }; })
     .filter(function (x) { return x.at > from && saved.done.indexOf(x.at) < 0; }).sort(function (a, b) { return a.at - b.at; });
+  var notes = list.length ? ehsNotes_(book) : [];
   list.forEach(function (x) {
-    var got = {}; x.r.getItemResponses().forEach(function (i) { got[i.getItem().getId()] = i.getResponse(); });
-    var val = function (id) { return ehsText_(got[id]); }, q = saved.items;
-    var day = val(q.date) || Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd'), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(val(q.theme)) || ['', '일일', val(q.theme)];
-    var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0, date = Utilities.parseDate(day, zone, 'yyyy-MM-dd');
-    var finds = any ? q.finds.map(function (f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val(f[k]); }); return o; }).filter(function (o) { return o.content; }) : [];
-    var no = ehsAdd_(book, 'check', day, { '일자': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '점검구간': val(q.zone), '점검팀': val(q.team), '점검자': val(q.inspector),
-      '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': finds.map(function (o) { return o.content; }).join(' / ').slice(0, 1000), '비고': '설문' });
-    finds.forEach(function (o) {
-      ehsAdd_(book, 'issue', day, { '일시': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '위치': o.place || val(q.zone), '적발자': val(q.inspector), '적발소속': o.org,
-        '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no });
-    });
+    // 이미 시트에 있는 응답(같은 제출 시각)은 다시 적지 않습니다.
+    var mark = '설문 ' + Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd HH:mm:ss');
+    if (notes.indexOf(mark) < 0) ehsRecord_(book, x, saved.items, zone, mark);
     saved.last = Math.max(saved.last, x.at);
     saved.done = saved.done.concat(x.at).filter(function (t) { return t > saved.last - 2 * hour; });
     props.setProperty(ehsFormName_(), JSON.stringify(saved));
   });
   return list.length;
+}
+
+/** 실적 DB의 비고 */
+function ehsNotes_(book) {
+  var out = [];
+  ehsSheets_(book).forEach(function (s) { var h = ehsHead_(s.rows), c = h.names.indexOf('비고'); if (h.kind === 'check' && c >= 0) s.rows.slice(h.row + 1).forEach(function (r) { out.push(String(r[c]).trim()); }); });
+  return out;
+}
+
+/** 응답 하나를 실적 한 줄과 불합리 줄로 적습니다. */
+function ehsRecord_(book, x, q, zone, mark) {
+  var got = {}; x.r.getItemResponses().forEach(function (i) { got[i.getItem().getId()] = i.getResponse(); });
+  var val = function (id) { return ehsText_(got[id]); };
+  var day = val(q.date) || Utilities.formatDate(new Date(x.at), zone, 'yyyy-MM-dd'), theme = /^\[(.+?)\] ([\s\S]*)$/.exec(val(q.theme)) || ['', '일일', val(q.theme)];
+  var teams = Number(val(q.teams)), any = val(q.found) === '있음', bad = any ? Number(val(q.bad)) : 0, date = Utilities.parseDate(day, zone, 'yyyy-MM-dd');
+  var finds = any ? q.finds.map(function (f) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = val(f[k]); }); return o; }).filter(function (o) { return o.content; }) : [];
+  var no = ehsAdd_(book, 'check', day, { '일자': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '점검구간': val(q.zone), '점검팀': val(q.team), '점검자': val(q.inspector),
+    '점검수': teams, '양호': bad > teams ? '' : teams - bad, '불량': bad, '불합리요약': finds.map(function (o) { return o.content; }).join(' / ').slice(0, 1000), '비고': mark });
+  finds.forEach(function (o) {
+    ehsAdd_(book, 'issue', day, { '일시': date, '구분': theme[1], '테마명': theme[2], '공종': val(q.trade), '위치': o.place || val(q.zone), '적발자': val(q.inspector), '적발소속': o.org,
+      '내용': o.content, '조치사항': o.measure, '조치상태': o.status, '조치담당자': o.manager, '비고': '실적 ' + no });
+  });
 }
 
 /** 줄바꿈을 없애고, 수식으로 읽히지 않게 앞의 = 와 + 를 뺍니다. */
