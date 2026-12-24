@@ -23,7 +23,7 @@
 .theme-field output{padding:8px 10px;font-weight:700;font-size:14px;align-self:center}.theme-field input,.theme-field select{border:0;border-radius:0;width:100%;min-height:38px;background:#fffef5}
 .theme-break{flex:0 0 100%;height:0}
 .theme-period{flex:2 1 370px}.theme-range{display:flex;align-items:center;flex:1;min-width:0}.theme-range input{flex:1;min-width:0}
-.theme-grid{display:grid;grid-template-columns:44px minmax(0,1.6fr) 62px 62px 62px minmax(0,1.25fr);font-size:14px}
+.theme-grid{display:grid;grid-template-columns:44px minmax(0,1.6fr) 62px 62px 62px minmax(90px,.35fr) minmax(0,1.25fr);font-size:14px}
 .theme-th{background:#f2f2f2;font-weight:800;text-align:center;padding:7px 4px;border-right:1px solid #d4d4d4;border-bottom:1px solid #bfbfbf;font-size:13px}
 .theme-td{border-right:1px solid #d4d4d4;border-top:1px solid #e2e2e2;min-width:0;display:flex;align-items:center}.theme-td.theme-first{border-top-color:#8a8a8a}
 .theme-no{justify-content:center;border-top-color:transparent}.theme-text{font-weight:700;padding:5px 8px;overflow-wrap:anywhere}.theme-text.theme-sub{font-weight:400;padding-left:24px}

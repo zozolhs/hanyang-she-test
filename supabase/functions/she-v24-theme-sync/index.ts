@@ -7,7 +7,7 @@ setTrafficService("theme_sync");
 const MAX_BODY=2_000_000;
 type Table={name:string;rows:unknown[][]};
 type Parsed={checks:unknown[];issues:unknown[];problems:string[]};
-const {readTables}=(globalThis as unknown as {EHSThemeData:{readTables:(t:Table[],form:unknown,today:string,strict:boolean)=>Parsed}}).EHSThemeData;
+const {readTables,weekly}=(globalThis as unknown as {EHSThemeData:{readTables:(t:Table[],form:unknown,today:string,strict:boolean)=>Parsed;weekly:(l:unknown)=>unknown}}).EHSThemeData;
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function rpc(hash:string,action:string,data:Record<string,unknown>={}){
  const {data:r,error}=await db.rpc("she_theme_sync",{p_hash:hash,p_action:action,p_data:data});
@@ -30,7 +30,7 @@ Deno.serve(async (req:Request)=>{
   const hash=key?await hashToken(key):"";
   if(!key||knownInvalid(hash))throw new ApiError(401,"연동 키가 올바르지 않거나 중지되었습니다. EHS에서 새 키를 만들어 주세요.");
   const context=await rpc(hash,"context"),sheets=tables(await readBounded(req,MAX_BODY));
-  let d:Parsed;try{d=readTables(sheets,context.form,context.today,false);}catch(e){throw new ApiError(400,(e as Error).message);}
+  let d:Parsed;try{d=readTables(sheets,{...(context.form||{}),weekly:weekly(context.weekly)},context.today,false);}catch(e){throw new ApiError(400,(e as Error).message);}
   const problems=d.problems.slice(0,30).map(p=>p.slice(0,200)),r=await rpc(hash,"import",{checks:d.checks,issues:d.issues,problems});
   return reply(200,{checks:r.checks,issues:r.issues,problems,form:!!context.form});
  }catch(e){if(e instanceof ApiError)return reply(e.status,{error:e.message});console.error("theme sync failed");return reply(500,{error:"서버 오류"});}

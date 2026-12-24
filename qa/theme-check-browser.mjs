@@ -34,7 +34,7 @@ function memory(actor, action, d) {
   if (action === 'save') {
     if (d.id) { const c = live(d.id); if (c.revision !== d.revision) return no(409); Object.assign(c, {check_from: d.check_from, check_to: d.check_to, zone: d.zone, teams: d.teams, good: d.good, bad: d.bad, summary: d.summary, remark: d.remark, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: c.revision + 1}); return {code: 200, id: c.id, revision: c.revision}; }
     const old = mem.checks.find(c => c.request_id === d.request_id); if (old) return {code: 200, id: old.id, revision: old.revision, repeated: true};
-    const c = {id: crypto.randomUUID(), no: 'EHS-' + mem.checks.length, kind: '일일', theme_name: d.theme_name, edited: true, request_id: d.request_id, form_id: d.form_id, theme: d.theme, check_from: d.check_from, check_to: d.check_to, zone: d.zone, teams: d.teams, good: d.good, bad: d.bad, summary: d.summary, remark: d.remark, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: 1}; mem.checks.push(c); return {code: 200, id: c.id, revision: 1};
+    const c = {id: crypto.randomUUID(), no: 'EHS-' + mem.checks.length, kind: d.theme[0] === 'w' ? '주간' : '일일', theme_name: d.theme_name, edited: true, request_id: d.request_id, form_id: d.form_id, theme: d.theme, check_from: d.check_from, check_to: d.check_to, zone: d.zone, teams: d.teams, good: d.good, bad: d.bad, summary: d.summary, remark: d.remark, trade: d.trade, team: d.team, inspector: d.inspector, items: d.items, revision: 1}; mem.checks.push(c); return {code: 200, id: c.id, revision: 1};
   }
   if (action === 'import') {
     const out = {};
@@ -110,21 +110,21 @@ async function open(who, viewport = {width: 1600, height: 1000}) {
   const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && /Content Security/.test(m.text())) errors.push(m.text()); }); page.on('dialog', d => void d.accept());
   return {context, page, errors};
 }
-async function dummyForm(page) {
-  const b64 = await page.evaluate(async () => {
-    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './vendor/pptxgen-4.0.0.bundle.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+async function dummyForm(page, weekly = false) {
+  const b64 = await page.evaluate(async weekly => {
+    if (!window.PptxGenJS) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = './vendor/pptxgen-4.0.0.bundle.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
     const x = new window.PptxGenJS(); x.defineLayout({name: 'F', width: 10, height: 7.5}); x.layout = 'F';
     const c = (text, o = {}) => ({text, options: o});
-    for (const [i, d] of ['월', '화', '수', '목', '금'].entries()) {
-      const s = x.addSlide(); s.addText('(' + d + '요일)  시험 체크시트', {x: 0, y: .1, w: 6, h: .4}); s.addText('시험 근거 : 예시', {x: .2, y: .5, w: 5, h: .2});
-      const rows = [[c('( 시험 테마 ' + d + ' )', {colspan: 10})], [c('현장명'), c('시험 현장'), c('현장소장'), c('홍길동'), c('점검기간'), c('(date)', {colspan: 3}), c('점검자'), c('')],
+    for (const [i, d] of (weekly ? ['하나', '둘'] : ['월', '화', '수', '목', '금']).entries()) {
+      const s = x.addSlide(); s.addText(weekly ? '주간테마점검 체크시트' : '(' + d + '요일)  시험 체크시트', {x: 0, y: .1, w: 6, h: .4}); s.addText('시험 근거 : 예시', {x: .2, y: .5, w: 5, h: .2});
+      const rows = [[c(weekly ? '( 가나다라 · 마바사아 ' + d + '  전수점검 )' : '( 시험 테마 ' + d + ' )', {colspan: 10})], [c('현장명'), c('시험 현장'), c('현장소장'), c('홍길동'), c('점검기간'), c('(date)', {colspan: 3}), c('점검자'), c('')],
         [c('No.'), c('점 검 내 용', {colspan: 4}), c('점검수'), c('양호'), c('불량'), c('불합리 내용 및 조치 결과', {colspan: 2})]];
       for (let g = 1; g <= 4; g++) for (let k = 0; k < 3; k++) rows.push([...(k ? [] : [c(String(g), {rowspan: 3})]), c(k ? '      -  세부 ' + g + k : '항목 ' + g, {colspan: 4}), c(''), c(''), c(''), c('', {colspan: 2})]);
       rows.push([c('점 검 사 진', {colspan: 5}), c('조 치 사 진', {colspan: 5})], [c('', {colspan: 5}), c('', {colspan: 5})]);
       s.addTable(rows, {x: .02, y: .87, w: 9.96, colW: [.55, 1.6, .73, 1.33, .97, .57, .57, .57, 1.24, 1.83], rowH: [.4, .3, .3, ...Array(12).fill(.266), .277, 1.5 - i * .05], fontSize: 9});
     }
     return x.write({outputType: 'base64'});
-  });
+  }, weekly);
   return Buffer.from(b64, 'base64');
 }
 const shot = (page, name) => OUT ? page.screenshot({path: path.join(OUT, name), fullPage: true}) : null;
@@ -152,7 +152,7 @@ try {
   await page.locator('#zone').fill('1F'); await page.locator('#n_teams').fill('2'); await page.locator('#n_good').fill('1'); await page.locator('.theme-actions .primary').first().click(); await page.getByText('양호 + 불량이 점검수(팀)와 같아야 합니다.').waitFor(); await page.locator('#n_bad').fill('1');
   await page.locator('[data-cell="0g"]').fill('11'); await page.locator('[data-cell="0b"]').fill('1');
   const long = '통로 자재 방치 1건 확인, 즉시 정리 후 재발방지 교육 실시함. 다음 점검 시 동일 위치 재확인 예정 & <확인>';
-  await page.locator('.theme-note textarea').first().fill(long); await page.locator('.theme-note textarea').nth(4).fill('정상');
+  await page.locator('.theme-note:not(.theme-crew) textarea').first().fill(long); await page.locator('.theme-note:not(.theme-crew) textarea').nth(4).fill('정상');
   // Photos on an unsaved sheet save it first; each is compressed in the browser.
   const photos = await page.evaluate(async () => { const out = []; for (const [w, h, hue] of [[4000, 3000, 20], [3000, 4000, 200]]) { const c = new OffscreenCanvas(w, h), x = c.getContext('2d'); for (let i = 0; i < 60000; i++) { x.fillStyle = `hsl(${hue + Math.random() * 60} 60% ${20 + Math.random() * 60}%)`; x.fillRect(Math.random() * w, Math.random() * h, 40, 30); } x.fillStyle = '#fff'; x.fillRect(w * .1, h * .38, w * .8, h * .24); x.fillStyle = '#1b2a6b'; x.font = 'bold ' + Math.round(w * .13) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('예시 사진', w / 2, h / 2); const b = await c.convertToBlob({type: 'image/jpeg', quality: .95}); out.push([...new Uint8Array(await b.arrayBuffer())]); } return out; });
   const files = photos.map((b, i) => ({name: i + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b)}));
@@ -188,6 +188,16 @@ try {
   const types = await zip.file('[Content_Types].xml').async('string'); assert.equal((types.match(/\/ppt\/slides\/slide/g) || []).length, 3 + count); assert.match(types, /Extension="jpe?g"/);
   for (const n of Object.keys(zip.files).filter(n => n.endsWith('.rels'))) { const dir = n.replace(/_rels\/[^/]+$/, ''); for (const m of (await zip.file(n).async('string')).matchAll(/Target="([^"]+)"(?![^>]*External)/g)) { const p = m[1].startsWith('/') ? m[1].slice(1) : path.posix.normalize(dir + m[1]); assert.ok(zip.file(p), n + ' → ' + p); } }
   if (other) assert.equal(((await zip.file('ppt/slides/slide5.xml').async('string')).match(/<p:pic[ >]/g) || []).length, 0, 'sheet without photos stays empty');
+  // 불량팀 has its own cell on screen and stands before the finding in the form, which has no such cell.
+  await page.locator('#rows .theme-link').first().click(); await page.locator('.theme-crew textarea').nth(4).fill('홍길동팀'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); assert.equal(await page.locator('.theme-crew textarea').nth(4).inputValue(), '홍길동팀'); await shot(page, 'team.png');
+  // Weekly forms: added next to the daily ones, picked for a new sheet, printed on their own slide.
+  await page.setInputFiles('#formFile', {name: 'week.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: await dummyForm(page, true)}); await page.getByText('주간 양식 등록 완료').waitFor();
+  await page.locator('#create').click(); await page.locator('#sheet input[type=date]').first().fill(monday); assert.deepEqual((await page.locator('#themePick option').allInnerTexts()).slice(4), ['금요일 양식', '주간 · 가나다라 · 마바사아 하나 전수점검', '주간 · 가나다라 · 마바사아 둘 전수점검']);
+  await page.locator('#themePick').selectOption({index: 6}); assert.match(await page.locator('.theme-head strong').innerText(), /^주간테마점검/); await page.locator('#themePick').selectOption({index: 1}); assert.match(await page.locator('.theme-head strong').innerText(), /화요일/); await page.locator('#themePick').selectOption({index: 6});
+  await page.locator('#inspector').fill('주간 점검자'); await page.locator('.theme-crew textarea').first().fill('가팀'); await page.locator('.theme-note:not(.theme-crew) textarea').first().fill('주간 불합리'); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); await shot(page, 'weekly.png'); assert.match(await page.locator('#rows tr', {hasText: '주간 점검자'}).innerText(), /\[주간\] 가나다라 · 마바사아 둘 전수점검/);
+  { const [w] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]), b = fs.readFileSync(await w.path()), z = await JSZip.loadAsync(b), all = await Promise.all(Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map(n => z.file(n).async('string'))); if (OUT) fs.writeFileSync(path.join(OUT, 'week.pptx'), b);
+    assert.equal(all.length, 4 + count); assert.ok(all.some(x => x.includes('주간테마점검 체크시트') && x.includes('마바사아 둘') && x.includes('[가팀] 주간 불합리'))); assert.ok(all.some(x => x.includes('[홍길동팀] 정상'))); }
+  await page.locator('#rows tr', {hasText: '주간 점검자'}).locator('.theme-link').click(); await page.locator('.theme-actions .perf-danger').click(); await page.getByText('삭제 완료', {exact: true}).waitFor(); await page.locator('#rows .theme-link').first().click();
   assert.deepEqual(errors, []); console.log('THEME form, sheet, photos, monthly PPTX PASS');
   // Sheets of the Excel file: samples skipped, wrong rows named, the rest stored, then in the PPTX.
   const book = (checks, issues) => page.evaluate(async ({checks, issues}) => {
@@ -206,7 +216,7 @@ try {
   const good = await book([row('예시', {no: '예시-1', e: '예시'}), row('001', {theme: theme.replace(' ', '  ')}), row('002', {date: serial, kind: '주간', theme: '주간 테마', trade: ''}), ...Array.from({length: 40}, (_, i) => row(String(i + 10).padStart(3, '0'), {t: 1, g: 1, b: 0, s: ''}))], [find('001'), find('002', {st: '접수', c: 'ZZZ', m: ''})]);
   await upload(good); await page.getByText('가져오기 완료').waitFor(); assert.match(await page.locator('#message').innerText(), /실적 \(추가 42 /); await upload(good); await page.getByText(/그대로 42/).waitFor();
   assert.equal(await page.locator('#rows tr[data-id]').count(), count + 42);
-  await page.locator('#rows tr', {hasText: 'T-202612-001'}).locator('.theme-link').click(); assert.match(await page.locator('.theme-note textarea').nth(3).inputValue(), /누락 → 즉시 조치$/, 'finding placed on its item'); assert.equal(await page.locator('#summary').count(), 0); assert.equal(await page.locator('#remark').count(), 1); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); if (!PG) assert.equal(mem.checks.find(c => c.no === 'T-202612-001').summary, '요약', 'saving keeps the summary from the sheet');
+  await page.locator('#rows tr', {hasText: 'T-202612-001'}).locator('.theme-link').click(); assert.match(await page.locator('.theme-note:not(.theme-crew) textarea').nth(3).inputValue(), /누락 → 즉시 조치$/, 'finding placed on its item'); assert.equal(await page.locator('#summary').count(), 0); assert.equal(await page.locator('#remark').count(), 1); await page.locator('.theme-actions .primary').click(); await page.getByText('저장 완료').waitFor(); if (!PG) assert.equal(mem.checks.find(c => c.no === 'T-202612-001').summary, '요약', 'saving keeps the summary from the sheet');
   await page.locator('#tabIssues').click(); assert.equal(await page.locator('#issueRows .theme-link').count(), 2); await page.locator('#issueRows tr', {hasText: 'ZZZ'}).locator('.theme-link').click(); await page.locator('#issue_status').selectOption('조치중'); await page.locator('#issueForm .primary').click(); await page.getByText('저장 완료').waitFor();
   await page.locator('#issueCreate').click(); await page.locator('#issueForm .primary').click(); await page.getByText('내용을 입력하세요.').waitFor(); await page.locator('#issue_content').fill('화면 추가'); await page.locator('#issueForm .primary').click(); await page.getByText('저장 완료').waitFor(); await page.locator('#issueForm .perf-danger').click(); await page.getByText('삭제 완료', {exact: true}).waitFor(); assert.equal(await page.locator('#issueRows .theme-link').count(), 2); await shot(page, 'issues.png');
   await page.locator('#tabBoard').click(); assert.deepEqual((await page.locator('.theme-kpi strong').allInnerTexts()).slice(0, 4), [String(count + 42), '46', '3', '6.5%']); assert.equal(await page.locator('.theme-kpi strong').nth(6).innerText(), '1'); await shot(page, 'board.png');
@@ -250,7 +260,7 @@ try {
   await page.route('**/fn', async r => { if (/"action":"delete"/.test(r.request().postData() || '') && !globalThis.once) { globalThis.once = true; await r.fulfill({status: 409, contentType: 'application/json', body: '{"error":"먼저 수정"}'}); } else await r.continue(); });
   await rowOf('T-202612-011').locator('input').check(); await rowOf('T-202612-012').locator('input').check(); await page.locator('#dropChecks').click(); await page.getByText(/1건 삭제, 1건은 삭제하지 못했습니다/).waitFor(); assert.equal(await left(), n0 - 3); await page.unroute('**/fn');
   await page.locator('#tabIssues').click(); assert.equal(await page.locator('#issueRows .theme-link').count(), 1); await page.locator('#pickIssues').check(); await page.locator('#dropIssues').click(); await page.getByText('삭제 완료 (불합리 1건)').waitFor(); assert.equal(await page.locator('#issueRows .theme-link').count(), 0); assert.equal(await page.locator('#pickIssues').isDisabled(), true);
-  if (!PG) assert.equal(mem.checks.filter(c => c.gone).length, 4);
+  if (!PG) assert.equal(mem.checks.filter(c => c.gone).length, 5);
   await page.goto(base + 'performance.html'); await page.locator('#themeOpen').click(); await page.waitForURL('**/theme-check.html'); await context.close();
   console.log('THEME viewer, phone, delete, menu PASS');
 } catch (e) { console.error(e); for (const p of browser.contexts().flatMap(c => c.pages())) console.error('message:', await p.locator('#message').innerText().catch(() => '')); failed = true; } finally { await browser.close(); server.close(); }

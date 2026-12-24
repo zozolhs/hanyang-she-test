@@ -22,7 +22,7 @@ function controls(){
  $("linkOpen").hidden=!formAdmin||mobile();$("linkOpen").disabled=busy;for(const n of $("linkPanel").querySelectorAll("button"))n.disabled=busy;if(!formAdmin){$("linkPanel").hidden=true;$("linkPanel").replaceChildren();$("linkOpen").setAttribute("aria-expanded","false");}
  $("importOpen").hidden=!writable;$("importOpen").disabled=busy;$("issueCreate").hidden=!writable;$("issueCreate").disabled=busy;
  for(const n of document.querySelectorAll("#issueForm :is(button,input,select,textarea),#issueRows :is(button,input),.theme-tabs button"))n.disabled=busy;
- $("formOpen").hidden=!formAdmin||mobile();$("formOpen").disabled=busy;$("formOpen").textContent=newest()?"양식 교체":"양식 등록";
+ $("formOpen").hidden=!formAdmin||mobile();$("formOpen").disabled=busy;$("formOpen").textContent=newest()?"양식 추가 · 교체":"양식 등록";
  for(const n of $("sheet").querySelectorAll("button,input,select,textarea"))n.disabled=busy||n.dataset.fixed==="1";
  for(const b of $("rows").querySelectorAll("button,input"))b.disabled=busy;picks();
 }
@@ -44,7 +44,7 @@ function removePicked(isCheck){
   picked.clear();await load();msg(bad.length?(jobs.length-bad.length)+"건 삭제, "+bad.length+"건은 삭제하지 못했습니다.\n"+bad.slice(0,8).join("\n"):"삭제 완료 ("+(isCheck?"실적 "+mine.length+"건"+(tied.length?", 불합리 "+tied.length+"건":""):"불합리 "+mine.length+"건")+")",bad.length>0);});
 }
 async function run(text,fn){if(busy||!profile)return false;const n=epoch;busy=true;controls();msg(text);try{await fn();return n===epoch;}catch(e){if(n===epoch)msg(e?.message||"작업 실패",true);return false;}finally{if(n===epoch){busy=false;controls();}}}
-const newest=()=>forms[0]||null,formOf=s=>forms.find(f=>f.id===s.form_id)?.forms?.[s.theme]||null;
+const newest=()=>forms.find(f=>f.forms.mon)||null,weekly=()=>Data.weekly(forms),known=()=>({...(newest()||{}),weekly:weekly()}),formOf=s=>forms.find(f=>f.id===s.form_id)?.forms?.[s.theme]||null;
 const sum=(s,k)=>s.items.reduce((n,x)=>n+(Number(x[k])||0),0),photos=(s,k)=>s.photos.filter(p=>p.kind===k).length;
 const strip=t=>String(t||"").replace(/^\(\s*|\s*\)$/g,"");
 function mark(){for(const tr of $("rows").querySelectorAll("tr[data-id]"))tr.classList.toggle("theme-on",tr.dataset.id===current?.id);}
@@ -63,11 +63,11 @@ function renderIssues(){
  const root=$("issueRows");root.replaceChildren();
  for(const s of sorted(issues,"issueRows")){const tr=el("tr");tr.classList.toggle("theme-on",issue?.id===s.id);const add=(label,v,cls)=>{const td=el("td",typeof v==="string"?v:undefined,cls);td.dataset.label=label;if(typeof v!=="string")td.append(v);tr.append(td);};
   add("일시",pick(s,btn(EHSThemePptx.period(s.issue_date,s.issue_date),()=>{if(issue?.id!==s.id&&leave()){msg("");openIssue(s);}},"theme-link")));add("관리번호",s.no);add("테마",s.theme_name||"-");add("공종",s.trade||"-");add("위치",s.place||"-");add("적발자",[s.finder,s.org&&"("+s.org+")"].filter(Boolean).join(" ")||"-");
-  add("내용",s.content);add("조치사항",s.measure||"-");add("조치상태",s.status,s.status==="종결"?"":"theme-bad");add("조치담당자",s.manager||"-");root.append(tr);}
- if(!issues.length){const tr=el("tr"),td=el("td","이 달에 등록된 불합리가 없습니다.","empty");td.colSpan=10;tr.append(td);root.append(tr);}
+  add("불량팀",s.bad_team||"-");add("내용",s.content);add("조치사항",s.measure||"-");add("조치상태",s.status,s.status==="종결"?"":"theme-bad");add("조치담당자",s.manager||"-");root.append(tr);}
+ if(!issues.length){const tr=el("tr"),td=el("td","이 달에 등록된 불합리가 없습니다.","empty");td.colSpan=11;tr.append(td);root.append(tr);}
  $("issueCount").textContent=issues.length+"건";
 }
-const figures=()=>Data.report(month,rows,issues,stats,newest());
+const figures=()=>Data.report(month,rows,issues,stats,known());
 function renderBoard(){
  const root=$("viewBoard"),r=figures();root.replaceChildren(el("h2",month.replace("-","년 ")+"월 대시보드"));
  const kpi=el("div",undefined,"theme-kpi");for(const [k,v] of [["점검횟수",r.total.n],["점검팀",r.total.teams],["불량팀",r.total.bad],["불량률",r.total.rate||"-"],["누적 점검팀",r.total.allTeams],["누적 불량팀",r.total.allBad],["미종결 (접수+조치중)",r.open],["누적 종결률",r.closed||"-"]]){const c=el("div");c.append(el("span",k),el("strong",v));kpi.append(c);}root.append(kpi);
@@ -80,7 +80,7 @@ function renderBoard(){
  table("월별 추이 ("+month.slice(0,4)+"년)",["월",...cols.slice(0,4)],r.months.map(x=>[x.name,...four(x)]),["합계",...four(r.year)]);root.append(grid);
 }
 function showView(id){for(const b of document.querySelectorAll(".theme-tabs button")){const on=b.dataset.view===id;b.setAttribute("aria-selected",String(on));$(b.dataset.view).hidden=!on;}$("create").classList.toggle("theme-off",id!=="viewChecks");}
-const ISSUE=[["issue_date","일시","date"],["theme_name","테마명","text",100],["trade","공종","text",60],["place","위치","text",200],["finder","적발자","text",60],["org","적발소속","text",60],["content","내용","area",1000],["measure","조치사항","area",1000],["status","조치상태","pick"],["manager","조치담당자","text",60],["remark","비고 (실적 관리번호)","text",1000]];
+const ISSUE=[["issue_date","일시","date"],["theme_name","테마명","text",100],["trade","공종","text",60],["place","위치","text",200],["finder","적발자","text",60],["org","적발소속","text",60],["bad_team","불량팀 (여러 팀이면 쉼표)","text",200],["content","내용","area",1000],["measure","조치사항","area",1000],["status","조치상태","pick"],["manager","조치담당자","text",60],["remark","비고 (실적 관리번호)","text",1000]];
 function openIssue(source){
  clearSheet();issue=structuredClone(source);dirty=false;const form=$("issueForm"),box=el("div",undefined,"fields");form.replaceChildren(el("h2",issue.id?"불합리 "+issue.no:"새 불합리"),box);
  for(const [k,label,type,max] of ISSUE){const w=el("label",undefined,"field"),i=el(type==="area"?"textarea":type==="pick"?"select":"input");w.append(el("span",label),i);if(type==="pick")for(const x of Data.STATUS)i.add(new Option(x,x));else if(type==="area")i.rows=2;else i.type=type;
@@ -109,7 +109,7 @@ function renderLink(link,key){
 }
 function toggleLink(on){$("linkPanel").hidden=!on;$("linkOpen").setAttribute("aria-expanded",String(on));if(!on){$("linkPanel").replaceChildren();return;}void run("조회 중",async()=>{renderLink((await api("link_status",{})).link);msg("");});}
 function importSheets(f){
- if(!f||!writable||!leave())return;void run("시트 읽는 중",async()=>{if(f.size>15*1048576)throw Error("엑셀 파일은 15MB 이하여야 합니다.");const [XLSX,data]=await Promise.all([window.EHSLibs.ensure("xlsx"),f.arrayBuffer()]),form=newest(),d=Data.readSheets(XLSX,data,form,kst());
+ if(!f||!writable||!leave())return;void run("시트 읽는 중",async()=>{if(f.size>15*1048576)throw Error("엑셀 파일은 15MB 이하여야 합니다.");const [XLSX,data]=await Promise.all([window.EHSLibs.ensure("xlsx"),f.arrayBuffer()]),form=newest(),d=Data.readSheets(XLSX,data,known(),kst());
   const days=[...d.checks.map(x=>x.check_from),...d.issues.map(x=>x.issue_date)].sort();
   if(!confirm("실적 "+d.checks.length+"건, 불합리 "+d.issues.length+"건을 가져옵니다. ("+EHSThemePptx.period(days[0],days.at(-1))+")\n"+(d.skipped?"예시 "+d.skipped+"건은 제외합니다.\n":"")+(form?"":"\n아직 월~금 양식이 없어 요일별 점검표는 만들어지지 않습니다. 양식을 먼저 등록하는 것을 권합니다.\n")+"\n같은 관리번호는 시트 값으로 바뀌고, 사진과 화면에서 고친 점검표 항목은 유지됩니다.")){msg("");return;}
   const r=await api("import",{checks:d.checks,issues:d.issues}),last=days.at(-1).slice(0,7);clearSheet();month=last;$("month").value=last;await load();const t=x=>"추가 "+x.added+" · 변경 "+x.changed+" · 그대로 "+x.same;
@@ -128,11 +128,11 @@ function field(label,input){const w=el("label",undefined,"theme-field");w.append
 function renderSheet(){
  const s=current,form=formOf(s),root=$("sheet"),edit=writable;root.replaceChildren();
  const paper=el("div",undefined,"theme-paper"),head=el("div",undefined,"theme-head");
- head.append(el("strong",form?"("+DAY[s.theme]+"요일)  일일테마점검 체크시트":(s.kind==="주간"?"주간":"일일")+" 테마점검"));const state=el("span",s.id?s.no+" · 저장됨":"새 점검표","hint");state.id="sheetState";head.append(state);
+ head.append(el("strong",form?(s.kind==="주간"?"주간테마점검 체크시트":"("+DAY[s.theme]+"요일)  일일테마점검 체크시트"):(s.kind==="주간"?"주간":"일일")+" 테마점검"));const state=el("span",s.id?s.no+" · 저장됨":"새 점검표","hint");state.id="sheetState";head.append(state);
  paper.append(head);if(form?.basis)paper.append(el("p",form.basis,"theme-basis"));paper.append(el("div",form?.title||s.theme_name,"theme-title"));
  const info=el("div",undefined,"theme-info"),input=(type,value,change)=>{const i=el("input");i.type=type;i.value=value;i.readOnly=!edit;if(type==="date"){if(!edit)i.dataset.fixed="1";}i.addEventListener("input",()=>{change(i.value);touch();});return i;};
  if(form)info.append(field("현장명",Object.assign(el("output",form.site||"—"))),field("현장소장",el("output",form.manager||"—")));
- const from=input("date",s.check_from,v=>{const same=s.check_to===s.check_from||s.check_to<v;s.check_from=v;if(same&&v){s.check_to=v;to.value=v;}if(!s.id&&v&&![0,6].includes(weekday(v)))setTheme(ORDER[weekday(v)-1],true);});from.max=kst();
+ const from=input("date",s.check_from,v=>{const same=s.check_to===s.check_from||s.check_to<v;s.check_from=v;if(same&&v){s.check_to=v;to.value=v;}if(!s.id&&s.kind!=="주간"&&v&&![0,6].includes(weekday(v)))setTheme(ORDER[weekday(v)-1],true);});from.max=kst();
  const to=input("date",s.check_to,v=>{s.check_to=v;});from.setAttribute("aria-label","점검기간 시작");to.setAttribute("aria-label","점검기간 끝");
  const range=el("span",undefined,"theme-range");range.append(from,el("span","~"),to);const wrap=el("div",undefined,"theme-field theme-period");wrap.append(el("span","점검기간"),range);info.append(wrap);
  const br=el("i");br.className="theme-break";info.append(br);
@@ -144,18 +144,18 @@ function renderSheet(){
  const br3=el("i");br3.className="theme-break";info.append(br3);
  // The sheet's 불합리 요약 is kept as it is but not shown: the form has no such box, the text is in its item rows.
  for(const [k,label] of [["remark","비고"]]){const n=input("text",s[k]||"",v=>{s[k]=v;});n.maxLength=1000;n.id=k;info.append(field(label,n));}
- if(!s.id){const pick=el("select");pick.id="themePick";for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));pick.value=s.theme;pick.onchange=()=>{if(!setTheme(pick.value))pick.value=s.theme;};info.append(field("양식 선택",pick));}
+ if(!s.id){const pick=el("select");pick.id="themePick";const now=()=>s.kind==="주간"?s.form_id+":"+s.theme:s.theme;for(const k of ORDER)pick.add(new Option(DAY[k]+"요일 양식",k));for(const w of weekly())pick.add(new Option("주간 · "+Data.shortName(w.form.title),w.id+":"+w.theme));pick.value=now();pick.onchange=()=>{const [a,b]=pick.value.split(":");if(!setTheme(b||a,false,b?a:newest().id))pick.value=now();};info.append(field("양식 선택",pick));}
  paper.append(info);
- const grid=el("div",undefined,"theme-grid");if(form)for(const t of ["No.","점검 내용","점검수","양호","불량","불합리 내용 및 조치 결과"])grid.append(el("div",t,"theme-th"));
+ const grid=el("div",undefined,"theme-grid");if(form)for(const t of ["No.","점검 내용","점검수","양호","불량","불량팀","불합리 내용 및 조치 결과"])grid.append(el("div",t,"theme-th"));
  form?.items.forEach((it,i)=>{const v=s.items[i],first=!!it.no,cell=(node,cls)=>{node.classList.add("theme-td",...cls.split(" "));if(first)node.classList.add("theme-first");grid.append(node);return node;};
   cell(el("div",it.no),"theme-no");cell(el("div",(it.sub?"- ":"")+it.text),it.sub?"theme-text theme-sub":"theme-text");
   for(const [k,label] of [["t","점검수"],["g","양호"],["b","불량"]]){const c=el("label"),n=el("input");c.dataset.label=label;n.type="text";n.inputMode="numeric";n.maxLength=4;n.value=v[k]??"";n.readOnly=!edit;n.setAttribute("aria-label",(i+1)+"행 "+label);n.dataset.cell=i+k;n.addEventListener("input",()=>{const x=n.value.replace(/\D/g,"");if(x!==n.value)n.value=x;v[k]=x===""?null:Number(x);touch();});c.append(n);cell(c,"theme-num");}
-  const c=el("label"),n=el("textarea");c.dataset.label="불합리 내용 및 조치 결과";n.rows=1;n.maxLength=200;n.value=v.n;n.readOnly=!edit;n.setAttribute("aria-label",(i+1)+"행 불합리 내용 및 조치 결과");const grow=()=>{n.style.height="auto";n.style.height=n.scrollHeight+"px";};n.addEventListener("input",()=>{v.n=n.value;touch();grow();});if(v.n)requestAnimationFrame(grow);c.append(n);cell(c,"theme-note");});
+  for(const [k,label,cls] of [["w","불량팀","theme-note theme-crew"],["n","불합리 내용 및 조치 결과","theme-note"]]){const c=el("label"),n=el("textarea");c.dataset.label=label;n.rows=1;n.maxLength=200;n.value=v[k]||"";n.readOnly=!edit;n.setAttribute("aria-label",(i+1)+"행 "+label);const grow=()=>{n.style.height="auto";n.style.height=n.scrollHeight+"px";};n.addEventListener("input",()=>{v[k]=n.value;touch();grow();});if(v[k])requestAnimationFrame(grow);c.append(n);cell(c,cls);}});
  if(form)paper.append(grid);
  const pics=el("div",undefined,"theme-photos");for(const kind of ["before","after"])pics.append(photoBox(kind));paper.append(pics);root.append(paper);
  if(edit){const bar=el("div",undefined,"actions theme-actions");if(s.id)bar.append(btn("삭제",remove,"perf-danger"));bar.append(btn("닫기",()=>{if(leave()){msg("");clearSheet();}}),btn("저장",()=>void run("저장 중",async()=>{await save();msg("저장 완료");}),"primary"));root.append(bar);}
 }
-function setTheme(theme,quiet=false){const s=current;if(theme===s.theme)return true;const used=s.items.some(x=>x.t!==null||x.g!==null||x.b!==null||x.n);if(used){if(quiet)return false;if(!confirm("양식을 바꾸면 입력한 점검 결과가 지워집니다. 바꾸시겠습니까?"))return false;}s.theme=theme;s.theme_name=Data.shortName(formOf(s).title);s.items=blank(formOf(s));renderSheet();touch();controls();return true;}
+function setTheme(theme,quiet=false,id=newest().id){const s=current;if(theme===s.theme&&id===s.form_id)return true;const used=s.items.some(x=>x.t!==null||x.g!==null||x.b!==null||x.n||x.w);if(used){if(quiet)return false;if(!confirm("양식을 바꾸면 입력한 점검 결과가 지워집니다. 바꾸시겠습니까?"))return false;}s.theme=theme;s.form_id=id;s.kind=/^w/.test(theme)?"주간":"일일";s.theme_name=Data.shortName(formOf(s).title);s.items=blank(formOf(s));renderSheet();touch();controls();return true;}
 function photoBox(kind){
  const s=current,box=el("section",undefined,"theme-photo"),list=el("div",undefined,"theme-shots"),mine=s.photos.filter(p=>p.kind===kind);box.append(el("h3",KIND[kind]));box.dataset.kind=kind;
  for(const p of mine){const fig=el("figure"),img=el("img");img.alt=KIND[kind];img.width=p.width;img.height=p.height;fig.append(img);if(writable)fig.append(btn("삭제",()=>{if(confirm("이 사진을 삭제하시겠습니까?"))void run("사진 삭제 중",async()=>{await api("photo_delete",{id:p.id});await afterPhoto();msg("사진 삭제 완료");});}));list.append(fig);void show(p,img);}
@@ -204,12 +204,13 @@ function download(){
   await pool(jobs,4,async({s,p,i})=>{s.pictures[i]={...p,data:await (await file("photo_view",p.id)).arrayBuffer()};msg("사진 불러오는 중 "+(++done)+"/"+jobs.length);});
   const blob=await EHSThemePptx.build(sheets,templates,report);if(n!==epoch)return;
   const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="일일테마점검_"+target+".pptx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  msg(target.replace("-","년 ")+"월 대시보드 · 실적 "+rows.length+"건 · 불합리 "+issues.length+"건 · 요일별 점검표 "+sheets.length+"장을 PPTX로 내려받았습니다.");});
+  msg(target.replace("-","년 ")+"월 대시보드 · 실적 "+rows.length+"건 · 불합리 "+issues.length+"건 · 점검표 "+sheets.length+"장을 PPTX로 내려받았습니다.");});
 }
+const rank=k=>ORDER.includes(k)?ORDER.indexOf(k):10+Number(k.slice(1));
 async function registerForm(f){
  if(!f||!formAdmin)return;await run("양식 확인 중",async()=>{if(f.size>4*1048576)throw Error("양식 파일은 4MB 이하여야 합니다.");await library();const parsed=await EHSThemePptx.readForm(await f.arrayBuffer());
-  if(!confirm("아래 양식을 등록하시겠습니까?\n\n"+ORDER.map(k=>DAY[k]+": "+strip(parsed[k].title)+" ("+parsed[k].items.length+"항목)").join("\n")+"\n\n새로 작성하는 점검표부터 적용되고, 기존 점검표는 작성 당시 양식을 유지합니다.")){msg("");return;}
-  await send({action:"form_add",forms:JSON.stringify(parsed),file:f});await load(current?.id);msg("월~금 양식 등록 완료");});
+  if(!confirm("아래 양식을 등록하시겠습니까?\n\n"+Object.keys(parsed).sort((a,b)=>rank(a)-rank(b)).map(k=>(DAY[k]||"주간")+": "+strip(parsed[k].title)+" ("+parsed[k].items.length+"항목)").join("\n")+(parsed.mon?"":"\n\n월~금 양식은 그대로 두고, 주간 양식만 추가합니다. 제목이 같은 주간 양식은 새것으로 바뀝니다.")+"\n\n새로 작성하는 점검표부터 적용되고, 기존 점검표는 작성 당시 양식을 유지합니다.")){msg("");return;}
+  await send({action:"form_add",forms:JSON.stringify(parsed),file:f});await load(current?.id);msg((parsed.mon?"월~금 양식":"주간 양식")+" 등록 완료");});
 }
 async function verify(){if(verification)return verification;const n=epoch;verification=(async()=>{try{const r=await window.SHESEC.guard("performance",true);if(n!==epoch)return false;if(!r.ok){lock("승인된 실적관리 권한이 필요합니다.");return false;}
  const prior=profile;profile=r.profile;window.SHEWorkspace?.apply(profile);$("gate").hidden=true;$("app").hidden=false;
