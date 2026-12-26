@@ -110,7 +110,7 @@ await test("Database suspends only after 3 incidents and revokes sessions",()=>{
 for(const [page,keys] of pages){
  await test(page+" contains all protected buttons with guard keys",()=>{
   const html=read(page);
-  assert.match(html,/mobile-export-guard\.js\?v=20261122-1/);
+  assert.match(html,/mobile-export-guard\.js\?v=20261226-opt1/);
   const tags=[...html.matchAll(/<button\b[^>]*data-mobile-spreadsheet-export[^>]*>/g)].map(m=>m[0]);
   assert.equal(tags.length,keys.length);
   for(const key of keys)assert.ok(tags.some(t=>t.includes('data-mobile-export-key="'+key+'"')),key);

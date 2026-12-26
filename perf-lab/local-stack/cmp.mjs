@@ -1,0 +1,2 @@
+import fs from 'node:fs';const [a='base',b='new']=process.argv.slice(2);const A=JSON.parse(fs.readFileSync(`/opt/lab/work/load-${a}.json`)),B=JSON.parse(fs.readFileSync(`/opt/lab/work/load-${b}.json`));
+for(const s of Object.keys(B))for(const u of Object.keys(B[s])){const x=A[s]?.[u],y=B[s][u];if(!x)continue;const o=v=>[v.rps,v.p50,v.p95,v.p99,'err'+v.err,'409:'+v.conflict409,'db'+v.cpu.db+'%','lost'+v.lost].join(' ');console.log(s.padEnd(13),String(y.users).padStart(3),'|',o(x),'|',o(y));}

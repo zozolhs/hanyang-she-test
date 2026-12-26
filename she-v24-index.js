@@ -186,6 +186,8 @@ async function runSessionCheck(){
   sessionCheckTimer=null;
   if(!token||!sessionId||ending||forcedEnd||sessionCheckPending)return;
   if(Date.now()-latestSessionCheck()<sessionCheckPeriod()){scheduleSessionCheck();return;}
+  // A presence beat already on the wire verifies the same session; look again when it is done.
+  if(beatPending){sessionCheckTimer=setTimeout(runSessionCheck,1500);return;}
   const epoch=sessionEpoch,sid=sessionId;sessionCheckPending=true;
   const check=async()=>{
     if(epoch!==sessionEpoch||sid!==sessionId||!token||ending||forcedEnd||Date.now()-latestSessionCheck()<sessionCheckPeriod())return;
@@ -216,6 +218,7 @@ function stopRealtime(){
   rtSequence++;rtProof=false;rtSyncProof=false;rtStarting=false;rtAwaiting=null;
   clearTimeout(rtSyncTimer);clearTimeout(rtSyncDeadline);clearTimeout(permissionHintTimer);
   rtSyncTimer=rtSyncDeadline=permissionHintTimer=null;syncKeys.clear();
+  clearTimeout(rtSettle);rtSettle=null;
   clearTimeout(rtRetry);clearTimeout(rtDeadline);clearInterval(rtHeartbeat);
   rtRetry=rtDeadline=rtHeartbeat=null;
   const old=rtSocket;rtSocket=null;
@@ -233,6 +236,15 @@ async function checkRealtimeHint(epoch){
   try{await request("auth","session_check");}
   catch(e){if(epoch===sessionEpoch&&token&&e.status===403){serverEnded=true;forcedEnd=true;expireIdle();}}
   finally{if(epoch===sessionEpoch)rtHintPending=false;}
+}
+// The realtime channel (one socket plus one or two server calls) opens once the page has
+// settled, so passing through a menu page does not open and drop a connection. "me" has just
+// verified the session, and the 15-second session check runs until the channel is proven.
+const RT_SETTLE_MS=1200;
+let rtSettle=null;
+function startRealtimeSoon(){
+  if(rtSettle||rtSocket||rtStarting||rtRetry)return;
+  rtSettle=setTimeout(()=>{rtSettle=null;void startRealtime();},RT_SETTLE_MS);
 }
 async function startRealtime(){
   if(rtSuspended||rtSocket||rtStarting||rtRetry||!token||!sessionId||forcedEnd||ending||typeof WebSocket!=="function"||!globalThis.crypto?.subtle)return;
@@ -338,7 +350,7 @@ function startPresence(result,fresh=false){
   if(!fresh&&readLocal(activityKey())==="0"){expireIdle();return;}
   persistActivity();
   checkDeadline();
-  if(token&&sessionId){scheduleBeat(fresh?BEAT_MS:0);recordSessionCheck();scheduleSessionCheck();void startRealtime();}
+  if(token&&sessionId){scheduleBeat(fresh?BEAT_MS:0);recordSessionCheck();scheduleSessionCheck();startRealtimeSoon();}
   // Remove only obsolete, non-secret timestamp keys; never retain activity history.
   try{for(let i=localStorage.length-1;i>=0;i--){
     const k=localStorage.key(i);
@@ -422,7 +434,10 @@ async function requestDirect(kind,action,data={}){
         "Content-Type":"application/json",
         ...(token?{Authorization:"Bearer "+token}:{})
       },
-      credentials:"omit",cache:"no-store",body:JSON.stringify({action,...data}),
+      // No cache:"no-store" here: in Chromium it also disables the CORS preflight cache, which
+      // doubled every server call (one OPTIONS per POST). POST responses are never served from
+      // the HTTP cache and the server sends Cache-Control: no-store as well.
+      credentials:"omit",body:JSON.stringify({action,...data}),
       ...(controller?{signal:controller.signal}:{})
     });
   }catch{
@@ -516,6 +531,17 @@ function readBootProfile(){
     const p=normalize(v.p);return p&&p.status==="approved"?p:null;
   }catch{return null;}
 }
+// Developer-tools policy carried by the "me" answer (set by the guard at the end of this file).
+let policyRelay=null,policyRequested=false;
+// Before "me" answers, a freshly loaded page knows its session only from this tab's storage.
+function bootActivity(){
+  const sid=readTab(IDLE_SESSION_KEY);
+  if(!sid)return null;
+  const now=Date.now(),shared=readLocal(IDLE_PREFIX+"activity:"+sid);
+  if(shared==="0")return null;
+  const at=Math.max(Number(readTab(IDLE_ACTIVITY_KEY))||0,Number(shared)||0);
+  return at>0&&at<=now?{sid,age:now-at,beat:Number(readLocal(IDLE_PREFIX+"beat:"+sid))||0}:null;
+}
 async function refresh(force=false){
   if(ongoing)return ongoing;
   if(!force&&profile&&Date.now()-verifiedAt<10_000)return profile;
@@ -528,12 +554,18 @@ async function refresh(force=false){
       const age=Date.now()-latestActivity();
       const sharedBeat=sessionId?Number(readLocal(beatKey()))||0:0;
       const attach=!!sessionId&&!forcedEnd&&!beatPending&&age>=0&&age<IDLE_MS&&Date.now()-Math.max(lastBeat,sharedBeat)>=BEAT_MS;
+      const early=!sessionId&&!forcedEnd&&!beatPending?bootActivity():null;
+      const attachEarly=!!early&&early.age<IDLE_MS&&Date.now()-early.beat>=BEAT_MS;
+      const wantPolicy=policyRelay?.needed()===true;
       if(attach)beatPending=true;
+      if(wantPolicy)policyRequested=true;
       let res;
-      try{res=await request("auth","me",attach?{activity_age_ms:Math.floor(age)}:{});}
-      finally{if(attach&&epoch===sessionEpoch){beatPending=false;scheduleBeat();}}
+      try{res=await request("auth","me",{...(attach?{activity_age_ms:Math.floor(age)}:attachEarly?{activity_age_ms:Math.floor(early.age)}:{}),...(wantPolicy?{devtools_policy:true}:{})});}
+      finally{if(attach&&epoch===sessionEpoch){beatPending=false;scheduleBeat();}if(wantPolicy)policyRequested=false;}
       if(epoch!==sessionEpoch||session!==token)throw failure("로그인 세션이 변경되었습니다.",401);
       if(attach&&res.presence_ok===true){lastBeat=Date.now();writeLocal(beatKey(),lastBeat);}
+      if(attachEarly&&res.presence_ok===true&&res.session_id===early.sid)writeLocal(IDLE_PREFIX+"beat:"+early.sid,Date.now());
+      if(wantPolicy)policyRelay.receive(res.devtools_policy);
       const next=normalize(res.account);
       if(profile&&next&&(profile.id!==next.id||profile.role!==next.role||profile.status!==next.status||
         profile.maintenance!==next.maintenance||!equalJson(profile.permissions,next.permissions))){
@@ -774,6 +806,9 @@ const RISK_CACHE_DB="ehs-risk-cache-v1",RISK_CACHE_TTL_MS=8*3600000;
 const RISK_ID=/^main_v10_(meta|chunk_[0-9]+)$/;
 let riskCacheDb=null,riskCacheGeneration=0;
 const riskCandidates=new Map();
+let riskCacheRead=null;
+// Version of the metadata row whose complete chunk set was last verified on this device.
+const RISK_SNAPSHOT_KEY="she_v24_risk_snapshot";
 function riskCacheOpen(){
   if(riskCacheDb)return riskCacheDb;
   riskCacheDb=new Promise(resolve=>{
@@ -800,7 +835,8 @@ function riskCacheTx(mode,fn){
 }
 function riskCacheKey(id){return typeof profile?.id==="string"&&profile.id?profile.id+"\u0000"+id:null;}
 function riskCacheClear(){
-  riskCacheGeneration++;riskCandidates.clear();
+  riskCacheGeneration++;riskCandidates.clear();riskCacheRead=null;
+  try{localStorage.removeItem(RISK_SNAPSHOT_KEY);}catch{}
   return riskCacheTx("readwrite",store=>store.clear());
 }
 function riskCachePut(row){
@@ -817,7 +853,12 @@ async function riskCacheLoad(ids){
   const want=ids.filter(id=>RISK_ID.test(id)&&!fullRows.has(id)&&!riskCandidates.has(id));
   if(!want.length)return;
   const timeout=new Promise(resolve=>setTimeout(()=>resolve(null),1500));
-  const found=await Promise.race([riskCacheTx("readonly",store=>store.getAll()),timeout]);
+  // The store is read once per page: later chunk groups reuse that read instead of copying
+  // the whole store again (rows received by this page are already in fullRows).
+  const first=!riskCacheRead,reading=riskCacheRead??=riskCacheTx("readonly",store=>store.getAll());
+  const found=await Promise.race([reading,timeout]);
+  if(!first)return;
+  riskCacheRead=reading.then(()=>null,()=>null);
   if(gen!==riskCacheGeneration||profile?.id!==account||!Array.isArray(found))return;
   const now=Date.now(),stale=[];
   for(const v of found){
@@ -825,11 +866,19 @@ async function riskCacheLoad(ids){
     if(v?.account!==account||!(now-Number(v.saved_at)<RISK_CACHE_TTL_MS&&now>=Number(v.saved_at))){
       if(row?.id)stale.push((v?.account||"")+"\u0000"+row.id);continue;
     }
-    if(want.includes(row?.id)&&typeof row.updated_at==="string"&&[row.documents,row.items,row.users].every(Array.isArray))
+    if(RISK_ID.test(row?.id||"")&&!fullRows.has(row.id)&&typeof row.updated_at==="string"&&[row.documents,row.items,row.users].every(Array.isArray))
       riskCandidates.set(row.id,row);
   }
   if(stale.length)void riskCacheTx("readwrite",store=>{for(const k of stale)store.delete(k);return null;});
 }
+// True only if every chunk of the snapshot verified under this exact metadata version is still
+// on this device. The caller may then revalidate up to 30 chunks per conditional request.
+async function riskSnapshotCached(ids,version){
+  if(!Array.isArray(ids)||!ids.length||typeof version!=="string"||readLocal(RISK_SNAPSHOT_KEY)!==version)return false;
+  await riskCacheLoad(ids);
+  return ids.every(id=>fullRows.has(id)||riskCandidates.has(id));
+}
+function riskSnapshotVerified(version){if(typeof version==="string")writeLocal(RISK_SNAPSHOT_KEY,version);}
 function rememberRow(row){
   const existing=fullRows.get(row.id);
   // A slower response must never overwrite a newer successful local save.
@@ -929,11 +978,18 @@ async function sendRosterDeltaV2(delta,epoch,session){
   if(!parts.length||rosterRequestBytes("roster_delta_commit",{...metadata,batch_id})>1300000)
     throw failure("연명부 메타데이터가 저장 크기 제한을 초과했습니다.",413);
   try{
-    for(let i=0;i<parts.length;i++){
+    const send=async i=>{
       active();
       const ack=await request("store","roster_delta_part",{batch_id,expected_updated_at:delta.expected_updated_at,part_index:i,part_count:parts.length,ops:parts[i]});
       if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
-    }
+    };
+    // Part 0 opens the batch on the server; the others may then travel together. Every sender
+    // has stopped before an error leaves here, so no part can arrive after the abort below.
+    await send(0);
+    let next=1,failed=null;
+    const sender=async()=>{while(!failed&&next<parts.length){try{await send(next++);}catch(error){failed??=error;}}};
+    await Promise.all([sender(),sender(),sender()]);
+    if(failed)throw failed;
     active();
   }catch(error){
     // A failed staging request cannot have committed business data. Best-effort
@@ -1457,7 +1513,7 @@ async function edgeCall(name,o={}){
     if(o.json!==undefined){headers["Content-Type"]="application/json";body=JSON.stringify(o.json);}
     else if(o.contentType)headers["Content-Type"]=o.contentType;
     const query=o.query?"?"+new URLSearchParams(o.query):"";
-    const res=await fetch(ENDPOINT+name+query,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:ctl.signal});
+    const res=await fetch(ENDPOINT+name+query,{method:"POST",headers,body,credentials:"omit",signal:ctl.signal});
     if(!current())throw Error(stale);
     if(!res.ok){let e;try{e=await res.json();}catch{}if((res.status===401||res.status===403)&&typeof o.onDenied==="function")o.onDenied(res.status);throw Error(e?.error||o.failMessage||"서버 요청 실패");}
     const value=o.binary==="blob"?await res.blob():o.binary?new Uint8Array(await res.arrayBuffer()):await res.json();
@@ -1499,6 +1555,7 @@ window.SHESEC=Object.freeze({
   importSafetyDocument:(...args)=>protectWrite(()=>importSafetyDocument(...args)),
   saveSafetySnapshot:(...args)=>protectWrite(()=>saveSafetySnapshot(...args)),
   deleteSafetyDocument:(...args)=>protectWrite(()=>deleteSafetyDocument(...args)),
+  riskSnapshotCached,riskSnapshotVerified,
   permit:(p,m)=>permitted(p,m,false),
   canWrite:(p,m)=>permitted(p,m,true),
   get profile(){return profile;},
@@ -1534,11 +1591,19 @@ window.SHESEC=Object.freeze({
     try{if(policy.exempt)localStorage.setItem(DEV_KEY,"1");else localStorage.removeItem(DEV_KEY);}catch{}
   }
   function loadPolicy(){
-    if(!token||fetching||fresh(cached()))return fetching;
+    // The page's own "me" request is already bringing the policy; receive() falls back if it does not.
+    if(!token||fetching||policyRequested||fresh(cached()))return fetching;
     const t=tag();
     fetching=request("auth","devtools_policy").then(r=>{if(t===tag())remember(r);}).catch(()=>{}).finally(()=>{fetching=null;});
     return fetching;
   }
+  policyRelay={
+    needed:()=>!!token&&!fetching&&!fresh(cached()),
+    receive:v=>{
+      policyRequested=false;
+      if(v&&typeof v.enabled==="boolean")remember(v);else void loadPolicy();
+    }
+  };
   function allowed(){
     if(!token){try{return localStorage.getItem(DEV_KEY)==="1";}catch{return false;}}
     const p=cached();
@@ -1637,7 +1702,7 @@ window.SHESEC=Object.freeze({
       const seen=JSON.parse(sessionStorage.getItem(KEY)||"{}"),now=Date.now();
       if(now-Number(seen[fn]||0)<GAP&&now>=Number(seen[fn]||0))return;
       seen[fn]=now;sessionStorage.setItem(KEY,JSON.stringify(seen));
-      void fetch(ENDPOINT+"she-v24-"+fn,{method:"OPTIONS",mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"}).catch(()=>{});
+      void fetch(ENDPOINT+"she-v24-"+fn,{method:"OPTIONS",mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"}).catch(()=>{});
     }catch{}
   };
   const pageOf=href=>{try{const u=new URL(href,location.href);return u.origin===location.origin?u.pathname.split("/").pop():"";}catch{return "";}};
