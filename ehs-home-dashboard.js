@@ -3,6 +3,7 @@
      (counts only, the same for every approved account; cached 60 s on the
      server and 5 min in this tab).
    - Shows "-" when a value is unavailable; never invents numbers.
+   - The notice bar reads the 커뮤니티 공지사항 list and shows its newest post.
    - All text is written with textContent. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
@@ -137,7 +138,36 @@ async function load(force=false){
   catch(_){if(n===seq){failedAt=Date.now();renderPending("집계를 불러오지 못했습니다.");}}finally{loading=null;}})();
  return loading;
 }
-function clear(){seq++;lastAccount="";failedAt=0;try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
+// 최신 공지 바: newest 커뮤니티 공지사항 by registration time. The board list puts
+// pinned posts first, so the newest one is picked here, not taken from the top.
+const NOTICE_MS=60*1000,NOTICE_NEW_MS=3*24*60*60*1000;
+let noticeSeq=0,noticeAccount="",noticeAt=0;
+function paintNotice(post,msg){
+ const bar=$("sheHomeNotice");if(!bar)return;
+ const at=post?Date.parse(post.created_at):NaN,known=Number.isFinite(at);
+ bar.classList.toggle("is-empty",!post);
+ bar.querySelector("[data-notice-title]").textContent=post?str(post.title,150)||"제목 없음":msg;
+ bar.querySelector("[data-notice-new]").hidden=!known||Date.now()-at>=NOTICE_NEW_MS;
+ const d=bar.querySelector("[data-notice-date]");
+ if(!known){d.textContent="";d.removeAttribute("datetime");return;}
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(at));
+ const v=t=>parts.find(p=>p.type===t).value;
+ d.textContent=`${v("year")}. ${v("month")}. ${v("day")}`;d.dateTime=`${v("year")}-${v("month")}-${v("day")}`;
+}
+async function loadNotice(force=false){
+ const sec=window.SHESEC,profile=sec?.profile;
+ if(typeof sec?.community!=="function"||profile?.status!=="approved"||document.body.classList.contains("she-locked"))return;
+ const account=String(profile.id||profile.login_id||"");
+ if(!force&&account===noticeAccount&&Date.now()-noticeAt<NOTICE_MS)return;
+ const first=account!==noticeAccount,n=++noticeSeq;noticeAccount=account;noticeAt=Date.now();
+ try{
+  const r=await sec.community("list",{board:"announcements",offset:0,search:""});if(n!==noticeSeq)return;
+  const newest=arr(r?.posts).reduce((a,p)=>!a||Date.parse(p.created_at)>Date.parse(a.created_at)?p:a,null);
+  paintNotice(newest,"등록된 공지사항이 없습니다.");
+ }catch(_){if(n===noticeSeq&&first){paintNotice(null,"공지사항을 불러오지 못했습니다. 눌러서 게시판에서 확인하세요.");}}
+}
+function clearNotice(){noticeSeq++;noticeAccount="";noticeAt=0;paintNotice(null,"공지 확인 중");}
+function clear(){clearNotice();seq++;lastAccount="";failedAt=0;try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
 
 // PC fit: scale the whole main screen uniformly so it uses ~90% of the window
 // width and ends ~10% above the window bottom (person's request 2026-12-16).
@@ -172,10 +202,12 @@ function fitPortal(){
 function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitPortal);}
 function init(){
  paintDate();bindShortcuts();renderPending();
- new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else void load();scheduleFit();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else{void load();void loadNotice();}scheduleFit();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
  document.addEventListener("she:session-reset",clear);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintDate();void load();}});
- if(!document.body.classList.contains("she-locked"))void load();
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintDate();void load();void loadNotice();}});
+ if(!document.body.classList.contains("she-locked")){void load();void loadNotice();}
+ // Back from the notice board (bfcache): show a post that was just written.
+ window.addEventListener("pageshow",e=>{if(e.persisted)void loadNotice(true);});
  window.addEventListener("resize",scheduleFit);document.fonts?.ready?.then(scheduleFit);scheduleFit();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
