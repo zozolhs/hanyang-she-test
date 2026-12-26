@@ -238,10 +238,11 @@ async function load({automatic,serial,revision,base,owner,drafts}){
     const ask0=smart?{today:getTodayDate(),...q}:{today:getTodayDate(),...withSelection({...q,offset,limit:PAGE},sent)};
     const stale=S.version!==S.seen;
     res=await api().query({...ask0,...(automatic&&!stale&&S.version?{if_updated_at:S.version}:{}),...(S.facetsFor&&!S.facetsStale?{facets_for:S.facetsFor}:{})});
-    if(res.status==='ok'&&!Array.isArray(res.rows))throw Object.assign(new Error('연명부 조회 형식 오류'),{status:503});
+    if(res.status!=='unchanged'&&!Array.isArray(res.rows))throw Object.assign(new Error('연명부 조회 형식 오류'),{status:400});
   }catch(error){
-    if(S.active||error.status===401||error.status===403||error.status===499)throw error;
-    // An older server: use the whole-roster path of the core.
+    // Only a server that does not know this request falls back to the whole-roster path of the core;
+    // an overloaded one must not be asked for more.
+    if(S.active||error.status!==400)throw error;
     S.unsupported=true;console.warn('연명부 분할 조회 미지원 · 전체 조회 사용',error.status||'');return null;
   }
   if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;

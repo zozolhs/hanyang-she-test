@@ -99,7 +99,7 @@ function matches(rec,term,company){
  if(quick==="incomplete"&&(st.resigned||!(smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch?smartMemo.incomplete.has(rec):!must.every(k=>parseEducation(rec[k]).completed))))return false;
  return true;
 }
-function hideDetail(returnToList=false){clearPerfHistory();if(openUid)paged()?.pin(openUid,false);const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
+function hideDetail(returnToList=false){clearPerfHistory();if(openUid)globalThis.EHSRosterPaged?.pin(openUid,false);const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
 // Only a verified, currently visible roster phone field can be copied by this button.
 function copyablePhone(value){
  const phone=String(value??"").trim();
@@ -531,7 +531,7 @@ function smartListChange(event){
  const had=selected.has(uid);
  if(checkbox.checked&&allowedToTransfer()&&smartSelectable(rosterView.byId.get(uid)))selected.add(uid);
  else{selected.delete(uid);checkbox.checked=false;}
- pagedCount+=Number(selected.has(uid))-Number(had);
+ if(globalThis.EHSRosterPaged?.active)pagedCount+=Number(selected.has(uid))-Number(had);
  updateTransfer();
 }
 function smartListClick(event){

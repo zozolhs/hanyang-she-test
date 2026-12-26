@@ -939,8 +939,8 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   const owner=rosterState.user?.id;
   if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (!automatic) setSaveStatus('서버 연명부 불러오는 중…');
-  if(window.EHSRosterPaged){
-    const handled=await window.EHSRosterPaged.load({automatic,serial,revision,base,owner,drafts});
+  if(globalThis.EHSRosterPaged){
+    const handled=await globalThis.EHSRosterPaged.load({automatic,serial,revision,base,owner,drafts});
     if(handled!==null)return handled;
     if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   }
@@ -1901,12 +1901,12 @@ function rosterEmploymentTimeline(record){
   add('퇴사',record.resignDate,record);add('재입사',record.rehireDate,record);
   return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind,'ko'));
 }
-function refreshRosterAfterEdit(field){
+function refreshRosterAfterEdit(target){
   // 검색/조건 필터가 켜져 있거나 판정 필드가 바뀐 경우만 결과를 갱신.
   const hasActiveFilter = Boolean($('searchInput').value.trim() ||
     ['filterCompany','filterBatch','filterJob','filterProcess','filterResign','filterDueDate','filterEducationHours'].some(id => $(id).value) ||
     document.querySelector('.edu-filter:checked'));
-  if (hasActiveFilter || field===rosterView.dateSortKey || ['company','job','process'].includes(field)) {
+  if (hasActiveFilter || target.dataset.field===rosterView.dateSortKey || ['company','job','process'].includes(target.dataset.field)) {
     clearTimeout(rosterView.editFilterTimer);
     rosterView.editFilterTimer = setTimeout(() => filterTable(false), 140);
   }
@@ -1927,7 +1927,7 @@ function commitRosterEmploymentInput(input,rec){
       const record=rosterView.byId.get(uid),shown=row?.dataset.uid===uid;
       if(!record)return;
       const cell=shown?input:{dataset:{field:key},value:typed,closest:()=>null};
-      cell.value=typed;run(cell,record);refreshRosterAfterEdit(key);
+      cell.value=typed;run(cell,record);refreshRosterAfterEdit(cell);
     };
     input._rehirePending=true;
     paged.sameIdentity(rec).then(duplicate=>finish((cell,record)=>{
@@ -2441,7 +2441,7 @@ function bindTableEvents() {
     if (['resignDate','rehireDate'].includes(target.dataset.field) && row && rec) {
       row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(rec));
     }
-    refreshRosterAfterEdit(target.dataset.field);
+    refreshRosterAfterEdit(target);
   });
   tbody.addEventListener('focusin', event => {
     const input = event.target;
