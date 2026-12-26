@@ -6,6 +6,7 @@
   if(!dialog?.showModal||!source||!window.ResizeObserver)return;
   const trigger=$('monthExpand'),view=$('mvWindow'),sheet=$('mvSheet');
   const mobile=matchMedia('(max-width: 900px), (pointer: coarse)');
+  const phone=matchMedia('(max-width: 767px)');
   const locked=()=>document.documentElement.classList.contains('edu-locked');
   const points=new Map();
   let detail=false,scale=1, moved=false, stale=false;
@@ -57,12 +58,27 @@
     }
     root.replaceChildren(content);
   }
+  // 상세 달력: on a phone the seven days share the screen width instead of being swiped sideways.
+  // Each event is cut to its time and the part that tells it apart; its label and the day list stay complete.
+  function shortTitle(text){
+    const parts=text.match(/^(\d{1,2}:\d{2})\s*(?:·\s*)?(.+)$/),name=parts?parts[2]:text;
+    return [parts?parts[1]:'',name.replace(/^홍채일정\s*\((.+)\)$/,'$1').replace(/(오전|오후)\s+/,'').replace(/(?:특별|정기)교육\s*\(([^)]+)\)/,'$1').replace(/\s*\/\s*/g,'/')];
+  }
+  function fitDetail(on){
+    const card=source.closest('.calendar-card');
+    card.classList.toggle('cal-fit',!!on);
+    if(!on){source.style.minHeight='';return;}
+    for(const e of source.querySelectorAll('.cal-event')){[e.dataset.time,e.dataset.short]=shortTitle(e.textContent);}
+    const top=source.getBoundingClientRect().top-card.getBoundingClientRect().top;
+    source.style.minHeight=Math.max(0,innerHeight-top-8)+'px';
+  }
   function refresh(){
     const active=mobile.matches&&!locked()&&!stale&&source.querySelector('.cal-cell');
     trigger.hidden=!active;
     $('monthShortcut').hidden=!active||!source.closest('.calendar-card').getClientRects().length;
     $('monthMode').hidden=!active;
     compact.hidden=!active||detail;
+    fitDetail(active&&detail&&phone.matches);
     if(!active){
       if(dialog.open)dialog.close();
       compact.replaceChildren();sheet.replaceChildren();return;
@@ -111,7 +127,7 @@
   for(const name of ['pointerup','pointercancel','lostpointercapture'])
     view.addEventListener(name,e=>points.delete(e.pointerId));
   view.addEventListener('click',e=>{if(moved&&e.detail){e.preventDefault();e.stopPropagation();}},true);
-  $('monthMode').onclick=()=>{detail=!detail;$('monthMode').textContent=detail?'간편 달력 보기':'상세 달력 보기';refresh();};
+  $('monthMode').onclick=()=>{detail=!detail;$('monthMode').textContent=detail?'간편 달력 보기':'상세 달력 보기';refresh();if(detail&&phone.matches)source.closest('.calendar-card').scrollIntoView({block:'start'});};
   $('monthShortcut').onclick=trigger.onclick=()=>{
     if(locked()||stale)return;
     dialog.showModal();refresh();fit();
@@ -129,6 +145,7 @@
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   document.addEventListener('she:session-reset',()=>{stale=true;refresh();});
   window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();});
-  mobile.addEventListener('change',refresh);
+  mobile.addEventListener('change',refresh);phone.addEventListener('change',refresh);
+  addEventListener('resize',()=>{if(detail)refresh();},{passive:true});
   refresh();
 })();

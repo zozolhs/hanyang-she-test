@@ -99,3 +99,54 @@ html:has(#monthViewer[open]){overflow:hidden;overscroll-behavior:none}
 @container (width < 84px) and (height < 152px){.mv-line:nth-child(n+3){display:none}}
 @container (width < 84px) and (height < 117px){.mv-line:nth-child(n+2){display:none}}
 @container (width < 84px) and (height < 82px){.mv-lines{display:none}}
+/* 상세 달력 on phones: the whole month at the screen width, one screen high (education-mobile.js fitDetail) */
+@media(max-width:767px){
+  #app .calendar-card.cal-fit{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:6px 3px;scroll-margin-top:2px}
+  #app .cal-fit>*,#app .cal-fit .calendar-toolbar{grid-column:1/-1;min-width:0}
+  #app .calendar-card.cal-fit>.card-header{display:contents}
+  #app .cal-fit #calendarTitle{display:none}
+  #app .calendar-card.cal-fit .calendar-toolbar{grid-row:1;width:auto;margin:0 3px 5px}
+  #app .cal-fit .calendar-display-settings{order:2;margin:8px 3px 0}
+  #app .cal-fit :is(.cal-holiday-note,.card-footnote){order:3;padding:0 4px}
+  #app .calendar-card.cal-fit .calendar-toolbar .btn{min-height:40px;font-size:13px}
+  #app .calendar-card.cal-fit #monthMode{grid-area:2/1;width:auto;min-height:38px;margin:0 3px 5px}
+  #app .calendar-card.cal-fit #monthExpand{grid-area:2/2;min-height:38px;margin:0 3px 5px 2px;padding:0 10px;font-size:13px}
+  #app .cal-fit .calendar-scroll{overflow:visible}
+  #app .cal-fit #calendarGrid{min-width:0;gap:2px;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:22px;grid-auto-rows:auto}
+  #app .cal-fit #calendarGrid .cal-day-header{font-size:13px;line-height:22px;padding:0;min-width:0}
+  #app .cal-fit #calendarGrid .cal-cell{--group-join:2px;--group-inset:2px;min-height:44px;min-width:0;padding:1px;gap:1px;border-radius:5px;overflow:visible}
+  #app .cal-fit #calendarGrid .cal-cell .cal-date{font-size:14px;line-height:20px;height:20px;min-height:0;padding:0 2px}
+  #app .cal-fit #calendarGrid .cal-holiday-label{font-size:10px;line-height:1.25;letter-spacing:-.06em;white-space:normal;overflow-wrap:anywhere}
+  #app .cal-fit #calendarGrid .cal-group{gap:2px;padding:1px 0 0}
+  #app .cal-fit #calendarGrid .cal-group-label{font-size:10.5px;line-height:14px;letter-spacing:-.06em;overflow:hidden}
+  #app .cal-fit #calendarGrid .cal-event{font-size:0;line-height:0;min-height:0;padding:2px 1px 2px 2px;border-left-width:3px;border-radius:4px}
+  #app .cal-fit #calendarGrid .cal-event::before{content:attr(data-time);display:block;font-size:11px;line-height:13px;letter-spacing:-.03em}
+  #app .cal-fit #calendarGrid .cal-event[data-time=""]::before{content:none}
+  #app .cal-fit #calendarGrid .cal-event::after{content:attr(data-short);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:11px;line-height:13px;letter-spacing:-.05em;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  #app .cal-fit #calendarGrid .cal-batch-tracks{grid-auto-rows:18px;gap:2px}
+  #app .cal-fit #calendarGrid .cal-batch-track{height:18px;font-size:10.5px;padding:1px 2px;letter-spacing:-.05em}
+  #app .cal-fit #calendarGrid .cal-more{font-size:10.5px;letter-spacing:-.06em;padding:0}
+}
+@media(max-width:374px){
+  #app .cal-fit #calendarGrid .cal-event{padding-left:1px;border-left-width:2px}
+  #app .cal-fit #calendarGrid .cal-event::after{font-size:10px;letter-spacing:-.08em}
+}
+/* shorter phones: month buttons on one line, tighter days */
+@media(max-width:767px) and (max-height:760px){
+  #app .calendar-card.cal-fit .calendar-toolbar{grid-template-columns:34px minmax(0,1fr) 34px auto auto auto;gap:4px}
+  #app .calendar-card.cal-fit .calendar-toolbar .btn{min-height:36px;padding:0 6px;font-size:12px;white-space:nowrap;grid-column:auto}
+  #app .calendar-card.cal-fit .calendar-toolbar :is(#prevMonthBtn,#nextMonthBtn){font-size:0;padding:0}
+  #app .cal-fit #prevMonthBtn::before{content:"‹";font-size:20px}
+  #app .cal-fit #nextMonthBtn::before{content:"›";font-size:20px}
+  #app .cal-fit .calendar-toolbar:has(#addIrisCalendarBtn:not([hidden])) .month-title{font-size:13px;line-height:1.25;word-break:keep-all}
+  #app .calendar-card.cal-fit :is(#monthMode,#monthExpand){min-height:34px;margin-bottom:3px}
+  #app .cal-fit #calendarGrid{grid-template-rows:18px}
+  #app .cal-fit #calendarGrid .cal-day-header{font-size:12px;line-height:18px}
+  #app .cal-fit #calendarGrid .cal-cell{min-height:34px}
+  #app .cal-fit #calendarGrid .cal-cell .cal-date{font-size:13px;line-height:17px;height:17px}
+  #app .cal-fit #calendarGrid .cal-group-label{font-size:10px;line-height:12px}
+  #app .cal-fit #calendarGrid .cal-group{gap:1px;padding:0}
+  #app .cal-fit #calendarGrid .cal-event{padding-block:1px}
+  #app .cal-fit #calendarGrid .cal-event::before{font-size:10.5px;line-height:12px}
+  #app .cal-fit #calendarGrid .cal-event::after{font-size:10px;line-height:12px;-webkit-line-clamp:3}
+}

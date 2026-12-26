@@ -157,8 +157,9 @@ try{
    assert.equal(await cell.locator('.cal-more').textContent(),'+ 2건 더 보기');
    assert.deepEqual(await cal.locator('#eventCategory option').evaluateAll(nodes=>nodes.map(n=>n.value)),['special','regular','other']);
    const h=await cell.evaluate(e=>parseFloat(getComputedStyle(e).minHeight));
-   assert.equal(h,cal.viewportSize().width<=767?150:208);
-   assert.ok(await cell.locator('.cal-date').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=23));
+   const phone=cal.viewportSize().width<=767; // phones: the detailed month fits the screen width (education-mobile.css .cal-fit)
+   assert.equal(h,phone?44:208);
+   assert.ok(await cell.locator('.cal-date').evaluate((e,min)=>parseFloat(getComputedStyle(e).fontSize)>=min,phone?13:23));
    assert.equal(await cal.locator('#calendarBatchSelect').count(),0);
    await cal.locator('#addFromCalendarBtn').click();
    assert.equal(await cal.locator('#eventBatchColor').isDisabled(),true);
@@ -288,7 +289,7 @@ try{
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"].join-right').count(),1);
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:worker"].join-right').count(),1);
    assert.equal(await regularDay.locator('.cal-event').count(),2);
-   assert.ok(await regularDay.locator('.cal-event').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+   assert.ok(await regularDay.locator('.cal-event').first().evaluate((e,phone)=>phone?parseFloat(getComputedStyle(e,'::after').fontSize)>=11&&!!e.dataset.short:parseFloat(getComputedStyle(e).fontSize)>=16,cal.viewportSize().width<=767));
    await cal.locator('#calendarGroupMode').selectOption('selected');
    await cal.locator('#calendarGroupChoices input[value="regular:supervisor"]').check();
    assert.equal(await regularDay.locator('.cal-batch-track[data-batch="regular:supervisor"]').count(),1);
