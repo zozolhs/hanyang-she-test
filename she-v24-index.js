@@ -1007,7 +1007,7 @@ async function sendRosterDeltaV2(delta,epoch,session){
 
 // Split roster access: a screen reads only the rows it shows, and saves only the workers it changed
 // ({kind,uid,item,at}: "at" is the version that worker was read at). The server checks every row.
-async function commitRosterRows(ops,meta){
+async function commitRosterGroup(ops,meta){
   const epoch=sessionEpoch,session=token;
   const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);};
   let res;
@@ -1047,11 +1047,41 @@ async function commitRosterRows(ops,meta){
   educationRosterCache=null;
   return res;
 }
+// One group is one transaction. A save of up to SAVE_GROUP workers is all or nothing, as before. A larger one goes in groups,
+// in the given order, one at a time: done(group,res) tells the screen what is stored, so after a failure only the rest is
+// sent again. Repeating a group is safe: the server takes a worker that is already stored as sent for unchanged.
+const SAVE_GROUP=3000,SAVE_GROUP_BYTES=12000000;
+async function commitRosterRows(ops,meta,done){
+  let next=0,size=SAVE_GROUP,failures=0,first=null,last=null,unchanged=true,chained=true;
+  const encoder=new TextEncoder();
+  while(next<ops.length){
+    let end=next,bytes=0;
+    while(end<ops.length&&end-next<size){
+      bytes+=encoder.encode(JSON.stringify(ops[end])).length+2;
+      if(end>next&&bytes>SAVE_GROUP_BYTES)break;
+      end++;
+    }
+    const group=ops.slice(next,end);let res;
+    try{res=await commitRosterGroup(group,meta);}
+    catch(error){
+      if([502,503,504].includes(error.status)&&group.length>500&&failures<4){ // too much for one transaction, or a lost answer
+        failures++;size=Math.max(250,Math.floor(group.length/2));
+        await new Promise(resolve=>setTimeout(resolve,700*failures));continue;
+      }
+      if(next)error.partial={saved:next,total:ops.length};
+      throw error;
+    }
+    if(last&&res.base!==last.updated_at)chained=false; // somebody else saved between two groups
+    first??=res;last=res;if(res.unchanged!==true)unchanged=false;next=end;
+    done?.(group,res);
+  }
+  return {...last,base:chained?first.base:null,unchanged};
+}
 const rosterSplit=Object.freeze({
   query:(q,signal)=>request("store","roster_query",{q},signal),
   rows:(p,signal)=>request("store","roster_rows",p,signal),
   match:(p,signal)=>request("store","roster_match",p,signal),
-  commit:(ops,meta)=>protectWrite(()=>commitRosterRows(ops,meta))
+  commit:(ops,meta,done)=>protectWrite(()=>commitRosterRows(ops,meta,done))
 });
 // Split education access: counts, one page or the people of the opened event; changed events only when saving.
 const educationSplit=Object.freeze({

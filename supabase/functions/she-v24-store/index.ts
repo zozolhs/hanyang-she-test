@@ -674,7 +674,7 @@ async function rosterQuery(a:Account,input:Record<string,unknown>){
     ["search","company","job","process","batch","resign","due","sort","dir","quick","view","facets_for","if_updated_at"].some(k=>q[k]!==undefined&&(typeof q[k]!=="string"||(q[k] as string).length>400))||
     ["offset","limit"].some(k=>q[k]!==undefined&&(!Number.isInteger(q[k])||(q[k] as number)<0||(q[k] as number)>1000000))||
     (q.hours!==undefined&&(typeof q.hours!=="number"||!Number.isFinite(q.hours)))||(q.if_updated_at!==undefined&&!rosterVersion(q.if_updated_at))||
-    !listOf(q.edu,20)||!listOf(q.deleted,20000)||!listOf(q.selected,20000)||!listOf(q.health_uids,20000)||
+    !listOf(q.edu,20)||!listOf(q.deleted,50000)||!listOf(q.selected,50000)||!listOf(q.health_uids,50000)||
     (q.edits!==undefined&&(!Array.isArray(q.edits)||q.edits.length>2000||q.edits.some(e=>!e||typeof e!=="object"||typeof (e as Record<string,unknown>).uid!=="string"))))
     throw new ApiError(400,"연명부 조회 조건 형식 오류");
   const {data,error}=await db.rpc("she_v24_roster_query",{p:q});

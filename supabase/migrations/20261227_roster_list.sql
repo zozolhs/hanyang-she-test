@@ -500,6 +500,7 @@ begin
  select item_count into v_count from public.she_v24_roster_revisions where rev=v_base;
  if v_count is null then select count(*) into v_count from public.she_v24_roster_workers;end if;
  v_count:=v_count+adds-dels;
+ if adds>dels and v_count>she_v24_internal.roster_max_workers() then return jsonb_build_object('status','limit','limit',she_v24_internal.roster_max_workers(),'item_count',v_count-adds+dels);end if;
  if v_ops='[]'::jsonb then
   res:=jsonb_build_object('status','ok','updated_at',v_base,'unchanged',true);
  else

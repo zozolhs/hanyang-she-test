@@ -292,28 +292,42 @@ function operations(){
     const item=normalizeRecord(rosterView.byId.get(uid));sent.set(uid,JSON.stringify(item));
     ops.push(edit.kind==='add'?{kind:'add',uid,item}:{kind:'replace',uid,item,at:edit.at});
   }
-  return {ops,sent,deleted:new Map(S.deleted)};
+  return {ops,sent};
 }
 function validate(ops){
   const items=ops.filter(op=>op.item).map(op=>({item:op.item,no:(rosterView.byIndex.get(op.uid)??S.total)+1})).sort((a,b)=>a.no-b.no);
   validateRecordsForSave(items.map(x=>x.item),index=>items[index].no);
 }
+// What the server confirmed is no longer unsaved. Input typed while the save was running stays unsaved.
+function keep(group,sent,version){
+  for(const {uid,kind} of group){
+    if(kind==='delete'){S.deleted.delete(uid);continue;}
+    const json=sent.get(uid),m=S.meta.get(uid)||{no:(rosterView.byIndex.get(uid)??S.total)+1};
+    m.at=version;m.raw=JSON.parse(json);S.meta.set(uid,m);
+    const rec=rosterView.byId.get(uid);
+    if(!rec||JSON.stringify(normalizeRecord(rec))===json)S.edits.delete(uid);
+    else S.edits.set(uid,{kind:'replace',at:version});
+  }
+}
 async function save(){
-  const {ops,sent,deleted}=operations();
+  const {ops,sent}=operations();
   if(!ops.length){for(const uid of [...S.edits.keys()])if(!changed(uid,S.edits.get(uid)))S.edits.delete(uid);return {updated_at:S.version,merged:false};}
   validate(ops);
   const meta={updatedBy:rosterState.user?.name||'',updatedAt:new Date().toISOString(),educationKeys:EDU_KEYS.slice(),
     expiryRule:'incomplete_and_education_date_plus_2_calendar_months',completeRule:'at_least_8h'};
   setSaveStatus('↻ 서버에 저장 중…');
-  const seen=S.seen,res=await api().commit(ops,meta);
-  for(const uid of deleted.keys())S.deleted.delete(uid);
-  for(const [uid,json] of sent){
-    const m=S.meta.get(uid)||{no:(rosterView.byIndex.get(uid)??S.total)+1};
-    m.at=res.updated_at;m.raw=JSON.parse(json);S.meta.set(uid,m);
-    const rec=rosterView.byId.get(uid);
-    if(!rec||JSON.stringify(normalizeRecord(rec))===json)S.edits.delete(uid);
-    else S.edits.set(uid,{kind:'replace',at:res.updated_at});
+  const seen=S.seen;let stored=0,res;
+  try{res=await api().commit(ops,meta,(group,part)=>{
+    stored+=group.length;if(stored<ops.length)setSaveStatus(`↻ 서버에 저장 중… (${stored.toLocaleString('ko-KR')}/${ops.length.toLocaleString('ko-KR')})`);
+    keep(group,sent,part.updated_at);
+  });}catch(error){
+    if(error.partial){
+      S.cache.clear();S.editMark++;S.facetsStale=true;
+      error.message+=`\n${error.partial.total.toLocaleString('ko-KR')}건 중 ${error.partial.saved.toLocaleString('ko-KR')}건은 저장되었습니다. 나머지는 화면에 남아 있으며, 다시 저장하면 나머지만 저장합니다.`;
+    }
+    throw error;
   }
+  for(const uid of sent.keys()){const m=S.meta.get(uid);if(m){m.at=res.updated_at;if(S.edits.get(uid)?.at)S.edits.get(uid).at=res.updated_at;}}
   // Nobody else saved in between: the rows on screen are current. Otherwise read them again.
   const merged=res.base!==seen&&res.unchanged!==true;
   S.cache.clear();S.editMark++;
