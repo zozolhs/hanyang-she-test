@@ -4,7 +4,7 @@
 body{background:var(--c-bg)!important;color:var(--c-ink)}
 :where(.portal-header,.dashboard-header,header.top,.hc-header){background:white!important;color:var(--c-ink)!important;border-bottom:1px solid var(--c-line);box-shadow:none!important}
 :where(.portal-header,.dashboard-header,header.top,.hc-header) :where(a,.brand strong,.portal-brand strong,.portal-name,.hc-title,.hc-logo-badge){color:var(--c-ink)!important}
-.brand-lockup>svg,#defaultHeaderLogoSvg>svg{display:none!important}
+.brand-lockup>svg,header.top .brand>svg,#defaultHeaderLogoSvg>svg{display:none!important}
 .brand-lockup::before,#defaultHeaderLogoSvg::before,header.top .brand::before,.hc-logo-badge::before,.she-gate-logo::before{content:"";display:inline-block;width:35px;height:29px;flex:none;background:#fff var(--c-logo) center/contain no-repeat;vertical-align:middle;border-radius:3px;margin-right:5px}
 header.top .brand::before,.hc-logo-badge::before{float:left;margin-right:9px}
 #sheAuthOverlay .she-gate-box{background:white;border-radius:18px;box-shadow:none!important;padding:26px 20px!important;border:1px solid var(--c-line)}
