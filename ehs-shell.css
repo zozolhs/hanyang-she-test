@@ -1,0 +1,151 @@
+/* 공통 화면 틀: 위험성평가, 건강검진 변환기, 보건관리 대상을 실적·통계 화면과 같은
+   머리글, 왼쪽 업무 메뉴, 현재 위치, 제목 상자, 본문 칸으로 맞춘다 (2026-12-27).
+   값은 performance.css의 화면 틀과 같다. <body class="ehs-shell">에만 적용된다. */
+body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display:block;margin:0;padding:0;background:#fff!important;font-family:Pretendard,'Malgun Gothic',system-ui,sans-serif}
+.ehs-shell>.portal-header{position:relative!important;z-index:2;display:flex!important;flex-wrap:nowrap!important;align-items:center;justify-content:space-between;gap:8px!important;min-height:56px!important;padding:10px clamp(14px,2vw,30px)!important;background:#fff;color:var(--navy);border-bottom:1px solid var(--navy)!important;box-sizing:border-box}
+.ehs-shell .portal-brand{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:18px!important;width:auto!important;min-width:0;padding:0!important;border:0!important;color:var(--navy)}
+.ehs-shell .brand-lockup{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.ehs-shell .brand-lockup.hidden,.ehs-shell .portal-custom-logo.hidden{display:none}
+.ehs-shell .portal-custom-logo{height:32px;width:auto;object-fit:contain}
+.ehs-shell .portal-logo{width:32px;height:28px;flex:none}
+.ehs-shell .portal-brand strong{font:800 23px/1 Pretendard,'Arial Black',sans-serif;letter-spacing:-.03em}
+.ehs-shell .brand-divider{width:1px;height:24px;background:#b6c6db;flex:none}
+.ehs-shell .portal-name{color:var(--navy);font-size:15px;font-weight:700;line-height:1.6;white-space:nowrap}
+.ehs-shell>.portal-header a{display:flex!important;align-items:center;gap:7px!important;padding:7px 12px!important;border:1px solid var(--ctl);border-radius:7px;color:var(--navy);background:#fff;font-size:13px!important;font-weight:400;line-height:1.5!important;text-decoration:none;white-space:nowrap}
+.ehs-shell>.portal-header a svg{width:17px;height:17px;flex:none}
+.ehs-shell>.portal-header a:hover{background:#edf4fc}
+.ehs-shell>main.perf-shell{display:grid;grid-template-columns:244px minmax(0,1fr);gap:0;width:100%;max-width:none;min-height:calc(100vh - 56px);margin:0;padding:0!important}
+.ehs-shell>main.perf-shell[hidden]{display:none!important}
+.ehs-shell .health-sidebar{align-self:start;position:sticky;top:0;min-width:0;min-height:calc(100vh - 56px);padding:24px 13px 20px;background:#fff;border-right:1px solid #dce6f1;box-sizing:border-box}
+.ehs-shell .workspace-disclosure{display:flex;flex-direction:column;min-width:0}
+.ehs-shell .workspace-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;box-sizing:border-box}
+.ehs-shell .workspace-toggle::-webkit-details-marker{display:none}
+.ehs-shell .workspace-toggle::marker{content:""}
+.ehs-shell .workspace-toggle:hover{background:#edf4fc}
+.ehs-shell .workspace-toggle:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.ehs-shell .workspace-toggle .sidebar-caption{font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;white-space:nowrap}
+.ehs-shell .workspace-chevron{width:21px;height:21px;flex:none}
+.ehs-shell .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(180deg)}
+.ehs-shell .workspace-disclosure:not([open])>:is(.sidebar-footer,nav){display:none}
+.ehs-shell .health-sidebar .ehs-workspace-nav{padding:0!important;gap:6px!important}
+.ehs-shell .sidebar-footer{margin-top:14px;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px}
+.ehs-shell .sidebar-footer small{font-size:9px;letter-spacing:.8px;color:#8497ad}
+.ehs-shell .perf-main{display:block;min-width:0;max-width:none;margin:0;padding:12px 16px 36px;box-sizing:border-box}
+.ehs-shell .perf-breadcrumb{display:flex;align-items:center;gap:9px!important;flex-wrap:wrap;padding:0!important;margin:0 0 13px 4px;color:var(--navy);font-size:13px;font-weight:750;line-height:1.5}
+.ehs-shell .perf-breadcrumb a{padding:10px 8px!important;margin:-10px -8px;border:0;background:none;color:#526d8a;font-size:inherit!important;text-decoration:none}
+.ehs-shell .perf-breadcrumb a:hover{text-decoration:underline}
+.ehs-shell .perf-page-head{position:relative;padding:18px 22px;margin:0 0 14px;background:linear-gradient(105deg,#f8fbff,#e6f1fc);border:1px solid #dce9f8;border-radius:12px}
+.ehs-shell .perf-title{margin:0 0 5px;font-size:26px;font-weight:850;line-height:1.5;letter-spacing:-.045em;color:var(--ink)}
+.ehs-shell .perf-sub{margin:0;font-size:13px;line-height:1.5;color:#435871}
+.ehs-shell .shell-role{position:absolute;right:22px;top:50%;transform:translateY(-50%);padding:6px 12px;border:1px solid var(--ctl);border-radius:7px;background:#fff;color:var(--navy);font-size:12px;font-weight:700}
+@media(min-width:651px){.ehs-shell>main.perf-shell:has(.workspace-disclosure:not([open])){grid-template-columns:58px minmax(0,1fr)}.ehs-shell>main:has(.workspace-disclosure:not([open])) .health-sidebar{padding:17px 7px}.ehs-shell .workspace-disclosure:not([open]) .workspace-toggle{justify-content:center;padding:7px 0}.ehs-shell .workspace-disclosure:not([open]) .sidebar-caption{display:none}}
+@media(max-width:1100px) and (min-width:651px){.ehs-shell>main.perf-shell{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:900px){.ehs-shell .health-sidebar{position:static}.ehs-shell .perf-main{padding:12px}}
+@media(max-width:900px) and (min-width:651px){.ehs-shell>main.perf-shell{grid-template-columns:165px minmax(0,1fr)}}
+@media(max-width:650px){
+.ehs-shell>.portal-header{padding:10px 12px!important}
+.ehs-shell .portal-brand{gap:8px!important}.ehs-shell .brand-lockup{gap:7px}.ehs-shell .portal-brand strong{font-size:19px}.ehs-shell .portal-logo{width:25px;height:23px}
+.ehs-shell :is(.portal-name,.brand-divider,.sidebar-footer){display:none}
+.ehs-shell>.portal-header a{font-size:12px!important;padding:6px 9px!important}
+.ehs-shell>main.perf-shell{display:block;min-height:0}
+.ehs-shell .health-sidebar{min-height:0;padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}
+.ehs-shell .health-sidebar .ehs-workspace-nav{grid-template-columns:1fr 1fr}
+.ehs-shell .workspace-toggle{padding:5px 10px;margin-bottom:4px}
+.ehs-shell .workspace-chevron{width:17px;height:17px;transform:rotate(90deg)}
+.ehs-shell .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(-90deg)}
+.ehs-shell .perf-main{padding:12px 12px 24px}
+.ehs-shell .perf-page-head{padding:15px}.ehs-shell .perf-title{font-size:22px}
+.ehs-shell .shell-role{position:static;display:inline-block;transform:none;margin-top:9px}
+}
+
+/* 본문 부품: 카드, 버튼, 탭, 입력칸을 실적·통계 화면과 같은 크기와 색으로 */
+.ehs-shell .panel{padding:16px;margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 6px #15286e0a}
+.ehs-shell .workspace .panel{margin:0}
+.ehs-shell .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.ehs-shell .stats>div{padding:14px 16px;background:#f0f6fd;border-radius:8px}
+.ehs-shell .stats small{display:block;color:#53657e;font-size:13px}
+.ehs-shell .stats strong{display:block;margin-top:4px;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums}
+.ehs-shell .notice{margin:0 0 14px;padding:11px 14px;background:#f4f8fd;border:1px solid var(--line);border-radius:8px;color:#435871;font-size:13px;line-height:1.6}
+@media(max-width:900px){.ehs-shell .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
+/* 위험성평가 */
+.risk-search{display:flex;gap:8px;margin:0}
+.risk-search input{flex:1;min-width:0;padding:9px 12px;border:1px solid #d4deea;border-radius:7px;background:#fff;color:#1e293b;font-size:15px}
+.risk-search input:focus{outline:2px solid #93c5fd;outline-offset:1px}
+.ehs-shell :is(.risk-search,.risk-suggest,.risk-sync) button{min-height:40px;padding:9px 16px;border:1px solid var(--ctl);border-radius:7px;background:#fff;color:var(--navy);font-size:14px;font-weight:700;white-space:nowrap}
+.ehs-shell .risk-search button.hidden{display:none}
+.ehs-shell .risk-search button.risk-primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.risk-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;color:#53657e;font-size:13px}
+.ehs-shell .risk-suggest button{min-height:32px;padding:5px 11px;background:#eff6fd;border-color:var(--line);font-size:13px;font-weight:600}
+.risk-sync{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #e4ebf3;color:#53657e;font-size:12px}
+.ehs-shell .risk-sync button{min-height:36px;padding:7px 12px;font-size:13px}
+.ehs-shell :is(.risk-search,.risk-suggest,.risk-sync) button:hover:not(:disabled,.risk-primary){background:#f0f6fc}
+.ehs-shell .perf-main h2{font-size:17px;font-weight:800;letter-spacing:-.035em;color:var(--ink)}
+.ehs-shell #categoryTabs{gap:0;margin:0 0 14px;border-bottom:1px solid #d7e2ee}
+.ehs-shell #categoryTabs .cat-tab{padding:9px 18px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:#526d8a;font-size:15px;font-weight:700}
+.ehs-shell #categoryTabs .cat-tab:hover{background:#f6faff}
+.ehs-shell #categoryTabs .cat-tab.border-blue-300{border-bottom-color:var(--navy);color:var(--navy)}
+.ehs-shell :is(#documentGridView,#itemListView)>div:first-child{padding:14px 16px;margin-bottom:14px;border-color:var(--line);border-radius:12px;box-shadow:0 2px 6px #15286e0a}
+.ehs-shell #documentCardsContainer{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px}
+.ehs-shell :is(#documentCardsContainer,#itemCardsContainer)>*{padding:16px;border-color:var(--line);border-radius:12px;box-shadow:0 2px 6px #15286e0a}
+.ehs-shell :is(#documentCardsContainer,#itemCardsContainer)>*:hover{border-color:#9ebfe9}
+.ehs-shell #documentCardsContainer>.col-span-2{grid-column:1/-1}
+.ehs-shell #documentCardsContainer h4{margin-bottom:12px;font-size:16px;color:var(--ink)}
+.ehs-shell :is(#documentGridView,#itemListView,#sheSafetyDetailPanel) button:not(.risk-on){min-height:36px;padding:7px 12px;border:1px solid var(--ctl);border-radius:7px;background:#fff;color:var(--navy);font-size:13px;font-weight:700;box-shadow:none}
+.ehs-shell :is(#documentGridView,#itemListView,#sheSafetyDetailPanel) button:hover:not(:disabled){background:#f0f6fc;color:var(--navy)}
+.ehs-shell :is(#adminNewDocBtn,#adminManualAddItemBtn,#sortAscBtn.text-white,#sortDescBtn.text-white,#sheLoadMore){background:var(--navy)!important;border-color:var(--navy)!important;color:#fff!important}
+.ehs-shell #itemSortFieldSelect{min-height:36px;padding:6px 9px;border-color:#d4deea;border-radius:7px;font-size:13px;color:#1e293b}
+.ehs-shell #itemListView>div:first-child>div:last-child>div:first-child{padding:0;border:0;background:none}
+.ehs-shell #sheSafetyDetailPanel{padding:14px 16px!important;margin-bottom:14px!important;border-color:var(--line)!important;box-shadow:0 2px 6px #15286e0a!important}
+.ehs-shell #sheSafetyDetailPanel label{color:var(--ink)!important}
+.ehs-shell #sheSafetyDetailPanel input{padding:9px 12px!important;border-color:#d4deea!important;border-radius:7px!important}
+.ehs-shell :is(#documentGridView,#itemListView) :is(.bg-blue-50,.bg-emerald-50,.she-badge-blue,.she-badge-green){background:#eff6fd;border-color:var(--line);color:var(--navy)}
+.ehs-shell :is(#documentGridView,#itemListView) .text-emerald-400{color:#9fb3cc}
+.ehs-shell .she-measure{padding:12px 14px;background:#f4f8fd;border-color:var(--line);border-radius:8px}
+.ehs-shell .she-measure strong,.ehs-shell .she-risk-meta b,.ehs-shell .text-\[\#1d6ce0\]{color:var(--navy)}
+.ehs-shell .bg-\[\#1d6ce0\],.ehs-shell .bg-\[\#1d6ce0\]:hover{background-color:var(--navy);color:#fff}
+.ehs-shell #workplaceOnepagePanel{border-color:var(--line);border-radius:12px;box-shadow:0 2px 6px #15286e0a}
+.ehs-shell #workplaceOnepagePanel>div:first-child{background:#eef4fb;border-color:var(--line)}
+.ehs-shell .item-card-accent{border-left-width:1px}
+@media(max-width:767px){
+.ehs-shell #categoryTabs{display:grid;grid-template-columns:repeat(5,auto);overflow:visible;margin:0 0 12px!important;padding:0}
+.ehs-shell #categoryTabs .cat-tab{padding:10px 2px;min-height:44px;font-size:14px;letter-spacing:-.03em}
+.ehs-shell :is(.risk-search,.risk-sync) button{min-height:44px}
+.ehs-shell #sheRiskRefreshBtn{align-items:center}
+.ehs-shell #documentGridView>div:first-child>div:last-child button{flex:1 1 130px;letter-spacing:-.03em}
+.ehs-shell .risk-suggest button{min-height:36px}
+}
+
+/* 건강검진 변환기 */
+.ehs-shell .hc-container{display:flex;flex-direction:column;gap:14px}
+.ehs-shell .hc-container>:is(.perf-breadcrumb,.perf-page-head,.hc-mode-tabs){margin-bottom:0}
+.ehs-shell .hc-mode-tabs{gap:0;padding:0;border-bottom:1px solid #d7e2ee}
+.ehs-shell .hc-mode-tabs button{flex:none;padding:9px 18px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:#526d8a;font-size:15px;font-weight:700}
+.ehs-shell .hc-mode-tabs button[aria-selected="true"]{background:none;color:var(--navy);border-bottom-color:var(--navy)}
+.ehs-shell .hc-info-banner{font-size:13px;padding:11px 14px;background:#f4f8fd;border-color:var(--line);border-radius:8px;color:#435871}
+.ehs-shell .hc-template-status{border-color:var(--ctl);border-radius:7px;color:var(--navy);font-size:12px}
+.ehs-shell .hc-dropzone{padding:32px 20px;border-color:#b9d3f0;border-radius:12px;box-shadow:none}
+.ehs-shell .hc-dropzone:is(:hover,.dragover){border-color:var(--navy);background:#f8fbff;transform:none}
+.ehs-shell .hc-dropzone-icon{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px;border-radius:8px;background:#e7f2fd;color:#1252aa}
+.ehs-shell .hc-dropzone-icon svg{width:30px;height:30px}
+.ehs-shell .hc-dropzone-title{font-size:17px;color:var(--ink)}
+.ehs-shell .hc-dropzone-desc{color:#53657e}
+.ehs-shell :is(.hc-select-btn,.hc-download-btn){min-height:40px;padding:9px 16px;border:1px solid var(--navy);border-radius:7px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;box-shadow:none}
+.ehs-shell :is(.hc-select-btn,.hc-download-btn):hover{background:#203b82}
+.ehs-shell .hc-reset-btn{min-height:40px;border-radius:7px;background:#fff;color:#b91c1c}
+.ehs-shell .hc-stat-card{padding:14px 16px;border:0;border-radius:8px;background:#f0f6fd;box-shadow:none}
+.ehs-shell .hc-stat-label{color:#53657e;font-size:13px;font-weight:400}
+.ehs-shell .hc-stat-card:not(.danger,.warn,.safe) .hc-stat-value{color:var(--navy)}
+.ehs-shell .hc-result-card{padding:16px;border-color:var(--line);border-radius:12px;box-shadow:0 2px 6px #15286e0a}
+.ehs-shell .hc-filter-btn{min-height:36px;border-color:var(--ctl);border-radius:7px;color:var(--navy);font-size:13px}
+.ehs-shell .hc-filter-btn.active{background:var(--navy);border-color:var(--navy);color:#fff}
+.ehs-shell .hc-search-input{min-height:40px;border-color:#d4deea;border-radius:7px}
+.ehs-shell .hc-table-wrap{border-color:var(--line);border-radius:8px}
+.ehs-shell table.hc-table{font-size:13px}
+.ehs-shell table.hc-table th{background:#eef4fb;color:var(--navy);font-weight:750;border-bottom:1px solid var(--line)}
+.ehs-shell .hc-progress-wrap{border-color:var(--line);border-radius:8px}
+.ehs-shell .hc-progress-fill{background:var(--navy)}
+@media(max-width:767px){.ehs-shell .hc-mode-tabs button{flex:1;padding:10px 4px;font-size:14px}.ehs-shell .hc-container{padding:12px 12px 24px;border-radius:0!important}}
+/* 맨 위로 이동 버튼: 이모지 대신 선 화살표와 기본 남색 */
+.ehs-shell #hyScrollTopBtn{font-size:0;background:#16286e;border:1px solid #16286e;color:#fff;align-items:center;justify-content:center}
+.ehs-shell #hyScrollTopBtn::before{content:"";width:9px;height:9px;margin-top:5px;border:solid #fff;border-width:2px 0 0 2px;transform:rotate(45deg)}

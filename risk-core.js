@@ -112,7 +112,7 @@
       // Load ONE-PAGE only after a user opens this category.
       if (frame && frame.dataset.onepageLoaded !== "true") {
         frame.dataset.onepageLoaded = "true";
-        const target = new URL("./onepage-integrated.html?v=20261121-mobileheight", location.href).href;
+        const target = new URL("./onepage-integrated.html?v=20261227-shell1", location.href).href;
         try { frame.contentWindow.location.replace(target); }
         catch (_) { frame.setAttribute("src", target); }
       }
@@ -273,12 +273,12 @@
                   ${sheDisplayText(doc.areaTag)}
                 </span>
                 <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1">
-                  <span>🔄 ${sheDisplayText(revNoText)}</span>
+                  <span>${sheDisplayText(revNoText)}</span>
                   <span class="text-emerald-400">|</span>
                   <span>개정일 ${sheDisplayText(revDateText)}</span>
                 </span>
                 ${isPdf ? `<span class="px-2 py-0.5 rounded bg-red-50 text-red-600 border border-red-200 text-[11px] font-bold">PDF 원본</span>` : ''}
-                ${(hasImages || doc.evalType === '작업장 평가') ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-extrabold">🖼️ 원본 이미지 포함</span>` : ''}
+                ${(hasImages || doc.evalType === '작업장 평가') ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-extrabold">원본 이미지 포함</span>` : ''}
               </div>
               ${adminMode ? `
               <div class="flex items-center gap-1.5 shrink-0">
@@ -286,13 +286,13 @@
                   ${sheAction('openDirectReplaceModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition"
                 >
-                  🔄 개정파일 덮어쓰기
+                  개정파일 덮어쓰기
                 </button>
                 <button
                   data-she-doc-id="${sheDisplayText(doc.id)}" ${sheAction('openDocumentEditModal', [doc.id], 'event')}
                   class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition"
                 >
-                  ✎ 제목·개정 수정
+                  제목·개정 수정
                 </button>
               </div>
               ` : ''}
@@ -452,7 +452,7 @@
               ${sheAction('openOriginalImageViewer', [item.id], 'event')}
               class="px-3.5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 self-end sm:self-center"
             >
-              <span>🖼️ 원본 이미지 크게 보기</span>
+              <span>원본 이미지 크게 보기</span>
             </button>
           </div>
           ` : ''}
@@ -529,7 +529,7 @@
       document.getElementById('modalEditForm').classList.add('hidden');
       const editBtn = document.getElementById('toggleEditModeBtn');
       if (editBtn) {
-        editBtn.textContent = '✎ 웹에서 내용 수정';
+        editBtn.textContent = '웹에서 내용 수정';
         editBtn.classList.toggle('hidden', !isServerAdmin());
       }
 
@@ -593,7 +593,7 @@
       } else {
         readView.classList.remove('hidden');
         editForm.classList.add('hidden');
-        btn.textContent = '✎ 웹에서 내용 수정';
+        btn.textContent = '웹에서 내용 수정';
       }
     }
 

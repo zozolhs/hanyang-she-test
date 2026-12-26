@@ -56,17 +56,11 @@ function restoreIndexView(route){
   if(input)input.value=currentSearchQuery;
   $('clearSearchBtn')?.classList.toggle('hidden',!currentSearchQuery);
   if(typeof updateCategoryTabStyles==='function')updateCategoryTabStyles();
-  if($('sheSearchBackButton'))$('sheSearchBackButton').style.display='inline-flex';
   window.sheV32?.ensureRiskLoaded();if(typeof renderAll==='function')renderAll();
   $('itemDetailModal')?.classList.add('hidden');
   currentEditingItemId=null;
   if(r.modalItem && typeof openItemDetailModal==='function')
     openItemDetailModal(r.modalItem);
-  if($('sheHeaderToolbar'))$('sheHeaderToolbar').dataset.mobileOpen='false';
-  if($('sheMobileMenuToggle')){
-    $('sheMobileMenuToggle').setAttribute('aria-expanded','false');
-    $('sheMobileMenuToggle').textContent='☰ 메뉴';
-  }
   reconcileHeader();
   window.scrollTo(0,0);
  }finally{
@@ -131,11 +125,7 @@ function showMaintenance(){
 }
 function reconcileHeader(){
  const u=state.current;
- if($('currentUserBadge'))$('currentUserBadge').textContent=state.authorized?`접속중: ${u.name}`:'로그인 필요';
- if($('currentUserRoleBadge'))$('currentUserRoleBadge').textContent=isSuper()?'최고관리자':u?.role==='admin'?'관리자':u?.role==='viewer_admin'?'조회관리자':'기술인';
  updateAdminMaintenanceUI();
- if($('sheLogoutBtn'))$('sheLogoutBtn').style.display=state.authorized?'inline-flex':'none';
- if($('sheV24PasswordChange'))$('sheV24PasswordChange').style.display=state.authorized?'inline-flex':'none';
 if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&&state.view==='search'&&canSafetyView()?'inline-flex':'none';
  for(const mod of [...CFG.modules,...previewModules,'community','admin']){
   const c=document.querySelector(`[data-she-module="${mod}"]`);
@@ -151,7 +141,6 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
 }
 function showRiskView(){
  if(!state.authorized)return;
- if($('sheSearchBackButton'))$('sheSearchBackButton').style.display='inline-flex';
  window.sheV32?.ensureRiskLoaded();
  reconcileHeader();
  recordIndexView();
@@ -300,58 +289,19 @@ async function refreshSafetyReadOnly(){
  const status=$('sheSafetySyncStatus');
  if(Date.now()-lastRiskRefreshAt<10000){if(status)status.textContent='최근 새로고침 완료 · 잠시 후 다시 시도해 주세요.';return;}
  const button=$('sheRiskRefreshBtn');riskRefreshBusy=true;
- if(button){button.disabled=true;button.textContent='⏳ 불러오는 중';}
+ if(button){button.disabled=true;button.textContent='불러오는 중';}
  try{
   if(!await checkAccess(true))return;
   if(typeof window.sheV32?.reloadSafetyDataReadOnly!=='function')throw Error('자료 새로고침을 사용할 수 없습니다.');
   const count=await window.sheV32.reloadSafetyDataReadOnly();
   lastRiskRefreshAt=Date.now();
-  if(status){status.textContent='✅ 서버 자료 새로고침 완료 ('+count.toLocaleString('ko-KR')+'건)';status.style.color='#15803d';}
+  if(status){status.textContent='서버 자료 새로고침 완료 ('+count.toLocaleString('ko-KR')+'건)';status.style.color='#15803d';}
  }catch(err){
-  if(status){status.textContent='⚠️ '+(err?.message||'자료 조회에 실패했습니다.');status.style.color='#b91c1c';}
+  if(status){status.textContent=err?.message||'자료 조회에 실패했습니다.';status.style.color='#b91c1c';}
  }finally{
   riskRefreshBusy=false;
-  if(button){button.disabled=false;button.textContent='🔄 자료 새로고침';}
+  if(button){button.disabled=false;button.textContent='자료 새로고침';}
  }
-}
-function openPasswordChange(){
- if(!state.authorized)return showGate();
- const backdrop=document.createElement('div');
- backdrop.className='she-modal-backdrop';backdrop.style.zIndex='100070';
- backdrop.setAttribute('role','dialog');backdrop.setAttribute('aria-modal','true');
- backdrop.setAttribute('aria-label','비밀번호 변경');
- const box=document.createElement('div');box.className='she-gate-box';
- const title=document.createElement('h2');title.textContent='🔑 비밀번호 변경';
- const form=document.createElement('form');form.className='she-gate-form';
- const input=(label,auto)=>{
-  const wrap=document.createElement('label');wrap.append(document.createTextNode(label+' '));
-  const ctrl=document.createElement('input');ctrl.type='password';ctrl.required=true;
-  ctrl.minLength=6;ctrl.maxLength=128;ctrl.autocomplete=auto;wrap.append(ctrl);form.append(wrap);return ctrl;
- };
- const old=input('현재 비밀번호','current-password');
- const minPassword=isSuper()?15:6;
- const pwd=input('새 비밀번호 (최소 '+minPassword+'자리)','new-password');
- const same=input('새 비밀번호 확인','new-password');
- pwd.minLength=same.minLength=minPassword;
- const buttons=document.createElement('div');
- buttons.style.cssText='display:flex;gap:8px;margin-top:12px';
- const save=document.createElement('button');save.type='submit';save.textContent='비밀번호 변경';
- const close=document.createElement('button');close.type='button';close.textContent='닫기';
- close.onclick=()=>backdrop.remove();
- buttons.append(save,close);form.append(buttons);box.append(title,form);backdrop.append(box);
- document.body.append(backdrop);
- form.onsubmit=async event=>{
-  event.preventDefault();save.disabled=true;
-  try{
-   if(pwd.value!==same.value)throw Error('새 비밀번호가 서로 다릅니다.');
-   if([...pwd.value].length<minPassword)throw Error('새 비밀번호는 최소 '+minPassword+'자리여야 합니다.');
-   await window.SHESEC.changePassword(old.value,pwd.value);
-   backdrop.remove();stopUserTimer();state.authorized=false;state.current=null;
-   showGate('비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.');
-  }catch(err){alert(err.message||'비밀번호 변경 실패');}
-  finally{save.disabled=false;old.value='';pwd.value='';same.value='';}
- };
- old.focus();
 }
 async function logout(){
  await window.SHESEC.logout();
@@ -402,7 +352,7 @@ function openModule(module){
       </div>
       <div class="she-measure"><strong>원본 안전대책</strong><p>${esc(riskDisplayedMeasure(item) ?? f.measure)}</p></div>
       ${f.image && /^(data:image\/|https:\/\/)/.test(f.image)
-        ? `<div class="she-image-row"><img loading="lazy" src="${esc(f.image)}" alt="첨부 원본 이미지"><span>🖼️ ${esc(f.imageName || '첨부 원본 이미지')} · 상세보기에서 확대 가능</span></div>` : ''}
+        ? `<div class="she-image-row"><img loading="lazy" src="${esc(f.image)}" alt="첨부 원본 이미지"><span>${esc(f.imageName || '첨부 원본 이미지')} · 상세보기에서 확대 가능</span></div>` : ''}
       <div class="she-risk-meta"><span>원본 ${esc(f.doc)} · 항목 ${esc(numberLabel)} · 페이지 ${esc(f.page)} · 원본행 ${esc(f.row)}</span><b>원본 위치 및 상세보기 →</b></div>`;
     const open = () => {
       if (!canSafetyView()) return;
@@ -481,7 +431,7 @@ function openModule(module){
       head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px';
       const label = document.createElement('label');
       label.htmlFor = 'sheSafetyDetailInput';
-      label.textContent = '🔍 상세 검색 · 현재 평가 결과 내 재검색';
+      label.textContent = '상세 검색 · 현재 평가 결과 내 재검색';
       label.style.cssText = 'font-size:14px;font-weight:800;color:#1e3a8a';
       const count = document.createElement('span');
       count.id = 'sheSafetyDetailCount';
@@ -1035,9 +985,6 @@ function bindLegacy(){
 }
 function attachEvents(){
  document.querySelectorAll('[data-she-module]').forEach(el=>el.addEventListener('click',()=>openModule(el.dataset.sheModule)));
- $('sheLogoutBtn')?.addEventListener('click',logout);
- $('sheV24PasswordChange')?.addEventListener('click',openPasswordChange);
- $('sheSearchBackButton')?.addEventListener('click',()=>{location.href='index.html';});
 $('sheRiskRefreshBtn')?.addEventListener('click',refreshSafetyReadOnly);
  $('sheRefreshAccess')?.addEventListener('click',()=>checkAccess(true));
  document.addEventListener('she:session-reset',()=>{closeSecureAdmin();approvalAccounts=[];$('sheSecureUsers')?.replaceChildren();$('sheSettingsPending')?.replaceChildren();$('sheSettingsApprovalEditor')?.replaceChildren();document.querySelector('.she-settings-dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}));});

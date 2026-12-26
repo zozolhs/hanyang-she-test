@@ -25,23 +25,23 @@
 body:not([data-v24-ready="true"]) .top button,body:not([data-v24-ready="true"]) .months,
 body:not([data-v24-ready="true"]) .sum,body:not([data-v24-ready="true"]) .wrap,
 body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{display:none!important}
-</style><link rel="stylesheet" href="./onepage-dashboard.css?v=20261211-onepage-split1">
+</style><link rel="stylesheet" href="./onepage-dashboard.css?v=20261227-shell1">
 <link rel="stylesheet" href="./mobile-onepage.css?v=20261121b" media="screen">
 </head>
 <body data-v24-ready="false">
 <div class="top">
-  <h1>📋 ONE-PAGE 수시 위험성평가 실시 현황<small>현장 변경사항 수시 위험성평가 · 원본/사진/메일 제출 확인 · 월간 위험성평가 회의 자료</small></h1>
-  <span class="emode" id="emode" hidden>✏️ 수정 모드</span>
-  <button class="btn" id="bEdit" hidden>✏️ 수정</button>
+  <h1>ONE-PAGE 수시 위험성평가 실시 현황<small>현장 변경사항 수시 위험성평가 · 원본/사진/메일 제출 확인 · 월간 위험성평가 회의 자료</small></h1>
+  <span class="emode" id="emode" hidden>수정 모드</span>
+  <button class="btn" id="bEdit" hidden>수정</button>
   <button class="btn pri" id="bNew" hidden>＋ 신규 생성</button>
   <button class="btn dk" id="bDone" hidden>✔ 수정완료</button>
-  <button class="btn" id="bImport">📥 엑셀 가져오기</button>
-  <button class="btn" id="bExport" data-mobile-spreadsheet-export data-mobile-export-key="onepage_excel">📤 엑셀 내보내기</button>
-  <button class="btn" id="bUnsavedBackup" type="button" hidden>📥 미저장 기록 백업</button>
-  <button class="btn" id="bPhotoPdf">📄 월 사진 PDF</button>
-  <button class="btn dk" id="bView">🖥 월 한페이지 보기</button>
-  <button class="btn" id="bPrint">🖨 월 출력</button>
-  <button class="btn" id="bPrintAll">🖨 전체 월 출력</button>
+  <button class="btn" id="bImport">엑셀 가져오기</button>
+  <button class="btn" id="bExport" data-mobile-spreadsheet-export data-mobile-export-key="onepage_excel">엑셀 내보내기</button>
+  <button class="btn" id="bUnsavedBackup" type="button" hidden>미저장 기록 백업</button>
+  <button class="btn" id="bPhotoPdf">월 사진 PDF</button>
+  <button class="btn dk" id="bView">월 한페이지 보기</button>
+  <button class="btn" id="bPrint">월 출력</button>
+  <button class="btn" id="bPrintAll">전체 월 출력</button>
 </div>
 <div id="onepageConnection" role="status" aria-live="polite" style="background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:800;padding:6px 14px">V24 승인 및 ONE-PAGE 서버 자료 확인 중...</div>
 <div class="months" id="months"></div>
@@ -51,11 +51,11 @@ body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{
 <button class="fab" id="fab" title="이 달에 항목 추가">＋</button>
 <div class="toast" id="toast"></div>
 <div class="mdl" id="mdl"><div class="box"><div class="hd"><b id="mt"></b><span id="mAct"></span><button class="btn" id="mClose">닫기</button></div><div class="bd" id="mb"></div></div></div>
-<div class="lb" id="lb"><div class="lt"><input id="lbCap" placeholder="사진 설명 (선택)"><span id="lbN"></span><button class="btn" id="lbDel">🗑 삭제</button><a class="btn" id="lbDl" download>⬇ 저장</a><button class="btn" id="lbClose">✕ 닫기</button></div><div class="li"><button class="nv l" id="lbPrev">‹</button><img id="lbImg"><button class="nv r" id="lbNext">›</button></div></div>
-<div class="pv" id="pv"><div class="pvt"><button class="btn" id="pvPrev">◀</button><b id="pvTitle"></b><button class="btn" id="pvNext">▶</button><span style="flex:1"></span><button class="btn" id="pvZo">－</button><button class="btn" id="pvFit">폭맞춤</button><button class="btn" id="pvZi">＋</button><button class="btn" id="pvMode" title="엑셀 표 / 카드 디자인 전환">🎨 디자인 보기</button><button class="btn pri" id="pvPng">🖼 이미지 저장</button><button class="btn dk" id="pvPrint">🖨 출력</button><button class="btn" id="pvClose">✕ 닫기</button></div><div class="pvb" id="pvb"></div></div>
+<div class="lb" id="lb"><div class="lt"><input id="lbCap" placeholder="사진 설명 (선택)"><span id="lbN"></span><button class="btn" id="lbDel">삭제</button><a class="btn" id="lbDl" download>저장</a><button class="btn" id="lbClose">✕ 닫기</button></div><div class="li"><button class="nv l" id="lbPrev">‹</button><img id="lbImg"><button class="nv r" id="lbNext">›</button></div></div>
+<div class="pv" id="pv"><div class="pvt"><button class="btn" id="pvPrev">◀</button><b id="pvTitle"></b><button class="btn" id="pvNext">▶</button><span style="flex:1"></span><button class="btn" id="pvZo">－</button><button class="btn" id="pvFit">폭맞춤</button><button class="btn" id="pvZi">＋</button><button class="btn" id="pvMode" title="엑셀 표 / 카드 디자인 전환">디자인 보기</button><button class="btn pri" id="pvPng">이미지 저장</button><button class="btn dk" id="pvPrint">출력</button><button class="btn" id="pvClose">✕ 닫기</button></div><div class="pvb" id="pvb"></div></div>
 <div id="printArea"></div>
 <input type="file" id="fx" accept=".xlsx,.xls" hidden>
 <input type="file" id="fp" accept="image/*" multiple hidden>
-<script defer src="./onepage-dashboard-core.js?v=20261226-opt1"></script>
+<script defer src="./onepage-dashboard-core.js?v=20261227-shell1"></script>
 </body>
 </html>
