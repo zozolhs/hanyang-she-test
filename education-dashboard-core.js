@@ -637,7 +637,7 @@
       const serial=++state.scheduleReadSerial,owner=state.user?.id;
       const current=()=>state.authorized&&serial===state.scheduleReadSerial&&state.user?.id===owner;
       try {
-        const response = await globalThis.EHSEducationPaged?.readSchedule(discardDirty)||(scoped?await window.SHESEC.educationScoped.read(scoped,state.ready&&!discardDirty?state.scheduleTimestamp:null).then(r=>r.not_modified?{not_modified:true,updated_at:r.updated_at,error:null}:{data:{id:CONFIG.scheduleRow,items:r.data.events,documents:[{__schema:'hanyang_edu_schedule_v2',reports:r.data.reports}],updated_at:r.updated_at},error:null}):await state.client.from(CONFIG.table)
+        const response = globalThis.EHSEducationPaged&&await globalThis.EHSEducationPaged.readSchedule(discardDirty)||(scoped?await window.SHESEC.educationScoped.read(scoped,state.ready&&!discardDirty?state.scheduleTimestamp:null).then(r=>r.not_modified?{not_modified:true,updated_at:r.updated_at,error:null}:{data:{id:CONFIG.scheduleRow,items:r.data.events,documents:[{__schema:'hanyang_edu_schedule_v2',reports:r.data.reports}],updated_at:r.updated_at},error:null}):await state.client.from(CONFIG.table)
           .select('id,items,documents,updated_at').eq('id',CONFIG.scheduleRow).maybeSingle());
         if(!current())return false;
         if (response.error) throw response.error;

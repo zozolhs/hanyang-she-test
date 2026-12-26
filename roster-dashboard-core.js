@@ -1093,6 +1093,7 @@ async function saveRoster(manual = true) {
     return true;
   } catch (error) {
     showSaveError(error);
+    if (error?.partial) setSaveStatus(`⚠ ${error.partial.total.toLocaleString('ko-KR')}건 중 ${error.partial.saved.toLocaleString('ko-KR')}건 저장 · 나머지는 화면에 남아 있음 · 다시 저장하세요`, 'error');
     if (manual) alert(`연명부 저장에 실패했습니다.\n${error.message || String(error)}\n저장되지 않은 데이터는 화면에 남아 있습니다.`);
     return false;
   } finally {
