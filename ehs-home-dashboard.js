@@ -120,7 +120,7 @@ function render(s){
 }
 function readCache(account){
  try{const c=JSON.parse(sessionStorage.getItem(CACHE_KEY)||"null");
-  if(c&&c.account===account&&Date.now()-c.at<CACHE_MS&&c.data)return c.data;}catch(_){}
+  const age=Date.now()-c?.at;if(c&&c.account===account&&age>=0&&age<CACHE_MS&&c.data)return {data:c.data,age};}catch(_){}
  return null;
 }
 function writeCache(account,data){try{sessionStorage.setItem(CACHE_KEY,JSON.stringify({account,at:Date.now(),data}));}catch(_){}}
@@ -128,8 +128,14 @@ async function load(force=false){
  const sec=window.SHESEC,profile=sec?.profile;
  if(!profile||profile.status!=="approved"||document.body.classList.contains("she-locked"))return;
  const account=String(profile.id||profile.login_id||"")+":"+String(profile.role||"")+":"+JSON.stringify(profile.permissions||{});
- if(account!==lastAccount){lastAccount=account;force=true;}
- const cached=!force&&readCache(account);if(cached){render(cached);return;}
+ if(account!==lastAccount){
+  // First run of this page: show this tab's last summary at once. The server itself reuses one
+  // summary for 60 s, so only an older copy is asked for again (behind what is already shown).
+  const first=!lastAccount;lastAccount=account;force=true;
+  const kept=first&&readCache(account);
+  if(kept){render(kept.data);if(kept.age<60*1000)return;}
+ }
+ const cached=!force&&readCache(account);if(cached){render(cached.data);return;}
  if(typeof sec.homeSummary!=="function"){renderPending();return;}
  if(loading)return loading;
  if(!force&&failedAt&&Date.now()-failedAt<RETRY_MS)return;
@@ -202,7 +208,9 @@ function fitPortal(){
 function scheduleFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitPortal);}
 function init(){
  paintDate();bindShortcuts();renderPending();
- new MutationObserver(()=>{if(document.body.classList.contains("she-locked"))clear();else{void load();void loadNotice();}scheduleFit();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ // While the page is still opening (locked, nothing shown yet, same signed-in tab) keep the last summary.
+ const opening=()=>{try{return !lastAccount&&!!sessionStorage.getItem("she_v24_opaque_session_test");}catch(_){return false;}};
+ new MutationObserver(()=>{if(document.body.classList.contains("she-locked")){if(!opening())clear();}else{void load();void loadNotice();}scheduleFit();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
  document.addEventListener("she:session-reset",clear);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintDate();void load();void loadNotice();}});
  if(!document.body.classList.contains("she-locked")){void load();void loadNotice();}

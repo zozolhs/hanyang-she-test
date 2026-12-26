@@ -1,7 +1,6 @@
 -- 20261226 perf: skip re-comparing the full worker order when it did not change.
 -- Shortens the time the roster row stays locked while several people save at once. Same answers.
--- Also: reading the changes after a bulk save no longer compares every changed worker with every worker
--- (measured in the lab: 9-14 s for 5,000 of 10,000 workers).
+-- Also: the first read of the changes right after a bulk save (lab: about 9 s for 5,000 of 10,000 workers).
 -- Also: a page that missed more than 30 saves gets the changes instead of the whole roster, and its save of
 -- an untouched worker is merged instead of being refused. Same-worker conflicts are refused exactly as before.
 -- Rollback: supabase/rollback/20261226_roster_order_shortcut_rollback.sql
@@ -13,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.she_v24_roster_read_delta_v2(p_base timestamp 
 SET enable_nestloop TO off
 AS $function$
 declare cur_time timestamptz; rb public.she_v24_roster_revisions%rowtype; rc public.she_v24_roster_revisions%rowtype;
- base_order jsonb; cur_order jsonb; base_order_rev timestamptz; cur_order_rev timestamptz; ops jsonb; natural_order jsonb; result jsonb;
+ base_order jsonb; cur_order jsonb; base_order_rev timestamptz; cur_order_rev timestamptz; same_order boolean; changed_uids text[]; ops jsonb; natural_order jsonb; result jsonb;
 begin
  select updated_at into cur_time from public.hanyang_safety_store_base where id='main_v1_roster_master';
  if not found or p_base is null or cur_time<=p_base then return null;end if;
@@ -26,23 +25,30 @@ begin
  select order_uids,rev into base_order,base_order_rev from public.she_v24_roster_revisions where order_uids is not null and rev<=p_base order by rev desc limit 1;
  select order_uids,rev into cur_order,cur_order_rev from public.she_v24_roster_revisions where order_uids is not null and rev<=cur_time order by rev desc limit 1;
  if base_order is null or cur_order is null or jsonb_array_length(base_order)>20000 or jsonb_array_length(cur_order)>20000 then return null;end if;
- with b as (select uid,ord from jsonb_array_elements_text(base_order) with ordinality e(uid,ord)),
+ -- 20261226 perf: look each changed worker up once; the old text repeated the lookups for every use.
+ -- '(valid_to>...) is true' keeps the lookup on the worker key: right after a bulk save the planner used the
+ -- time index instead and read every changed row for every changed worker.
+ same_order:=base_order_rev=cur_order_rev;
+ select coalesce(array_agg(uid),'{}') into changed_uids from (
+   select uid from public.she_v24_roster_workers where valid_from>p_base
+   union select uid from public.she_v24_roster_worker_versions where valid_to>p_base) z;
+ with b as (select uid,ord from jsonb_array_elements_text(case when same_order then '[]'::jsonb else base_order end) with ordinality e(uid,ord)),
  a as (select uid,ord from jsonb_array_elements_text(cur_order) with ordinality e(uid,ord)),
- cand as (select uid from public.she_v24_roster_workers where valid_from>p_base
-          union select uid from public.she_v24_roster_worker_versions where valid_to>p_base),
- d as (select c.uid,a.ord ao,b.ord bo,
-         case when a.ord is not null then (select w.item from public.she_v24_roster_workers w where w.uid=c.uid) end ai,
-         case when b.ord is not null then coalesce(
-           (select w.item from public.she_v24_roster_workers w where w.uid=c.uid and w.valid_from<=p_base),
-           (select v.item from public.she_v24_roster_worker_versions v where v.uid=c.uid and v.valid_from<=p_base and v.valid_to>p_base)) end bi
-       from cand c left join a on a.uid=c.uid left join b on b.uid=c.uid
-       where a.ord is not null or b.ord is not null)
+ p as (select c.uid,a.ord ao,case when same_order then a.ord else b.ord end bo
+       from unnest(changed_uids) c(uid) left join a on a.uid=c.uid left join b on b.uid=c.uid
+       where a.ord is not null or b.ord is not null),
+ d as (select p.uid,p.ao,p.bo,
+         case when p.ao is not null then (select w.item from public.she_v24_roster_workers w where w.uid=p.uid) end ai,
+         case when p.bo is not null then coalesce(
+           (select w.item from public.she_v24_roster_workers w where w.uid=p.uid and w.valid_from<=p_base),
+           (select v.item from public.she_v24_roster_worker_versions v where v.uid=p.uid and v.valid_from<=p_base and (v.valid_to>p_base) is true)) end bi
+       from p offset 0)
  select coalesce(jsonb_agg(case when ai is null then jsonb_build_object('kind','delete','uid',uid)
   else jsonb_build_object('kind',case when bi is null then 'add' else 'replace' end,'uid',uid,'item',ai) end order by coalesce(ao,bo),uid)
   filter(where ai is distinct from bi),'[]'::jsonb)
  into ops from d;
  -- 20261226 perf: same stored order row on both sides means nobody was added, removed or moved.
- if base_order_rev=cur_order_rev then natural_order:=cur_order;
+ if same_order then natural_order:=cur_order;
  else
  with b as (select uid,ord from jsonb_array_elements_text(base_order) with ordinality e(uid,ord)),
  a as (select uid,ord from jsonb_array_elements_text(cur_order) with ordinality e(uid,ord)),
@@ -154,7 +160,7 @@ begin
      select 1 from jsonb_array_elements(v_ops) o
      where (select w.item from public.she_v24_roster_workers w where w.uid=o->>'uid') is distinct from
            coalesce((select w.item from public.she_v24_roster_workers w where w.uid=o->>'uid' and w.valid_from<=p_expected),
-                    (select v.item from public.she_v24_roster_worker_versions v where v.uid=o->>'uid' and v.valid_from<=p_expected and v.valid_to>p_expected)))
+                    (select v.item from public.she_v24_roster_worker_versions v where v.uid=o->>'uid' and v.valid_from<=p_expected and (v.valid_to>p_expected) is true)))
    into changed;
    if changed then raise exception using errcode='P0001',message='merge_reject';end if;
    merged_count:=jsonb_array_length(cur_order)+adds-dels;
