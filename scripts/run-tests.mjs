@@ -37,7 +37,7 @@ const BROWSER = [
   'qa/health-check-browser.mjs', 'qa/community-notice-browser.mjs', 'qa/home-redesign-browser.mjs', 'qa/portal-refactor-browser.mjs',
   'qa/mobile-roster-privacy.mjs', 'qa/navigation-progressive.mjs', 'qa/nonconformity-regdate-browser.mjs',
   'qa/optimization-regression.mjs', 'qa/performance-browser.mjs', 'qa/performance-module.mjs',
-  'qa/regular-education-link.mjs', 'qa/response-latency.mjs', 'qa/responsive-memory-optimization.mjs',
+  'qa/phone-fit-browser.mjs', 'qa/regular-education-link.mjs', 'qa/response-latency.mjs', 'qa/responsive-memory-optimization.mjs',
   'qa/roster-batch-import.mjs', 'qa/roster-batch-visibility.mjs', 'qa/roster-date-sort.mjs',
   'qa/roster-delta-v2.mjs', 'qa/roster-delta-v2-edge.mjs', 'qa/roster-delta-v2-browser.mjs',
   'qa/roster-detail-navigation.mjs', 'qa/roster-export-xlsx.mjs', 'qa/roster-item-merge.mjs',
