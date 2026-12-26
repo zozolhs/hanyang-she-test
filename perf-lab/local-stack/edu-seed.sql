@@ -21,8 +21,8 @@ create temp table evi as select ev.i,ev.d,jsonb_build_object('id','lab-ev-'||ev.
   ||case when iris then '{}'::jsonb else jsonb_build_object('eventTextColor','#1f2937') end
   ||case when not iris and x%4=1 then jsonb_build_object('regularDetail','worker') else '{}'::jsonb end
   ||jsonb_build_object('category',case when iris then 'other' else (array['new','regular','special','other'])[1+x%4] end,
-  'status',case when d>=current_date-3 then 'scheduled' when x%11=0 then 'cancelled' else 'completed' end,
-  'irisProgress',case when not iris then 'scheduled' when d>=current_date-3 then 'scheduled' when x%11=0 then 'cancelled' else 'completed' end,
+  'status',case when d>=current_date-14 then 'scheduled' when x%11=0 then 'cancelled' else 'completed' end,
+  'irisProgress',case when not iris then 'scheduled' when d>=current_date-14 then 'scheduled' when x%11=0 then 'cancelled' else 'completed' end,
   'date',d::text,'startTime',(array['09:00','13:00','09:00'])[1+x%3],'endTime',(array['11:00','15:00','15:00'])[1+x%3],'hours',case when iris then 0 when x%3=2 then 4 else 2 end,'location',(array['교육장 1','교육장 2',''])[1+x%3],
   'instructor',case when iris then '' else '강사' end,'irisGuide',case when iris then '인솔' else '' end,'courseKey',case when iris then '' else (array['eduCommon','eduRegular','edu13ho','edu38ho'])[1+x%4] end,
   'attendeeKeys',coalesce(evk.keys,'[]'::jsonb),'attendeeOutcomes','{}'::jsonb,'attendeeActualHours','{}'::jsonb,'attendeeDetails','{}'::jsonb,'confirmedKeys',null,'confirmedAt','','confirmedBy','','guests',case when not iris and x%9=0 then '["외부 강사"]'::jsonb else '[]'::jsonb end,'notes','','createdAt','2026-01-01T00:00:00.000Z') e
