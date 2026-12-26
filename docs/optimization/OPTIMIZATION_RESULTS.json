@@ -324,13 +324,13 @@
    },
    "risk.html": {
     "cold_lcp_ms": 732,
-    "cold_ready_ms": 5349,
+    "cold_ready_ms": 5694,
     "cls": 0.043,
     "cold_api": 33,
     "warm_lcp_ms": 592,
-    "warm_ready_ms": 2610,
-    "warm_api": 8,
-    "note": "after the 30-chunk limit was removed"
+    "warm_ready_ms": 2463,
+    "warm_api": 9,
+    "note": "re-measured side by side with the baseline, 3.5 s quiet period, 4 visits each"
    },
    "roster.html": {
     "cold_lcp_ms": 632,
@@ -1480,7 +1480,6 @@
   "50000_workers": "full read measured in the database only"
  },
  "notes": [
-  "base 20k risk warm_ready_ms (822) stopped the clock too early; the same visit still made 25 batch calls",
   "at 25-50 users bulk_and_read p95 is higher after because 4-6 times more requests were answered in the same time"
  ]
 }

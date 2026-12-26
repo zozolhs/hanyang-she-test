@@ -324,12 +324,13 @@
    },
    "risk.html": {
     "cold_lcp_ms": 804,
-    "cold_ready_ms": 9983,
+    "cold_ready_ms": 9116,
     "cls": 0.043,
-    "cold_api": 33,
+    "cold_api": 34,
     "warm_lcp_ms": 764,
-    "warm_ready_ms": 822,
-    "warm_api": 8
+    "warm_ready_ms": 13519,
+    "warm_api": 33,
+    "note": "re-measured with a 3.5 s quiet period; the first run stopped its clock during loading (822 ms)"
    },
    "roster.html": {
     "cold_lcp_ms": 652,
