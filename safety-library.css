@@ -1,0 +1,31 @@
+/* 현장기준 > 안전자료실 */
+#app [hidden]{display:none!important}
+#slMessage{padding:12px 16px;background:#edf4ff;border-radius:8px;color:#16286e}#slMessage.error{background:#fff1f2;color:#b91c1c}
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.sl-card{display:flex;flex-direction:column;gap:6px;padding:0 0 12px;text-align:left;border:1px solid #dce7f6;border-radius:10px;overflow:hidden;background:#fff;min-width:0}
+.sl-card:hover:not(:disabled){border-color:#8ab5e8}.sl-card:disabled{opacity:1}
+.sl-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#edf2f8}
+.sl-card strong{padding:4px 12px 0;font-size:15px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sl-card span{padding:0 12px;font-size:12px;font-weight:400;color:#53657e}
+.sl-empty{padding:40px 10px;text-align:center;color:#53657e}
+#slTitle{overflow-wrap:anywhere;border-left:4px solid #2354a2;padding-left:12px;color:#16286e}
+.sl-meta{display:grid;grid-template-columns:90px minmax(0,1fr) 90px minmax(0,1.6fr);border:1px solid #dce7f6;margin-bottom:12px}.sl-meta>*{padding:12px}.sl-meta strong{background:#f4f8fd}
+.sl-viewport{overflow:auto;background:#edf2f8;border:1px solid #dce7f6;border-radius:8px;padding:8px;max-height:82vh}
+.sl-viewport img{display:block;max-width:100%;height:auto;margin:auto}.sl-viewport.sl-zoom img{max-width:none;margin:0}
+#slEditForm{border:1px solid #dce7f6;border-radius:8px;padding:4px 16px;margin-bottom:12px;background:#f7faff}
+#slEditor h2{margin-top:0}
+.sl-date{max-width:240px}
+.sl-drop{display:block;margin:0;padding:30px 16px;text-align:center;border:2px dashed #9ebfe9;border-radius:10px;background:#f7faff;cursor:pointer}.sl-drop.over{background:#e3effd}.sl-drop:focus-within{outline:2px solid #60a5fa;outline-offset:2px}
+.sl-drop strong{display:block;font-size:17px;margin-bottom:6px}.sl-drop span{font-size:13px;font-weight:400;color:#53657e;line-height:1.6}
+.sl-drop input{position:absolute;width:1px;height:1px;padding:0!important;opacity:0;pointer-events:none}
+.sl-picks{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.sl-pick{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid #dce7f6;border-radius:10px;padding:10px}
+.sl-pick-image{display:grid;place-items:center;height:96px;background:#edf2f8;border-radius:6px;overflow:hidden}.sl-pick-image img{width:96px;height:96px;object-fit:contain}
+.sl-pick label{margin:0;font-size:13px}.sl-pick-state{margin:8px 0 0;font-size:14px;color:#53657e;display:flex;flex-wrap:wrap;gap:4px 10px}.sl-pick-state strong{color:#16286e}.sl-pick-state span{color:#0a7a45;font-weight:700}.sl-pick-state.error{color:#b91c1c}
+@media(max-width:700px){
+ .sl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sl-card strong{font-size:14px;padding:2px 9px 0}.sl-card span{padding:0 9px}
+ .sl-meta{grid-template-columns:84px minmax(0,1fr);font-size:13px}.sl-meta>*{padding:9px}
+ #slTitle{font-size:18px}.sl-viewport{padding:4px}
+ .sl-pick{grid-template-columns:72px minmax(0,1fr)}.sl-pick-image{height:72px}.sl-pick-image img{width:72px;height:72px}.sl-pick>button{grid-column:1/-1}
+ .sl-date{max-width:none}
+}

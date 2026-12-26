@@ -11,7 +11,7 @@ assert.match(shared, /data\.code===403&&data\.network===true/);
 const services = {
   community: 'community', 'extension-v2': 'extension', law: 'library_law', 'national-law': 'national_law',
   'nonconformity-v2': 'nonconformity_v2', notices: 'library_notices', performance: 'performance',
-  'permission-v2': 'permission_v2_staging', 'recurrence-v2': 'recurrence_v2', 'site-standards': 'site_standards',
+  'permission-v2': 'permission_v2_staging', 'recurrence-v2': 'recurrence_v2', 'site-standards': 'site_standards', 'safety-library': 'safety_library',
   statistics: 'statistics', store: 'store', theme: 'theme', 'theme-sync': 'theme_sync',
 };
 for (const [fn, svc] of Object.entries(services)) {
