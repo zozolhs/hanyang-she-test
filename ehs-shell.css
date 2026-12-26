@@ -11,9 +11,6 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 .ehs-shell .portal-brand strong{font:800 23px/1 Pretendard,'Arial Black',sans-serif;letter-spacing:-.03em}
 .ehs-shell .brand-divider{width:1px;height:24px;background:#b6c6db;flex:none}
 .ehs-shell .portal-name{color:var(--navy);font-size:15px;font-weight:700;line-height:1.6;white-space:nowrap}
-.ehs-shell>.portal-header a{display:flex!important;align-items:center;gap:7px!important;padding:7px 12px!important;border:1px solid var(--ctl);border-radius:7px;color:var(--navy);background:#fff;font-size:13px!important;font-weight:400;line-height:1.5!important;text-decoration:none;white-space:nowrap}
-.ehs-shell>.portal-header a svg{width:17px;height:17px;flex:none}
-.ehs-shell>.portal-header a:hover{background:#edf4fc}
 .ehs-shell>main.perf-shell{display:grid;grid-template-columns:244px minmax(0,1fr);gap:0;width:100%;max-width:none;min-height:calc(100vh - 56px);margin:0;padding:0!important}
 .ehs-shell>main.perf-shell[hidden]{display:none!important}
 .ehs-shell .health-sidebar{align-self:start;position:sticky;top:0;min-width:0;min-height:calc(100vh - 56px);padding:24px 13px 20px;background:#fff;border-right:1px solid #dce6f1;box-sizing:border-box}
@@ -46,7 +43,6 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 .ehs-shell>.portal-header{padding:10px 12px!important}
 .ehs-shell .portal-brand{gap:8px!important}.ehs-shell .brand-lockup{gap:7px}.ehs-shell .portal-brand strong{font-size:19px}.ehs-shell .portal-logo{width:25px;height:23px}
 .ehs-shell :is(.portal-name,.brand-divider,.sidebar-footer){display:none}
-.ehs-shell>.portal-header a{font-size:12px!important;padding:6px 9px!important}
 .ehs-shell>main.perf-shell{display:block;min-height:0}
 .ehs-shell .health-sidebar{min-height:0;padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}
 .ehs-shell .health-sidebar .ehs-workspace-nav{grid-template-columns:1fr 1fr}
@@ -149,3 +145,4 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 /* 맨 위로 이동 버튼: 이모지 대신 선 화살표와 기본 남색 */
 .ehs-shell #hyScrollTopBtn{font-size:0;background:#16286e;border:1px solid #16286e;color:#fff;align-items:center;justify-content:center}
 .ehs-shell #hyScrollTopBtn::before{content:"";width:9px;height:9px;margin-top:5px;border:solid #fff;border-width:2px 0 0 2px;transform:rotate(45deg)}
+@media(max-width:359px){.ehs-shell #categoryTabs .cat-tab{padding-inline:0;font-size:13px;letter-spacing:-.06em}}

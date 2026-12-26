@@ -58,3 +58,7 @@
  nav[aria-label="현재 위치"] a,[class*="breadcrumb"] a,nav.crumb a{display:inline-block;padding:10px 8px;margin:-10px -8px}
  button[onclick^="quickSearch("]{min-height:32px}
 }
+/* 머리글 로고가 메인화면 버튼을 겸한다 (2026-12-27) */
+a.portal-brand,header.top a.brand{margin-block:-6px;padding:6px 0!important;border:0;background:none;min-height:44px;box-sizing:border-box;border-radius:7px;color:#16286e;text-decoration:none;cursor:pointer;touch-action:manipulation}
+@media(hover:hover){a.portal-brand:hover,header.top a.brand:hover{background:none;opacity:.72}}
+a.portal-brand:focus-visible,header.top a.brand:focus-visible{outline:3px solid #7ba7e8;outline-offset:3px}
