@@ -1,4 +1,4 @@
-// 휴대폰에서 밀지 않고 보기: 현장기준(OPS) 목록·본문과 교육일정 상세 달력 (2026-12-26).
+// 휴대폰에서 표와 이미지를 밀지 않고 보기: 현장기준(OPS) 표, 안전자료실 이미지, 교육일정 상세 달력. 페이지 스크롤은 그대로 (2026-12-26).
 // Synthetic data only; the session script or every request to the server is replaced, so nothing reaches the live server.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ const body = ['□ 목적', text(1), text(2), cells.map(c => c[4]).join(' '), '�
 const list = Array.from({length: 60}, (_, i) => ({document_no: '보호구-' + String(i + 1).padStart(2, '0'), title: '시험 기준 ' + (i + 1), category: i % 2 ? '보호구' : '공도구', revision: 'Rev.08', printed_page: i + 1}));
 const record = {...list[0], revision_date: '2024-11-25', pdf_page: 20, source_name: '시험', body, extracted_tables: [table]};
 const stub = `(()=>{const profile={status:'approved',role:'worker',name:'시험',permissions:{}};window.SHESEC={profile,permit:()=>true,routineCheckDue:()=>false,guard:async()=>({ok:true,profile}),
- edge:async(n,o)=>o.json.action==='list'?{rows:${JSON.stringify(list)}}:{record:{...${JSON.stringify(record)},document_no:o.json.document_no}}};})();`;
+ edge:async(n,o)=>n==='she-v24-safety-library'?(o.json.action==='list'?{rows:[{id:'p1',title:'긴 포스터',doc_date:'2026-12-01',file_size:900,thumb:'',width:600,height:2400}],total:1,page:24}:new Promise(r=>{const c=document.createElement('canvas');c.width=600;c.height=2400;c.getContext('2d').fillRect(0,0,600,2400);c.toBlob(r);})):o.json.action==='list'?{rows:${JSON.stringify(list)}}:{record:{...${JSON.stringify(record)},document_no:o.json.document_no}}};})();`;
 
 const events = [];
 for (const day of [14, 15, 16, 17, 18, 21, 22, 23]) for (const [time, title] of [['07:00', '특별교육 (공통)'], ['13:00', '오후 특별교육 (허가)']])
@@ -48,41 +48,28 @@ async function open(viewport, real) {
   return {context, page, errors};
 }
 const settle = page => page.evaluate(() => new Promise(r => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 60)));
-const fits = async (page, what) => {
-  const m = await page.evaluate(() => ({w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight, iw: innerWidth, ih: innerHeight,
-    side: [...document.querySelectorAll('.table-scroll,.st-table-wrap')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).length}));
-  assert.ok(m.w <= m.iw && m.h <= m.ih && !m.side, `${what}: ${JSON.stringify(m)}`);
-};
 try {
   for (const viewport of [{width: 390, height: 844}, {width: 360, height: 640}]) {
     const {context, page, errors} = await open(viewport), at = viewport.width + 'x' + viewport.height;
     await page.goto(site + 'site-standards.html'); await page.locator('#stRows .post-link').first().waitFor(); await settle(page);
-    // 목록: 넘기면서 60건이 한 번씩 모두 보인다.
-    const seen = [], next = page.locator('#stList .fit-pager button').last();
-    for (;;) { await fits(page, at + ' list'); seen.push(...await page.locator('#stRows .post-link:visible').allTextContents()); if (await next.isDisabled()) break; await next.click(); await settle(page); }
-    assert.deepEqual(seen, list.map(r => r.title));
-    await page.locator('#stSearch').fill('시험'); await page.locator('#stFind').click(); await settle(page);
-    assert.match(await page.locator('#stList .fit-pager span').innerText(), /^1 \//, 'a search starts at the first page');
-    // 본문: 줄이 잘리지 않고, 모든 줄이 한 번은 온전히 보이고, 이어지는 표에는 머리글이 다시 나온다.
+    // 목록은 한 번에 60건이 이어지고 페이지가 스크롤된다.
+    assert.equal(await page.locator('#stRows .post-link:visible').count(), 60);
+    // 본문: 표가 화면 너비 안에 다 보이고, 표 안에 따로 미는 상자가 없다. 글자 크기를 키워도 같다.
     await page.locator('#stRows .post-link').first().click(); await page.locator('#stDetail').waitFor(); await settle(page);
     for (const font of ['', '#stFontUp']) {
       if (font) { await page.locator(font).click(); await settle(page); }
-      const on = page.locator('#stDetail .fit-pager button').last(), whole = new Set(); let total = 0, pages = 0, repeated = 0;
-      for (;;) {
-        pages++; await fits(page, at + ' document');
-        const v = await page.evaluate(() => {
-          const f = document.querySelector('.fit-window').getBoundingClientRect(), top = f.top + document.querySelector('.fit-head').offsetHeight, walk = document.createTreeWalker(document.getElementById('stBody'), NodeFilter.SHOW_TEXT), range = document.createRange(), whole = [], cut = []; let n = 0;
-          while (walk.nextNode()) { range.selectNodeContents(walk.currentNode); for (const r of range.getClientRects()) { const k = n++; if (r.bottom <= top + 1.5 || r.top >= f.bottom - 1.5) continue; (r.top >= top - 1.5 && r.bottom <= f.bottom + 1.5 ? whole : cut).push(k); } }
-          return {n, whole, cut, head: document.querySelector('.fit-head').textContent};
-        });
-        assert.deepEqual(v.cut, [], `${at} page ${pages} cuts a line`); v.whole.forEach(k => whole.add(k)); total = v.n; if (v.head) { repeated++; assert.match(v.head, /머리글0.*머리글7/); }
-        if (await on.isDisabled()) break; await on.click(); await settle(page);
-      }
-      assert.equal(whole.size, total, at + ' every line is shown'); assert.ok(pages > 1 && repeated > 0);
-      while (await page.locator('#stDetail .fit-pager button').first().isEnabled()) await page.locator('#stDetail .fit-pager button').first().click();
+      const m = await page.evaluate(() => ({w: innerWidth, page: document.documentElement.scrollWidth, tall: document.documentElement.scrollHeight > innerHeight,
+        out: [...document.querySelectorAll('#stBody *')].filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth || r.left < 0 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline'; }).length,
+        inner: [...document.querySelectorAll('#stBody, .st-table-wrap')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length}));
+      assert.ok(m.page <= m.w && m.tall && !m.out && !m.inner, `${at} document ${JSON.stringify(m)}`);
     }
-    await page.locator('#stMobileBack').click(); await page.locator('#stList').waitFor(); await settle(page); await fits(page, at + ' back to list');
     assert.deepEqual(errors, []); await context.close();
+
+    // 안전자료실: 세로로 긴 이미지도 전체가 한 화면에 들어온다.
+    const lib = await open(viewport), lp = lib.page; await lp.goto(site + 'safety-library.html'); await lp.locator('.sl-card').first().click(); await lp.locator('#slImage').waitFor();
+    const i = await lp.evaluate(() => { const v = document.getElementById('slViewport'), r = document.getElementById('slImage').getBoundingClientRect(); return {w: r.width, h: r.height, iw: innerWidth, ih: innerHeight, inner: v.scrollHeight - v.clientHeight + v.scrollWidth - v.clientWidth}; });
+    assert.ok(i.w > 0 && i.w <= i.iw && i.h <= i.ih && i.inner <= 1 && Math.abs(i.h / i.w - 4) < .1, `${at} image ${JSON.stringify(i)}`);
+    await lp.locator('#slZoom').click(); assert.equal(await lp.locator('#slImage').evaluate(e => e.getBoundingClientRect().width), 600); assert.deepEqual(lib.errors, []); await lib.context.close();
 
     // 교육일정 상세 달력: 7일이 화면 너비 안에, 한 달이 화면 높이 안에 들어온다.
     const cal = await open(viewport, true), p = cal.page;
@@ -94,13 +81,9 @@ try {
     await p.locator('.cal-event').first().click(); await p.locator('#dayAgendaModal').waitFor(); await p.locator('#dayAgendaCloseBtn').click();
     await p.locator('#monthMode').click(); assert.equal(await p.locator('#monthCompact').isVisible(), true);
     assert.equal(await p.locator('.cal-fit').count(), 0); assert.deepEqual(cal.errors, []); await cal.context.close();
-    console.log(`PASS ${at}: standards list and document, detailed calendar`);
+    console.log(`PASS ${at}: standards tables, library picture, detailed calendar`);
   }
-  // PC는 그대로: 넘김 버튼도 줄인 달력도 없다.
-  const pc = await open({width: 1440, height: 900}); await pc.page.goto(site + 'site-standards.html'); await pc.page.locator('#stRows .post-link').first().waitFor(); await settle(pc.page);
-  assert.equal(await pc.page.locator('#stRows .post-link:visible').count(), 60); assert.equal(await pc.page.locator('.fit-pager:visible').count(), 0);
-  await pc.page.locator('#stRows .post-link').first().click(); await pc.page.locator('#stDetail').waitFor(); await settle(pc.page);
-  assert.equal(await pc.page.locator('.fit-pager:visible').count(), 0); assert.equal(await pc.page.locator('.fit-window').evaluate(e => e.style.height), ''); assert.deepEqual(pc.errors, []);
+  // PC는 그대로: 상세 달력이 줄지 않는다.
   const wide = await open({width: 1440, height: 900}, true); await wide.page.goto(site + 'dashboard.html?scope=education_schedule'); await wide.page.locator('#calendarGrid .cal-event').first().waitFor();
   assert.equal(await wide.page.locator('.cal-fit').count(), 0); assert.deepEqual(wide.errors, []);
   console.log('PASS 1440: unchanged');

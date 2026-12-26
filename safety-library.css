@@ -29,3 +29,5 @@
  .sl-pick{grid-template-columns:72px minmax(0,1fr)}.sl-pick-image{height:72px}.sl-pick-image img{width:72px;height:72px}.sl-pick>button{grid-column:1/-1}
  .sl-date{max-width:none}
 }
+/* phones: the whole picture on one screen, without a scrolling box; 확대 shows it at full size */
+@media(max-width:767px){.sl-viewport:not(.sl-zoom){overflow:hidden;max-height:none}.sl-viewport:not(.sl-zoom) img{width:auto;max-height:82vh;max-height:82svh}}

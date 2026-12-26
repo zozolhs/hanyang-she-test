@@ -93,7 +93,7 @@
 }
 @media(max-width:360px){.st-tools{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);}.st-font-controls{grid-column:1/-1;justify-content:flex-end}.st-font-controls button{min-height:38px;min-width:44px}.st-search button{padding-inline:7px}}
 
-/* Read Korean labels horizontally; keep wide comparisons scrollable. */
+/* Read Korean labels horizontally. */
 @media(max-width:900px){
  .st-body .st-data-table th,.st-body .st-data-table td{writing-mode:horizontal-tb;word-break:keep-all;overflow-wrap:break-word;min-width:5.5em;vertical-align:top}
  .st-body .st-cell-text{writing-mode:horizontal-tb;word-break:keep-all;overflow-wrap:break-word;white-space:pre-wrap;line-height:1.65}
@@ -119,4 +119,17 @@
  .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="2"]{grid-column:1/-1;grid-row:2;padding:11px 12px 15px;min-width:0;max-width:100%;overflow:hidden}
  .st-body .st-procedure-table>tbody>tr:not(:first-child)>td[data-col="2"]>.st-table-wrap{max-width:100%;width:100%;min-width:0;overflow-x:auto}
  .st-body .st-procedure-table>tbody>tr>td .st-cell-text{word-break:keep-all;overflow-wrap:break-word}
+}
+
+/* Every table takes the width of the screen: cells wrap, so nothing is swiped sideways. The page scrolls as usual. */
+@media(max-width:900px){
+ .st-body .st-table-wrap.st-table-wrap{max-width:100%}
+ .st-body .st-table-wrap .st-data-table[class]{min-width:0;width:100%}
+ .st-body .st-table-wrap .st-data-table[class]>tbody>tr>:is(th,td){min-width:0;overflow-wrap:anywhere}
+ .st-body .st-table-wrap .st-data-table[class] .st-cell-text{line-height:1.5;overflow-wrap:anywhere}
+ .st-body .st-table-wrap .st-data-table[class]:not(.st-procedure-table)>tbody>tr>:is(th,td){padding:6px 5px}
+}
+@media(max-width:767px){
+ .st-body .st-table-wrap .st-data-table.st-wide-table[class][class]>tbody>tr>:is(th,td){padding:5px 3px;font-size:calc(var(--st-table-size)*.86);letter-spacing:-.03em}
+ .st-body .st-table-wrap .st-data-table.st-extra-wide[class][class]>tbody>tr>:is(th,td){padding:4px 2px;font-size:calc(var(--st-table-size)*.79);letter-spacing:-.05em}
 }
