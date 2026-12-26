@@ -76,6 +76,7 @@ async function load(){
     return {updated_at:res.updated_at,view:res.view,not_modified:false,error:null,apply(){
       gen=next;state.workerIndex=next.index;state.workerSearch=Object.freeze({split:true});state.importIndexRef=null;state.importIndexes=null;
       state.roster=Object.freeze({split:true,get length(){return next.facets.total;}});
+      if(!cur)setTimeout(prefetchWindow,1500);
       if(!same&&state.ready)setTimeout(()=>{if(active())renderScheduleList();},0); // iris counts of the list need the people
     }};
   }
@@ -150,6 +151,17 @@ function list(kind,draft,search,again){
   const selected=[...draft].filter(k=>{const p=gen.index.get(k);return p&&(kind!=='iris'||workerEligible(p,'','iris'));}).sort((a,b)=>ord(a)-ord(b));
   const others=w.keys.filter(k=>!draft.has(k)).slice(0,Math.max(0,55-selected.length));
   return {count:w.count,visible:[...selected,...others].map(k=>({worker:gen.index.get(k)}))};
+}
+// The people of an unsearched schedule form, fetched once after the page is quiet so the form opens with them. Never
+// touches the slot of a screen part: a form opened meanwhile asks for itself. A failure only means the form asks later.
+async function prefetchWindow(){
+  const key='education\u0001';
+  if(!active()||!state.ready||document.hidden||gen.windows.has(key)||slot('window-education').ticket)return;
+  try{
+    const res=await ask({mode:'window',kind:'education',search:''}),keys=res.rows.map(r=>attendeeKey(r.worker,r.ord));
+    await ensure(keys);
+    if(gen.version===res.updated_at&&!gen.windows.has(key))gen.windows.set(key,{count:res.count,keys});
+  }catch{}
 }
 // One page of a list the server filters and sorts. Requests of one list do not overlap; the newest one is shown.
 function page(name,q,again){
