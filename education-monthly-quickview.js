@@ -105,8 +105,11 @@ function entries(){
 }
 function render(){
  if(!panel||panel.hidden||!isReady())return;
- const people=entries();
- const complete=people.filter(p=>p.completed).length;
+ const paged=globalThis.EHSEducationPaged,found=paged?.active?paged.page("month",{mode:"month",month,page,search:normalize(q("sheRegularQuickSearch").value),status:q("sheRegularQuickStatus").value},render):undefined;
+ if(found===null)return;
+ if(found)page=found.page;
+ const people=found?{length:found.index}:entries();
+ const complete=found?found.done:people.filter(p=>p.completed).length;
  const ym=month.split("-");
  q("sheRegularQuickMonth").textContent=ym[0]+"년 "+Number(ym[1])+"월";
  q("sheRegularQuickStats").textContent=
@@ -115,17 +118,18 @@ function render(){
   " · 이수율 "+(people.length?((complete/people.length)*100).toFixed(1):"0.0")+"% · 미이수 우선 정렬";
  const search=normalize(q("sheRegularQuickSearch").value);
  const status=q("sheRegularQuickStatus").value;
- const found=people.filter(p=>
+ const rows=found?found.rows.map(w=>({workerNo:String(w.workerNo||"—"),name:String(w.name||"—"),company:String(w.company||"—"),birth:String(w.birth||"—"),
+  date:w.regular||"—",completed:Boolean(w.regular)})):people.filter(p=>
   (status==="all"||(status==="completed"&&p.completed)||(status==="pending"&&!p.completed))&&
   (!search||[p.workerNo,p.name,p.company,p.birth].some(value=>normalize(value).includes(search)))
  );
  // Uncompleted workers first, completed workers last; stable company/worker-number ordering within each group.
- found.sort((a,b)=>Number(a.completed)-Number(b.completed)||
+ if(!found)rows.sort((a,b)=>Number(a.completed)-Number(b.completed)||
   a.company.localeCompare(b.company,"ko")||
   compareWorkerNo(a.workerNo,b.workerNo));
- const pages=Math.max(1,Math.ceil(found.length/perPage));page=Math.max(0,Math.min(page,pages-1));
+ const matched=found?found.matched:rows.length,pages=Math.max(1,Math.ceil(matched/perPage));page=Math.max(0,Math.min(page,pages-1));
  const frag=document.createDocumentFragment();
- for(const p of found.slice(page*perPage,(page+1)*perPage)){
+ for(const p of found?rows:rows.slice(page*perPage,(page+1)*perPage)){
   const tr=el("tr");
   for(const value of [p.workerNo,p.name,p.company,p.birth,p.date]){
    tr.append(el("td","",value));
@@ -134,9 +138,9 @@ function render(){
    p.completed?"이수 완료":"미이수");
   tr.append(statusCell);frag.append(tr);
  }
- if(!found.length){const tr=el("tr"),td=el("td","","조건에 맞는 재직 근로자가 없습니다.");td.colSpan=6;tr.append(td);frag.append(tr);}
+ if(!rows.length){const tr=el("tr"),td=el("td","","조건에 맞는 재직 근로자가 없습니다.");td.colSpan=6;tr.append(td);frag.append(tr);}
  q("sheRegularQuickRows").replaceChildren(frag);
- q("sheRegularQuickPage").textContent="검색 "+found.length+"명 · "+(page+1)+"/"+pages+" 페이지";
+ q("sheRegularQuickPage").textContent="검색 "+matched+"명 · "+(page+1)+"/"+pages+" 페이지";
  q("sheRegularQuickPrev").disabled=page===0;
  q("sheRegularQuickNext").disabled=page>=pages-1;
 }

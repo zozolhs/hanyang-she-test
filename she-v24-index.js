@@ -424,9 +424,11 @@ function failure(message,status){
 }
 // Merge only simultaneous, identical business reads, never completed responses.
 const inFlightReads=new Map();
-function request(kind,action,data={}){
-  const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action)||
-    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action)||
+function request(kind,action,data={},signal=null){
+  // A read its screen may cancel is never shared with another reader.
+  if(signal)return requestDirect(kind,action,data,signal);
+  const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action)||
+    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action)||
     kind==="community"&&["list","detail"].includes(action)&&data.count_view!==true||
     kind==="statistics"&&["monthly","home"].includes(action)||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   if(!share||!token){
@@ -444,17 +446,19 @@ function request(kind,action,data={}){
   entry.task.then(finish,finish);
   return entry.task.then(v=>entry.shared?clone(v):v);
 }
-async function requestDirect(kind,action,data={}){
+async function requestDirect(kind,action,data={},signal=null){
   const currentToken=token,epoch=sessionEpoch,authEpoch=authorizationEpoch;
   let response;
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","security_overview","devtools_policy","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
-    kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster"].includes(action) ||
-    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action) ||
+    kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action) ||
+    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action) ||
     kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && ["monthly","home"].includes(action) || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
+  const cancel=()=>controller?.abort();
+  if(signal){if(signal.aborted)throw failure("조회가 새 조회로 대체됐습니다.",499);signal.addEventListener("abort",cancel,{once:true});}
   if(controller) timeoutId=setTimeout(()=>controller.abort(),["session_check","realtime_probe","realtime_sync_watch"].includes(action)?5000:30000);
   try{
     response=await fetch(ENDPOINT+(kind==="auth"?"she-v24-auth":kind==="extension"?"she-v24-extension-v2":kind==="community"?"she-v24-community":kind==="nonconformity"?"she-v24-nonconformity-v2":kind==="performance"?"she-v24-performance":kind==="statistics"?"she-v24-statistics":"she-v24-store"),{
@@ -470,6 +474,7 @@ async function requestDirect(kind,action,data={}){
       ...(controller?{signal:controller.signal}:{})
     });
   }catch{
+    if(signal?.aborted)throw failure("조회가 새 조회로 대체됐습니다.",499);
     if(controller?.signal.aborted)
       throw failure("서버 조회가 30초를 초과해 중단됐습니다. 서버 데이터는 변경되지 않았습니다. 새로고침 후 다시 시도하세요.",504);
     throw failure("인증 서버와 연결할 수 없습니다. 네트워크를 확인하세요.",503);
@@ -478,7 +483,7 @@ async function requestDirect(kind,action,data={}){
   }
   let value;
   try{value=await response.json();}
-  catch{throw failure("서버 응답 형식이 올바르지 않습니다.",503);}
+  catch{if(signal?.aborted)throw failure("조회가 새 조회로 대체됐습니다.",499);throw failure("서버 응답 형식이 올바르지 않습니다.",503);}
   // Responses from the previous session must never change or populate a new session.
   if((currentToken||action==="login"||action==="register")&&(currentToken!==token||epoch!==sessionEpoch))throw failure("이전 로그인 세션의 응답입니다.",401);
   if(kind!=="auth"&&readOnly&&authEpoch!==authorizationEpoch)throw failure("업무 권한이 변경되어 다시 조회해야 합니다.",403);
@@ -1029,6 +1034,96 @@ async function sendRosterDeltaV2(delta,epoch,session){
   return request("store","roster_delta_commit",{...metadata,batch_id});
 }
 
+// Split roster access: a screen reads only the rows it shows, and saves only the workers it changed
+// ({kind,uid,item,at}: "at" is the version that worker was read at). The server checks every row.
+async function commitRosterGroup(ops,meta){
+  const epoch=sessionEpoch,session=token;
+  const active=()=>{if(sessionEpoch!==epoch||token!==session)throw failure("로그인 세션이 변경되었습니다. 저장 결과를 다시 확인하세요.",401);};
+  let res;
+  if(rosterRequestBytes("roster_commit_rows",{ops,meta})<=900000)res=await request("store","roster_commit_rows",{ops,meta});
+  else{
+    const batch_id=crypto.randomUUID(),parts=rosterDeltaParts(ops);
+    // A part is stored once under its own number, so a part whose answer was lost can be sent again.
+    const send=async i=>{
+      for(let attempt=0;;attempt++){
+        active();
+        try{
+          const ack=await request("store","roster_stage_rows",{batch_id,part_index:i,part_count:parts.length,ops:parts[i]});
+          if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
+          return;
+        }catch(error){
+          if(attempt>=2||![502,503,504].includes(error.status))throw error;
+          await new Promise(resolve=>setTimeout(resolve,500*2**attempt));
+        }
+      }
+    };
+    try{
+      await send(0);
+      let next=1,failed=null;
+      const sender=async()=>{while(!failed&&next<parts.length){try{await send(next++);}catch(error){failed??=error;}}};
+      await Promise.all([sender(),sender(),sender()]);
+      if(failed)throw failed;
+      active();
+    }catch(error){
+      if(sessionEpoch===epoch&&token===session)try{await request("store","roster_delta_abort",{batch_id});}catch{}
+      throw error;
+    }
+    res=await request("store","roster_commit_rows",{batch_id,meta});
+  }
+  active();
+  if(res?.status!=="ok"||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
+  // Whole-roster copies of this tab (other modules) are revalidated by their own version checks.
+  educationRosterCache=null;
+  return res;
+}
+// One group is one transaction. A save of up to SAVE_GROUP workers is all or nothing, as before. A larger one goes in groups,
+// in the given order, one at a time: done(group,res) tells the screen what is stored, so after a failure only the rest is
+// sent again. Repeating a group is safe: the server takes a worker that is already stored as sent for unchanged.
+const SAVE_GROUP=3000,SAVE_GROUP_BYTES=12000000;
+async function commitRosterRows(ops,meta,done){
+  let next=0,size=SAVE_GROUP,failures=0,first=null,last=null,unchanged=true,chained=true;
+  const encoder=new TextEncoder();
+  while(next<ops.length){
+    let end=next,bytes=0;
+    while(end<ops.length&&end-next<size){
+      bytes+=encoder.encode(JSON.stringify(ops[end])).length+2;
+      if(end>next&&bytes>SAVE_GROUP_BYTES)break;
+      end++;
+    }
+    const group=ops.slice(next,end);let res;
+    try{res=await commitRosterGroup(group,meta);}
+    catch(error){
+      if([502,503,504].includes(error.status)&&group.length>500&&failures<4){ // too much for one transaction, or a lost answer
+        failures++;size=Math.max(250,Math.floor(group.length/2));
+        await new Promise(resolve=>setTimeout(resolve,700*failures));continue;
+      }
+      if(next)error.partial={saved:next,total:ops.length};
+      throw error;
+    }
+    if(last&&res.base!==last.updated_at)chained=false; // somebody else saved between two groups
+    first??=res;last=res;if(res.unchanged!==true)unchanged=false;next=end;
+    done?.(group,res);
+  }
+  return {...last,base:chained?first.base:null,unchanged};
+}
+const rosterSplit=Object.freeze({
+  query:(q,signal)=>request("store","roster_query",{q},signal),
+  rows:(p,signal)=>request("store","roster_rows",p,signal),
+  match:(p,signal)=>request("store","roster_match",p,signal),
+  commit:(ops,meta,done)=>protectWrite(()=>commitRosterRows(ops,meta,done))
+});
+// Split education access: counts, one page or the people of the opened event; changed events only when saving.
+const educationSplit=Object.freeze({
+  people:(q,scope)=>scope?extensionRequest("education_scoped_people",{scope,q}):request("store","education_people",{q}),
+  schedule:q=>request("store","education_schedule",{q}),
+  commit:(ops,meta)=>protectWrite(async()=>{
+    const res=await request("store","education_commit_events",{ops,meta});
+    fullRows.delete("main_v1_edu_schedule");
+    if(res?.status!=="ok"||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
+    return res;
+  })
+});
+
 function applyReadDelta(base,d,id){
   if(d?.protocol===2)return applyRosterDeltaV2(base,d,id);
   const key=deltaKey(id);
@@ -1575,7 +1670,7 @@ window.SHESEC=Object.freeze({
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data).finally(dropHomeNotice)),
-  edge:edgeCall,client,healthFollowup,securityAdmin,educationScoped:Object.freeze({
+  edge:edgeCall,client,rosterSplit,educationSplit,healthFollowup,securityAdmin,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))

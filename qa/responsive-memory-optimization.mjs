@@ -60,7 +60,7 @@ function setupFilter(code){
  'const $=id=>values[id],CLASS_TO_EDU={},EDU_KEYS=codes,rosterView=view;',
  'const rosterBatchValue=v=>v,isWelderJob=v=>v==="용접공",recordSearchText=r=>r.name.toLowerCase();',
  'const hasValidEducationEntry=v=>!!v,matchesEducationHours=(v,h)=>v.endsWith(" "+h+"h");',
- 'const cache=view.cache,CORE_EDU_KEYS=codes;let stateCalls=0;',
+ 'const cache=view.cache,CORE_EDU_KEYS=codes;let stateCalls=0;const pagedRoster=()=>null;',
  parseCode,recordStateCode.replace('function recordState(record) {','function recordState(record) {stateCalls++;'),
  'const document={querySelectorAll:()=>[],dispatchEvent:()=>{}};',
  'const todayCacheInvalidation=()=>{},showRosterPage=()=>{},resetRosterVirtualScroll=()=>{};',
@@ -80,7 +80,7 @@ bench('roster_resignation_filter_10000',()=>prevFilter.run(args),()=>nextFilter.
 prevFilter.run({filterDueDate:'active'});nextFilter.run({filterDueDate:'active'});
 assert.deepEqual(nextFilter.run(args,true).uids,prevFilter.run(args,true).uids);
 bench('roster_resignation_warm_cache',()=>prevFilter.run(args,true),()=>nextFilter.run(args,true),15);
-const offsetFn=code=>new Function('rosterView','matchMedia',code+';return rosterVirtualOffsets');
+const offsetFn=code=>new Function('rosterView','matchMedia','const pagedRoster=()=>null;'+code+';return rosterVirtualOffsets');
 const beforeOffsets=offsetFn(old.offsets),afterOffsets=offsetFn(part(roster,'function rosterVirtualOffsets()','function rosterVirtualIndex('));
 for(const mobile of [false,true]){
  const view=()=>({filtered:rows,virtualMobile:mobile,virtualHeights:new Map(rows.slice(0,25).map((r,i)=>[r.uid,50+i]))});

@@ -8,6 +8,9 @@ const transferKey="she_education_selected_workers_v1";
 const irisTransferKey="she_iris_selected_workers_v1";
 const selected=new Set();
 const SMART_BATCH_SIZE=matchMedia("(max-width:900px), (pointer:coarse)").matches?24:40;
+// Split reading (roster-paged.js): the list below holds only the cards loaded so far, the server counts the rest.
+const paged=()=>window.EHSRosterPaged?.active?window.EHSRosterPaged:null;
+let pagedSeq=0,pagedAbort=null,pagedBusy=false,pagedCount=0,pagedTotal=0;
 let smartMemo=null;
 function getSmartMemo(all){
  if(typeof todayCacheInvalidation==="function")todayCacheInvalidation();
@@ -25,7 +28,7 @@ function smartSearchText(rec){
  }
  return normalizedSmartSearch(rec);
 }
-document.addEventListener("she:session-reset",()=>{smartMemo=null;selected.clear();currentResults=[];renderedCount=0;lastAccount=null;resetScroll=true;hideDetail();q("sheSmartList").replaceChildren();try{sessionStorage.removeItem(transferKey);sessionStorage.removeItem(irisTransferKey);}catch{}});
+document.addEventListener("she:session-reset",()=>{smartMemo=null;pagedSeq++;pagedAbort?.abort();pagedBusy=false;pagedCount=pagedTotal=0;selected.clear();currentResults=[];renderedCount=0;lastAccount=null;resetScroll=true;hideDetail();q("sheSmartList").replaceChildren();try{sessionStorage.removeItem(transferKey);sessionStorage.removeItem(irisTransferKey);}catch{}});
 let mode="",quick="active",openUid=null,pending=false,lastAccount=null;
 let currentResults=[],renderedCount=0,resetScroll=true,scrollPending=false;
 let mobileDetailReturn=null;
@@ -71,7 +74,7 @@ function setMode(next,remember=true){
  q("sheFullMode").setAttribute("aria-pressed",String(mode==="full"));
  if(remember&&rosterState.user?.id)sessionStorage.setItem("she_roster_view_"+rosterState.user.id,mode);
  if(mode==="smart")render();
- else hideDetail();
+ else{hideDetail();void paged()?.openFull();}
 }
 function status(rec){
  const r=recordState(rec);
@@ -96,7 +99,7 @@ function matches(rec,term,company){
  if(quick==="incomplete"&&(st.resigned||!(smartMemo?.source===rosterView.records&&smartMemo.epoch===rosterView.filterEpoch?smartMemo.incomplete.has(rec):!must.every(k=>parseEducation(rec[k]).completed))))return false;
  return true;
 }
-function hideDetail(returnToList=false){clearPerfHistory();const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
+function hideDetail(returnToList=false){clearPerfHistory();if(openUid)globalThis.EHSRosterPaged?.pin(openUid,false);const side=q("sheRosterDetail");const previous=mobileDetailReturn;mobileDetailReturn=null;side.hidden=true;openUid=null;if(returnToList&&previous&&isMobileDetail())requestAnimationFrame(()=>{if(!openUid)window.scrollTo({left:previous.x,top:previous.y,behavior:"instant"});});}
 // Only a verified, currently visible roster phone field can be copied by this button.
 function copyablePhone(value){
  const phone=String(value??"").trim();
@@ -181,7 +184,8 @@ document.addEventListener("she:permission-hint",()=>{clearPerfHistory();if(openU
 function detail(uid){
  if(!rosterState.authorized)return;
  const rec=rosterView.byId.get(uid);if(!rec)return;
- openUid=uid;
+ if(openUid&&openUid!==uid)paged()?.pin(openUid,false);
+ openUid=uid;paged()?.pin(uid,true);
  const side=q("sheRosterDetail");
  side.classList.toggle("she-roster-resigned",recordState(rec).resigned);
  side.replaceChildren();
@@ -239,8 +243,9 @@ function detail(uid){
    const input=q("searchInput");input.value=String(rec.workerNo||rec.name||"");
    for(const id of ["filterCompany","filterBatch","filterJob","filterProcess","filterResign","filterDueDate","filterEducationHours","filterHealthStatus"])if(q(id))q(id).value="";
    document.querySelectorAll(".edu-filter:checked").forEach(el=>el.checked=false);
-   filterTable();
-   requestAnimationFrame(()=>q("tableBody").querySelector('tr[data-uid="'+CSS.escape(rec.uid)+'"] input[data-field]')?.focus());
+   const shown=filterTable();
+   const focusRow=()=>requestAnimationFrame(()=>q("tableBody").querySelector('tr[data-uid="'+CSS.escape(rec.uid)+'"] input[data-field]')?.focus());
+   if(paged())void Promise.resolve(shown).then(focusRow);else focusRow();
   });
   const actions=node("div","she-smart-detail-actions");
   actions.append(edit);
@@ -248,6 +253,74 @@ function detail(uid){
  }
  side.hidden=false;
 }
+// Result of the split list: the number of matches, and the records loaded so far (always the first ones).
+class SmartWindow{
+ constructor(length){this.length=length;this.uids=[];}
+ get loaded(){return this.uids.length;}
+ *[Symbol.iterator](){for(const uid of this.uids){const rec=rosterView.byId.get(uid);if(rec)yield rec;}}
+}
+function smartRequest(limit=SMART_BATCH_SIZE){
+ const term=q("sheSmartSearch").value.normalize("NFKC").toLowerCase().trim(),company=q("sheSmartCompany").value;
+ return {view:"smart",quick,...(term?{search:term}:{}),...(company?{company}:{}),...(quick==="health"?{health_uids:[...rosterHealthFlags.keys()]}:{}),offset:0,limit};
+}
+function paintCompanies(companies){
+ const companyInput=q("sheSmartCompany"),prev=companyInput.value,signature=JSON.stringify(companies);
+ if(companyInput.dataset.signature===signature&&companyInput.options.length===companies.length+1)return true;
+ const frag=document.createDocumentFragment(),first=node("option","","전체 업체");first.value="";frag.append(first);
+ companies.forEach(name=>{const opt=node("option","",name);opt.value=name;frag.append(opt);});
+ companyInput.replaceChildren(frag);companyInput.dataset.signature=signature;
+ companyInput.value=companies.includes(prev)?prev:"";
+ return companyInput.value===prev;
+}
+async function renderPaged(){
+ const p=paged(),seq=++pagedSeq,root=q("sheSmartList");
+ pagedAbort?.abort();const abort=pagedAbort=new AbortController();pagedBusy=true;
+ const limit=Math.min(500,resetScroll?SMART_BATCH_SIZE:Math.max(SMART_BATCH_SIZE,renderedCount)),sent=new Set(selected);
+ const slow=setTimeout(()=>{if(seq===pagedSeq)q("sheSmartSummary").textContent="조회 중…";},400);
+ try{
+  const res=await p.ask(p.withSelection(smartRequest(limit),sent),abort.signal);
+  if(seq!==pagedSeq||mode!=="smart"||!rosterState.ready||!rosterState.authorized)return;
+  p.take(res);
+  if(!paintCompanies([...p.facets.companies_raw].sort((a,b)=>a.localeCompare(b,"ko")))){clearTimeout(slow);return renderPaged();}
+  for(const uid of res.selected_gone||[])selected.delete(uid);
+  currentResults=new SmartWindow(res.matched);currentResults.uids=res.rows.map(r=>r.item.uid);
+  pagedTotal=res.selectable;pagedCount=p.countSelection(res,sent);
+  for(const uid of selected)if(!sent.has(uid)&&currentResults.uids.includes(uid))pagedCount++;
+  for(const uid of sent)if(!selected.has(uid)&&!(res.selected_gone||[]).includes(uid)&&currentResults.uids.includes(uid))pagedCount--;
+  const previousScroll=root.scrollTop,counts=p.facets.counts;
+  root.replaceChildren();renderedCount=0;pagedBusy=false;
+  q("sheSmartSummary").textContent="조회 "+res.matched.toLocaleString("ko-KR")+"명 / 전체 "+p.total.toLocaleString("ko-KR")+"명";
+  q("sheSmartCounters").textContent="재직 "+counts.active+"명 · 교육 만료 "+counts.expired+"명 · 도래 예정 "+counts.soon+"명 · 필수교육 미이수 "+counts.incomplete+"명";
+  appendSmartBatch(currentResults.loaded);
+  if(!res.matched)root.append(node("div","she-smart-empty","해당 조건에 맞는 근로자가 없습니다."));
+  root.scrollTop=resetScroll?0:previousScroll;resetScroll=false;queueSmartScroll();
+  q("sheSmartTransfer").hidden=!allowedToTransfer("education");
+  if(q("sheSmartIrisTransfer"))q("sheSmartIrisTransfer").hidden=!allowedToTransfer("iris");
+  updateTransfer();
+  if(openUid&&rosterView.byId.has(openUid))detail(openUid);
+ }catch(error){
+  if(seq!==pagedSeq||error.status===499)return;
+  q("sheSmartSummary").textContent=error.overlay?error.message:"조회 실패 · 다시 검색하거나 새로고침하세요.";
+ }finally{clearTimeout(slow);if(seq===pagedSeq)pagedBusy=false;}
+}
+// Reads the next cards, then draws them. One request at a time; a new search replaces it.
+async function loadSmartBatch(count){
+ if(pagedBusy)return;
+ const p=paged(),win=currentResults,seq=pagedSeq,abort=pagedAbort;pagedBusy=true;
+ try{
+  const res=await p.ask({...smartRequest(Math.min(500,Math.max(count,SMART_BATCH_SIZE*2))),offset:win.loaded},abort?.signal);
+  if(seq!==pagedSeq||currentResults!==win)return;
+  if(res.updated_at!==p.version||res.matched!==win.length){schedule();return;}
+  p.take(res);win.uids.push(...res.rows.map(r=>r.item.uid));pagedBusy=false;
+  if(res.rows.length){appendSmartBatch(count);queueSmartScroll();}
+ }catch(error){if(seq===pagedSeq&&error.status!==499)q("sheSmartPage").textContent="조회 실패 · 아래로 다시 스크롤하세요.";}
+ finally{if(seq===pagedSeq)pagedBusy=false;}
+}
+window.EHSRosterSmart=Object.freeze({
+ isSmart:()=>mode?mode==="smart":((sessionStorage.getItem("she_roster_view_"+(rosterState.user?.id||""))||((rosterState.user?.role==="viewer_admin"||matchMedia("(max-width:720px)").matches)?"smart":"full"))==="smart"),
+ request:()=>smartRequest(),
+ uses:uid=>openUid===uid||mode==="smart"&&currentResults instanceof SmartWindow&&currentResults.uids.includes(uid)
+});
 function render(){
  if(mode!=="smart"||!rosterState.ready||!rosterState.authorized)return;
  if(quick==="health"&&!healthAvailable()){
@@ -255,6 +328,7 @@ function render(){
  }
  const account=rosterState.user?.id||null;
  if(lastAccount!==account){smartMemo=null;selected.clear();lastAccount=account;resetScroll=true;hideDetail();}
+ if(paged()){void renderPaged();return;}
  pruneSmartSelection();
  const all=rosterView.records||[];
  const {companies,counts}=getSmartMemo(all);
@@ -290,7 +364,8 @@ function render(){
  if(openUid&&rosterView.byId.has(openUid))detail(openUid);
 }
 function smartSelectable(rec){return Boolean(rec&&!(rosterView.cache.get(rec.uid)?.resigned??rosterCurrentlyResigned(rec)));}
-function pruneSmartSelection(){for(const uid of selected){if(!smartSelectable(rosterView.byId.get(uid)))selected.delete(uid);}}
+function pruneSmartSelection(){if(paged())return; // the server reports the workers that can no longer be chosen
+ for(const uid of selected){if(!smartSelectable(rosterView.byId.get(uid)))selected.delete(uid);}}
 function smartPersonCard(rec,canTransfer){
   const item=node("article","she-smart-person");
   if(recordState(rec).resigned) item.classList.add("she-roster-resigned");
@@ -331,10 +406,11 @@ function updateSmartScrollStatus(){
 function appendSmartBatch(count=SMART_BATCH_SIZE){
  if(mode!=="smart"||!rosterState.ready||!rosterState.authorized)return;
  const root=q("sheSmartList");
- const end=Math.min(currentResults.length,renderedCount+count);
+ const split=paged(),end=Math.min(split?currentResults.loaded:currentResults.length,renderedCount+count);
+ if(split&&end===renderedCount&&renderedCount<currentResults.length){void loadSmartBatch(count);return;}
  if(end>renderedCount){
   const frag=document.createDocumentFragment(),canTransfer=allowedToTransfer();
-  for(let i=renderedCount;i<end;i++)frag.append(smartPersonCard(currentResults[i],canTransfer));
+  for(let i=renderedCount;i<end;i++){const rec=split?rosterView.byId.get(currentResults.uids[i]):currentResults[i];if(rec)frag.append(smartPersonCard(rec,canTransfer));}
   root.append(frag);renderedCount=end;
  }
  updateSmartScrollStatus();
@@ -349,7 +425,7 @@ function queueSmartScroll(){
   if(!root.clientHeight)return;
   if(root.scrollHeight-root.scrollTop-root.clientHeight<=320){
    appendSmartBatch();
-   if(renderedCount<currentResults.length&&root.scrollHeight-root.scrollTop-root.clientHeight<=320)queueSmartScroll();
+   if(!pagedBusy&&renderedCount<currentResults.length&&root.scrollHeight-root.scrollTop-root.clientHeight<=320)queueSmartScroll();
   }
  });
 }
@@ -357,6 +433,7 @@ function toggleSmartResults(selection,records,checked){
  for(const rec of records){if(checked&&smartSelectable(rec))selection.add(rec.uid);else selection.delete(rec.uid);}
 }
 function smartSelectionState(selection,records){
+ if(records instanceof SmartWindow)return {total:pagedTotal,count:pagedCount,checked:pagedTotal>0&&pagedCount===pagedTotal,partial:pagedCount>0&&pagedCount<pagedTotal};
  let total=0,count=0;
  for(const rec of records){if(smartSelectable(rec)){total++;if(selection.has(rec.uid))count++;}}
  return {total,count,checked:total>0&&count===total,partial:count>0&&count<total};
@@ -372,8 +449,21 @@ function updateSmartSelection(){
  const result=smartSelectionState(selected,currentResults);
  master.checked=result.checked;master.indeterminate=result.partial;
  master.disabled=!allowed||result.total===0;
- const total=[...selected].filter(uid=>rosterView.byId.has(uid)).length;
+ const total=paged()?selected.size:[...selected].filter(uid=>rosterView.byId.has(uid)).length;
  q("sheSmartSelectedCount").textContent="조회 선택 "+result.count+"명 / 전체 선택 "+total+"명";
+}
+// "Select all" covers the whole result, also the cards that are not on screen.
+async function selectPagedResults(on){
+ const p=paged(),win=currentResults,master=q("sheSmartSelectAll");
+ if(!on){selected.clear();pagedCount=0;syncSmartChecks();updateTransfer();return;}
+ master.disabled=true;
+ try{
+  const res=await p.ask({...smartRequest(0),want_uids:true});
+  if(currentResults!==win)return;
+  if(res.updated_at!==p.version){schedule();return;}
+  for(const uid of res.uids)selected.add(uid);pagedCount=pagedTotal=res.uids.length;
+ }catch(error){if(error.status!==499)alert("전체 선택에 실패했습니다. "+(error.message||""));}
+ finally{syncSmartChecks();updateTransfer();}
 }
 function currentSmartResults(){
  const term=q("sheSmartSearch").value.normalize("NFKC").toLowerCase().trim();
@@ -392,6 +482,7 @@ function initSmartSelection(){
  bar.append(label,count,hint);summary.after(bar);
  master.addEventListener("change",()=>{
   if(!allowedToTransfer()){updateSmartSelection();return;}
+  if(paged()){void selectPagedResults(master.checked);return;}
   currentResults=currentSmartResults();
   if(master.checked)toggleSmartResults(selected,currentResults,true);
   else selected.clear();
@@ -408,14 +499,19 @@ function updateTransfer(){
  if(iris){iris.textContent="홍채일정 등록 ("+count+"명)";iris.disabled=count===0||!allowedToTransfer("iris");}
 
 }
-function transfer(kind="education"){
+function transfer(kind="education",loaded=false){
  if(!allowedToTransfer(kind)){alert("교육일정 수정 권한이 필요합니다.");return;}
+ const split=paged();
+ if(split&&!loaded&&selected.size&&selected.size<=2000){
+  split.rowsOf([...selected]).then(()=>transfer(kind,true),error=>alert("선택한 인원을 불러오지 못했습니다. "+(error.message||"")));return;
+ }
+ if(split&&selected.size>2000)return alert("한 번에 150명 이하를 선택해 주세요.");
  const keys=[...selected].map(uid=>rosterView.byId.get(uid)).filter(rec=>rec&&!recordState(rec).resigned)
   .map(rec=>String(rec.workerNo||"").trim()? "worker:"+String(rec.workerNo).trim()
     : rec.uid?"uid:"+rec.uid:null).filter(Boolean);
  if(!keys.length)return alert("근로번호 또는 고유 식별값이 있는 재직자를 선택해 주세요.");
  if(keys.length>150)return alert("한 번에 150명 이하를 선택해 주세요.");
- const visible=smartSelectionState(selected,currentSmartResults()).count;
+ const visible=smartSelectionState(selected,split?currentResults:currentSmartResults()).count;
  const notice=rosterSelectionNotice(keys.length,visible);
  if(notice&&!confirm(notice+"선택된 전체 인원을 전송하시겠습니까?"))return;
  const route=kind==="iris"?"iris":"education";
@@ -432,8 +528,10 @@ function smartListChange(event){
  const checkbox=event.target.closest?.(".she-smart-check");
  if(!checkbox||!q("sheSmartList").contains(checkbox))return;
  const uid=checkbox.dataset.uid;
+ const had=selected.has(uid);
  if(checkbox.checked&&allowedToTransfer()&&smartSelectable(rosterView.byId.get(uid)))selected.add(uid);
  else{selected.delete(uid);checkbox.checked=false;}
+ if(globalThis.EHSRosterPaged?.active)pagedCount+=Number(selected.has(uid))-Number(had);
  updateTransfer();
 }
 function smartListClick(event){

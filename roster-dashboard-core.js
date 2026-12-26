@@ -85,6 +85,8 @@ const rosterState = {
   serverEducationOver8: new Map()
 };
 const $ = (id) => document.getElementById(id);
+// Split reading (roster-paged.js): when active the browser holds only the rows it shows.
+function pagedRoster(){return window.EHSRosterPaged?.active?window.EHSRosterPaged:null;}
 let rosterHealthFlags=new Map(),rosterHealthReady=false,rosterHealthOwner=null,rosterHealthPending=null,rosterHealthLast=0,rosterHealthSeq=0,rosterHealthFailed=false;
 function rosterHealthAllowed(){
   return Boolean(rosterState.authorized&&rosterState.user&&window.SHESEC?.canWrite(rosterState.user,"roster")&&
@@ -537,6 +539,7 @@ function invalidateRecordCache(uid) {
   rosterView.cache.delete(uid);
   rosterView.searchIndex.delete(uid);
   rosterView.filterEpoch++;
+  pagedRoster()?.touch(uid);
 }
 function recordSearchText(rec) {
   const cached = rosterView.searchIndex.get(rec.uid);
@@ -769,7 +772,8 @@ function rosterVirtualOffsets(){
   if(rosterView.virtualMobile!==mobile){rosterView.virtualMobile=mobile;rosterView.virtualHeights.clear();}
   const guess=mobile?132:62,rows=rosterView.filtered,a=new Array(rows.length+1);
   a[0]=0;let total=0;
-  for(let i=0;i<rows.length;i++){total+=rosterView.virtualHeights.get(rows[i].uid)||guess;a[i+1]=total;}
+  const paged=pagedRoster();
+  for(let i=0;i<rows.length;i++){total+=rosterView.virtualHeights.get(paged?rows.uidAt(i):rows[i].uid)||guess;a[i+1]=total;}
   rosterView.virtualOffsets=a;rosterView.virtualSource=rosterView.filtered;
 }
 function rosterVirtualIndex(y){
@@ -817,6 +821,8 @@ function showRosterPage(){
   const began=performance.now(),count=rosterView.filtered.length,tbody=$('tableBody');
   if(rosterView.virtualSource!==rosterView.filtered||rosterView.virtualMobile!==matchMedia('(max-width:767px)').matches)rosterVirtualOffsets();
   const start=rosterView.virtualStart=Math.max(0,Math.min(Math.max(0,count-rosterView.pageSize),rosterView.virtualStart));
+  const paged=pagedRoster();
+  if(paged&&!paged.ensure(start,start+rosterView.pageSize))return;
   const slice=rosterView.filtered.slice(start,start+rosterView.pageSize),wanted=new Set(slice.map(r=>r.uid)),current=new Map([...tbody.rows].map(row=>[row.dataset.uid,row]));
   const active=document.activeElement,focused=active?.closest?.('#tableBody tr');
   if(focused&&!wanted.has(focused.dataset.uid))active.blur();
@@ -829,7 +835,7 @@ function showRosterPage(){
     if(tbody.rows[i]!==row){if(row===focused&&document.activeElement===active)active.blur();tbody.insertBefore(row,tbody.rows[i]||null);}
   }
   rosterVirtualSpacers();
-  $('rowCount').textContent=String(count);$('rosterTotalCount').textContent=String(rosterView.records.length);
+  $('rowCount').textContent=String(count);$('rosterTotalCount').textContent=String(paged?paged.total:rosterView.records.length);
   $('rosterPageInfo').textContent=count?`${start+1}~${start+slice.length}명 표시 / 총 ${count.toLocaleString('ko-KR')}명`:'검색 결과 없음';
   $('rosterSelectedCount').textContent=`선택 ${rosterView.selected.size}명`;
   updateSelectAllCheck();rosterView.lastRenderMs=performance.now()-began;
@@ -866,12 +872,12 @@ function markDirty() {
   rosterState.debounceTimer = setTimeout(() => saveRoster(false), 1700);
 }
 
-function validateRecordsForSave(items) {
+function validateRecordsForSave(items,rowNumber=index=>index+1) {
   // 동일한 교육 이수값/날짜는 파일 전체에서 한 번만 검증하되, 오류 행 번호는 그대로 보고합니다.
   const eduValid=new Map(),dateValid=new Map();
   for (let index=0; index<items.length; index++) {
     const row = items[index];
-    if(rosterBatchValue(row.educationBatch)===null)throw new Error((index+1)+'번째 행의 차수 형식 오류');
+    if(rosterBatchValue(row.educationBatch)===null)throw new Error(rowNumber(index)+'번째 행의 차수 형식 오류');
     for (const key of EDU_KEYS) {
       const val = String(row[key] || '').trim();
       if (!val) continue;
@@ -881,13 +887,13 @@ function validateRecordsForSave(items) {
         valid=Boolean(match&&strictDate(match[1])&&Number.isFinite(Number(match[2]))&&Number(match[2])>0);
         eduValid.set(val,valid);
       }
-      if(!valid || (parseEducation(val).hours>8 && rosterState.serverEducationOver8.get(row.uid+'::'+key)!==val))throw new Error(`${index+1}번째 행의 교육 입력 형식이 올바르지 않습니다: ${val}`);
+      if(!valid || (parseEducation(val).hours>8 && rosterState.serverEducationOver8.get(row.uid+'::'+key)!==val))throw new Error(`${rowNumber(index)}번째 행의 교육 입력 형식이 올바르지 않습니다: ${val}`);
     }
     for (const key of ['resignDate', 'rehireDate', 'samsungStartDate','educationStartDate','eduRegular']) {
       const val = String(row[key] || '').trim();
       if(val){
         if(!dateValid.has(val))dateValid.set(val,Boolean(strictDate(val)));
-        if(!dateValid.get(val))throw new Error(`${index+1}번째 행의 날짜를 확인해 주세요: ${val}`);
+        if(!dateValid.get(val))throw new Error(`${rowNumber(index)}번째 행의 날짜를 확인해 주세요: ${val}`);
       }
     }
   }
@@ -933,6 +939,11 @@ async function loadRoster(accessAlreadyVerified = false,automatic=false) {
   const owner=rosterState.user?.id;
   if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
   if (!automatic) setSaveStatus('서버 연명부 불러오는 중…');
+  if(globalThis.EHSRosterPaged){
+    const handled=await globalThis.EHSRosterPaged.load({automatic,serial,revision,base,owner,drafts});
+    if(handled!==null)return handled;
+    if(!rosterReadStillCurrent(serial,revision,base,owner,drafts))return false;
+  }
   const query=rosterState.client.from(ROSTER_CONFIG.table)
     .select('id,items,documents,updated_at').eq('id', ROSTER_CONFIG.rosterRow);
   // Compatibility: old bridge versions still perform the original full copy.
@@ -1011,6 +1022,23 @@ async function saveRoster(manual = true) {
   const revision = rosterState.revision;
   try {
     if (!(await verifyRosterAccess(true))) throw new Error('서버 권한 재검증에 실패했습니다.');
+    const paged = pagedRoster();
+    if (paged) {
+      let result;
+      try { result = await paged.save(); }
+      catch (error) {
+        if (error?.status !== 409) throw error;
+        rosterState.autosavePaused = true;
+        throw new Error('다른 사용자가 연명부를 먼저 변경했거나 서버 쓰기 권한이 없습니다. 새로고침 전 현재 작업내용을 엑셀로 백업하세요.');
+      }
+      rosterState.serverTimestamp = result.updated_at;
+      if (result.merged) rosterSyncPending.add('roster');
+      if (rosterState.revision === revision || !paged.pending()) {
+        rosterState.dirty = false;
+        setSaveStatus(result.merged ? '✓ 서버 저장 완료 · 다른 관리자 변경과 병합 · 최신 자료 불러오는 중' : `✓ 서버 저장 완료 · ${new Date().toLocaleTimeString('ko-KR')}`, 'success');
+      } else rosterState.saveQueued = true;
+      return true;
+    }
     const items = collectRows();
     validateRecordsForSave(items);
     const nowIso = new Date().toISOString();
@@ -1065,11 +1093,12 @@ async function saveRoster(manual = true) {
     return true;
   } catch (error) {
     showSaveError(error);
+    if (error?.partial) setSaveStatus(`⚠ ${error.partial.total.toLocaleString('ko-KR')}건 중 ${error.partial.saved.toLocaleString('ko-KR')}건 저장 · 나머지는 화면에 남아 있음 · 다시 저장하세요`, 'error');
     if (manual) alert(`연명부 저장에 실패했습니다.\n${error.message || String(error)}\n저장되지 않은 데이터는 화면에 남아 있습니다.`);
     return false;
   } finally {
     rosterState.saving = false;
-    if (rosterState.mergeResync && !rosterState.dirty) scheduleRosterSync(['roster']);
+    if ((rosterState.mergeResync || pagedRoster() && rosterSyncPending.has('roster')) && !rosterState.dirty) scheduleRosterSync(['roster']);
     if (rosterState.saveQueued && !rosterState.autosavePaused && rosterState.authorized) {
       rosterState.saveQueued = false;
       if (rosterState.dirty) {
@@ -1095,8 +1124,14 @@ function rosterSelectionNotice(total,visible){
   return outside?'현재 조회 범위 밖 선택 '+outside+'명 포함 (조회 내 '+visible+'명 / 전체 '+total+'명)\n':'';
 }
 
-function applyDateToSelected(className) {
+function applyDateToSelected(className,loaded=false) {
   if (!requireRosterEdit()) return;
+  const paged=pagedRoster();
+  if(paged&&!loaded&&rosterView.selected.size){
+    // The chosen workers may never have been on screen: read exactly those first.
+    paged.rowsOf([...rosterView.selected]).then(()=>applyDateToSelected(className,true),error=>alert('선택한 인원을 불러오지 못했습니다. '+(error.message||String(error))));
+    return;
+  }
   if(rosterView.pendingEducationParts.size)return alert('교육일자·시간 미완성 입력을 먼저 확인하세요.');
   const key = CLASS_TO_EDU[className];
   if (!key) return;
@@ -1120,6 +1155,7 @@ function applyDateToSelected(className) {
   alert(`${applied}명에게 [${value}] 값을 입력했습니다.${excluded ? ` 용접공 등 제한 대상 ${excluded}명은 제외했습니다.` : ''} 저장 상태를 확인해 주세요.`);
 }
 function toggleSelectAll(source) {
+  const paged=pagedRoster();if(paged)return void paged.selectAll(source.checked);
   for (const rec of rosterView.filtered) {
     if (source.checked) rosterView.selected.add(rec.uid);
     else rosterView.selected.delete(rec.uid);
@@ -1136,9 +1172,13 @@ function deleteSelectedRows() {
   if (!count) return alert('삭제할 인원을 선택해 주세요.');
   if (!confirm(rosterSelectionNotice(count,rosterView.selectedFilteredCount)+`선택한 ${count}명의 근로자 정보를 삭제하시겠습니까?`)) return;
   for(const k of rosterView.pendingEducationParts.keys())if(rosterView.selected.has(k.split('::')[0]))rosterView.pendingEducationParts.delete(k);
-  rosterView.records = rosterView.records.filter(rec => !rosterView.selected.has(rec.uid));
-  rosterView.selected.clear();
-  rebuildRosterIndex();
+  const paged=pagedRoster();
+  if(paged)paged.removeSelected();
+  else{
+    rosterView.records = rosterView.records.filter(rec => !rosterView.selected.has(rec.uid));
+    rosterView.selected.clear();
+    rebuildRosterIndex();
+  }
   updateFilterDropdowns();
   filterTable(false);
   markDirty();
@@ -1158,6 +1198,7 @@ function populateSelect(selectId, values) {
   select._lastSignature = signature;
 }
 function updateFilterDropdowns() {
+  const paged=pagedRoster();if(paged)return paged.paintFacets();
   const company = new Set(), job = new Set(), process = new Set(), batches = new Set();
   // One pass; do not allocate a second roster-sized array for batch options.
   for (const rec of rosterView.records) {
@@ -1231,6 +1272,7 @@ function toggleRosterDateSort(key){
 function filterTable(resetPage = true) {
   const began = performance.now();
   todayCacheInvalidation();
+  const paged=pagedRoster();if(paged)return paged.filter(resetPage);
   const query = $('searchInput').value.normalize('NFKC').toLowerCase().trim();
   const company = $('filterCompany').value;
   const batch = $('filterBatch').value;
@@ -1320,20 +1362,24 @@ function debounceRosterSearch() {
 }
 function addNewRow() {
   if (!requireRosterEdit()) return;
-  const rec = normalizeRecord({uid:makeUid()});
-  rosterView.records.push(rec);
-  rosterView.byId.set(rec.uid, rec);
-  rosterView.byIndex.set(rec.uid, rosterView.records.length-1);
+  const rec = normalizeRecord({uid:makeUid()}),paged=pagedRoster();
+  if(!paged){
+    rosterView.records.push(rec);
+    rosterView.byId.set(rec.uid, rec);
+    rosterView.byIndex.set(rec.uid, rosterView.records.length-1);
+  }
   rosterView.filterEpoch++;
   // 신규자 정보 입력을 위해 기존 필터는 해제한다.
   $('searchInput').value='';
   for (const id of ['filterCompany','filterBatch','filterJob','filterProcess','filterResign','filterDueDate','filterEducationHours']) $(id).value='';
   document.querySelectorAll('.edu-filter:checked').forEach(el => el.checked=false);
+  const focusNew=()=>$('tableBody').querySelector(`tr[data-uid="${rec.uid}"] [data-field="workerNo"]`)?.focus();
+  if(paged){void paged.addRow(rec).then(()=>{markDirty();focusNew();});return;}
   updateFilterDropdowns();
   filterTable();
   rosterScrollToIndex(rosterView.filtered.findIndex(r=>r.uid===rec.uid));
   markDirty();
-  $('tableBody').querySelector(`tr[data-uid="${rec.uid}"] [data-field="workerNo"]`)?.focus();
+  focusNew();
 }
 
 function buildExcelFilename() { return `한양이엔지_연명부_${getTodayDate()}.xlsx`; }
@@ -1390,7 +1436,8 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
   try {
     const exportToken=sessionStorage.getItem('she_v24_opaque_session_test');
     const sameExportSession=()=>!!exportToken&&exportToken===sessionStorage.getItem('she_v24_opaque_session_test')&&rosterState.user?.id===exportAccount;
-    const exportRows=rosterExportRecords(rosterView.records,rosterView.selected).map(normalizeRecord);
+    const paged=pagedRoster();
+    const exportRows=(paged?await paged.exportRows(rosterView.selected,count=>{button.textContent='↻ 명단 '+count+'명 읽는 중…';}):rosterExportRecords(rosterView.records,rosterView.selected)).map(normalizeRecord);
     const [,renderer]=await Promise.all([window.EHSLibs.ensure('exceljs'),ensureRosterExcelRenderer()]);
     if(!requireAccess()||!sameExportSession()||window.SHEMobileExportGuard?.block("roster_excel"))return;
     button.textContent='↻ 엑셀 양식 작성 중…';
@@ -1855,12 +1902,43 @@ function rosterEmploymentTimeline(record){
   add('퇴사',record.resignDate,record);add('재입사',record.rehireDate,record);
   return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.kind.localeCompare(b.kind,'ko'));
 }
+function refreshRosterAfterEdit(target){
+  // 검색/조건 필터가 켜져 있거나 판정 필드가 바뀐 경우만 결과를 갱신.
+  const hasActiveFilter = Boolean($('searchInput').value.trim() ||
+    ['filterCompany','filterBatch','filterJob','filterProcess','filterResign','filterDueDate','filterEducationHours'].some(id => $(id).value) ||
+    document.querySelector('.edu-filter:checked'));
+  if (hasActiveFilter || target.dataset.field===rosterView.dateSortKey || ['company','job','process'].includes(target.dataset.field)) {
+    clearTimeout(rosterView.editFilterTimer);
+    rosterView.editFilterTimer = setTimeout(() => filterTable(false), 140);
+  }
+}
 function commitRosterEmploymentInput(input,rec){
   if(!rec||!canEditRoster())return;
   const key=input.dataset.field,plan=rosterManualEmploymentPlan(rec,key,input.value);
   if(!plan){input.value=rec[key]||'';return;}
   if(plan.reason){alert(plan.reason);input.value=rec[key]||'';return;}
-  if(plan.type==='rehire'){
+  const paged=pagedRoster();
+  if(plan.type==='rehire'&&paged&&input._rehireChecked!==rec.uid+'|'+input.value){
+    // Duplicates are looked up in the whole roster on the server; then this runs again.
+    if(input._rehirePending)return;
+    const typed=input.value,uid=rec.uid,row=input.closest('tr');
+    // The table may be redrawn while the server answers: continue with this worker, not with this cell.
+    const finish=run=>{
+      input._rehirePending=false;
+      const record=rosterView.byId.get(uid),shown=row?.dataset.uid===uid;
+      if(!record)return;
+      const cell=shown?input:{dataset:{field:key},value:typed,closest:()=>null};
+      cell.value=typed;run(cell,record);refreshRosterAfterEdit(cell);
+    };
+    input._rehirePending=true;
+    paged.sameIdentity(rec).then(duplicate=>finish((cell,record)=>{
+      if(duplicate){alert('동일 근로자 식별정보가 중복되어 재입사를 보류합니다.');cell.value=record[key]||'';return;}
+      cell._rehireChecked=uid+'|'+typed;commitRosterEmploymentInput(cell,record);
+    }),error=>finish((cell,record)=>{alert('중복 인원을 확인하지 못해 재입사를 보류합니다. '+(error.message||String(error)));cell.value=record[key]||'';}));
+    return;
+  }
+  input._rehireChecked='';
+  if(plan.type==='rehire'&&!paged){
     const id=rosterIdentity(rec);
     if(rosterView.records.some(other=>other.uid!==rec.uid&&((id.numberKey&&rosterIdentity(other).numberKey===id.numberKey)||(id.personKey&&rosterIdentity(other).personKey===id.personKey)))){
       alert('동일 근로자 식별정보가 중복되어 재입사를 보류합니다.');input.value=rec[key]||'';return;
@@ -1910,10 +1988,10 @@ function mergeRosterImport(currentRecords,uploadedRecords,options={}) {
   };
   combined.forEach(indexRecord);
   // 기존 DB 자체에 중복이 있는 경우에도 임의 합치거나 삭제하지 않는다.
-  for(const [key,indices] of indexNo) {
-    if(indices.size>1) {
+  for(const [key,size] of options.existingDuplicates?options.existingDuplicates.map(d=>[d.key,d.count]):[...indexNo].map(([key,indices])=>[key,indices.size])) {
+    if(size>1) {
       stats.existingDuplicates++;
-      entries.push({kind:'기존 중복',where:'서버 명부',worker:key.slice(2),note:`근로번호가 기존 ${indices.size}행에 존재하여 자동 병합하지 않음`});
+      entries.push({kind:'기존 중복',where:'서버 명부',worker:key.slice(2),note:`근로번호가 기존 ${size}행에 존재하여 자동 병합하지 않음`});
     }
   }
   for(let order=0;order<uploadedRecords.length;order++) {
@@ -2203,9 +2281,13 @@ async function importRosterExcel(file, mode='protect') {
     }
     const excluded=new Set(groups.filter(g=>g.choice==='exclude').map(g=>g.key));
     const selected=result.records.filter((record,index)=>!excluded.has(rosterImportGroupKey(record,index)));
+    const paged=pagedRoster();
+    if(paged)status.textContent='↻ 서버 명단과 비교 중…';
+    const importBase=paged?await paged.importBase(selected):null;
+    if(!requireRosterEdit())return;
     const importRevision=rosterState.revision,importStamp=rosterState.serverTimestamp;
-    const current=collectRows();
-    const options={zeroIgnored:result.zeroIgnored,mode,today:getTodayDate()};
+    const current=importBase?importBase.records:collectRows();
+    const options={zeroIgnored:result.zeroIgnored,mode,today:getTodayDate(),...(importBase?{existingDuplicates:importBase.existingDuplicates}:{})};
     let merged=mergeRosterImport(current,selected,options);
     let applied=true;
     if(merged.rehireChanges.length){
@@ -2230,11 +2312,14 @@ async function importRosterExcel(file, mode='protect') {
     let saved=false;
     if(applied && merged.changed) {
       if(!requireRosterEdit()||rosterState.saving||rosterState.autosavePaused||rosterState.revision!==importRevision||rosterState.serverTimestamp!==importStamp)throw Error('연명부 상태가 변경되었습니다. 다시 업로드하세요.');
-      validateRecordsForSave(merged.records);
-      renderRows(merged.records);
+      const importChanges=importBase?paged.importChanges(importBase,merged.records):null;
+      validateRecordsForSave(importChanges||merged.records);
+      if(importBase)paged.applyImport(importBase,importChanges);
+      else renderRows(merged.records);
       markDirty();
       status.textContent='↻ 업로드 데이터 서버 저장 중…';
       saved=await saveRoster(false);
+      if(importBase)await filterTable();
       headline=saved?'서버 저장 완료':'서버 저장 미확인 · 화면 변경사항은 남아 있습니다. 저장 상태를 확인하세요.';
       status.textContent=saved?`✓ ${s.added}명 추가 · 교육 ${s.updatedEducation}건 갱신 · 서버 저장 완료`:'⚠ 업로드 변경사항 서버 저장 미확인';
     } else if(applied) {
@@ -2338,7 +2423,7 @@ function bindTableEvents() {
     }
     if (!target.matches('input[data-field]') || !canEditRoster()) return;
     const rec = rosterView.byId.get(row?.dataset.uid);
-    if(['resignDate','rehireDate'].includes(target.dataset.field)){commitRosterEmploymentInput(target,rec);}
+    if(['resignDate','rehireDate'].includes(target.dataset.field)){commitRosterEmploymentInput(target,rec);if(target._rehirePending)return;}
     if(target.dataset.field==='educationBatch'){
       const batch=rosterBatchValue(target.value);
       if(batch===null){alert('차수는 1~9999 또는 1차 형식으로 입력하세요.');target.value=rec?.educationBatch||'';return;}
@@ -2357,14 +2442,7 @@ function bindTableEvents() {
     if (['resignDate','rehireDate'].includes(target.dataset.field) && row && rec) {
       row.classList.toggle('she-roster-resigned',rosterCurrentlyResigned(rec));
     }
-    // 검색/조건 필터가 켜져 있거나 판정 필드가 바뀐 경우만 결과를 갱신.
-    const hasActiveFilter = Boolean($('searchInput').value.trim() ||
-      ['filterCompany','filterBatch','filterJob','filterProcess','filterResign','filterDueDate','filterEducationHours'].some(id => $(id).value) ||
-      document.querySelector('.edu-filter:checked'));
-    if (hasActiveFilter || target.dataset.field===rosterView.dateSortKey || ['company','job','process'].includes(target.dataset.field)) {
-      clearTimeout(rosterView.editFilterTimer);
-      rosterView.editFilterTimer = setTimeout(() => filterTable(false), 140);
-    }
+    refreshRosterAfterEdit(target);
   });
   tbody.addEventListener('focusin', event => {
     const input = event.target;

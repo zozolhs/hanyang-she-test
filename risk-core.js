@@ -81,11 +81,6 @@
       }
     }
 
-    function extractNumericValue(str) {
-      const match = String(str || '').match(/(\d+)/);
-      return match ? parseInt(match[1], 10) : 999999;
-    }
-
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker-3.11.174.min.js';
     }
@@ -195,6 +190,7 @@
       window.SHEIndex?.recordView?.();
     }
 
+    // renderItemCards, isServerAdmin and requireServerAdmin are provided by risk-v24-ui.js (server roles).
     function renderAll() {
       const docGridView = document.getElementById('documentGridView');
       const itemListView = document.getElementById('itemListView');
@@ -312,165 +308,6 @@
         </div>
       `;
       }).join('');
-    }
-
-    function renderItemCards() {
-      const container = document.getElementById('itemCardsContainer');
-      const titleEl = document.getElementById('selectedDocTitle');
-      const subtitleEl = document.getElementById('selectedDocSubtitle');
-      const editDocBtn = document.getElementById('editSelectedDocBtn');
-      const adminMode = isServerAdmin();
-
-      updateSortButtonsUI();
-
-      let filteredItems = riskItemsData.filter(item => {
-        if (item.evalType === '작업장 평가') return false;
-        if (currentCategory !== '전체' && item.evalType !== currentCategory) return false;
-        if (selectedDocumentId && selectedDocumentId !== 'ALL_SEARCH') {
-          if (item.docId !== selectedDocumentId) return false;
-        }
-        if (currentSearchQuery) {
-          const q = currentSearchQuery.toLowerCase();
-          const matchTask = item.taskTitle.toLowerCase().includes(q);
-          const matchHazard = item.hazardText.toLowerCase().includes(q);
-          const matchMeasure = item.measureText.toLowerCase().includes(q);
-          const matchCause = item.causeObj.toLowerCase().includes(q);
-          const matchDoc = item.docName.toLowerCase().includes(q);
-          return matchTask || matchHazard || matchMeasure || matchCause || matchDoc;
-        }
-        return true;
-      });
-
-      // 오름차순 / 내림차순 정렬 수행
-      filteredItems.sort((a, b) => {
-        let cmp = 0;
-        if (currentItemSortField === 'taskTitle') {
-          cmp = String(a.taskTitle || '').localeCompare(String(b.taskTitle || ''), 'ko');
-          if (cmp === 0) {
-            cmp = extractNumericValue(a.itemNo) - extractNumericValue(b.itemNo);
-          }
-        } else if (currentItemSortField === 'rowNo') {
-          cmp = extractNumericValue(a.rowNo) - extractNumericValue(b.rowNo);
-          if (cmp === 0) {
-            cmp = extractNumericValue(a.itemNo) - extractNumericValue(b.itemNo);
-          }
-        } else {
-          cmp = extractNumericValue(a.itemNo) - extractNumericValue(b.itemNo);
-          if (cmp === 0) {
-            cmp = extractNumericValue(a.rowNo) - extractNumericValue(b.rowNo);
-          }
-        }
-        return currentItemSortOrder === 'desc' ? -cmp : cmp;
-      });
-
-      if (selectedDocumentId && selectedDocumentId !== 'ALL_SEARCH') {
-        const docObj = documentsData.find(d => d.id === selectedDocumentId);
-        if (docObj) {
-          titleEl.textContent = docObj.title;
-          subtitleEl.innerHTML = `${sheDisplayText(docObj.areaTag)} · ${sheDisplayText(docObj.evalType)} · ${sheDisplayText(docObj.displayCount.toLocaleString())}개 항목 · <strong class="text-emerald-700 font-bold">최신개정 ${sheDisplayText(docObj.revNo || 'Rev.0')} (${sheDisplayText(docObj.revDate || '미기재')})</strong>`;
-          if (editDocBtn) editDocBtn.classList.toggle('hidden', !adminMode);
-        }
-      } else if (currentSearchQuery) {
-        titleEl.textContent = `'${currentSearchQuery}' 검색 결과`;
-        subtitleEl.textContent = `관련 위험성평가 항목 ${filteredItems.length}건이 검색되었습니다.`;
-        if (editDocBtn) editDocBtn.classList.add('hidden');
-      } else {
-        titleEl.textContent = '전체 위험성평가 등록 항목';
-        subtitleEl.textContent = `전체 문서 통합 조회 · ${filteredItems.length}개 항목`;
-        if (editDocBtn) editDocBtn.classList.add('hidden');
-      }
-
-      if (filteredItems.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 p-12 text-center">
-            <p class="text-slate-700 font-bold text-base mb-1">검색 조건에 일치하는 위험성평가 항목이 없습니다.</p>
-            <p class="text-slate-400 text-xs mb-4">다른 작업명 키워드로 검색하거나 전체 문서 목록의 [엑셀·PDF 자동 반영]에서 데이터를 추가해 보세요.</p>
-            <button data-on-click="switchToDocumentGrid" class="px-4 py-2 rounded-lg bg-[#1d6ce0] text-white text-xs font-bold">
-              전체 문서 목록으로 돌아가기
-            </button>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = filteredItems.map((item, idx) => `
-        <div data-item-id="${sheDisplayText(item.id)}" ${sheAction('openItemDetailModal', [item.id])} class="bg-white rounded-xl border border-slate-200/90 item-card-accent p-5 sm:p-6 shadow-2xs hover:shadow-md hover:border-blue-300 transition cursor-pointer">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <h4 class="text-base sm:text-lg font-extrabold text-slate-900">
-              ${sheDisplayText(item.taskTitle)}
-            </h4>
-            <span class="text-xs font-medium text-slate-400 shrink-0">
-              ${idx + 1}번째 결과 (${sheDisplayText(item.itemNo)})
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1.5 mb-4">
-            <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-              관련 내용 확인
-            </span>
-            <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1d6ce0] border border-blue-200 text-xs font-bold">
-              ${sheDisplayText(item.evalType)}
-            </span>
-            <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold">
-              기인물 · ${sheDisplayText(item.causeObj)}
-            </span>
-            <span class="px-2.5 py-1 rounded-md bg-red-50 text-red-600 border border-red-200 text-xs font-bold">
-              위험요인 · ${sheDisplayText(item.hazardText)}
-            </span>
-            ${riskSourceParts(item) ? `<span class="she-badge she-badge-slate">조치자 · ${sheDisplayText(riskSourceParts(item).actionBy || '미기재')}</span><span class="she-badge she-badge-slate">확인자 · ${sheDisplayText(riskSourceParts(item).checkedBy || '미기재')}</span>` : ''}
-          </div>
-
-          <div class="bg-[#f8fafd] border border-slate-200/80 rounded-lg p-4 mb-4">
-            <div class="text-xs font-bold text-[#1d6ce0] mb-1">원본 안전대책</div>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              ${sheDisplayText(riskDisplayedMeasure(item))}
-            </p>
-          </div>
-
-          ${item.imageUrl ? `
-          <div class="bg-blue-50/50 border border-blue-200/80 rounded-xl p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <img
-                src="${sheDisplayText(sheSafeImageUrl(item.imageUrl))}"
-                loading="lazy" decoding="async" width="96" height="64"
-                alt="${sheDisplayText(item.taskTitle)}"
-                ${sheAction('openOriginalImageViewer', [item.id], 'event')}
-                class="w-24 h-16 object-cover rounded-lg border border-blue-300 bg-white shadow-2xs shrink-0 hover:opacity-90 transition"
-              />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-extrabold">원본 이미지 첨부됨</span>
-                  <span class="text-xs font-bold text-slate-800 truncate">${sheDisplayText(item.imageFileName || item.fileName)}</span>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-1">
-                  우측 버튼을 클릭하면 고화질 원본 이미지 파일을 전체화면으로 확대해 볼 수 있습니다.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              ${sheAction('openOriginalImageViewer', [item.id], 'event')}
-              class="px-3.5 py-2 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 self-end sm:self-center"
-            >
-              <span>원본 이미지 크게 보기</span>
-            </button>
-          </div>
-          ` : ''}
-
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span><strong class="text-[#1d6ce0] font-bold">원본</strong> ${sheDisplayText(item.docName)}</span>
-              <span><strong class="text-[#1d6ce0] font-bold">항목</strong> ${sheDisplayText(item.itemNo)}</span>
-              <span><strong class="text-[#1d6ce0] font-bold">페이지</strong> ${sheDisplayText(item.pageNo)}</span>
-              <span><strong class="text-[#1d6ce0] font-bold">원본행</strong> ${sheDisplayText(item.rowNo)}</span>
-              ${item.duplicateInfo ? `<span class="text-slate-400">${sheDisplayText(item.duplicateInfo)}</span>` : ''}
-            </div>
-            <span class="text-xs font-bold text-[#1d6ce0] shrink-0 self-end sm:self-center">
-              원본 위치 및 상세보기 &gt;
-            </span>
-          </div>
-        </div>
-      `).join('');
     }
 
     function openItemDetailModal(itemId) {

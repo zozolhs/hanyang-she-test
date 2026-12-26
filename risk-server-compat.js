@@ -1,13 +1,6 @@
-
 (function() {
-  const SUPABASE_URL = "https://ahmqthuympannqsrszvv.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV";
-
   const META_ROW_ID = "main_v10_meta";
   const CHUNK_PREFIX = "main_v10_chunk_";
-  const CHUNK_SIZE = 800;
-  // V24: retain previously allocated chunks even after records are removed.
-  let knownServerChunkCount = 2;
 
   // Retired local login/member keys. Cleared on load so they cannot linger on shared devices.
   ["hy_super_admin_verified_v15","hy_admin_verified_session_v15","hy_logged_user_session_v15"].forEach((k) => {
@@ -17,33 +10,19 @@
     try { localStorage.removeItem(k); } catch (e) {}
   });
   const DOC_TABLE_MAPS_KEY = "hy_doc_table_maps_v24";
-  const IDB_NAME = "HanyangSafetyDB_v24_ISOLATED";
-  const IDB_STORE = "stateStore";
-  const RENDER_BATCH_SIZE = 35;
 
+  // The editor arrays (documentsData, riskItemsData) belong to risk-core.js. Their contents are
+  // replaced in place so that every script keeps looking at the same array.
+  function replaceRows(target, next) {
+    const rows = Array.isArray(next) ? next.slice() : [];
+    target.length = 0;
+    for (let i = 0; i < rows.length; i++) target.push(rows[i]);
+  }
 
-  const LEGACY_SAMPLE_DOC_KEYWORDS = [
-    "SUP 덕트 설치 작업 정기 위험성평가",
-    "SUP PVC 덕트 설치 작업 수시 위험성평가",
-    "SUP 덕트 드레인 설치 작업 수시 위험성평가",
-    "복합동 PVC 덕트 설치 작업 수시 위험성평가",
-    "클린룸 천장 배관 및 행거 설치 최초 위험성평가",
-    "공조기(AHU) 케이싱 반입 및 조립 작업장 위험성평가",
-    "(SUP) 덕트 설치 작업_정기 위험성 평가",
-    "(SUP) PVC 덕트 설치 작업_수시 위험성 평가",
-    "(SUP) 덕트 드레인 설치 작업_수시 위험성 평가",
-    "(복합동) PVC 덕트 설치 작업_수시 위험성 평가",
-    "(P4) 클린룸 천장 배관 및 행거 설치_최초 위험성 평가",
-    "(FAB) 공조기 케이싱 반입 및 조립_작업장평가"
-  ];
-
-  const detectedVars = { docs: [], items: [], users: [], currentUser: [], itemMaps: [] };
-  let variablesDetected = false;
   let isSyncingFromServer = false;
   let isSavingNow = false;
   let pendingRiskSaveAfterFlight = false;
   let isRefreshingUI = false;
-  let isInternalDomMutating = false;
   let hasCompletedInitialLoad = false;
   let isPartialRecoveryState = false;
   // Metadata is shown as soon as the authorized server responds; full
@@ -55,12 +34,6 @@
   let lastVerifiedRiskUpdatedAt = null;
   let syncTimer = null;
   let unconfirmedRiskChanges = false;
-  let lastDataSig = "";
-  let authModalMode = "login";
-
-  let activeVirtualizedContainer = null;
-  let currentSubFilterDocName = "ALL";
-  let currentSubFilterKeyword = "";
 
   let cachedDocTableMaps = null;
   const fastItemRowSerialMap = new Map();
@@ -68,50 +41,7 @@
   let hasPurgedLegacyLocalStorage = false;
 
   // =========================================================================
-  // 1. IndexedDB 로컬 대용량 스토리지 단일화 엔진
-  // =========================================================================
-  let cachedIDBPromise = null;
-
-  function openLocalIDB() {
-    if (cachedIDBPromise) return cachedIDBPromise;
-    cachedIDBPromise = new Promise((resolve) => {
-      if (!window.indexedDB) return resolve(null);
-      const req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE, { keyPath: "id" });
-        }
-      };
-      req.onsuccess = (e) => resolve(e.target.result);
-      req.onerror = () => {
-        cachedIDBPromise = null;
-        resolve(null);
-      };
-    });
-    return cachedIDBPromise;
-  }
-
-  async function saveToLocalIDB(dataObj) {
-    // V24: browser-wide caches are disabled to prevent cross-account data leakage.
-    return false;
-  }
-
-  async function clearLocalIDB() {
-    try {
-      const db = await openLocalIDB();
-      if (!db) return;
-      return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).clear();
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      });
-    } catch (e) {}
-  }
-
-  // =========================================================================
-  // 2. 옛 테스트용 6개 샘플 문서(7,686건) 즉시 소거 엔진
+  // 옛 테스트용 6개 샘플 문서(7,686건) 즉시 소거 엔진
   // =========================================================================
   function isLegacySampleDoc(docOrItem) {
     // Uploaded documents must never be discarded simply because their titles
@@ -122,9 +52,8 @@
   }
 
   function purgeLegacySampleSixDocsImmediate() {
-    detectDataVariables(false);
-    const docs = getPrimaryArray("docs");
-    const items = getPrimaryArray("items");
+    const docs = documentsData;
+    const items = riskItemsData;
 
     const removedDocIds = new Set();
     let docsFiltered = false;
@@ -139,7 +68,7 @@
         return true;
       });
       if (docsFiltered) {
-        setAllArraysOfType("docs", cleanDocs);
+        replaceRows(documentsData, cleanDocs);
       }
     }
 
@@ -151,7 +80,7 @@
         return true;
       });
       if (cleanItems.length !== items.length) {
-        setAllArraysOfType("items", cleanItems);
+        replaceRows(riskItemsData, cleanItems);
       }
     }
 
@@ -171,7 +100,7 @@
   }
 
   // =========================================================================
-  // 3. [핵심 해결] 엑셀 행 번호(rowToSerial) 1순위 매칭 & 중복 문구(1472번) 오염 방지 엔진
+  // [핵심 해결] 엑셀 행 번호(rowToSerial) 1순위 매칭 & 중복 문구(1472번) 오염 방지 엔진
   // =========================================================================
   function normalizeCompareText(str) {
     if (!str) return "";
@@ -575,11 +504,10 @@
   }
 
   function processAndDeduplicateAllItemsOnce(forceRun) {
-    detectDataVariables(false);
     purgeLegacySampleSixDocsImmediate();
 
-    const items = getPrimaryArray("items");
-    const docs = getPrimaryArray("docs");
+    const items = riskItemsData;
+    const docs = documentsData;
     if (!Array.isArray(items) || items.length === 0) return false;
 
     if (!forceRun && items.length === lastProcessedItemsCount) {
@@ -591,10 +519,10 @@
     let anyChanged = mainRes.removed > 0 || mainRes.serialFixed > 0;
 
     if (anyChanged) {
-      setAllArraysOfType("items", mainRes.list);
+      replaceRows(riskItemsData, mainRes.list);
     }
 
-    const currentItems = getPrimaryArray("items");
+    const currentItems = riskItemsData;
     lastProcessedItemsCount = currentItems.length;
     rebuildFastItemRowLookupMap(currentItems);
 
@@ -626,13 +554,8 @@
       }
 
       if (docUpdated) {
-        setAllArraysOfType("docs", cleanDocs);
+        replaceRows(documentsData, cleanDocs);
       }
-    }
-
-    if (anyChanged && activeVirtualizedContainer) {
-      activeVirtualizedContainer._hyMasterCards = null;
-      activeVirtualizedContainer = null;
     }
 
     return anyChanged || docUpdated;
@@ -642,7 +565,7 @@
     // A spreadsheet being opened is not an approved import. Never infer
     // ownership by matching mitigation text, or save a stale browser snapshot.
     if (!extractedTable?.fileName || !extractedTable?.textToSerial) return;
-    const docs = getPrimaryArray("docs");
+    const docs = documentsData;
     const norm = v => String(v || "").normalize("NFKC").trim().toLocaleLowerCase("ko");
     const matches = docs.filter(d =>
       norm(d?.fileName || d?.file) === norm(extractedTable.fileName)
@@ -696,30 +619,24 @@
     if (!input || !input.files || input.files.length === 0) return;
     Array.from(input.files).forEach((file) => {
       if (!file || !/\.(xlsx|xls|csv)$/i.test(file.name)) return;
-      window.__hyLastUploadedExcelName = file.name;
 
-      const reader = new FileReader();
-      reader.onload = async function(ev) {
+      // The upload window reads the same file: both use one parsed workbook (risk-import.js).
+      void (async () => {
         try {
           await window.EHSLibs.ensure("xlsx");
           if (!window.SHEIndex?.canWrite("safety")) return;
-          const data = new Uint8Array(ev.target.result);
-          const wb = window.XLSX.read(data, { type: "array" });
-          const extracted = extractStructuredTableFromWorkbook(wb, file.name);
+          const extracted = extractStructuredTableFromWorkbook(await readRiskWorkbook(file), file.name);
           if (extracted) {
             setTimeout(() => matchAndBindExtractedTableToItems(extracted, false), 250);
           }
         } catch (err) {}
-      };
-      reader.readAsArrayBuffer(file);
+      })();
     });
   }
 
   function setupExcelSerialNumberExtractor() {
     // Preserve workbook parsing without overriding XLSX.read or intercepting
     // every browser file-input click. A targeted input listener is sufficient.
-    if (window._hyFileInputHookedV32) return;
-    window._hyFileInputHookedV32 = true;
     document.addEventListener("change", e => {
       if (e.target?.id === "excelFileInput")
         handleExcelFileInputChange(e.target);
@@ -783,322 +700,8 @@
     }
   }
 
-  function getFastCardDupKey(cardEl) {
-    if (!cardEl) return null;
-    if (cardEl.dataset?.itemId) return "id:" + cardEl.dataset.itemId;
-    if (cardEl._hyDomDupKey !== undefined) return cardEl._hyDomDupKey;
-    const text = cardEl.textContent || "";
-    const normalized = text
-      .replace(/\d+번째\s*결과\s*\([^)]*\)/g, "")
-      .replace(/항목\s*\d+(?:번\s*항목|번)?/g, "")
-      .replace(/\s+/g, "")
-      .trim();
-    cardEl._hyDomDupKey = normalized.length >= 20 ? normalized : null;
-    return cardEl._hyDomDupKey;
-  }
-
-  function enrichSingleCardElement(cardEl, displayOrderIdx) {
-    if (!cardEl) return;
-    const text = cardEl.textContent || "";
-    if (!text.includes("원본 안전대책") && !text.includes("원본 위치 및 상세보기")) return;
-
-    let docName = cardEl._hyDocName || "기타 문서";
-    if (!cardEl._hyDocName) {
-      const docMatch = text.match(/원본\s+(.+?)\s+항목\s+\d+/);
-      if (docMatch && docMatch[1]) {
-        docName = docMatch[1].trim();
-      }
-      cardEl._hyDocName = docName;
-    }
-
-    if (cardEl._hyCardEnriched) {
-      if (displayOrderIdx && cardEl._hyOrderSpan) {
-        cardEl._hyOrderSpan.textContent = `${displayOrderIdx}번째 결과 (원본 ${cardEl._hyResolvedSerial || displayOrderIdx}번)`;
-      }
-      return;
-    }
-
-    const allDivs = Array.from(cardEl.querySelectorAll("div, p, span"));
-    const itemMatch = text.match(/항목\s*(\d+)/);
-    const cardItemNo = itemMatch ? parseInt(itemMatch[1], 10) : null;
-
-    const rowMatch = text.match(/(?:원본행|원본\s*\d+번\s*\(?엑셀\s*|원본\s*\d+번\s*\()\s*(\d+)행/);
-    const excelRowNum = rowMatch ? parseInt(rowMatch[1], 10) : null;
-
-    // 카드 상단의 작업명(예: '준비 작업', '모듈반입 및 하역') 추출
-    let workText = "";
-    const firstHeading = cardEl.querySelector("h1, h2, h3, h4, strong, b");
-    if (firstHeading) {
-      workText = (firstHeading.textContent || "").trim();
-    }
-
-    let measureText = "";
-    const measureIdx = text.indexOf("원본 안전대책");
-    if (measureIdx !== -1) {
-      const afterMeasure = text.slice(measureIdx + 7);
-      const footerIdx = afterMeasure.indexOf("원본 ");
-      measureText = (footerIdx !== -1 ? afterMeasure.slice(0, footerIdx) : afterMeasure.slice(0, 120)).trim();
-    }
-
-    const serialNo = lookupSerialForCardOrModalFast(docName, excelRowNum, workText, measureText, cardItemNo || displayOrderIdx);
-    cardEl._hyResolvedSerial = serialNo;
-
-    if (serialNo !== null && serialNo !== undefined) {
-      for (let i = 0; i < allDivs.length; i++) {
-        const sp = allDivs[i];
-        if (sp.children.length <= 2) {
-          const spTxt = (sp.textContent || "").trim();
-          if (excelRowNum && (spTxt === `원본행 ${excelRowNum}행` || spTxt === `원본행${excelRowNum}행` || spTxt.includes(`(엑셀 ${excelRowNum}행)`))) {
-            sp.innerHTML = `<strong style="color:#047857;background:#ecfdf5;border:1px solid #6ee7b7;padding:1px 6px;border-radius:5px;">원본 ${sheDisplayText(serialNo)}번</strong> <span style="color:#64748b;font-size:11.5px;">(엑셀 ${sheDisplayText(excelRowNum)}행)</span>`;
-          } else if (cardItemNo && (spTxt === `항목 ${cardItemNo}번 항목` || spTxt === `항목 ${cardItemNo}` || spTxt === `항목 ${cardItemNo}번`)) {
-            sp.innerHTML = `항목 <strong style="color:#1d4ed8;">${sheDisplayText(serialNo)}번</strong>`;
-          } else if (sp.children.length === 0 && /^\d+번째\s*결과/.test(spTxt)) {
-            cardEl._hyOrderSpan = sp;
-            const ord = displayOrderIdx || serialNo;
-            sp.textContent = `${ord}번째 결과 (원본 ${serialNo}번)`;
-          }
-        }
-      }
-    }
-
-    cardEl._hyCardEnriched = true;
-  }
-
   // =========================================================================
-  // 4. 최고관리자(임종민) 판별 및 세션·삭제명부 관리
-  // =========================================================================
-
-  // =========================================================================
-  // 5. 글로벌 변수 1회 탐색 캐싱 & 동일 참조 배열 증발 방지(Safe Copy)
-  // =========================================================================
-  function evalGlobal(expr) {
-    try { return (0, eval)(expr); } catch (e) { return undefined; }
-  }
-
-  function setGlobalValue(varName, newVal) {
-    try {
-      const cur = evalGlobal(varName);
-      if (Array.isArray(cur) && Array.isArray(newVal)) {
-        if (cur !== newVal) {
-          const safeCopy = newVal.slice();
-          cur.length = 0;
-          for (let i = 0; i < safeCopy.length; i++) {
-            cur.push(safeCopy[i]);
-          }
-        }
-        return;
-      }
-      if (cur && typeof cur === "object" && !Array.isArray(cur) && newVal && typeof newVal === "object" && !Array.isArray(newVal)) {
-        if (cur !== newVal) {
-          Object.keys(cur).forEach((k) => {
-            if (!(k in newVal)) delete cur[k];
-          });
-          Object.assign(cur, newVal);
-        }
-      }
-      try {
-        window.__hyTmpVal = newVal;
-        (0, eval)(varName + " = window.__hyTmpVal");
-        delete window.__hyTmpVal;
-      } catch (e2) {}
-    } catch (e) {}
-  }
-
-  function setCurrentUserGlobal(userObj) {
-    // Old browser PIN/guest values never override a verified V24 user.
-    if (window.SHESEC) {
-      const v = window.SHESEC.profile;
-      if (!v || v.status !== 'approved') return;
-      userObj = {
-        id:v.id,name:v.name||v.login_id,birth:'',dept:v.department||'',
-        role:v.role,status:v.status,approved:true,blocked:false,allowed:true,
-        isAdmin:window.SHESEC.canWrite(v,'safety'),permissions:v.permissions||{}
-      };
-    }
-    detectDataVariables(false);
-    const copyObj = Object.assign({}, userObj);
-    detectedVars.currentUser.forEach((v) => setGlobalValue(v, copyObj));
-  }
-
-  function classifyObjectSample(sample) {
-    if (!sample || typeof sample !== "object" || Array.isArray(sample) || sample instanceof Element) return "unknown";
-    if (sample.role !== undefined && (sample.birth !== undefined || sample.dob !== undefined || sample.dept !== undefined || sample.status !== undefined)) {
-      return "user";
-    }
-    if (
-      sample.docId === undefined &&
-      (sample.rev !== undefined ||
-       sample.fileName !== undefined ||
-       sample.file !== undefined ||
-       (sample.title !== undefined && (sample.count !== undefined || sample.itemCount !== undefined || sample.category !== undefined || sample.type !== undefined)))
-    ) {
-      return "doc";
-    }
-    const keys = Object.keys(sample);
-    if (
-      keys.length >= 2 &&
-      (sample.docId !== undefined ||
-       sample.docTitle !== undefined ||
-       sample.measure !== undefined ||
-       sample.countermeasure !== undefined ||
-       sample.hazard !== undefined ||
-       sample.riskFactor !== undefined ||
-       sample.factor !== undefined ||
-       sample.work !== undefined ||
-       sample.step !== undefined ||
-       sample.task !== undefined ||
-       sample.risk !== undefined ||
-       sample.danger !== undefined ||
-       sample.action !== undefined ||
-       sample.plan !== undefined ||
-       sample.solution !== undefined ||
-       sample.process !== undefined ||
-       sample.location !== undefined)
-    ) {
-      return "item";
-    }
-    return "unknown";
-  }
-
-  function detectDataVariables(forceRescan) {
-    if (variablesDetected && !forceRescan && detectedVars.users.length > 0 && detectedVars.items.length > 0) {
-      return;
-    }
-
-    const candidates = new Set([
-      "docs", "documents", "docList", "riskDocs", "riskDocsData", "documentsData", "docData", "evalDocs",
-      "items", "allItems", "riskItems", "riskItemsData", "itemsData", "itemList", "rawItems", "evalItems",
-      "safetyItems", "dbItems", "searchItems", "masterItems", "totalItems", "dataItems",
-      "users", "userList", "authorizedUsers", "usersData", "memberList",
-      "currentUser", "activeUser", "loggedInUser"
-    ]);
-
-    const reserved = new Set([
-      "window", "document", "localStorage", "sessionStorage", "console", "Math", "JSON", "Array", "Object",
-      "String", "Number", "Boolean", "Date", "RegExp", "Set", "Map", "Promise", "Error", "sb", "detectedVars"
-    ]);
-
-    document.querySelectorAll("script").forEach((s) => {
-      const code = s.textContent || "";
-      const patterns = [
-        /\b(?:let|const|var)\s+([a-zA-Z_$][0-9a-zA-Z_$]*)/g,
-        /([a-zA-Z_$][0-9a-zA-Z_$]*)\s*=\s*\[/g
-      ];
-      patterns.forEach((regex) => {
-        let m;
-        while ((m = regex.exec(code)) !== null) {
-          const id = m[1];
-          if (id && id.length > 1 && !reserved.has(id)) {
-            candidates.add(id);
-          }
-        }
-      });
-    });
-
-    candidates.forEach((name) => {
-      const val = evalGlobal(name);
-      if (!val) return;
-      if (!Array.isArray(val) && typeof val === "object" && val.role !== undefined && val.name !== undefined && val.birth !== undefined) {
-        if (!detectedVars.currentUser.includes(name)) detectedVars.currentUser.push(name);
-        return;
-      }
-      if (!Array.isArray(val) && typeof val === "object" && val.constructor === Object) {
-        const vals = Object.values(val);
-        if (vals.length > 0 && vals.some((v) => Array.isArray(v) && v.length > 0 && classifyObjectSample(v[0]) === "item")) {
-          if (!detectedVars.itemMaps.includes(name)) detectedVars.itemMaps.push(name);
-        }
-        return;
-      }
-      if (!Array.isArray(val) || val.length === 0) return;
-      const sample = val.find((x) => x && typeof x === "object" && !Array.isArray(x));
-      if (!sample) return;
-      const kind = classifyObjectSample(sample);
-      if (kind === "user" && !detectedVars.users.includes(name)) {
-        detectedVars.users.push(name);
-      } else if (kind === "doc" && !detectedVars.docs.includes(name)) {
-        detectedVars.docs.push(name);
-      } else if (kind === "item" && !detectedVars.items.includes(name)) {
-        detectedVars.items.push(name);
-      }
-    });
-
-    // Empty arrays are valid startup state. Content-based discovery cannot
-    // detect them, so always register the three canonical editor arrays.
-    for (const [kind, name] of [
-      ["docs", "documentsData"],
-      ["items", "riskItemsData"],
-      ["users", "authorizedUsers"]
-    ]) {
-      if (Array.isArray(evalGlobal(name)) && !detectedVars[kind].includes(name)) {
-        detectedVars[kind].unshift(name);
-      }
-    }
-    variablesDetected = true;
-  }
-
-  function getPrimaryArray(type) {
-    detectDataVariables(false);
-    // Treat the active legacy editor arrays as canonical even when empty;
-    // picking whichever candidate is longest can restore stale sample data.
-    const canonicalName = type === "docs" ? "documentsData"
-      : type === "items" ? "riskItemsData" : null;
-    if (canonicalName) {
-      const canonical = evalGlobal(canonicalName);
-      if (Array.isArray(canonical)) return canonical;
-    }
-    const list = detectedVars[type] || [];
-    let bestArr = null;
-    let maxLen = -1;
-    for (let i = 0; i < list.length; i++) {
-      const arr = evalGlobal(list[i]);
-      if (Array.isArray(arr) && arr.length > maxLen) {
-        maxLen = arr.length;
-        bestArr = arr;
-      }
-    }
-    return bestArr || [];
-  }
-
-  function setAllArraysOfType(type, newArr) {
-    detectDataVariables(false);
-    const safeArr = Array.isArray(newArr) ? newArr.slice() : [];
-    const list = detectedVars[type] || [];
-    // The server's authoritative snapshot must reach the visible search arrays
-    // even when the page booted with zero documents and zero items.
-    const canonicalName = type === "docs" ? "documentsData"
-      : type === "items" ? "riskItemsData"
-      : type === "users" ? "authorizedUsers" : null;
-    if (canonicalName) setGlobalValue(canonicalName, safeArr);
-    list.forEach((varName) => {
-      if (varName !== canonicalName) setGlobalValue(varName, safeArr);
-    });
-
-  }
-
-  // =========================================================================
-  // 6. 임종민 최고 서버관리자 영구 고정 & 회원 명단 무손실 병합
-  // =========================================================================
-
-  // =========================================================================
-  // 7. UI 잠금 & [🔄 신청목록 새로고침] / [🧹 테스트 인원 일괄 삭제] 버튼
-  // =========================================================================
-
-  // =========================================================================
-  // 8. [기존회원 간편 로그인(이름+비번4자리)] / [신규 회원가입] 2단 탭 UI
-  // =========================================================================
-
-  // =========================================================================
-  // 9. 세션 상태 동기화 및 로그인 헬퍼
-  // =========================================================================
-  function applySessionUserState(forceRender) {
-    // V24 sessions are resolved by SHESEC; the page never keeps its own login state.
-    if (window.SHESEC?.profile?.status === 'approved')
-      setCurrentUserGlobal(window.SHESEC.profile);
-    if (forceRender) refreshUI();
-  }
-
-  // =========================================================================
-  // 10. 상세보기 클릭 시 원본 위치·일련번호 보강
+  // 상세보기 클릭 시 원본 위치·일련번호 보강
   // =========================================================================
   function setupDetailModalClickHook() {
     document.addEventListener("click", (e) => {
@@ -1111,14 +714,6 @@
     }, true);
   }
 
-  // =========================================================================
-  // 11. 우측 하단 DB 상태 배지 및 문서 삭제 기능
-  // =========================================================================
-  // V24: no floating manual save or emergency-recovery controls. Automatic
-  // saves remain permission-checked; refresh is an explicit read-only action.
-  function createStatusBadge() {
-    document.getElementById("sbStatusBadge")?.remove();
-  }
   function setStatus(state, text) {
     const label=document.getElementById("sheSafetySyncStatus");
     if (!label) return;
@@ -1127,14 +722,8 @@
     label.style.color=state==="ok"?"#15803d":state==="work"?"#92400e":"#b91c1c";
   }
 
-  // Documents are deleted from the V24 document menu (risk-v24-ui.js). Remove any delete
-  // control left over from the retired local-admin screen.
-  function injectDocDeleteButtons() {
-    document.querySelectorAll(".hy-doc-del-btn, .hy-doc-clear-all-btn").forEach((el) => el.remove());
-  }
-
   // =========================================================================
-  // 12. 무손실 클라우드 DB 동기화 & 부분 유실 보호 브레이크
+  // 무손실 클라우드 DB 동기화 & 부분 유실 보호 브레이크
   // =========================================================================
   if (!window.SHESEC?.client) return;
   const sb = window.SHESEC.client;
@@ -1155,14 +744,6 @@
     return sum;
   }
 
-  function computeDataSig() {
-    const docs = getPrimaryArray("docs");
-    const items = getPrimaryArray("items");
-    const firstItem = items[0] ? (items[0].id || items[0].work || items[0].hazard || "") + ":" + (items[0].excelSerialNo || "") : "";
-    const lastItem = items.length > 0 ? (items[items.length - 1].id || items[items.length - 1].work || "") + ":" + (items[items.length - 1].excelSerialNo || "") : "";
-    return `${docs.length}|${docs.map((x) => (x.title || x.name) + ":" + (x.rev || "")).join(",")}|${items.length}|${firstItem}|${lastItem}`;
-  }
-
   async function saveAllDataToSupabase(showNotification) {
     if (window.SHEIndex && !window.SHEIndex.canWrite('safety')) return;
     if (!hasCompletedInitialLoad || isSyncingFromServer) return;
@@ -1172,8 +753,8 @@
       return;
     }
 
-    const docsCheck = getPrimaryArray("docs");
-    const itemsCheck = getPrimaryArray("items");
+    const docsCheck = documentsData;
+    const itemsCheck = riskItemsData;
     const expectedTotal = getExpectedTotalItemsFromDocs(docsCheck);
 
     if (!showNotification && (isPartialRecoveryState || (expectedTotal >= 500 && itemsCheck.length < expectedTotal * 0.7))) {
@@ -1184,17 +765,10 @@
     let savedSuccessfully = false;
 
     try {
-      detectDataVariables(false);
       processAndDeduplicateAllItemsOnce(false);
 
-      const docs = getPrimaryArray("docs").slice();
-      const items = getPrimaryArray("items").slice();
-
-      const itemMapsSnapshot = {};
-      detectedVars.itemMaps.forEach((mapVar) => {
-        const m = evalGlobal(mapVar);
-        if (m && typeof m === "object") itemMapsSnapshot[mapVar] = m;
-      });
+      const docs = documentsData.slice();
+      const items = riskItemsData.slice();
 
       // Read the server metadata before every write, including manual saves.
       // If client state unexpectedly loses all documents or a large fraction
@@ -1224,7 +798,6 @@
         return;
       }
 
-      const updatedAt = new Date().toISOString();
       if(!window.SHESEC?.saveSafetySnapshot)
         throw new Error("위험성평가 저장 모듈이 최신 상태가 아닙니다. Ctrl+Shift+R로 새로고침하세요.");
       setStatus("work", `서버 안전 저장 중... (${items.length.toLocaleString()}건)`);
@@ -1249,15 +822,6 @@
             sd.id===d.id && sd.revNo===d.revNo && sd.fileName===d.fileName))) {
         lastVerifiedRiskUpdatedAt = versionCheck.data.updated_at;
       }
-      try {
-        await saveToLocalIDB({
-          documents:docs,items,users:[],
-          itemMaps:itemMapsSnapshot,updated_at:updatedAt
-        });
-      } catch(localErr) {
-        console.warn("[EHS SAFETY] Server saved; local cache update failed.");
-      }
-      lastDataSig = computeDataSig();
       savedSuccessfully = true;
       unconfirmedRiskChanges = false;
       if (!lastVerifiedRiskUpdatedAt) {
@@ -1300,25 +864,13 @@
     }
   }
 
-  function applyFullStateToPage(docs, items, itemMapsData) {
+  function applyFullStateToPage(docs, items) {
     isSyncingFromServer = true;
     try {
-      if (Array.isArray(docs)) setAllArraysOfType("docs", docs);
-      if (Array.isArray(items)) setAllArraysOfType("items", items);
-      if (itemMapsData && typeof itemMapsData === "object") {
-        detectedVars.itemMaps.forEach((mapVar) => {
-          const mapObj = evalGlobal(mapVar);
-          if (mapObj && typeof mapObj === "object" && itemMapsData[mapVar]) {
-            Object.keys(mapObj).forEach((k) => delete mapObj[k]);
-            Object.assign(mapObj, itemMapsData[mapVar]);
-          }
-        });
-      }
-
+      if (Array.isArray(docs)) replaceRows(documentsData, docs);
+      if (Array.isArray(items)) replaceRows(riskItemsData, items);
       const hadDupOrFixed = processAndDeduplicateAllItemsOnce(true);
-      applySessionUserState(false);
       refreshUI();
-      lastDataSig = computeDataSig();
       return hadDupOrFixed;
     } finally {
       isSyncingFromServer = false;
@@ -1339,7 +891,6 @@
     riskLoadPhase = "metadata";
     isPartialRecoveryState = true;
     lastVerifiedRiskUpdatedAt = null;
-    createStatusBadge();
     setStatus("work", "위험성평가 문서 목록 확인 중 · 기존 서버 자료 보존");
 
     // V24 accounts live on the server; the retired member master row is not read.
@@ -1356,168 +907,152 @@
     }
     const metaRow = metaRes.data;
 
-    if (metaRow) {
-      const metaInfo = (Array.isArray(metaRow.items) && metaRow.items[0] && (metaRow.items[0].__v10Meta || metaRow.items[0].__v9Meta))
-        ? metaRow.items[0]
-        : { chunkCount: 0, totalItems: 0 };
+    const metaInfo = (Array.isArray(metaRow.items) && metaRow.items[0] && (metaRow.items[0].__v10Meta || metaRow.items[0].__v9Meta))
+      ? metaRow.items[0]
+      : { chunkCount: 0, totalItems: 0 };
 
-      knownServerChunkCount = Math.max(knownServerChunkCount,Number(metaInfo.chunkCount||0));
-      if (metaInfo.docTableMapsV24 && typeof metaInfo.docTableMapsV24 === "object") {
-        const localMaps = getStoredDocTableMaps();
-        Object.keys(metaInfo.docTableMapsV24).forEach((k) => {
-          localMaps[k] = metaInfo.docTableMapsV24[k];
-        });
-        saveStoredDocTableMaps(localMaps);
-      }
+    if (metaInfo.docTableMapsV24 && typeof metaInfo.docTableMapsV24 === "object") {
+      const localMaps = getStoredDocTableMaps();
+      Object.keys(metaInfo.docTableMapsV24).forEach((k) => {
+        localMaps[k] = metaInfo.docTableMapsV24[k];
+      });
+      saveStoredDocTableMaps(localMaps);
+    }
 
-      // Fail closed if server chunks are missing, even when document metadata
-      // lacks legacy count fields. totalItems is the authoritative item count.
-      const serverExpected = Math.max(
-        Number(metaInfo.totalItems || 0),
-        getExpectedTotalItemsFromDocs(metaRow.documents || [])
-      );
-      const serverTime = new Date(metaRow.updated_at || 0).getTime();
+    // Fail closed if server chunks are missing, even when document metadata
+    // lacks legacy count fields. totalItems is the authoritative item count.
+    const serverExpected = Math.max(
+      Number(metaInfo.totalItems || 0),
+      getExpectedTotalItemsFromDocs(metaRow.documents || [])
+    );
 
-      // Show only document metadata from the authenticated server immediately.
-      // Never present stale detail rows as a current revision or permit edits
-      // before verifying the complete, version-matched item snapshot.
-      riskLoadPhase = "details";
-      setAllArraysOfType("docs", metaRow.documents || []);
-      setAllArraysOfType("items", []);
-      if (selectedDocumentId && selectedDocumentId !== "ALL_SEARCH" &&
-          !(metaRow.documents || []).some(d=>d?.id===selectedDocumentId)) {
-        selectedDocumentId = null;
-      }
-      setStatus("work","서버 문서 " + (metaRow.documents||[]).length +
-        "개 확인 · 세부항목 " + Number(metaInfo.totalItems||0).toLocaleString() +
-        "건 검증하여 불러오는 중");
-      if (typeof renderAll === "function") renderAll();
+    // Show only document metadata from the authenticated server immediately.
+    // Never present stale detail rows as a current revision or permit edits
+    // before verifying the complete, version-matched item snapshot.
+    riskLoadPhase = "details";
+    replaceRows(documentsData, metaRow.documents || []);
+    replaceRows(riskItemsData, []);
+    if (selectedDocumentId && selectedDocumentId !== "ALL_SEARCH" &&
+        !(metaRow.documents || []).some(d=>d?.id===selectedDocumentId)) {
+      selectedDocumentId = null;
+    }
+    setStatus("work","서버 문서 " + (metaRow.documents||[]).length +
+      "개 확인 · 세부항목 " + Number(metaInfo.totalItems||0).toLocaleString() +
+      "건 검증하여 불러오는 중");
+    if (typeof renderAll === "function") renderAll();
 
-      const isServerMetaTruncated = serverExpected >= 500 && Number(metaInfo.totalItems || 0) < serverExpected * 0.7;
-      const scanChunkCount = isServerMetaTruncated ? 15 : Math.max(Number(metaInfo.chunkCount || 0), 0);
+    const isServerMetaTruncated = serverExpected >= 500 && Number(metaInfo.totalItems || 0) < serverExpected * 0.7;
+    const scanChunkCount = isServerMetaTruncated ? 15 : Math.max(Number(metaInfo.chunkCount || 0), 0);
 
-      let allLoadedItems = [];
-      if (scanChunkCount > 0) {
-        const chunkIds = Array.from({ length: scanChunkCount }, (_, i) => `${CHUNK_PREFIX}${i}`);
-        // Fetch two-chunk (~1 MB) batches concurrently instead of chaining
-        // five serial requests. Do not load untrusted or incomplete snapshots.
-        // A snapshot already verified on this device is only revalidated: one conditional request per 30 chunks (server limit).
-        const groups=[],groupSize=await window.SHESEC?.riskSnapshotCached?.(chunkIds,metaRow.updated_at)?30:2;
-        if (thisRun !== riskLoadRun) return;
-        for(let start=0;start<chunkIds.length;start+=groupSize)
-          groups.push(chunkIds.slice(start,start+groupSize));
-        let completed=0;
-        const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
-          for(let attemptNo=0;attemptNo<2;attemptNo++){
-            if(thisRun!==riskLoadRun)return null;
-            try{
-              const result=await sb.from("hanyang_safety_store")
-                .select("id,items").in("id",group);
-              if (!result.error && Array.isArray(result.data)){
-                completed+=group.length;
-                if (thisRun===riskLoadRun)
-                  setStatus("work","서버 문서 " + (metaRow.documents||[]).length +
-                    "개 확인 · 세부항목 수신 " + completed + "/" + chunkIds.length + "구간");
-                return result.data;
-              }
-            }catch(fetchErr){
-              if(attemptNo===1) console.warn("[EHS SAFETY] chunk fetch failed",fetchErr);
-            }
-          }
-          return null;
-        });
-        if (thisRun !== riskLoadRun) return;
-        if (batches.some(batch=>!Array.isArray(batch))){
-          riskLoadPhase="error";
-          isPartialRecoveryState=true;
-          lastVerifiedRiskUpdatedAt=null;
-          setStatus("err","문서 목록은 확인됐으나 세부항목 조회에 실패했습니다. 서버 자료는 보존되며 자동저장이 차단됩니다. 새로고침하세요.");
-          if (typeof renderAll==="function") renderAll();
-          return;
-        }
-        const chunkRows=batches.flat();
-        chunkRows.sort((a,b)=>
-          Number(a.id.replace(CHUNK_PREFIX,""))-Number(b.id.replace(CHUNK_PREFIX,"")));
-        chunkRows.forEach(cr=>{
-          if (Array.isArray(cr.items)) {
-            for(const it of cr.items) if(it && !isLegacySampleDoc(it))allLoadedItems.push(it);
-          }
-        });
-      }
-
-      const serverTotal=Number(metaInfo.totalItems || 0);
-      // For complete server snapshots, never trust a partially received chunk
-      // collection or silently display zero when the server holds 1,234 rows.
-      if (!Number.isSafeInteger(serverTotal) || serverTotal < 0 ||
-          allLoadedItems.length !== serverTotal) {
-        riskLoadPhase = "error";
-        lastVerifiedRiskUpdatedAt = null;
-        isPartialRecoveryState = true;
-        setStatus("err", "위험성평가 수신 건수 불일치 · 서버 " +
-          serverTotal.toLocaleString() + "건 / 수신 " +
-          allLoadedItems.length.toLocaleString() + "건 · 서버 저장 차단");
-        if (typeof renderAll==="function") renderAll();
-        return;
-      }
-
-      const checkVersion = await sb.from("hanyang_safety_store")
-        .select("id,updated_at").eq("id",META_ROW_ID).maybeSingle();
+    let allLoadedItems = [];
+    if (scanChunkCount > 0) {
+      const chunkIds = Array.from({ length: scanChunkCount }, (_, i) => `${CHUNK_PREFIX}${i}`);
+      // Fetch two-chunk (~1 MB) batches concurrently instead of chaining
+      // five serial requests. Do not load untrusted or incomplete snapshots.
+      // A snapshot already verified on this device is only revalidated: one conditional request per 30 chunks (server limit).
+      const groups=[],groupSize=await window.SHESEC?.riskSnapshotCached?.(chunkIds,metaRow.updated_at)?30:2;
       if (thisRun !== riskLoadRun) return;
-      if (checkVersion.error || !checkVersion.data ||
-          checkVersion.data.updated_at !== metaRow.updated_at) {
-        riskLoadPhase = "error";
+      for(let start=0;start<chunkIds.length;start+=groupSize)
+        groups.push(chunkIds.slice(start,start+groupSize));
+      let completed=0;
+      const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
+        for(let attemptNo=0;attemptNo<2;attemptNo++){
+          if(thisRun!==riskLoadRun)return null;
+          try{
+            const result=await sb.from("hanyang_safety_store")
+              .select("id,items").in("id",group);
+            if (!result.error && Array.isArray(result.data)){
+              completed+=group.length;
+              if (thisRun===riskLoadRun)
+                setStatus("work","서버 문서 " + (metaRow.documents||[]).length +
+                  "개 확인 · 세부항목 수신 " + completed + "/" + chunkIds.length + "구간");
+              return result.data;
+            }
+          }catch(fetchErr){
+            if(attemptNo===1) console.warn("[EHS SAFETY] chunk fetch failed",fetchErr);
+          }
+        }
+        return null;
+      });
+      if (thisRun !== riskLoadRun) return;
+      if (batches.some(batch=>!Array.isArray(batch))){
+        riskLoadPhase="error";
         isPartialRecoveryState=true;
         lastVerifiedRiskUpdatedAt=null;
-        setStatus("err","서버 자료를 읽는 동안 새 개정이 등록됐습니다. 이전 버전 화면 반영을 차단했습니다. 새로고침하세요.");
+        setStatus("err","문서 목록은 확인됐으나 세부항목 조회에 실패했습니다. 서버 자료는 보존되며 자동저장이 차단됩니다. 새로고침하세요.");
         if (typeof renderAll==="function") renderAll();
         return;
       }
+      const chunkRows=batches.flat();
+      chunkRows.sort((a,b)=>
+        Number(a.id.replace(CHUNK_PREFIX,""))-Number(b.id.replace(CHUNK_PREFIX,"")));
+      chunkRows.forEach(cr=>{
+        if (Array.isArray(cr.items)) {
+          for(const it of cr.items) if(it && !isLegacySampleDoc(it))allLoadedItems.push(it);
+        }
+      });
+    }
 
-      hasCompletedInitialLoad = true;
-      const cleanedOrFixed = applyFullStateToPage(metaRow.documents || [], allLoadedItems, metaInfo.itemMaps || null);
-      const finalDocs = getPrimaryArray("docs");
-      const finalItems = getPrimaryArray("items");
-      // A failed, unsaved local document may still be selected in the UI.
-      // After a verified server refresh, return to the real document list.
-      if (selectedDocumentId && selectedDocumentId !== "ALL_SEARCH" &&
-          !finalDocs.some(d => d?.id === selectedDocumentId)) {
-        selectedDocumentId = null;
-        if (typeof renderAll === "function") renderAll();
-      }
+    const serverTotal=Number(metaInfo.totalItems || 0);
+    // For complete server snapshots, never trust a partially received chunk
+    // collection or silently display zero when the server holds 1,234 rows.
+    if (!Number.isSafeInteger(serverTotal) || serverTotal < 0 ||
+        allLoadedItems.length !== serverTotal) {
+      riskLoadPhase = "error";
+      lastVerifiedRiskUpdatedAt = null;
+      isPartialRecoveryState = true;
+      setStatus("err", "위험성평가 수신 건수 불일치 · 서버 " +
+        serverTotal.toLocaleString() + "건 / 수신 " +
+        allLoadedItems.length.toLocaleString() + "건 · 서버 저장 차단");
+      if (typeof renderAll==="function") renderAll();
+      return;
+    }
 
-      if (finalItems.length !== serverTotal || serverExpected !== serverTotal) {
-        riskLoadPhase = "error";
-        lastVerifiedRiskUpdatedAt = null;
-        isPartialRecoveryState = true;
-        setStatus("err", `자료 건수 검증 실패 (${finalItems.length.toLocaleString()}건 · 서버 원본 보존 · 자동저장 차단)`);
-        if (typeof renderAll==="function") renderAll();
-      } else {
-        isPartialRecoveryState = false;
-        lastVerifiedRiskUpdatedAt = metaRow.updated_at;
-        window.SHESEC?.riskSnapshotVerified?.(metaRow.updated_at);
-        riskLoadPhase = "ready";
-        if (typeof renderAll === "function") renderAll();
-        await saveToLocalIDB({
-          documents: finalDocs,
-          items: finalItems,
-          users: [],
-          itemMaps: metaInfo.itemMaps || null,
-          updated_at: metaRow.updated_at
-        });
-        // V24: never overwrite server data automatically after reading it.
-        if (cleanedOrFixed) setStatus("work","자료 정리 결과를 확인해 주세요.");
-        setStatus("ok", `실시간 DB 연동 완료 (${finalItems.length.toLocaleString()}건)`);
-      }
+    const checkVersion = await sb.from("hanyang_safety_store")
+      .select("id,updated_at").eq("id",META_ROW_ID).maybeSingle();
+    if (thisRun !== riskLoadRun) return;
+    if (checkVersion.error || !checkVersion.data ||
+        checkVersion.data.updated_at !== metaRow.updated_at) {
+      riskLoadPhase = "error";
+      isPartialRecoveryState=true;
+      lastVerifiedRiskUpdatedAt=null;
+      setStatus("err","서버 자료를 읽는 동안 새 개정이 등록됐습니다. 이전 버전 화면 반영을 차단했습니다. 새로고침하세요.");
+      if (typeof renderAll==="function") renderAll();
       return;
     }
 
     hasCompletedInitialLoad = true;
-    applySessionUserState(true);
-    // V24: new rows may only be created through explicit authorized operations.
+    const cleanedOrFixed = applyFullStateToPage(metaRow.documents || [], allLoadedItems);
+    const finalDocs = documentsData;
+    const finalItems = riskItemsData;
+    // A failed, unsaved local document may still be selected in the UI.
+    // After a verified server refresh, return to the real document list.
+    if (selectedDocumentId && selectedDocumentId !== "ALL_SEARCH" &&
+        !finalDocs.some(d => d?.id === selectedDocumentId)) {
+      selectedDocumentId = null;
+      if (typeof renderAll === "function") renderAll();
+    }
+
+    if (finalItems.length !== serverTotal || serverExpected !== serverTotal) {
+      riskLoadPhase = "error";
+      lastVerifiedRiskUpdatedAt = null;
+      isPartialRecoveryState = true;
+      setStatus("err", `자료 건수 검증 실패 (${finalItems.length.toLocaleString()}건 · 서버 원본 보존 · 자동저장 차단)`);
+      if (typeof renderAll==="function") renderAll();
+    } else {
+      isPartialRecoveryState = false;
+      lastVerifiedRiskUpdatedAt = metaRow.updated_at;
+      window.SHESEC?.riskSnapshotVerified?.(metaRow.updated_at);
+      riskLoadPhase = "ready";
+      if (typeof renderAll === "function") renderAll();
+      // V24: never overwrite server data automatically after reading it.
+      if (cleanedOrFixed) setStatus("work","자료 정리 결과를 확인해 주세요.");
+      setStatus("ok", `실시간 DB 연동 완료 (${finalItems.length.toLocaleString()}건)`);
+    }
   }
 
   // =========================================================================
-  // 13. 화면 전환 즉시 감지 + 전 구간 3ms 중복 제거 + 35건 무한 스크롤
+  // 화면 전환 즉시 감지 + 전 구간 3ms 중복 제거 + 35건 무한 스크롤
   // =========================================================================
   function setupSearchInputOptimization() {
     let isComposing = false;
@@ -1530,7 +1065,6 @@
     document.addEventListener("compositionend", (e) => {
       if (e.target && e.target.tagName === "INPUT") {
         isComposing = false;
-        if (e.target.id === "hyDocLocalSearchInput") return;
         triggerDebouncedInput(e.target, 160);
       }
     }, true);
@@ -1548,7 +1082,7 @@
       const target = e.target;
       if (!target || target.tagName !== "INPUT") return;
       if (e._hyBypassDebounce) return;
-      if (target.id === "hyDocLocalSearchInput" || target.id === "hyUserPinInput" || target.type === "password" || target.type === "file") return;
+      if (target.type === "password" || target.type === "file") return;
 
       const ph = target.getAttribute("placeholder") || "";
       if (ph.includes("작업명") || ph.includes("검색") || target.type === "search") {
@@ -1559,7 +1093,6 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") {
-        if (e.target.id === "hyDocLocalSearchInput") return;
         const ph = e.target.getAttribute("placeholder") || "";
         if (ph.includes("작업명") || ph.includes("검색") || e.target.type === "search") {
           clearTimeout(searchDebounceTimer);
@@ -1570,8 +1103,6 @@
       }
     }, true);
   }
-
-  let infiniteScrollObserver = null;
 
   function setupScrollAndInfiniteLoader() {
     if (!document.body || document.getElementById("hyScrollTopBtn")) return;
@@ -1589,516 +1120,9 @@
       scrollTicking = true;
       requestAnimationFrame(() => {
         btn.style.display = window.scrollY > 380 ? "flex" : "none";
-
-        const bar = document.getElementById("hySmartPaginationBar");
-        if (
-          bar &&
-          bar.style.display !== "none" &&
-          activeVirtualizedContainer &&
-          activeVirtualizedContainer._hyAllCards &&
-          (activeVirtualizedContainer._hyShownCount || 0) < activeVirtualizedContainer._hyAllCards.length
-        ) {
-          const rect = bar.getBoundingClientRect();
-          if (rect.top <= window.innerHeight + 260) {
-            appendNextBatch(activeVirtualizedContainer);
-          }
-        }
         scrollTicking = false;
       });
     }, { passive: true });
-  }
-
-  function releaseInternalMutatingLockLater() {
-    setTimeout(() => {
-      isInternalDomMutating = false;
-    }, 50);
-  }
-
-  function appendNextBatch(container) {
-    if (!container || !Array.isArray(container._hyAllCards)) return;
-    const total = container._hyAllCards.length;
-    const current = container._hyShownCount || 0;
-    if (current >= total) return;
-
-    isInternalDomMutating = true;
-    try {
-      const nextEnd = Math.min(current + RENDER_BATCH_SIZE, total);
-      const frag = document.createDocumentFragment();
-      for (let i = current; i < nextEnd; i++) {
-        const card = container._hyAllCards[i];
-        if (card) {
-          card._hyManagedCard = true;
-          enrichSingleCardElement(card, i + 1);
-          frag.appendChild(card);
-        }
-      }
-      container.appendChild(frag);
-      container._hyShownCount = nextEnd;
-      updatePaginationBarUI(container);
-    } finally {
-      releaseInternalMutatingLockLater();
-    }
-  }
-
-  function showAllRemainingCards(container) {
-    if (!container || !Array.isArray(container._hyAllCards)) return;
-    const total = container._hyAllCards.length;
-    const current = container._hyShownCount || 0;
-    if (current >= total) return;
-
-    isInternalDomMutating = true;
-    try {
-      const frag = document.createDocumentFragment();
-      for (let i = current; i < total; i++) {
-        const card = container._hyAllCards[i];
-        if (card) {
-          card._hyManagedCard = true;
-          enrichSingleCardElement(card, i + 1);
-          frag.appendChild(card);
-        }
-      }
-      container.appendChild(frag);
-      container._hyShownCount = total;
-      updatePaginationBarUI(container);
-    } finally {
-      releaseInternalMutatingLockLater();
-    }
-  }
-
-  function ensureMasterCardsIndexedForSubSearch(container) {
-    if (!container || !Array.isArray(container._hyMasterCards) || container._hySearchIndexed) return;
-    const cards = container._hyMasterCards;
-    for (let i = 0; i < cards.length; i++) {
-      const c = cards[i];
-      if (!c) continue;
-      const t = c.textContent || "";
-      if (!c._hyDocName) {
-        const m = t.match(/원본\s+(.+?)\s+항목\s+\d+/);
-        c._hyDocName = m && m[1] ? m[1].trim() : "기타 문서";
-      }
-      if (!c._hySearchText) {
-        c._hySearchText = t.toLowerCase();
-      }
-    }
-    container._hySearchIndexed = true;
-  }
-
-  function applyLocalSubFilterToContainer(container) {
-    if (!container || !Array.isArray(container._hyMasterCards)) return;
-
-    ensureMasterCardsIndexedForSubSearch(container);
-
-    const kw = (currentSubFilterKeyword || "").trim().toLowerCase();
-    const docFilter = currentSubFilterDocName || "ALL";
-
-    const filtered = container._hyMasterCards.filter((card) => {
-      if (!card) return false;
-      if (docFilter !== "ALL" && card._hyDocName !== docFilter) return false;
-      if (kw && !(card._hySearchText || "").includes(kw)) return false;
-      return true;
-    });
-
-    isInternalDomMutating = true;
-    try {
-      container._hyAllCards = filtered;
-      Array.from(container.children).forEach((ch) => {
-        if (ch.id === "hySubSearchFilterBar" || ch.id === "hySmartPaginationBar") return;
-        if ((ch.textContent || "").slice(0, 300).includes("전체 문서 보기")) return;
-        ch.remove();
-      });
-
-      if (filtered.length === 0) {
-        const emptyBox = document.createElement("div");
-        emptyBox.hyIsEmptyNotice = true;
-        emptyBox._hyManagedCard = true;
-        emptyBox.style.cssText = "padding:36px 20px;text-align:center;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#475569;font-size:14px;font-weight:600;";
-        emptyBox.innerHTML = `🔍 현재 선택한 문서 내에서 <b>'${sheDisplayText(currentSubFilterKeyword)}'</b> 검색어와 일치하는 항목이 없습니다.<br><span style="font-size:12px;color:#94a3b8;font-weight:400;">검색어를 지우거나 다른 키워드(작업명, 위험요인, 안전대책, 번호 등)로 검색해 보세요.</span>`;
-        container.appendChild(emptyBox);
-        container._hyShownCount = 0;
-      } else {
-        const firstCount = Math.min(RENDER_BATCH_SIZE, filtered.length);
-        const frag = document.createDocumentFragment();
-        for (let i = 0; i < firstCount; i++) {
-          filtered[i]._hyManagedCard = true;
-          enrichSingleCardElement(filtered[i], i + 1);
-          frag.appendChild(filtered[i]);
-        }
-        container.appendChild(frag);
-        container._hyShownCount = firstCount;
-      }
-
-      updateSubSearchFilterBarCounts(container);
-      updatePaginationBarUI(container);
-    } finally {
-      releaseInternalMutatingLockLater();
-    }
-  }
-
-  function updateSubSearchFilterBarCounts(container) {
-    const countBadge = document.getElementById("hyDocLocalSearchCountBadge");
-    const clearBtn = document.getElementById("hyDocLocalSearchClearBtn");
-    if (!container || !Array.isArray(container._hyMasterCards)) return;
-
-    const masterTotal = container._hyMasterCards.length;
-    const filteredTotal = Array.isArray(container._hyAllCards) ? container._hyAllCards.length : masterTotal;
-
-    if (clearBtn) {
-      clearBtn.style.display = currentSubFilterKeyword.length > 0 ? "inline-flex" : "none";
-    }
-    if (countBadge) {
-      if (currentSubFilterKeyword || currentSubFilterDocName !== "ALL") {
-        countBadge.textContent = `상세 검색: ${filteredTotal.toLocaleString()}건 / 전체 ${masterTotal.toLocaleString()}건`;
-      } else {
-        countBadge.textContent = `전체 ${masterTotal.toLocaleString()}건`;
-      }
-    }
-  }
-
-  function buildOrUpdateSubSearchFilterBar(container) {
-    if (!container || !Array.isArray(container._hyMasterCards) || container._hyMasterCards.length === 0) return;
-
-    const totalMaster = container._hyMasterCards.length;
-    const docCounts = new Map();
-
-    if (totalMaster <= 350) {
-      ensureMasterCardsIndexedForSubSearch(container);
-      container._hyMasterCards.forEach((c) => {
-        const dName = c._hyDocName || "기타 문서";
-        docCounts.set(dName, (docCounts.get(dName) || 0) + 1);
-      });
-    } else {
-      const firstCard = container._hyMasterCards[0];
-      const firstTxt = firstCard ? (firstCard.textContent || "") : "";
-      const m = firstTxt.match(/원본\s+(.+?)\s+항목\s+\d+/);
-      const firstDocName = m && m[1] ? m[1].trim() : "선택 문서";
-      docCounts.set(firstDocName, totalMaster);
-    }
-
-    const docEntries = Array.from(docCounts.entries());
-    const isSingleDoc = docEntries.length === 1;
-    const singleDocTitle = isSingleDoc ? docEntries[0][0] : "";
-
-    let filterBar = document.getElementById("hySubSearchFilterBar");
-    if (!filterBar) {
-      filterBar = document.createElement("div");
-      filterBar.id = "hySubSearchFilterBar";
-    }
-
-    const firstItemCard = Array.from(container.children).find((ch) => {
-      if (ch.id === "hySubSearchFilterBar" || ch.id === "hySmartPaginationBar") return false;
-      return !((ch.textContent || "").slice(0, 300).includes("전체 문서 보기"));
-    });
-
-    if (firstItemCard) {
-      container.insertBefore(filterBar, firstItemCard);
-    } else if (container.parentElement) {
-      container.parentElement.insertBefore(filterBar, container);
-    }
-
-    const placeholderText = isSingleDoc
-      ? `🔍 [${singleDocTitle}] 문서 내에서만 상세 검색 (작업명·위험요인·안전대책·원본번호 등)...`
-      : `🔍 현재 검색 결과(${totalMaster.toLocaleString()}건) 내에서 추가 상세 검색...`;
-
-    let chipsHtml = "";
-    if (docEntries.length > 1) {
-      chipsHtml = `
-        <div class="hy-doc-chip-list">
-          <span style="font-size:12px;font-weight:800;color:#334155;margin-right:4px;">📂 파일별 선택 보기:</span>
-          <button type="button" class="hy-doc-filter-chip ${currentSubFilterDocName === "ALL" ? "active" : ""}" data-doc="ALL">
-            전체 파일 (${totalMaster.toLocaleString()}건)
-          </button>
-          ${docEntries.map(([dName, cnt]) => `
-            <button type="button" class="hy-doc-filter-chip ${currentSubFilterDocName === dName ? "active" : ""}" data-doc="${sheDisplayText(dName)}">
-              📄 ${sheDisplayText(dName)} (${cnt.toLocaleString()}건)
-            </button>
-          `).join("")}
-        </div>
-      `;
-    } else if (isSingleDoc) {
-      chipsHtml = `
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-          <span style="font-size:12.5px;font-weight:800;color:#1e40af;">
-            📂 [${sheDisplayText(singleDocTitle)}] 문서 전용 상세 검색창 <span style="font-weight:500;color:#64748b;font-size:11.5px;">(총 ${totalMaster.toLocaleString()}개 항목 중에서만 빠르게 찾아줍니다)</span>
-          </span>
-        </div>
-      `;
-    }
-
-    filterBar.innerHTML = `
-      ${chipsHtml}
-      <div class="hy-local-search-row">
-        <div class="hy-local-search-input-wrap">
-          <span style="position:absolute;left:12px;font-size:14px;color:#64748b;pointer-events:none;">🔎</span>
-          <input
-            id="hyDocLocalSearchInput"
-            type="text"
-            placeholder="${sheDisplayText(placeholderText)}"
-            value="${sheDisplayText(currentSubFilterKeyword)}"
-            autocomplete="off"
-          />
-          <button id="hyDocLocalSearchClearBtn" type="button" title="검색어 지우기">✕</button>
-        </div>
-        <div id="hyDocLocalSearchCountBadge">전체 ${totalMaster.toLocaleString()}건</div>
-      </div>
-    `;
-
-    filterBar.querySelectorAll(".hy-doc-filter-chip").forEach((chip) => {
-      chip.addEventListener("click", (e) => {
-        e.stopPropagation();
-        currentSubFilterDocName = chip.getAttribute("data-doc") || "ALL";
-        filterBar.querySelectorAll(".hy-doc-filter-chip").forEach((c) => {
-          c.classList.toggle("active", (c.getAttribute("data-doc") || "ALL") === currentSubFilterDocName);
-        });
-        applyLocalSubFilterToContainer(container);
-      });
-    });
-
-    const localInput = document.getElementById("hyDocLocalSearchInput");
-    const clearBtn = document.getElementById("hyDocLocalSearchClearBtn");
-    let localTimer = null;
-
-    if (localInput) {
-      localInput.addEventListener("input", (e) => {
-        e.stopPropagation();
-        clearTimeout(localTimer);
-        localTimer = setTimeout(() => {
-          currentSubFilterKeyword = localInput.value || "";
-          applyLocalSubFilterToContainer(container);
-        }, 150);
-      });
-      localInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.stopPropagation();
-          e.preventDefault();
-          clearTimeout(localTimer);
-          currentSubFilterKeyword = localInput.value || "";
-          applyLocalSubFilterToContainer(container);
-        }
-      });
-    }
-
-    if (clearBtn) {
-      clearBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        currentSubFilterKeyword = "";
-        if (localInput) {
-          localInput.value = "";
-          localInput.focus();
-        }
-        applyLocalSubFilterToContainer(container);
-      });
-    }
-
-    updateSubSearchFilterBarCounts(container);
-  }
-
-  function updatePaginationBarUI(container) {
-    const bar = document.getElementById("hySmartPaginationBar");
-    if (!bar || !container || !Array.isArray(container._hyAllCards)) return;
-
-    const total = container._hyAllCards.length;
-    const shown = container._hyShownCount || 0;
-    const remaining = Math.max(0, total - shown);
-    const pct = total > 0 ? Math.round((shown / total) * 100) : 100;
-
-    if (total <= RENDER_BATCH_SIZE && remaining <= 0) {
-      bar.style.display = "none";
-      if (infiniteScrollObserver) infiniteScrollObserver.disconnect();
-      return;
-    }
-
-    bar.style.display = "flex";
-
-    if (remaining <= 0) {
-      bar.innerHTML = `<div style="font-size:13px;font-weight:700;color:#16a34a;">✅ 전체 ${total.toLocaleString()}건 항목을 모두 불러왔습니다.</div>`;
-      if (infiniteScrollObserver) infiniteScrollObserver.disconnect();
-      return;
-    }
-
-    const nextStep = Math.min(RENDER_BATCH_SIZE, remaining);
-    const isMobile = window.innerWidth <= 768;
-
-    bar.innerHTML = `
-      <div style="width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px;">
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:#334155;">
-          <span>현재 <b>${shown.toLocaleString()}건</b> 표시 중 (전체 ${total.toLocaleString()}건)</span>
-          <span style="color:#2563eb;">${pct}%</span>
-        </div>
-        <div style="width:100%;height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
-          <div style="width:${pct}%;height:100%;background:#2563eb;border-radius:999px;transition:width 0.2s ease;"></div>
-        </div>
-      </div>
-      <button id="hySmartLoadMoreBtn" type="button">
-        ⬇️ 다음 ${nextStep}건 더 보기 (남은 항목 ${remaining.toLocaleString()}건)
-      </button>
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;">
-        <span style="font-size:11.5px;color:#64748b;">
-          ${isMobile ? "💡 화면을 아래로 내리면 자동으로 이어집니다" : "💡 스크롤을 내리거나 버튼을 눌러 이어보세요"}
-        </span>
-        <button id="hySmartShowAllBtn" type="button">전체 ${total.toLocaleString()}건 한 번에 펼치기</button>
-      </div>
-    `;
-
-    const loadBtn = document.getElementById("hySmartLoadMoreBtn");
-    if (loadBtn) {
-      loadBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        appendNextBatch(container);
-      });
-    }
-    const allBtn = document.getElementById("hySmartShowAllBtn");
-    if (allBtn) {
-      allBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        showAllRemainingCards(container);
-      });
-    }
-
-    if (infiniteScrollObserver) infiniteScrollObserver.disconnect();
-    if ("IntersectionObserver" in window && loadBtn) {
-      infiniteScrollObserver = new IntersectionObserver((entries) => {
-        if (entries.some((ent) => ent.isIntersecting)) {
-          appendNextBatch(container);
-        }
-      }, { rootMargin: "260px 0px" });
-      infiniteScrollObserver.observe(loadBtn);
-    }
-  }
-
-  function findActiveItemCardsContainer() {
-    const detailLinks = Array.from(document.querySelectorAll("main span, main a, main button, main div")).filter((el) => {
-      return el.children.length === 0 && (el.textContent || "").includes("원본 위치 및 상세보기");
-    });
-
-    if (detailLinks.length === 0) {
-      if (
-        activeVirtualizedContainer &&
-        document.body.contains(activeVirtualizedContainer) &&
-        Array.from(activeVirtualizedContainer.children).some((ch) => ch.hyIsEmptyNotice === true)
-      ) {
-        return activeVirtualizedContainer;
-      }
-      return null;
-    }
-
-    if (detailLinks.length >= 2) {
-      const ancestors1 = new Set();
-      let p1 = detailLinks[0].parentElement;
-      while (p1 && p1.tagName !== "MAIN" && p1.tagName !== "BODY") {
-        ancestors1.add(p1);
-        p1 = p1.parentElement;
-      }
-      let p2 = detailLinks[1].parentElement;
-      while (p2 && p2.tagName !== "MAIN" && p2.tagName !== "BODY") {
-        if (ancestors1.has(p2)) {
-          return p2;
-        }
-        p2 = p2.parentElement;
-      }
-    }
-
-    let cur = detailLinks[0];
-    let outerMostSingleCard = null;
-    while (cur && cur.parentElement && cur.tagName !== "MAIN" && cur.tagName !== "BODY") {
-      const txt = cur.textContent || "";
-      if (txt.includes("원본 안전대책") && txt.includes("원본 위치 및 상세보기") && !txt.slice(0, 300).includes("전체 문서 보기")) {
-        outerMostSingleCard = cur;
-      } else if (txt.slice(0, 300).includes("전체 문서 보기")) {
-        break;
-      }
-      cur = cur.parentElement;
-    }
-    return outerMostSingleCard ? outerMostSingleCard.parentElement : null;
-  }
-
-  function applySmartListVirtualization() {
-    if (window.__sheManagedPagination) return;
-    if (isInternalDomMutating) return;
-
-    const listContainer = findActiveItemCardsContainer();
-    if (!listContainer) {
-      const oldBar = document.getElementById("hySmartPaginationBar");
-      const oldFilterBar = document.getElementById("hySubSearchFilterBar");
-      if (oldBar) oldBar.remove();
-      if (oldFilterBar) oldFilterBar.remove();
-      activeVirtualizedContainer = null;
-      return;
-    }
-
-    const rawChildren = Array.from(listContainer.children);
-    const itemCards = rawChildren.filter((c) => {
-      if (c.id === "hySubSearchFilterBar" || c.id === "hySmartPaginationBar") return false;
-      const t = c.textContent || "";
-      if (t.slice(0, 300).includes("전체 문서 보기") && !t.includes("원본 안전대책")) return false;
-      return (t.includes("원본 안전대책") && t.includes("원본 위치 및 상세보기")) || c.hyIsEmptyNotice === true;
-    });
-
-    if (itemCards.length === 0) return;
-
-    const hasNewUnmanagedCards = itemCards.some((c) => !c._hyManagedCard);
-    if (!hasNewUnmanagedCards && activeVirtualizedContainer === listContainer) {
-      return;
-    }
-
-    isInternalDomMutating = true;
-    try {
-      currentSubFilterDocName = "ALL";
-      currentSubFilterKeyword = "";
-
-      const seenDomDupKeys = new Set();
-      const uniqueCards = [];
-
-      for (let i = 0; i < itemCards.length; i++) {
-        const c = itemCards[i];
-        if (c.hyIsEmptyNotice) continue;
-        const dupKey = getFastCardDupKey(c);
-        if (dupKey && seenDomDupKeys.has(dupKey)) {
-          continue;
-        }
-        if (dupKey) seenDomDupKeys.add(dupKey);
-        c._hyManagedCard = true;
-        uniqueCards.push(c);
-      }
-
-      listContainer._hyMasterCards = uniqueCards;
-      listContainer._hyAllCards = uniqueCards;
-      listContainer._hySearchIndexed = false;
-      const showCount = Math.min(RENDER_BATCH_SIZE, uniqueCards.length);
-      listContainer._hyShownCount = showCount;
-      activeVirtualizedContainer = listContainer;
-
-      const headerCards = rawChildren.filter(
-        (c) => !itemCards.includes(c) && c.id !== "hySubSearchFilterBar" && c.id !== "hySmartPaginationBar"
-      );
-
-      const frag = document.createDocumentFragment();
-      headerCards.forEach((hc) => frag.appendChild(hc));
-
-      for (let i = 0; i < showCount; i++) {
-        const card = uniqueCards[i];
-        card._hyManagedCard = true;
-        enrichSingleCardElement(card, i + 1);
-        frag.appendChild(card);
-      }
-
-      listContainer.innerHTML = "";
-      listContainer.appendChild(frag);
-
-      buildOrUpdateSubSearchFilterBar(listContainer);
-
-      let bar = document.getElementById("hySmartPaginationBar");
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.id = "hySmartPaginationBar";
-      }
-      bar._targetContainer = listContainer;
-      if (listContainer.parentElement) {
-        listContainer.parentElement.insertBefore(bar, listContainer.nextSibling);
-      }
-      updatePaginationBarUI(listContainer);
-    } finally {
-      releaseInternalMutatingLockLater();
-    }
   }
 
   function setupMobileWebAppMeta() {
@@ -2138,18 +1162,10 @@
     try {
       purgeLegacySampleSixDocsImmediate();
 
-      if (typeof renderAll === "function") {
-        try { renderAll(); } catch (e) {}
-      } else {
-        try { if (typeof renderDocCards === "function") renderDocCards(); } catch (e) {}
-        try { if (typeof renderDocuments === "function") renderDocuments(); } catch (e) {}
-        try { if (typeof renderItemCards === "function") renderItemCards(); } catch (e) {}
-      }
+      try { renderAll(); } catch (e) {}
       try { if (typeof updateCurrentUserHeader === "function") updateCurrentUserHeader(); } catch (e) {}
 
       fixMobileHeaderLayout();
-      injectDocDeleteButtons();
-      applySmartListVirtualization();
       enhanceDetailModalWithSerialAndCalibration();
     } finally {
       isRefreshingUI = false;
@@ -2163,19 +1179,16 @@
     let scheduled = false;
     let lastRun = 0;
     const observer = new MutationObserver(records => {
-      if (isInternalDomMutating || isRefreshingUI || scheduled) return;
+      if (isRefreshingUI || scheduled) return;
       // The new portal/settings trees have independent event handlers. Do not run the legacy risk enhancement scan for their internal updates.
       if(records.length&&records.every(r=>r.target instanceof Element&&r.target.closest("#shePortal,#sheSecureAdmin")))return;
       scheduled = true;
       const delay = Math.max(0, 120 - (performance.now() - lastRun));
       setTimeout(() => requestAnimationFrame(() => {
         scheduled = false;
-        if (isInternalDomMutating || isRefreshingUI) return;
+        if (isRefreshingUI) return;
         lastRun = performance.now();
-        setupExcelSerialNumberExtractor();
         fixMobileHeaderLayout();
-        injectDocDeleteButtons();
-        applySmartListVirtualization();
         enhanceDetailModalWithSerialAndCalibration();
       }), delay);
     });
@@ -2196,14 +1209,12 @@
     });
   }
   function initModule() {
-    detectDataVariables(true);
     purgeLegacySampleSixDocsImmediate();
 
     setupMobileWebAppMeta();
     setupExcelSerialNumberExtractor();
     setupScrollAndInfiniteLoader();
     setupSearchInputOptimization();
-    createStatusBadge();
     setupDetailModalClickHook();
     fixMobileHeaderLayout();
     setupSmartDomObserver();
@@ -2253,7 +1264,7 @@
     await loadAllDataFromSupabase();
     if (isPartialRecoveryState)
       throw new Error("일부 자료를 불러오지 못했습니다. 기존 데이터를 수정하지 마세요.");
-    return getPrimaryArray("items").length;
+    return riskItemsData.length;
   }
   async function checkSafetyRemoteVersion(){
     if(!hasCompletedInitialLoad||isSavingNow||isSyncingFromServer||syncTimer!==null||riskLoadPhase!=="ready"||!lastVerifiedRiskUpdatedAt)return null;

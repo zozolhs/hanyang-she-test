@@ -1,4 +1,5 @@
 (()=>{"use strict";
+const split=()=>typeof pagedRoster==='function'?pagedRoster():null;
 let popup=null,serial=0,activeUid=null,owner=null,priorFocus=null,recordSignature=null;
 const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
 const value=v=>String(v??'').trim()||'—';
@@ -6,7 +7,7 @@ const section=(title)=>{const el=element('section','roster-popup-section');el.ap
 const note=(text)=>element('p','roster-popup-note',text);
 const line=(container,title,text,cls='')=>{const row=element('div','roster-popup-history-line');row.append(element('strong',cls,title),element('p','',value(text)));container.append(row);};
 function close(){
- serial++;activeUid=null;owner=null;recordSignature=null;
+ serial++;if(activeUid)split()?.pin(activeUid,false);activeUid=null;owner=null;recordSignature=null;
  if(popup){const old=popup;popup=null;if(old.open)old.close();old.replaceChildren();old.remove();}
  if(priorFocus?.isConnected&&rosterState.authorized)priorFocus.focus({preventScroll:true});priorFocus=null;
 }
@@ -56,7 +57,11 @@ async function loadPerformance(rec,token,accident,penalty){
  if(!pen)penalty.replaceChildren(note('패널티 이력 열람 권한 없음'));
  if(!acc&&!pen)return;
  const no=String(rec.workerNo||'').trim();
- if(no&&rosterView.records.some(r=>r.uid!==rec.uid&&normalizedRosterNumber(r.workerNo)===normalizedRosterNumber(no))){
+ const paged=split();let duplicate;
+ try{duplicate=no?paged?await paged.sameIdentity(rec,true):rosterView.records.some(r=>r.uid!==rec.uid&&normalizedRosterNumber(r.workerNo)===normalizedRosterNumber(no)):false;}
+ catch(e){if(current(token,rec.uid)){if(acc)accident.replaceChildren(note('사고 이력 조회 실패'));if(pen)penalty.replaceChildren(note('패널티 이력 조회 실패'));}return;}
+ if(!current(token,rec.uid))return;
+ if(duplicate){
   if(acc)accident.replaceChildren(note('근로번호 중복 · 이력 연결 보류'));if(pen)penalty.replaceChildren(note('근로번호 중복 · 이력 연결 보류'));return;
  }
  try{
@@ -74,7 +79,7 @@ window.openRosterPersonPopup=async uid=>{
  if(!rosterState.authorized||!rosterState.ready||!rosterView.byId.has(uid))return;
  close();const token=++serial,account=rosterState.user?.id;
  if(!await verifyRosterAccess(false)||serial!==token||rosterState.user?.id!==account||window.SHESEC?.profile?.id!==account||!rosterView.byId.has(uid))return;
- owner=account;activeUid=uid;priorFocus=document.activeElement;const rec=rosterView.byId.get(uid);recordSignature=JSON.stringify(rec);
+ owner=account;activeUid=uid;split()?.pin(uid,true);priorFocus=document.activeElement;const rec=rosterView.byId.get(uid);recordSignature=JSON.stringify(rec);
  popup=element('dialog');popup.id='rosterPersonPopup';popup.setAttribute('aria-labelledby','rosterPersonPopupTitle');
  const head=element('header','roster-popup-head'),title=element('div');
  title.append(element('p','','HANYANG EHS · 근로자 통합 상세정보'));
