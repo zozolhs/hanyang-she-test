@@ -8,8 +8,9 @@ import avifEncoder from "./vendor/avif-enc-2.1.1.js";
 const LONG_SIDE = 1920, SHORT_SIDE = 1080, MAX_PIXELS = 12_000_000, SOURCE_PIXELS = 60_000_000;
 const THUMB_SIDE = 360;
 // Lowest acceptable likeness (structural similarity, 1 = identical). "worst" is the level 95% of the
-// high-contrast blocks (letters, lines, signs) must reach. Calibrated by eye on small Korean text.
-export const LIMIT = {mean: 0.90, worst: 0.86};
+// high-contrast blocks (letters, lines, signs) must reach. Calibrated by eye on small Korean text;
+// 0.90/0.86 is the smallest still-readable setting, and the person chose one step clearer (2026-12-26).
+export const LIMIT = {mean: 0.96, worst: 0.95};
 
 /** Longest side 1920, but the short side of long scroll-type sheets stays at 1080 so text survives. */
 export function targetSize(w, h) {
