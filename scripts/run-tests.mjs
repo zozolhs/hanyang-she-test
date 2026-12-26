@@ -42,7 +42,7 @@ const BROWSER = [
   'qa/roster-delta-v2.mjs', 'qa/roster-delta-v2-edge.mjs', 'qa/roster-delta-v2-browser.mjs',
   'qa/roster-detail-navigation.mjs', 'qa/roster-export-xlsx.mjs', 'qa/roster-item-merge.mjs',
   'qa/roster-layout.mjs', 'qa/roster-phone-copy.mjs', 'qa/roster-rehire.mjs',
-  'qa/statistics.mjs', 'qa/theme-check-browser.mjs', 'qa/theme-survey-browser.mjs', 'qa/virtual-25.mjs', 'qa/xlsx-upgrade-parity.mjs',
+  'qa/safety-library-browser.mjs', 'qa/safety-library-edge.mjs', 'qa/statistics.mjs', 'qa/theme-check-browser.mjs', 'qa/theme-survey-browser.mjs', 'qa/virtual-25.mjs', 'qa/xlsx-upgrade-parity.mjs',
 ];
 
 const staticTests = fs.readdirSync(path.join(root, 'tests'))
