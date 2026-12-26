@@ -131,6 +131,8 @@ try{
  // Exercise the real calendar DOM on both desktop and mobile, using the same isolated transport.
  for(const context of [x.c,y.c]){
    const cal=await context.newPage();cal.on('dialog',d=>{console.log('CALENDAR_DIALOG',d.message());void d.accept();});cal.on('pageerror',e=>console.log('CALENDAR_PAGEERROR',e.message));
+   // On phones the edit dialog shows one tab at a time (ehs-mobile-fit.js).
+   const eventTab=async name=>{if(cal.viewportSize().width<=767)await cal.locator('#eventForm .fit-tabs button',{hasText:name}).click();};
    const openDetailedCalendar=async()=>{
      if(cal.viewportSize().width<=767){
        await cal.locator('#monthCompact .mv-day').first().waitFor({state:'visible'});
@@ -166,6 +168,7 @@ try{
    await cal.locator('#eventEducationBatch').fill('1차');
    assert.equal(await cal.locator('#eventBatchColor').isEnabled(),true);
    const originalColor=await cal.locator('#eventBatchColor').inputValue();
+   await eventTab('색상');
    const layout=await cal.evaluate(()=>{
      const section=document.querySelector('#eventForm .event-color-settings'),panels=[...section.querySelectorAll('.event-color-panel')],form=section.parentElement;
      const r=section.getBoundingClientRect(),a=panels[0].getBoundingClientRect(),b=panels[1].getBoundingClientRect(),p=form.getBoundingClientRect();
@@ -260,6 +263,7 @@ try{
    const originalEventColor=await cell.locator('.cal-event').first().evaluate(e=>getComputedStyle(e).color);
    const targetDate=cal.locator('.cal-cell[aria-label="2026-12-10 일정 1건"]');
    await cal.evaluate(()=>openEventModal(state.events.find(e=>e.title==='검증 차수 색상 등록').id));
+   await eventTab('색상');
    await cal.locator('#eventTextRgb').click();
    await cal.locator('#calendarRgbR').fill('18');
    await cal.locator('#calendarRgbG').fill('52');
@@ -269,6 +273,7 @@ try{
    await cal.locator('#closeEventBtn').click();
    assert.notEqual(await targetDate.locator('.cal-event').evaluate(e=>getComputedStyle(e).color),'rgb(18, 52, 86)');
    await cal.evaluate(()=>openEventModal(state.events.find(e=>e.title==='검증 차수 색상 등록').id));
+   await eventTab('색상');
    await cal.locator('#eventTextRgb').click();
    await cal.locator('#calendarRgbHex').fill('#123456');
    await cal.locator('#calendarRgbApply').click();

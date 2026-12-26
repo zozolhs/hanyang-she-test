@@ -1,0 +1,669 @@
+/* 휴대폰 한 화면 보기 (2026-12-26). Phones only (max-width 767px); PC and tablet are unchanged.
+   Turns the tall "one field per line" cards into two-line rows with a heading, puts page headings,
+   counters and filters on fewer lines, and lets wide tables wrap to the screen width.
+   Not loaded on roster.html, and the 교육일정 calendar and list are left as they were.
+   <html data-fit="..."> names the page. ehs-mobile-fit.js pages long lists to the screen height. */
+
+/* ---- page frame ---- */
+html[data-fit] header.top{flex-wrap:nowrap!important;min-height:48px!important;padding:6px 12px!important;gap:6px!important}
+html[data-fit] header.top .brand{min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden}
+html[data-fit] header.top .brand>span,html[data-fit] header.top .brand>svg{display:none!important}
+html[data-fit] header.top .home{flex:none;margin:0!important;padding:0 10px!important;min-height:40px;display:inline-flex;align-items:center;font-size:12px!important;white-space:nowrap}
+/* closed 업무 메뉴 shares one line with the breadcrumb */
+html[data-fit] :is(.community-workspace,.health-sidebar):has(>details:not([open])){float:right;width:auto!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;position:relative;z-index:2}
+html[data-fit] :is(.community-workspace,.health-sidebar) details:not([open])>summary.workspace-toggle{min-height:40px!important;padding:0 10px!important;gap:6px;border:1px solid var(--c-line);border-radius:10px;background:#fff;margin:4px 12px 4px 0!important}
+html[data-fit] :is(.community-workspace,.health-sidebar) details:not([open])>:not(summary){display:none!important}
+html[data-fit] :is(.crumb,.perf-breadcrumb,.breadcrumb):not([hidden]){min-height:48px;margin:0!important;padding:0 2px!important;display:flex;align-items:center;flex-wrap:nowrap;gap:7px;font-size:12px!important;white-space:nowrap;overflow:hidden}
+html[data-fit] #app.community-layout{display:block!important;padding-top:0!important}
+html[data-fit] :is(.community-content,.perf-main){padding-top:0!important;margin-top:0!important}
+html[data-fit]:not([data-fit=edu]) main{padding-top:0!important}
+html[data-fit] :is(.hero,.perf-page-head,.stats-hero){clear:both;min-height:0!important;margin:0 0 8px!important;padding:8px 12px!important;border-radius:10px!important;display:flex!important;align-items:baseline;gap:8px;flex-wrap:nowrap;overflow:hidden}
+html[data-fit] :is(.hero,.stats-hero)>div:first-child{display:flex;align-items:baseline;gap:8px;min-width:0;padding:0!important}
+html[data-fit] :is(.hero,.perf-page-head,.stats-hero) h1{font-size:18px!important;line-height:1.35!important;margin:0!important;white-space:nowrap;flex:none}
+html[data-fit] :is(.hero,.perf-page-head,.stats-hero) p{font-size:12px!important;line-height:1.35!important;margin:0!important;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all}
+html[data-fit] :is(.hero .eyebrow,.hero-symbol,.stats-hero>svg){display:none!important}
+html[data-fit] :is(.panel,.stats-section){padding:10px!important;margin-top:0!important;margin-bottom:8px}
+html[data-fit] .community-content>.note:last-child{margin:6px 2px!important;font-size:11px!important;line-height:1.4}
+
+/* ---- counters: one line ---- */
+html[data-fit] .stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px!important;margin:0 0 8px!important}
+html[data-fit] .stats>div{min-width:0!important;padding:6px 4px!important;gap:1px!important;text-align:center;border-radius:8px;display:block!important}
+html[data-fit] .stats>div[hidden]{display:none!important}
+html[data-fit] .stats :is(span,small){display:block;font-size:11px!important;line-height:1.3;letter-spacing:-.04em;white-space:nowrap}
+html[data-fit] .stats strong{display:block;font-size:16px!important;line-height:1.35;margin:0!important;white-space:nowrap}
+
+/* ---- search and buttons ---- */
+html[data-fit] :is(.toolbar,.search,.controls,.st-search){gap:6px!important}
+html[data-fit] .toolbar{margin-bottom:8px!important}
+html[data-fit] .panel .heading{margin-bottom:8px!important;gap:6px;flex-wrap:nowrap}
+html[data-fit] .panel .heading h2{font-size:16px!important;margin:0;min-width:0}
+html[data-fit] :is(.toolbar,.search,.heading,.controls,.pager,.theme-tools,.st-search) button{min-height:40px!important;padding:0 11px!important;font-size:13px!important;white-space:nowrap}
+html[data-fit] :is(.toolbar,.search,.controls,.st-search,.theme-tools,.st-mobile-filter) :is(input:not([type=checkbox]),select){min-height:40px!important;height:40px;padding:0 8px!important;margin:0!important}
+html[data-fit="nc"] #listing .toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) 40px 92px}
+html[data-fit="nc"] #searchForm{display:contents}
+html[data-fit="nc"] #month{grid-area:1/1;width:100%}
+html[data-fit="nc"] #refresh{grid-area:1/2}
+html[data-fit="nc"] #write{grid-area:1/3}
+html[data-fit="nc"] #month{max-width:none}
+html[data-fit="nc"] #search{grid-area:2/1/3/3;width:100%}
+html[data-fit="nc"] #searchForm>[type=submit]{grid-area:2/3}
+html[data-fit="community"] #listing .toolbar{flex-wrap:nowrap}
+html[data-fit="community"] #listing .search{flex-wrap:nowrap;min-width:0}
+html[data-fit="community"] #listing .search input{min-width:0;flex:1 1 60px}
+html[data-fit="recurrence"] #rpList .toolbar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto auto}
+html[data-fit="recurrence"] #rpList .search{display:contents}
+html[data-fit="recurrence"] #rpList :is(select,input){min-width:0;width:100%}
+html[data-fit="recurrence"] #rpYear{max-width:92px}
+html[data-fit="perf"] #searchForm{display:grid!important;grid-template-columns:minmax(0,1fr) 92px auto;margin-bottom:8px}
+html[data-fit="perf"] #searchForm>*{width:100%;min-width:0}
+html[data-fit="followup"] .controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:6px}
+html[data-fit="followup"] .controls>*{width:100%;min-width:0}
+html[data-fit="followup"] .controls #search{grid-column:1/-1;grid-row:1}
+html[data-fit="followup"] #listHint{font-size:11px;line-height:1.35;margin:0 0 6px}
+html[data-fit="followup"] .notice{font-size:11.5px;line-height:1.45;padding:8px 10px;margin-bottom:8px}
+html[data-fit="followup"] header{padding:8px 12px!important;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+html[data-fit="followup"] header h1{font-size:15px!important;margin:0;line-height:1.35;word-break:keep-all}
+html[data-fit="followup"] header small{display:none}
+html[data-fit="followup"] header nav{display:flex;gap:6px;flex:none;margin:0}
+html[data-fit="followup"] header nav a{margin:0;padding:0 9px;min-height:40px;display:inline-flex;align-items:center;font-size:12px;white-space:nowrap}
+
+/* ---- lists: aligned rows with a heading, like the PC table ---- */
+html[data-fit] table.fit-list{display:block!important;width:100%!important;min-width:0!important;border:0}
+html[data-fit] :is(.table-scroll,.tablewrap):has(>table.fit-list){overflow:visible!important;max-height:none!important;border:0!important;border-radius:0}
+html[data-fit] table.fit-list>thead{display:block!important;position:static!important;clip-path:none!important;clip:auto!important;width:auto!important;height:auto!important;overflow:visible!important}
+html[data-fit] table.fit-list>tbody{display:block!important}
+html[data-fit] table.fit-list tr{display:grid!important;column-gap:6px;row-gap:1px;align-items:center;margin:0!important;padding:6px 6px!important;border:0!important;border-bottom:1px solid #dde6f1!important;border-radius:0!important;box-shadow:none!important;position:relative;min-height:46px}
+html[data-fit] table.fit-list>thead>tr{background:#eef4fb;border-radius:8px 8px 0 0!important;min-height:0;padding:5px 6px!important}
+html[data-fit] table.fit-list tr>*{display:block!important;min-width:0!important;width:auto!important;max-width:100%;margin:0!important;padding:0!important;border:0!important;background:none!important;position:static!important;font-size:12px!important;line-height:1.45!important;text-align:left;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+html[data-fit] table.fit-list tr>[hidden]{display:none!important}
+html[data-fit] table.fit-list>thead>tr>th{font-size:11px!important;font-weight:700;color:#475d7c!important;letter-spacing:-.03em}
+html[data-fit] table.fit-list>tbody>tr>td::before{content:none!important;display:none!important}
+html[data-fit] table.fit-list td[colspan]{grid-column:1/-1!important;grid-row:auto!important;white-space:normal!important;padding:14px 4px!important;text-align:center}
+html[data-fit] table.fit-list td>*{max-width:100%;min-width:0}
+html[data-fit] table.fit-list td :is(.hint,small){font-size:11px!important;line-height:1.35;margin:0;overflow:hidden;text-overflow:ellipsis}
+html[data-fit] table.fit-list .post-link,html[data-fit] table.fit-list .theme-link{display:block!important;width:100%;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:none!important;font-size:13px!important;font-weight:750;line-height:1.45!important;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the whole row opens the record */
+html[data-fit] table.fit-list .post-link::after,html[data-fit] table.fit-list .theme-link::after{content:"";position:absolute;inset:0}
+html[data-fit] table.fit-list td>button:not(.post-link,.theme-link){position:relative;z-index:1;width:100%!important;min-height:38px!important;margin:0!important;padding:0 4px!important;font-size:12px!important;white-space:nowrap}
+html[data-fit] table.fit-list input[type=checkbox]{position:relative;z-index:1}
+html[data-fit] body .fit-off.fit-off.fit-off.fit-off,html[data-fit] body .fit-away.fit-away.fit-away.fit-away{display:none!important}
+
+/* 부적합: 관리번호·업체·위반자·패널티 / 공종·유형·조치·중지 */
+.ehs-list-nc.fit-list tr{grid-template-columns:92px minmax(0,1fr) 58px 52px}
+.ehs-list-nc.fit-list tr>:nth-child(1){grid-area:1/1}.ehs-list-nc.fit-list tr>:nth-child(3){grid-area:1/2;font-weight:650}
+.ehs-list-nc.fit-list tr>:nth-child(4){grid-area:1/3}.ehs-list-nc.fit-list tr>:nth-child(8){grid-area:1/4}
+.ehs-list-nc.fit-list tr>:nth-child(2){grid-area:2/1}.ehs-list-nc.fit-list tr>:nth-child(5){grid-area:2/2}
+.ehs-list-nc.fit-list tr>:nth-child(6){grid-area:2/3}.ehs-list-nc.fit-list tr>:nth-child(7){grid-area:2/4}
+/* 재발방지: 제목 / 일자·유형·크기 + 버튼 */
+.ehs-list-rp.fit-list tr{grid-template-columns:78px minmax(0,1fr) 62px 56px}
+.ehs-list-rp.fit-list tr>:nth-child(2){grid-area:1/1/2/4}.ehs-list-rp.fit-list tr>:nth-child(1){grid-area:2/1}
+.ehs-list-rp.fit-list tr>:nth-child(3){grid-area:2/2}.ehs-list-rp.fit-list tr>:nth-child(4){grid-area:2/3}
+.ehs-list-rp.fit-list tr>:nth-child(5){grid-area:1/4/3/5}
+/* 건의·소통·공지: 제목·상태 / 구분·작성자·작성일·조회 */
+.ehs-list-community.fit-list tr{grid-template-columns:minmax(0,1fr) 50px 126px 26px}
+.ehs-list-community.fit-list tr>:nth-child(2){grid-area:1/1/2/4}.ehs-list-community.fit-list tr>:nth-child(6){grid-area:1/3/2/5;justify-self:end}
+.ehs-list-community.fit-list tr>:nth-child(1){grid-area:2/1}.ehs-list-community.fit-list tr>:nth-child(3){grid-area:2/2}
+.ehs-list-community.fit-list tr>:nth-child(4){grid-area:2/3}.ehs-list-community.fit-list tr>:nth-child(5){grid-area:2/4;text-align:right}
+.ehs-list-community.fit-list tr:has(>:nth-child(6):not([hidden]))>:nth-child(2){padding-right:58px!important}
+/* 사고: 근로자·발생일·다음조치 / 업체·유형·상태 + 버튼. 패널티: 근로자·1OUT·2OUT / 업체·상태 + 버튼 */
+html[data-fit="perf"] .fit-list tr{grid-template-columns:minmax(0,1.25fr) minmax(0,.95fr) minmax(0,.85fr) 66px}
+html[data-fit="perf"] .fit-list tr>:nth-child(1){grid-area:1/1/3/2}html[data-fit="perf"] .fit-list tr>:nth-child(2){grid-area:1/2}
+html[data-fit="perf"] .fit-list tr>:last-child:not([colspan]){grid-area:1/4/3/5}
+html[data-fit="perf"] .fit-list tr>:nth-child(3):nth-last-child(4){grid-area:2/2}html[data-fit="perf"] .fit-list tr>:nth-child(4):nth-last-child(3){grid-area:1/3}
+html[data-fit="perf"] .fit-list tr>:nth-child(5):nth-last-child(2){grid-area:2/3}
+html[data-fit="perf"] .fit-list tr>:nth-child(3):nth-last-child(3){grid-area:1/3}html[data-fit="perf"] .fit-list tr>:nth-child(4):nth-last-child(2){grid-area:2/2/3/4}
+/* 보건 사후관리 */
+html[data-fit="followup"] .fit-list tr{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) 72px 72px}
+html[data-fit="followup"] .fit-list tr>:nth-child(1){grid-area:1/1/3/2}html[data-fit="followup"] .fit-list tr>:nth-child(2){grid-area:1/2}
+html[data-fit="followup"] .fit-list tr>:nth-child(3){grid-area:1/3}html[data-fit="followup"] .fit-list tr>:nth-child(4){grid-area:2/3}
+html[data-fit="followup"] .fit-list tr>:nth-child(5){grid-area:2/2}html[data-fit="followup"] .fit-list tr>:nth-child(6):not(th){grid-area:1/4/3/5;display:flex!important;gap:3px}html[data-fit="followup"] .fit-list tr>th:nth-child(6){grid-area:1/4/3/5}
+html[data-fit="followup"] .fit-list td>*{grid-column:auto!important;margin:0!important}
+html[data-fit="followup"] .fit-list td>button{padding:0 2px!important;font-size:11px!important;letter-spacing:-.06em;flex:1 1 0;min-width:0!important;white-space:normal!important;word-break:keep-all;line-height:1.2}
+html[data-fit="followup"] .fit-list tr>*{letter-spacing:-.05em}
+html[data-fit="followup"] .fit-list .tag{padding:1px 5px;font-size:11px}
+/* 테마점검 실적: 점검일·관리번호·점검수/양호/불량 / 공종·테마·점검자 / 구간·사진 */
+html[data-fit="theme"] #viewChecks .fit-list tr{grid-template-columns:122px minmax(0,1fr) 34px 28px 28px}
+html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(1){grid-area:1/1}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(2){grid-area:1/2}
+html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(7){grid-area:1/3}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(8){grid-area:1/4}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(9){grid-area:1/5}
+html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(4){grid-area:2/1}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(3){grid-area:2/2}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(5){grid-area:2/3/3/6}
+html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(6){grid-area:3/1}html[data-fit="theme"] #viewChecks .fit-list tr>:nth-child(10){grid-area:3/2/4/6}
+/* 테마점검 불합리: 일시·관리번호·상태 / 공종·테마·위치 / 내용 / 조치사항 / 적발자·불량팀·담당 */
+html[data-fit="theme"] #viewIssues .fit-list tr{grid-template-columns:122px minmax(0,1fr) 82px}
+html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(1){grid-area:1/1}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(2){grid-area:1/2}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(10){grid-area:1/3}
+html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(4){grid-area:2/1}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(3){grid-area:2/2}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(5){grid-area:2/3}
+html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(8){grid-area:3/1/4/3}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(6){grid-area:3/3}
+html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(9){grid-area:4/1}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(7){grid-area:4/2}html[data-fit="theme"] #viewIssues .fit-list tr>:nth-child(11){grid-area:4/3}
+html[data-fit="theme"] .fit-list .theme-pick{display:flex;align-items:center;gap:5px;min-width:0}
+html[data-fit="theme"] .fit-list .theme-pick input{width:18px;height:18px;flex:none;margin:0}
+html[data-fit="theme"] .fit-list>thead .theme-sort{min-height:0!important;padding:0!important;font-size:11px!important}
+/* 현장기준 */
+html[data-fit="standards"] .fit-list tr{grid-template-columns:78px minmax(0,1fr) 40px;min-height:42px;background:none}
+html[data-fit="standards"] .fit-list tr::after{content:none!important}
+
+/* ---- pager made by ehs-mobile-fit.js ---- */
+.fit-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
+.fit-pager[hidden]{display:none!important}
+.fit-pager button{min-width:84px;min-height:42px;border:1px solid #c9d8ea;border-radius:10px;background:#fff;color:#16286e;font:700 13px/1 inherit;font-family:inherit}
+.fit-pager button:disabled{opacity:.4}
+.fit-pager span{min-width:92px;text-align:center;font-size:12.5px;font-weight:700;color:#334a68;font-variant-numeric:tabular-nums}
+html[data-fit] .fit-native.fit-native{display:none!important}
+
+/* ---- list and record take turns on the screen ---- */
+html[data-fit="perf"] .workspace:has(#close:not([hidden]))>.panel:first-child,
+html[data-fit="perf"] .workspace:has(#close[hidden])>#detailPanel,
+html[data-fit="followup"] .workspace:has(#closeDetail:not([hidden]))>.panel:first-child,
+html[data-fit="followup"] .workspace:has(#closeDetail[hidden])>#detailPanel,
+html[data-fit="followup"] #app:has(#closeDetail:not([hidden]))>:is(.stats,.notice),
+html[data-fit="theme"] #viewChecks:not(.fit-list-view):has(#sheet:not([hidden]))>.panel:first-child,
+html[data-fit="theme"] #viewChecks.fit-list-view>#sheetPanel,
+html[data-fit="theme"] #viewChecks:has(#sheet[hidden])>#sheetPanel,
+html[data-fit="theme"] #viewIssues:has(#issuePanel:not([hidden]))>.panel:first-child{display:none!important}
+html[data-fit] :is(.workspace,.theme-work){display:block!important}
+html[data-fit] .theme-work[hidden]{display:none!important}
+
+/* ---- record details: two pairs per line ---- */
+html[data-fit="nc"] .nc-details{grid-template-columns:58px minmax(0,1fr) 58px minmax(0,1fr)!important;font-size:13px}
+html[data-fit="nc"] .nc-details :is(dt,dd){padding:6px!important;margin:0;font-size:13px!important;line-height:1.4!important;min-height:0!important}
+html[data-fit="nc"] .nc-details dt{font-size:12px!important}
+html[data-fit="nc"] .nc-details .nc-full{grid-column:2/-1!important}
+html[data-fit="nc"] #detail .nc-category-value{max-height:none;overflow:visible}
+html[data-fit="nc"] .nc-detail-actions{margin-top:8px!important;padding-top:8px!important}
+
+/* ---- entry forms: two fields per line ---- */
+html[data-fit] :is(#recordForm,#rpForm,#postForm,#caseForm,#issueForm,#detail form) :is(input:not([type=checkbox],[type=radio]),select){min-height:40px!important;height:40px;padding:0 8px!important;margin:2px 0 0!important}
+html[data-fit] :is(#recordForm,#rpForm,#postForm) label{font-size:12.5px;margin:0!important}
+html[data-fit] :is(.nc-fields,.rp-fields,#caseForm .fields,#issueForm .fields,#detail form .fields){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px 8px!important}
+html[data-fit] :is(#caseForm,#issueForm,#detail form) .field{grid-column:auto;margin:0;min-width:0}
+html[data-fit] :is(#caseForm,#issueForm,#detail form) .field.full{grid-column:1/-1}
+html[data-fit] :is(#recordForm,#caseForm,#issueForm,#detail form) textarea{min-height:58px!important;height:58px;padding:7px 8px;margin:2px 0 0!important}
+html[data-fit] :is(#recordForm,#rpForm,#postForm,#caseForm,#issueForm) .actions{margin:8px 0 0!important}
+html[data-fit="nc"] #editor h2{margin:0 0 6px;font-size:16px}
+html[data-fit="nc"] #recordForm h3{margin:6px 0 4px;padding-top:6px;font-size:13px}
+html[data-fit="nc"] .nc-number{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:6px 10px;margin:0 0 6px}
+html[data-fit="nc"] .nc-number strong{font-size:13px;margin:0}
+html[data-fit="nc"] .nc-number p{display:none}
+html[data-fit="nc"] .nc-regdate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:0 0 6px}
+html[data-fit="nc"] .nc-regdate .note{margin:0;font-size:11px;line-height:1.35}
+html[data-fit="nc"] #editor .nc-category-select{height:40px;padding:0 8px}
+html[data-fit="nc"] #recordForm fieldset{padding:4px 10px 6px;gap:14px;margin:6px 0 0}
+html[data-fit="nc"] #recordForm fieldset label{min-height:32px}
+
+/* ---- 새로고침 as an icon, so the search line fits ---- */
+html[data-fit] :is(#refresh,#rpRefresh):not([hidden]){width:40px!important;min-width:40px!important;padding:0!important;font-size:0!important;flex:none}
+html[data-fit] :is(#refresh,#rpRefresh)::before{content:"\21BB";font-size:19px;line-height:1}
+
+/* ---- section tabs made by ehs-mobile-fit.js ---- */
+.fit-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:4px;margin:0 0 8px}
+.fit-tabs[hidden]{display:none!important}
+.fit-tabs button{min-width:0;min-height:40px;padding:0 2px;border:1px solid #cfdcec;border-radius:9px;background:#fff;color:#475d7c;font:700 12.5px/1.2 inherit;font-family:inherit;letter-spacing:-.04em;white-space:nowrap}
+.fit-tabs button[aria-pressed=true]{background:#16286e;border-color:#16286e;color:#fff}
+
+/* ---- main screen ---- */
+html[data-fit="home"] body.she-portal-active #shePortal{margin:8px auto 8px}
+html[data-fit="home"] body #shePortal .she-hero{padding:9px 14px 11px!important}
+html[data-fit="home"] body #shePortal .she-hero h1{font-size:18px!important;margin:0!important}
+html[data-fit="home"] body #shePortal .she-hero h1 small{display:none!important}
+html[data-fit="home"] .she-home-chips{margin-top:6px}
+html[data-fit="home"] body #shePortal .she-modules{gap:6px!important;margin-top:8px!important}
+html[data-fit="home"] body #shePortal .she-modules>.she-module{padding:7px 2px 6px!important}
+html[data-fit="home"] body #shePortal .she-modules>.she-module>.she-module-content{gap:3px}
+html[data-fit="home"] body #shePortal .she-modules .she-module-icon{width:32px!important;height:32px!important}
+html[data-fit="home"] .she-home-dashboard{margin-top:10px}
+html[data-fit="home"] .she-home-dashboard-head{margin-bottom:6px}
+html[data-fit="home"] .she-home-dashboard-head h2{font-size:16px}
+html[data-fit="home"] .she-home-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:0}
+html[data-fit="home"] .she-home-kpi{padding:7px 2px;gap:2px;align-items:center;text-align:center}
+html[data-fit="home"] .she-home-kpi-icon{display:none}
+html[data-fit="home"] .she-home-kpi-label{font-size:11px;letter-spacing:-.05em;white-space:nowrap}
+html[data-fit="home"] .she-home-kpi-value strong{font-size:19px}
+html[data-fit="home"] .she-home-kpi-value span{font-size:11px}
+html[data-fit="home"] .fit-tabs{margin:8px 0 6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-fit="home"] .fit-tabs button{font-size:11.5px;letter-spacing:-.07em}
+html[data-fit="home"] .she-home-panels{margin-top:0}
+html[data-fit="home"] .she-home-panel{padding:10px 14px!important;min-height:0!important}
+html[data-fit="home"] .she-home-panel-title{padding-bottom:6px!important;margin-bottom:2px!important}
+html[data-fit="home"] .she-home-list>li{padding-block:6px!important;min-height:0!important}
+html[data-fit="home"] .she-home-penalties{max-height:none!important;overflow:visible!important}
+html[data-fit="home"] .she-home-settings{margin-top:2px}
+
+/* ---- menus ---- */
+html[data-fit="menu"] .cards{gap:8px!important}
+html[data-fit="menu"] a.card{min-height:0!important;padding:12px 14px!important;display:grid!important;grid-template-columns:34px minmax(0,1fr) auto;column-gap:12px;align-items:center}
+html[data-fit="menu"] a.card>svg{width:30px;height:30px;margin:0!important;grid-area:1/1/3/2}
+html[data-fit="menu"] a.card h3{margin:0!important;grid-area:1/2}html[data-fit="menu"] a.card p{margin:2px 0 0!important;grid-area:2/2;font-size:12.5px!important}
+html[data-fit="menu"] a.card .open{grid-area:1/3/3/4;margin:0!important;font-size:0!important}
+html[data-fit="menu"] a.card .open::after{content:"\203A";font-size:24px;line-height:1}
+html[data-fit="menu"] #heading{margin:12px 0 8px;font-size:17px}
+html[data-fit="menu"] .health-hero{min-height:0!important;padding:8px 12px!important;margin:0 0 8px!important;width:auto!important;clear:both}
+html[data-fit="menu"] .health-hero .hero-copy{display:flex;align-items:baseline;gap:8px;width:auto;max-width:none}
+html[data-fit="menu"] .health-hero h1{font-size:18px!important;margin:0!important;white-space:nowrap}
+html[data-fit="menu"] .health-hero p{font-size:12px!important;margin:0!important;line-height:1.35}
+html[data-fit="menu"] .health-breadcrumb{min-height:48px;margin:0!important;display:flex;align-items:center}
+html[data-fit="menu"] .work-heading{margin:0 0 8px!important}
+html[data-fit="menu"] .health-workspace .cards{padding:0}
+html[data-fit="menu"] .health-workspace .module{padding:10px 14px!important;min-height:0!important;margin:0!important}
+html[data-fit="menu"] .health-overview{margin-top:10px!important;padding:10px!important}
+html[data-fit="menu"] #accessNote{margin:8px 0 0;font-size:12px}
+
+/* ---- 통계: one section at a time ---- */
+html[data-fit="stats"] .perf-main{padding:0 10px 10px}
+html[data-fit="stats"] .stats-toolbar{display:grid!important;grid-template-columns:36px minmax(0,1fr) 36px auto 40px;gap:6px!important;padding:7px!important;margin:0 0 8px!important}
+html[data-fit="stats"] .stats-toolbar>label{display:none}
+html[data-fit="stats"] .stats-toolbar>*{min-width:0!important;width:100%;margin:0!important;padding-inline:4px!important}
+html[data-fit="stats"] .stats-toolbar .primary{font-size:0!important}
+html[data-fit="stats"] .stats-toolbar .primary::before{content:"\21BB";font-size:19px;line-height:1}
+html[data-fit="stats"] .stats-toolbar .hint{grid-column:1/-1;font-size:11.5px;line-height:1.3}
+html[data-fit="stats"] .stats-toolbar .hint:empty{display:none}
+html[data-fit="stats"] .fit-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-fit="stats"] .stats-heading{padding-bottom:7px;margin-bottom:0;gap:6px}
+html[data-fit="stats"] .stats-heading h2{font-size:16px;margin:0}
+html[data-fit="stats"] :is(.stats-edu-grid h3,.stats-course-section h3){font-size:15px;margin:8px 0 0}
+html[data-fit="stats"] .stats-course-section{border-top:0;margin:0;padding:0}
+html[data-fit="stats"] .stats-switch{margin:6px 0 8px}
+html[data-fit="stats"] .stats-switch button{min-height:40px;font-size:14px;padding:4px 14px}
+html[data-fit="stats"] .stats-figure{margin:8px 0;padding:8px 8px 6px}
+html[data-fit="stats"] .stats-figure-title{font-size:14px;margin-bottom:18px;line-height:1.3}
+html[data-fit="stats"] .stats-bar-shell{grid-template-rows:118px auto}
+html[data-fit="stats"] .stats-axis{height:130px}
+html[data-fit="stats"] .stats-line{min-height:0;padding:7px 3px;font-size:14px}
+html[data-fit="stats"] .stats-line strong{font-size:17px}
+html[data-fit="stats"] .stats-pie{width:132px;height:132px}
+html[data-fit="stats"] .stats-pie-center strong{font-size:22px}
+html[data-fit="stats"] .stats-pie-body{gap:14px;flex-wrap:nowrap}
+html[data-fit="stats"] .stats-section>.hint{margin:8px 0 0;font-size:12px;line-height:1.45}
+html[data-fit="stats"] .stats-foot{margin:6px 2px 0;font-size:11.5px;line-height:1.4}
+html[data-fit="stats"] :is(.stats-company-table-wrap,.stats-company-scroll){overflow:visible;padding:0}
+html[data-fit="stats"] :is(#safetyCompanyRows,#eduCompanyRows)>.stats-figure{display:none}
+html[data-fit="stats"] .stats-company-table{min-width:0!important;width:100%;table-layout:auto}
+html[data-fit="stats"] .stats-company-table :is(th,td){padding:6px 5px!important;font-size:13px!important;line-height:1.35!important;word-break:keep-all;overflow-wrap:anywhere}
+html[data-fit="stats"] .stats-company-table :is(th,td):not(:first-child){white-space:nowrap}
+html[data-fit="stats"] td.fit-bar{background:linear-gradient(#bcd8f3,#bcd8f3) left bottom/var(--fit-bar,0%) 5px no-repeat!important}
+
+/* ---- 테마점검 ---- */
+html[data-fit="theme"] .theme-tools{display:flex!important;flex-wrap:wrap;gap:6px!important;margin:0 0 6px!important}
+html[data-fit="theme"] .theme-tools>label{display:none}
+html[data-fit="theme"] .theme-tools>#month{flex:1 1 120px;min-width:0;width:auto}
+html[data-fit="theme"] .theme-tools>.grow{display:none}
+html[data-fit="theme"] .theme-tools button{padding:0 9px!important}
+html[data-fit="theme"] .theme-tabs{margin-bottom:8px}html[data-fit="theme"] .theme-tabs button{min-height:40px!important}
+html[data-fit="theme"] .fit-list>thead .theme-sort{text-align:left;justify-content:flex-start;max-width:none;width:auto}
+html[data-fit="theme"] .theme-kpi{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;margin:0 0 8px}
+html[data-fit="theme"] .theme-kpi>div{padding:6px 2px!important;min-width:0;text-align:center;display:block}
+html[data-fit="theme"] .theme-kpi span{display:block;font-size:10.5px!important;letter-spacing:-.07em;line-height:1.3;white-space:nowrap;overflow:hidden}
+html[data-fit="theme"] .theme-kpi strong{display:block;font-size:16px!important;line-height:1.35}
+html[data-fit="theme"] #viewBoard>h2{font-size:16px;margin:0 0 6px}
+html[data-fit="theme"] .theme-board{display:block!important}
+html[data-fit="theme"] .theme-board>section{padding:0!important;margin:0!important}
+html[data-fit="theme"] .theme-board h3{font-size:14px;margin:4px 0 6px}
+html[data-fit="theme"] .theme-board .tablewrap{max-height:none!important;overflow:visible!important;border:0}
+html[data-fit="theme"] .theme-board table{display:table!important;width:100%!important;min-width:0!important;border-collapse:collapse;table-layout:auto}
+html[data-fit="theme"] .theme-board thead{display:table-header-group!important;position:static!important;clip:auto!important;clip-path:none!important;width:auto!important;height:auto!important}
+html[data-fit="theme"] .theme-board tbody{display:table-row-group!important}
+html[data-fit="theme"] .theme-board tr{display:table-row!important;box-shadow:none!important;background:none}
+html[data-fit="theme"] .theme-board tr.theme-sum{background:#f0f5fb}
+html[data-fit="theme"] .theme-board :is(th,td){display:table-cell!important;width:auto!important;min-width:0!important;padding:6px 3px!important;border:1px solid #d5e0ed!important;font-size:12px!important;line-height:1.35!important;text-align:center!important;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere}
+html[data-fit="theme"] .theme-board th{font-size:11px!important;background:#eaf1fa!important;letter-spacing:-.05em}
+html[data-fit="theme"] .theme-board td:first-child{text-align:left!important}
+html[data-fit="theme"] .theme-board td::before{content:none!important;display:none!important}
+
+/* ---- 현장기준 ---- */
+html[data-fit="standards"] .fit-list tr>:nth-child(1){grid-area:1/1!important}html[data-fit="standards"] .fit-list tr>:nth-child(2){grid-area:1/2!important}html[data-fit="standards"] .fit-list tr>:nth-child(3){grid-area:1/3!important;text-align:right}
+html[data-fit="standards"] .st-meta{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)!important}
+html[data-fit="standards"] .st-meta>*{padding:4px 6px!important;font-size:12px!important}
+html[data-fit="standards"] .st-warning{padding:6px 9px;margin:6px 0;font-size:11.5px;line-height:1.4}
+html[data-fit="standards"] .st-body{padding:4px 0!important}
+html[data-fit="standards"] .st-body .st-table-wrap{overflow:visible!important}
+html[data-fit="standards"] .st-body .st-table-wrap .st-data-table[class]{min-width:0!important;width:100%!important;table-layout:auto}
+html[data-fit="standards"] .st-body .st-data-table[class] :is(th,td)[class],html[data-fit="standards"] .st-body .st-data-table[class] :is(th,td){min-width:0!important;padding:4px 3px!important;line-height:1.4;overflow-wrap:anywhere;font-size:calc(var(--st-table-size,13px)*.92)}
+html[data-fit="standards"] .st-body .st-extra-wide[class] :is(th,td){font-size:calc(var(--st-table-size,13px)*.84);padding:3px 2px!important}
+
+/* ---- 법령·MSDS ---- */
+html[data-fit] .nl-panel{padding:10px 12px!important;margin:0 0 8px!important}
+html[data-fit] .nl-panel h1{font-size:18px!important;margin:0 0 4px!important}
+html[data-fit] .nl-panel h2{font-size:15px!important;margin:0 0 6px!important}
+html[data-fit] .nl-panel>p{margin:0 0 6px!important;font-size:12px!important;line-height:1.4!important}
+html[data-fit] .nl-panel>.eyebrow{display:none}
+html[data-fit] .nl-panel>.law-back-link{min-height:36px;padding:0 10px;margin:0 0 6px!important;font-size:12.5px;display:inline-flex;align-items:center}
+html[data-fit] .nl-search{margin:0 0 6px!important}
+html[data-fit] .nl-quick{margin:0 0 6px!important;gap:5px!important;display:flex;flex-wrap:nowrap}
+html[data-fit] .nl-quick button{padding:0 6px!important;font-size:11.5px!important;letter-spacing:-.05em;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[data-fit] .nl-row{padding:7px 10px!important;margin:0 0 5px!important;min-height:0!important}
+html[data-fit] .nl-row span{font-size:11.5px!important;line-height:1.35!important;margin-top:1px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+html[data-fit] .kr-notice{padding:6px 9px!important;font-size:11.5px!important}
+html[data-fit] #krForm{gap:6px!important}
+html[data-fit] #searchControls:not([hidden]){display:grid!important;grid-template-columns:112px minmax(0,1fr);gap:0 6px!important}
+html[data-fit] #searchControls label{display:none}
+html[data-fit] #searchControls :is(input,select){margin:0!important;width:100%;min-width:0}
+html[data-fit] #krForm #krSearch{min-height:40px;margin:0}
+html[data-fit] .kr-result{position:relative;padding:7px 0!important;margin:0!important}
+html[data-fit] .kr-result h3{margin:0 104px 0 0!important;font-size:14px!important}
+html[data-fit] .kr-result p{margin:1px 0!important;font-size:11.5px!important;line-height:1.4!important}
+html[data-fit] .kr-result>button{position:absolute;top:5px;right:0;min-height:36px!important;padding:0 8px!important;font-size:12px!important;margin:0!important}
+html[data-fit] .kr-result>button:not(:disabled){font-size:0!important}
+html[data-fit] .kr-result>button:not(:disabled)::before{content:"16개 항목 보기";font-size:12px}
+html[data-fit] .kr-result details{font-size:12px;margin:0}
+html[data-fit] #krSections{gap:5px!important}
+html[data-fit] #krSections button{min-height:38px!important;padding:3px 6px!important;font-size:12px!important;line-height:1.25}
+html[data-fit="weather"] .weather-panel{padding:8px!important}
+html[data-fit="weather"] .weather-panel>p{margin:0 0 4px!important;font-size:11.5px;line-height:1.4}
+html[data-fit="weather"] #weatherWide{margin:6px 0!important;min-height:40px}
+html[data-fit="weather"] #weatherFrame:not(:fullscreen) .weather-stage{height:auto}
+
+/* ---- 게시글 ---- */
+html[data-fit="community"] #detail .toolbar{margin-bottom:2px!important}
+html[data-fit="community"] #postMeta{margin:0 0 6px;font-size:12px}
+html[data-fit="community"] #postBody{margin:0 0 8px;padding:0;line-height:1.6}
+html[data-fit="community"] #manageForm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;margin:8px 0 0;padding:8px 0 0}
+html[data-fit="community"] #manageForm>h3{margin:0;font-size:14px}
+html[data-fit="community"] #manageForm .check{margin:0;justify-self:end}
+html[data-fit="community"] #suggestionManage:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;margin:0}
+html[data-fit="community"] #suggestionManage label{margin:0!important;font-size:12.5px}
+html[data-fit="community"] #manageForm>button{grid-column:1/-1;justify-self:end;margin:0;min-height:38px}
+html[data-fit="community"] #commentSection{margin:8px 0 0;padding:8px 0 0}
+html[data-fit="community"] #commentSection h3{margin:0 0 4px;font-size:14px}
+html[data-fit="community"] #commentSection .comment-item{padding:6px 0}
+html[data-fit="community"] #commentSection .pager{margin:4px 0}
+html[data-fit="community"] #commentForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
+html[data-fit="community"] #commentForm label{margin:0}
+html[data-fit="community"] #detail textarea{min-height:44px!important;height:44px;padding:8px;margin:2px 0 0}
+
+/* ---- 위험성평가 ---- */
+html[data-fit="risk"] #categoryTabs{flex-wrap:nowrap;gap:4px;margin-bottom:8px}
+html[data-fit="risk"] #categoryTabs button{flex:1 1 auto;padding:0 3px;min-height:40px;font-size:12px;letter-spacing:-.05em;white-space:nowrap}
+html[data-fit="risk"] #documentCardsContainer{gap:7px}
+html[data-fit="risk"] #documentCardsContainer>div{padding:9px 12px}
+html[data-fit="risk"] #documentCardsContainer>div>div:first-child>div:first-child{flex-wrap:wrap;margin-bottom:4px;gap:5px}
+html[data-fit="risk"] #documentCardsContainer>div>div:first-child>div:first-child>div{flex-wrap:wrap;gap:5px;min-width:0;max-width:100%}
+html[data-fit="risk"] #documentCardsContainer span{white-space:nowrap}
+html[data-fit="risk"] #documentCardsContainer h4{margin:0 0 4px;font-size:14.5px;line-height:1.4}
+html[data-fit="risk"] #documentCardsContainer>div>div:last-child{padding-top:4px}
+html[data-fit="risk"] #documentCardsContainer>div>div:last-child>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html[data-fit="risk"] #documentGridView>div:first-child{padding:9px 12px;margin-bottom:8px;gap:7px}
+html[data-fit="risk"] #documentGridView>div:first-child p{display:none}
+html[data-fit="risk"] #itemCardsContainer>div{padding:9px 12px;margin-block:0 7px}
+html[data-fit="risk"] #itemCardsContainer>div>div{margin-bottom:5px}
+html[data-fit="risk"] #itemCardsContainer h4{font-size:14.5px}
+
+/* ---- ONE-PAGE ---- */
+html[data-fit="onepage"] .top{gap:5px;padding:6px 8px;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-fit="onepage"] .top h1{grid-column:1/-1;grid-row:1;font-size:15px;margin:0}
+html[data-fit="onepage"] .top h1 small{display:none}
+html[data-fit="onepage"] .top .btn{width:auto!important;min-width:0;min-height:36px;padding:0 2px;font-size:11px;letter-spacing:-.06em;white-space:nowrap}
+html[data-fit="onepage"] #onepageConnection{padding:3px 10px;font-size:11px}
+html[data-fit="onepage"] .months{padding:5px 8px;gap:5px}
+html[data-fit="onepage"] .months button{min-height:36px;padding:0 10px;font-size:12px}
+html[data-fit="onepage"] .sum{padding:5px 8px;gap:4px;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-fit="onepage"] .sum>.chip{grid-column:span 2;min-width:0;width:auto;min-height:26px;padding:3px 2px;font-size:11px;letter-spacing:-.05em;margin:0;white-space:nowrap;text-align:center}
+html[data-fit="onepage"] .sum>.trbox{grid-column:span 6;margin:0;width:auto}
+html[data-fit="onepage"] .sum>label{grid-column:span 3;margin:0}
+html[data-fit="onepage"] .sum>label~.chip{grid-column:span 3}
+html[data-fit="onepage"] .rl{padding:7px 9px!important;gap:5px!important}
+html[data-fit="onepage"] .rk{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+html[data-fit="onepage"] .rk>*{min-width:0!important;min-height:34px!important;padding:2px 1px!important;font-size:11px!important;letter-spacing:-.06em;gap:2px!important;justify-content:center;white-space:nowrap}
+html[data-fit="onepage"] .rk input[type=checkbox]{width:15px!important;height:15px!important;margin:0!important}
+html[data-fit="onepage"] #pager{padding:5px 8px;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+html[data-fit="onepage"] #pager>span{grid-area:1/2;width:auto}
+html[data-fit="onepage"] #pager>#pgPrev{grid-area:1/1;width:88px}html[data-fit="onepage"] #pager>#pgNext{grid-area:1/3;width:88px}
+
+/* ---- 부적합 등록 ---- */
+html[data-fit="nc"] #editor{padding:8px 10px!important}
+html[data-fit="nc"] #recordForm fieldset{display:flex;flex-wrap:wrap;align-items:center;padding:0 8px 2px;gap:2px 10px}
+html[data-fit="nc"] #recordForm .nc-fields{gap:4px 8px!important}
+html[data-fit="nc"] #recordForm textarea{height:48px;min-height:48px!important}
+
+/* ---- 교육일정 상세보기 (달력과 일정 목록은 그대로) ---- */
+html[data-fit="edu"] #dayAgendaModal .modal-card{padding:12px}
+html[data-fit="edu"] #dayAgendaModal .modal-head{top:-12px;padding-block:6px}
+html[data-fit="edu"] .day-agenda-list{max-height:none;overflow:visible;gap:7px;padding:0 0 6px}
+html[data-fit="edu"] .day-agenda-event{padding:8px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 10px}
+html[data-fit="edu"] .day-agenda-event>:is(.day-agenda-event-header,h3){grid-column:1/-1;margin:0}
+html[data-fit="edu"] .day-agenda-event h3{font-size:14.5px}
+html[data-fit="edu"] #dayAgendaModal .day-agenda-event .day-agenda-meta{margin:0;font-size:12.5px;line-height:1.5}
+html[data-fit="edu"] #dayAgendaModal .day-agenda-event button{margin-top:5px;min-height:38px;padding:0 4px;font-size:12.5px}
+html[data-fit="edu"] #dayAgendaModal .day-agenda-footer{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));padding-top:8px;gap:6px}
+html[data-fit="edu"] #dayAgendaModal .day-agenda-footer button{min-height:42px;padding:0 4px;font-size:12.5px}
+
+html[data-fit="edu"] .day-agenda-event>p:last-of-type:nth-of-type(odd){grid-column:1/-1}
+html[data-fit="edu"] #eventModal .modal-head{margin-bottom:8px;padding-bottom:8px}
+html[data-fit="edu"] #eventModal .modal-card{padding:12px}
+html[data-fit="edu"] #eventForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px}
+html[data-fit="edu"] #eventForm .field{gap:3px}
+html[data-fit="edu"] #eventForm .field label{font-size:12.5px}
+html[data-fit="edu"] #eventForm .field-hint{font-size:11px;line-height:1.35}
+html[data-fit="edu"] #eventForm :is(input:not([type=checkbox],[type=color],[type=hidden]),select){min-height:40px;padding:6px 8px}
+html[data-fit="edu"] #eventForm textarea{min-height:48px;height:48px;padding:7px 8px}
+html[data-fit="edu"] #eventForm .she-attendee-overview{padding:8px 10px;margin-bottom:8px}
+html[data-fit="edu"] #eventForm .she-attendee-overview>.field-hint{display:none}
+html[data-fit="edu"] #eventForm .participant-tools{gap:5px}
+html[data-fit="edu"] #eventForm .participant-tools .btn{min-height:38px;padding:4px 8px;font-size:12px}
+html[data-fit="edu"] #eventForm .import-panel{padding:6px 8px;margin:0}
+html[data-fit="edu"] #eventModal .modal-actions{margin-top:8px;padding-top:8px;gap:6px}
+html[data-fit="edu"] .participant-list:is(#attendeeList,#irisList){max-height:none;overflow:visible}
+html[data-fit="edu"] .participant-list:is(#attendeeList,#irisList) .participant-row{padding:7px 8px;font-size:12.5px;line-height:1.35}
+html[data-fit="edu"] .she-attendee-panel{padding:12px;max-height:96dvh}
+html[data-fit="edu"] .she-attendee-overlay{padding:8px}
+html[data-fit="edu"] .she-attendee-top h2{font-size:15px;margin:0}
+html[data-fit="edu"] .she-attendee-actions{flex-wrap:nowrap!important;flex:none}
+html[data-fit="edu"] .she-attendee-close{white-space:nowrap;min-height:40px}
+html[data-fit="edu"] :is(.she-attendee-meta,.she-attendee-summary){margin:4px 0;font-size:12.5px}
+html[data-fit="edu"] .she-attendee-search{margin:4px 0;padding:8px 10px;font-size:16px}
+html[data-fit="edu"] :is(.she-attendee-table-wrap,.she-regular-quick-table-wrap){max-height:none;overflow:visible;border:0}
+html[data-fit="edu"] .she-attendee-table tr{grid-template-columns:24px minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);min-height:42px}
+html[data-fit="edu"] .she-attendee-table tr>:nth-child(1){grid-area:1/1/3/2}html[data-fit="edu"] .she-attendee-table tr>:nth-child(2){grid-area:1/2;font-weight:700}
+html[data-fit="edu"] .she-attendee-table tr>:nth-child(3){grid-area:1/3}html[data-fit="edu"] .she-attendee-table tr>:nth-child(6){grid-area:1/4}
+html[data-fit="edu"] .she-attendee-table tr>:nth-child(4){grid-area:2/2}html[data-fit="edu"] .she-attendee-table tr>:nth-child(5){grid-area:2/3}
+html[data-fit="edu"] .she-attendee-table tr>:nth-child(7){grid-area:2/4}html[data-fit="edu"] .she-attendee-table tr>:nth-child(8):not(:empty){grid-area:3/2/4/5}
+html[data-fit="edu"] .she-regular-quick-table tr{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.9fr);min-height:42px}
+html[data-fit="edu"] .she-regular-quick-table tr>:nth-child(2){grid-area:1/1;font-weight:700}html[data-fit="edu"] .she-regular-quick-table tr>:nth-child(1){grid-area:2/1}
+html[data-fit="edu"] #confirmModal .modal-card{padding:12px}
+html[data-fit="edu"] #confirmAttendees{overflow:visible;max-height:none}
+html[data-fit="edu"] #confirmAttendees .batch-report-table tr{grid-template-columns:minmax(0,1fr) 92px 74px;row-gap:3px}
+html[data-fit="edu"] #confirmAttendees tr>:nth-child(1){grid-area:1/1}html[data-fit="edu"] #confirmAttendees tr>:nth-child(2){grid-area:1/3}html[data-fit="edu"] #confirmAttendees tr>:nth-child(3){grid-area:1/2}
+html[data-fit="edu"] #confirmAttendees tr>:nth-child(4){grid-area:2/3}html[data-fit="edu"] #confirmAttendees tr>:nth-child(5){grid-area:2/2}html[data-fit="edu"] #confirmAttendees tr>:nth-child(6){grid-area:2/1}
+html[data-fit="edu"] #confirmAttendees :is(select,input){width:100%!important;min-width:0;min-height:36px;height:36px;padding:2px 4px;font-size:16px}
+html[data-fit="edu"] #confirmAttendees :is(input:disabled,[data-confirm-field=reason]:disabled){opacity:.55}
+html[data-fit="edu"] .she-lookup-table{min-width:0;white-space:normal;font-size:11px}
+html[data-fit="edu"] .she-lookup-table :is(th,td){padding:5px 2px;overflow-wrap:anywhere}
+html[data-fit="edu"] .fit-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* ---- smaller fixes ---- */
+html[data-fit="theme"] #viewBoard .fit-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+html[data-fit="theme"] .panel .heading button{padding:0 7px!important;font-size:12px!important}
+html[data-fit="theme"] .panel .heading h2{font-size:15px!important;white-space:nowrap}
+html[data-fit="theme"] .panel .heading .hint{white-space:nowrap;margin:0}
+html[data-fit="theme"] .fit-list>thead .theme-sort{display:block!important;width:100%!important;margin:0!important;text-align:left!important;overflow:hidden}
+html[data-fit="risk"] #heroSearch,html[data-fit="risk"] main>section:first-of-type{margin-bottom:10px}
+html[data-fit] main.perf-shell,html[data-fit] .perf-main{padding-bottom:8px!important}
+html[data-fit] .community-content{padding-bottom:4px!important}
+html[data-fit] .msg:empty{display:none}
+html[data-fit="law"] .nl-panel>.eyebrow,html[data-fit="lawpdf"] .nl-panel>.eyebrow{display:none}
+html[data-fit] .community-content:has(#krDetail:not([hidden]))>.kr-panel:first-of-type,html[data-fit] .community-content:has(#nlDetail:not([hidden]))>.nl-panel:first-of-type{display:none}
+html[data-fit] #krFields dl{margin:0}html[data-fit] #krFields :is(dt,dd){padding:6px 9px!important;margin:0;font-size:13px;line-height:1.5}
+html[data-fit] #krSections{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html[data-fit] #krSections button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:32px!important;letter-spacing:-.05em}
+html[data-fit="weather"] :is(#weatherFrame,.weather-stage):not(:fullscreen){height:calc(100dvh - 300px)!important;min-height:380px!important}
+html[data-fit="onepage"] .rl{position:relative}
+html[data-fit="onepage"] .rl .rb{position:absolute;right:9px;bottom:6px;min-height:34px!important;padding:0 10px!important;margin:0!important}
+html[data-fit="onepage"] .rl .rp{min-height:34px;padding-right:74px}
+html[data-fit="nc"] #recordForm h3{display:none}
+html[data-fit="nc"] .nc-regdate{grid-template-columns:auto minmax(0,1fr);align-items:center;margin:0 0 4px}
+html[data-fit="nc"] #recordForm fieldset{border-radius:8px;margin:4px 0 0}
+
+html[data-fit="edu"] #eventForm .field.full{grid-column:1/-1}
+html[data-fit="edu"] #eventForm .edu-time-assist .field-hint{display:none}
+html[data-fit="edu"] .she-attendee-table.she-attendee-table tr{grid-template-columns:22px minmax(0,1fr) minmax(0,1.15fr) minmax(0,.8fr) 32px}
+html[data-fit="edu"] .she-attendee-table.she-attendee-table tr>:nth-child(7){grid-area:1/5}html[data-fit="edu"] .she-attendee-table.she-attendee-table tr>:nth-child(8):not(:empty){grid-area:2/4/3/6}
+html[data-fit="stats"] #courseRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+html[data-fit="stats"] #courseRows>:not(.stats-line){grid-column:1/-1}
+html[data-fit="stats"] #courseRows .stats-line{padding:4px 2px;font-size:12.5px}html[data-fit="stats"] #courseRows .stats-line strong{font-size:14px}
+html[data-fit="stats"] .stats-foot,html[data-fit="stats"] .stats-section>.hint{font-size:11px;margin-top:5px}
+html[data-fit="stats"] .stats-foot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 설정 sits in the free corner of the greeting banner */
+html[data-fit="home"] #shePortal{position:relative}
+html[data-fit="home"] #shePortal .she-home-settings{position:absolute;top:2px;right:6px;margin:0;z-index:2}
+html[data-fit="nc"] .nc-regdate.nc-regdate{display:grid!important}
+html[data-fit="nc"] .nc-regdate label{display:flex!important;align-items:center;gap:8px;white-space:nowrap}
+html[data-fit="nc"] .nc-number{display:flex!important;flex-wrap:nowrap!important;gap:7px!important;padding:5px 8px!important;font-size:11.5px;white-space:nowrap;overflow:hidden}
+html[data-fit="nc"] .nc-number>*{margin:0!important;font-size:11.5px!important}
+html[data-fit="nc"] #recordForm.recordForm,html[data-fit="nc"] #recordForm label{line-height:1.35}
+html[data-fit="nc"] #recordForm :is(input:not([type=radio]),select){min-height:38px!important;height:38px}
+html[data-fit="nc"] #editor #recordForm textarea{height:46px;min-height:46px!important}
+html[data-fit="nc"] #recordForm .nc-choice-fields{display:block;margin:6px 0 0}
+html[data-fit="nc"] #recordForm fieldset{display:flex!important;flex-wrap:nowrap;padding:1px 8px!important;margin:4px 0 0!important;gap:12px;min-width:0}
+html[data-fit="nc"] #recordForm legend{float:left;padding:0;margin:0;width:52px;font-size:12.5px;font-weight:700}
+html[data-fit="nc"] .community-content:has(#editor:not([hidden]))>.hero,
+html[data-fit="perf"] .perf-main:has(#close:not([hidden]))>.perf-page-head,
+html[data-fit="community"] .community-content:has(#detail:not([hidden]))>.hero,
+html[data-fit="stats"] .stats-hero{display:none!important}
+html[data-fit="perf"] #detail form{margin-top:8px!important;padding-top:8px!important}html[data-fit="perf"] #detail h3{margin:8px 0 4px!important;padding-top:6px!important}
+html[data-fit="menu"] .health-workspace .cards{gap:7px!important}
+html[data-fit="menu"] .health-workspace .module{padding:8px 12px!important}
+html[data-fit="menu"] #menu{padding-bottom:0}html[data-fit="menu"] main>.panel{padding-bottom:4px!important;min-height:0!important}
+html[data-fit="menu"] .health-overview .overview-heading{margin-bottom:6px}
+html[data-fit="menu"] .health-overview .overview-grid>*{padding:7px!important;min-height:0!important}
+html[data-fit="weather"] :is(#weatherFrame,.weather-stage):not(:fullscreen){height:calc(100dvh - 312px)!important}
+html[data-fit="onepage"] .top h1{padding:0;min-height:0}html[data-fit="onepage"] .top h1 small{display:none!important}
+html[data-fit="onepage"] #onepageConnection{padding:2px 10px!important;min-height:0;line-height:1.5}
+html[data-fit="onepage"] #pager{padding:4px 8px!important;margin:0}html[data-fit="onepage"] #pager .btn{min-height:38px}
+html[data-fit="onepage"] #sum{row-gap:3px!important}html[data-fit="onepage"] #sum>label{min-height:32px;height:32px}
+html[data-fit="onepage"] #wrap{padding:4px 8px!important}html[data-fit="onepage"] .list{gap:6px!important}html[data-fit="onepage"] .row{margin:0 0 6px!important}
+html[data-fit="onepage"] .rl :is(.rd,.tbdg,.no){min-height:0!important;padding-block:4px!important;line-height:1.35}
+html[data-fit="onepage"] .rl .rcw{gap:4px}html[data-fit="onepage"] .rl .rkw{gap:4px;margin:0}html[data-fit="onepage"] .rl .rq>*{padding-block:4px!important;min-height:0}
+/* 위험성평가: the search box and the heading take one line each */
+html[data-fit="risk"] main>section.hero-banner-bg{margin:0 0 8px}
+html[data-fit="risk"] .hero-banner-bg>.grid>div:first-child{padding:9px 12px}
+html[data-fit="risk"] .hero-banner-bg .bg-amber-500,html[data-fit="risk"] .hero-banner-bg h1+p{display:none}
+html[data-fit="risk"] .hero-banner-bg h1{font-size:17px;margin:0 0 5px;line-height:1.35}
+html[data-fit="risk"] .hero-banner-bg form{padding:2px;margin:0}
+html[data-fit="risk"] .hero-banner-bg form+div{margin-top:6px;flex-wrap:nowrap;gap:4px;white-space:nowrap}
+html[data-fit="risk"] .hero-banner-bg form+div>*{padding:3px 6px;font-size:11px;letter-spacing:-.05em;flex:0 1 auto;min-width:0}
+html[data-fit="risk"] main>section>.mb-4:first-child{margin-bottom:6px}
+html[data-fit="risk"] main>section h2{font-size:16px}
+html[data-fit="risk"] main{padding-block:8px;gap:0}
+html[data-fit="risk"] #documentGridView>div:first-child>div:last-child{flex-wrap:nowrap;width:100%;gap:5px}
+html[data-fit="risk"] #documentGridView>div:first-child>div:last-child>button{flex:1 1 auto;width:auto;min-width:0;padding:0 4px;min-height:38px;font-size:11px;letter-spacing:-.06em;white-space:nowrap}
+html[data-fit="risk"] #documentGridView>div:first-child span[id$=GuideBadge]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* 교육일정 상세 */
+html[data-fit="edu"] #eventModal{padding:6px}html[data-fit="edu"] #eventModal .modal-card{max-height:98dvh;padding:10px 12px}
+html[data-fit="edu"] #eventModal .modal-head{margin-bottom:6px;padding-bottom:4px}html[data-fit="edu"] #eventModal .modal-head h2{font-size:16px}
+html[data-fit="edu"] #eventForm .she-attendee-overview-header{flex-wrap:nowrap;margin:0}html[data-fit="edu"] #eventForm .she-attendee-overview-header>button{width:auto;flex:none;padding:4px 10px}
+html[data-fit="edu"] #eventForm .she-attendee-overview-header strong{font-size:12.5px}
+html[data-fit="edu"] #eventForm #eventCourse+.field-hint{font-size:10.5px;line-height:1.3}
+html[data-fit="edu"] #eventForm .participant-row{padding:4px 8px}
+html[data-fit="edu"] #eventForm .import-result{font-size:11px;line-height:1.3;margin:0}
+
+html[data-fit="stats"] #courseRows .stats-line{display:none}
+html[data-fit="stats"] :is(#safetyCompanyRows,#eduCompanyRows)>.hint{font-size:11px;line-height:1.35;margin:6px 0 0}
+html[data-fit="onepage"] .rl .rp:not(:has(img)){display:none}
+html[data-fit="onepage"] .rl:not(:has(.rp img)) .rkw>:last-child{margin-right:72px}
+html[data-fit="edu"] #eventBatchFieldHint{display:none}
+html[data-fit="risk"] #categoryTabs{width:100%;max-width:100%;margin-inline:0;padding-inline:0;overflow:visible}
+html[data-fit="risk"] #categoryTabs button{min-width:0}
+
+html[data-fit]:is([data-fit=home],[data-fit=risk]) body{padding-bottom:0!important}
+html[data-fit="risk"] main{padding-bottom:8px!important}
+html[data-fit="community"] table.fit-list tr:not(:has(>:nth-child(6)))>:nth-child(2){grid-area:1/1/2/5}
+html[data-fit="onepage"] .rl:not(:has(.rp img)) .rq{margin-right:0;width:calc(100% - 60px)!important;flex:0 0 auto}
+html[data-fit="stats"] #courseRows .stats-bar-shell{grid-template-rows:96px auto}html[data-fit="stats"] #courseRows .stats-axis{height:108px}
+html[data-fit="stats"] .stats-course-section>.hint{margin:3px 0;font-size:11.5px}
+html[data-fit="stats"] .stats-bar-labels{letter-spacing:-.06em}
+html[data-fit="risk"] #itemListView>div:first-child{padding:8px 12px;margin-bottom:7px;gap:6px}
+html[data-fit="risk"] #itemListView #selectedDocTitle{font-size:14.5px}
+html[data-fit="risk"] #itemListView>div:first-child>div:last-child{gap:5px}
+html[data-fit="risk"] #itemListView .bg-slate-50{display:flex;flex-wrap:nowrap;padding:2px;width:100%}
+html[data-fit="risk"] #itemListView .bg-slate-50 :is(select,button){min-height:36px!important;padding:2px 6px!important;font-size:12px!important;width:auto;flex:0 0 auto;white-space:nowrap}
+html[data-fit="risk"] #itemListView .bg-slate-50 select{flex:1 1 0;min-width:0}
+html[data-fit="risk"] #itemListView>div:first-child>div:last-child>button{flex:1 1 0;min-height:36px;padding:2px 6px}
+html[data-fit="risk"] #sheSafetyDetailPanel{padding:7px 12px!important;margin-bottom:7px!important}
+html[data-fit="risk"] #sheSafetyDetailPanel>div:first-child{margin-bottom:4px!important}
+html[data-fit="risk"] #sheSafetyDetailPanel>div:nth-child(2){flex-wrap:nowrap!important}
+html[data-fit="risk"] #sheSafetyDetailPanel input{min-width:0!important;min-height:38px;padding-block:4px!important;flex:1 1 0!important}
+html[data-fit="risk"] #sheSafetyDetailPanel button{min-height:38px;padding:4px 10px!important;white-space:nowrap}
+html[data-fit="risk"] #itemCardsContainer .bg-\[\#f8fafd\]{padding:6px 9px}
+html[data-fit="risk"] #itemCardsContainer .bg-\[\#f8fafd\]>div{display:none}
+html[data-fit="risk"] #itemCardsContainer span{padding-block:2px}
+html[data-fit="risk"] #itemCardsContainer .flex-wrap{gap:3px 5px}
+/* once a document or a search is open, the list of results gets the screen */
+html[data-fit="risk"] main:has(#itemListView:not(.hidden))>section.hero-banner-bg :is(h1,form+div){display:none}
+
+html[data-fit="risk"] #itemCardsContainer>.she-risk-card{padding:8px 12px;margin:0 0 6px}
+html[data-fit="risk"] .she-risk-top{display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 4px}
+html[data-fit="risk"] .she-risk-top h4{min-width:0;font-size:14.5px;line-height:1.35;margin:0}
+html[data-fit="risk"] .she-risk-top span{flex:none;font-size:11px}
+html[data-fit="risk"] .she-risk-badges{gap:4px;margin:0 0 4px}
+html[data-fit="risk"] .she-measure{padding:5px 9px;margin:0 0 4px}
+html[data-fit="risk"] .she-measure strong{display:none}
+html[data-fit="risk"] .she-measure p{margin:0;font-size:12.5px;line-height:1.45}
+html[data-fit="risk"] .she-risk-meta{display:flex;flex-direction:row;gap:8px;align-items:center;margin:0;font-size:11px}
+html[data-fit="risk"] .she-risk-meta span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+html[data-fit="risk"] .she-risk-meta b{flex:none;font-size:11px}
+html[data-fit="risk"] #itemDetailModal{padding:6px}
+html[data-fit="risk"] #itemDetailModal>.bg-white{padding:12px;margin:0;max-height:98dvh}
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child{margin-bottom:8px;flex-wrap:nowrap}
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child>div:last-child{flex:none;gap:5px}
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child button{padding:5px 9px;min-height:38px;font-size:12px;white-space:nowrap}
+html[data-fit="risk"] #modalReadView>*{margin-bottom:9px}
+html[data-fit="risk"] #modalTaskTitle{font-size:17px;line-height:1.4}
+html[data-fit="risk"] #modalReadView p{font-size:13.5px;line-height:1.5}
+html[data-fit="risk"] #modalReadView .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+html[data-fit="risk"] #modalReadView .grid>*{padding:6px 9px;min-width:0;overflow-wrap:anywhere}
+html[data-fit="risk"] main>section>.mb-4,html[data-fit="risk"] #categoryTabs{margin-bottom:6px!important}
+html[data-fit="risk"] #categoryTabs{padding-block:0!important}
+html[data-fit="risk"] .hero-banner-bg>.grid>div:first-child{padding:6px 12px 8px!important}
+
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child>div:first-child{flex-wrap:nowrap;white-space:nowrap}
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child>div:first-child>span:first-child{display:none}
+html[data-fit="risk"] #itemDetailModal .hidden{display:none}
+html[data-fit="menu"] .health-workspace .enter{margin-top:4px!important;min-height:34px!important;padding-block:5px!important}
+html[data-fit="menu"] .health-workspace .module :is(h2,.description){line-height:1.35}
+html[data-fit="menu"] .health-overview .overview-grid strong{line-height:1.2}
+html[data-fit="menu"] #menu{padding-top:0!important}
+html[data-fit="menu"] :is(main,#menu,.health-workspace){min-height:0!important}
+html[data-fit="weather"] #weatherFrame:not(:fullscreen) :is(.weather-stage,.weather-viewport,iframe){height:100%!important;min-height:0!important}
+
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child button{width:auto!important;flex:0 0 auto!important}
+/* menu cards: the open label sits at the right of the card instead of on its own line */
+html[data-fit="menu"] .health-workspace .module{position:relative;padding-right:112px!important}
+html[data-fit="menu"] .health-workspace .module .enter{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:auto!important;max-width:98px;margin:0!important;padding:6px 8px!important;gap:3px;font-size:11.5px;line-height:1.3;word-break:keep-all}
+html[data-fit="menu"] .health-workspace .module .enter span{font-size:11.5px;line-height:1.3}
+html[data-fit="menu"] .health-workspace .module .description{font-size:12.5px;word-break:keep-all;margin-bottom:0}
+
+html[data-fit="risk"] #itemDetailModal>.bg-white>div:first-child>div{width:auto!important}
+html[data-fit="menu"] .health-workspace .module .description{white-space:normal!important;max-width:calc(100vw - 222px)!important;font-size:12px;line-height:1.4}
+html[data-fit] header.top .brand{display:flex!important;flex-wrap:nowrap!important;align-items:center}
+html[data-fit] header.top .brand strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-fit] header.top:has(.home~.home) .brand strong{font-size:13px}
+
+.fit-back[hidden]{display:none!important}
+.fit-back{min-height:38px;padding:0 12px;margin:0 0 6px;border:1px solid #c9d8ea;border-radius:9px;background:#fff;color:#16286e;font:700 13px/1 inherit;font-family:inherit}
+
+/* ---- short screens (small phones, or the browser bar showing) ---- */
+@media(max-height:790px){
+ html[data-fit="stats"] .stats-bar-shell{grid-template-rows:80px auto}html[data-fit="stats"] .stats-axis{height:92px;font-size:10.5px}
+ html[data-fit="stats"] #courseRows .stats-bar-shell{grid-template-rows:58px auto}html[data-fit="stats"] #courseRows .stats-axis{height:70px}
+ html[data-fit="stats"] .stats-line{padding:3px 3px;font-size:13px}html[data-fit="stats"] .stats-line strong{font-size:15px}
+ html[data-fit="stats"] .stats-pie{width:100px;height:100px}html[data-fit="stats"] .stats-pie-center strong{font-size:17px}
+ html[data-fit="stats"] .stats-figure{margin:5px 0;padding:6px 8px 4px}html[data-fit="stats"] .stats-chart-empty{padding:10px 0;min-height:0}
+ html[data-fit="stats"] .stats-toolbar{padding:4px 7px!important}html[data-fit="stats"] .stats-toolbar>:is(input,button){min-height:38px;height:38px}
+ html[data-fit="stats"] .fit-tabs button{min-height:34px}html[data-fit="stats"] .stats-foot{display:none}
+ html[data-fit="home"] body #shePortal .she-modules>.she-module{padding:4px 2px!important}
+ html[data-fit="home"] body #shePortal .she-modules .she-module-icon{width:27px!important;height:27px!important}
+ html[data-fit="home"] .fit-tabs button{min-height:36px}
+ html[data-fit="home"] .she-home-dashboard{margin-top:7px}
+ html[data-fit="menu"] .health-workspace .module{padding:5px 12px!important}
+ html[data-fit="menu"] .health-workspace .enter{min-height:28px!important;padding-block:2px!important;margin-top:2px!important}
+ html[data-fit="menu"] .health-overview{padding:6px 10px!important;margin-top:7px!important}
+ html[data-fit="nc"] #recordForm :is(input:not([type=radio]),select){min-height:34px!important;height:34px}
+ html[data-fit="nc"] #editor #recordForm textarea{height:38px;min-height:38px!important}
+ html[data-fit="nc"] #editor h2{display:none}
+ html[data-fit="risk"] .hero-banner-bg form+div{display:none}
+ html[data-fit="risk"] #documentGridView>div:first-child span[id$=GuideBadge]{display:none}
+ html[data-fit="onepage"] .rmx{display:none}
+ html[data-fit="community"] #postBody{line-height:1.5}
+}
+
+@media(max-width:350px){
+ html[data-fit] table.fit-list tr>*{font-size:11.5px!important}
+ html[data-fit] table.fit-list tr{column-gap:4px}
+}
