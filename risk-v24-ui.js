@@ -7,10 +7,20 @@ const previewModules=new Set(['performance','statistics','library']);
 const requestedEntry='risk';
 let pendingAdminEntry=requestedEntry==='admin';
 let pendingRiskEntry=requestedEntry==='risk';
-const state={current:null,authorized:false,view:requestedEntry==='risk'?'search':'portal',pagination:null,listObserver:null,tabTimer:null,maintenance:false};
+const state={current:null,authorized:false,view:'search',pagination:null,listObserver:null,tabTimer:null,maintenance:false};
 let permissionDialog=null, riskRefreshBusy=false, lastRiskRefreshAt=0;
 let indexNavReady=false, indexNavRestoring=false, indexNavLastRoute='';
 const mobileHistoryMode=()=>window.matchMedia('(max-width:767px)').matches;
+// The EHS main screen lives only in index.html; this page never draws its own copy.
+const goMain=()=>location.replace('./index.html');
+// Set by the menu that opened this page (a navigation hint only, never an access-control flag).
+let openedFromMenu=false;
+try{
+ if(mobileHistoryMode()){
+  openedFromMenu=sessionStorage.getItem('she_nav_from_portal')==='risk.html';
+  sessionStorage.removeItem('she_nav_from_portal');
+ }
+}catch(_){}
 function indexRouteSnapshot(){
  return {view:state.view,category:currentCategory,subtab:workplaceSubtab,
          doc:selectedDocumentId||null,query:currentSearchQuery||'',
@@ -33,10 +43,11 @@ function recordIndexView(){
 }
 function restoreIndexView(route){
  if(!state.authorized)return;
+ const r=route||{};
+ // Entries saved by the version that still had a main screen here use view 'portal'.
+ if(r.view!=='search'||!canSafetyView()){goMain();return;}
  indexNavRestoring=true;
  try{
-  const r=route||{};
-  state.view=r.view==='search'&&canSafetyView()?'search':'portal';
   currentCategory=typeof r.category==='string'?r.category:'전체';
   workplaceSubtab='onepage';
   selectedDocumentId=r.category==='작업장 평가'?null:(r.doc||null);
@@ -45,12 +56,11 @@ function restoreIndexView(route){
   if(input)input.value=currentSearchQuery;
   $('clearSearchBtn')?.classList.toggle('hidden',!currentSearchQuery);
   if(typeof updateCategoryTabStyles==='function')updateCategoryTabStyles();
-  document.body.classList.toggle('she-portal-active',state.view==='portal');
-  if($('sheSearchBackButton'))$('sheSearchBackButton').style.display=state.view==='search'?'inline-flex':'none';
-  if(state.view==='search'){window.sheV32?.ensureRiskLoaded();if(typeof renderAll==='function')renderAll();}
+  if($('sheSearchBackButton'))$('sheSearchBackButton').style.display='inline-flex';
+  window.sheV32?.ensureRiskLoaded();if(typeof renderAll==='function')renderAll();
   $('itemDetailModal')?.classList.add('hidden');
   currentEditingItemId=null;
-  if(r.modalItem && state.view==='search' && typeof openItemDetailModal==='function')
+  if(r.modalItem && typeof openItemDetailModal==='function')
     openItemDetailModal(r.modalItem);
   if($('sheHeaderToolbar'))$('sheHeaderToolbar').dataset.mobileOpen='false';
   if($('sheMobileMenuToggle')){
@@ -80,9 +90,13 @@ function initializeIndexHistory(){
    // On browser reload, restore the displayed view without requesting new business data.
    restoreIndexView(current.route);
  }else{
-   history.replaceState({hySheIndex:'exit-guard'},'',location.href);
    const route=indexRouteSnapshot();
-   history.pushState({hySheIndex:'view',route},'',location.href);
+   // Opened from a menu: Back simply returns to that menu. Opened directly: one Back goes to the main screen.
+   if(openedFromMenu)history.replaceState({hySheIndex:'view',route},'',location.href);
+   else{
+    history.replaceState({hySheIndex:'exit-guard'},'',location.href);
+    history.pushState({hySheIndex:'view',route},'',location.href);
+   }
    indexNavLastRoute=indexRouteKey(route);
  }
  window.addEventListener('popstate',event=>{
@@ -90,17 +104,7 @@ function initializeIndexHistory(){
   if(event.state?.hySheIndex==='view'){
     restoreIndexView(event.state.route);return;
   }
-  if(event.state?.hySheIndex==='exit-guard'){
-    // An index opened directly should not close unexpectedly on the first Back.
-    if(state.view!=='portal')restoreIndexView({view:'portal',category:'전체',subtab:'documents'});
-    const leave=window.confirm('EHS 플랫폼 메인 화면입니다. 사이트를 종료하고 이전 페이지로 이동하시겠습니까?');
-    if(leave)history.back();
-    else{
-      const route=indexRouteSnapshot();
-      history.pushState({hySheIndex:'view',route},'',location.href);
-      indexNavLastRoute=indexRouteKey(route);
-    }
-  }
+  if(event.state?.hySheIndex==='exit-guard')goMain();
  });
 }
 const $=id=>document.getElementById(id);
@@ -114,7 +118,7 @@ const canControlUsers=()=>isSuper();
 function showGate(message){
  window.SHEWorkspace?.clear();
  state.authorized=false;state.current=null;
- document.body.classList.add('she-locked');document.body.classList.remove('she-portal-active');
+ document.body.classList.add('she-locked');
  $('sheAuthOverlay')?.removeAttribute('data-ehs-entry-pending');$('sheAuthOverlay')?.classList.remove('hidden');$('sheMaintenanceOverlay')?.classList.add('hidden');
  if($('sheAuthMessage'))$('sheAuthMessage').textContent=message||'아이디와 비밀번호로 로그인하세요.';
  reconcileHeader();
@@ -145,13 +149,10 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
  // Both the legacy header and module cards now use the verified V24 identity.
  if (typeof updateCurrentUserHeader === 'function') updateCurrentUserHeader();
 }
-function applyPortalView(view){
+function showRiskView(){
  if(!state.authorized)return;
- const changed=state.view!==view||document.body.classList.contains('she-portal-active')!==(view==='portal');
- state.view=view;document.body.classList.toggle('she-portal-active',view==='portal');
- if($('sheSearchBackButton'))$('sheSearchBackButton').style.display=view==='search'?'inline-flex':'none';
- if(view==='portal'&&changed)window.scrollTo(0,0);
- if(view==='search')window.sheV32?.ensureRiskLoaded();
+ if($('sheSearchBackButton'))$('sheSearchBackButton').style.display='inline-flex';
+ window.sheV32?.ensureRiskLoaded();
  reconcileHeader();
  recordIndexView();
 }
@@ -169,6 +170,8 @@ async function checkAccess(force=true){
      res.reason==='login'?'아이디로 로그인해야 합니다.':'접속 권한이 없습니다.');return false;
  }
  state.current=res.profile;state.authorized=true;state.maintenance=!!res.profile.maintenance;if(res.profile.role!=='super_admin')closeSecureAdmin();
+ // Signed in without 위험성평가 permission: the main screen shows what this account can open.
+ if(!canSafetyView()){goMain();return false;}
  window.SHEWorkspace?.apply(res.profile);
  $('sheAuthOverlay')?.classList.add('hidden');$('sheMaintenanceOverlay')?.classList.add('hidden');
  document.body.classList.remove('she-locked');
@@ -178,8 +181,7 @@ async function checkAccess(force=true){
    role:res.profile.role,status:'approved',
    birth:'',dept:res.profile.department||'',permissions:res.profile.permissions};}
  catch(_){ }
- if(state.view==='search'&&!canSafetyView())state.view='portal';
- applyPortalView(state.view);
+ showRiskView();
  initializeIndexHistory();
  if(pendingRiskEntry){pendingRiskEntry=false;if(state.view==='search'&&canSafetyView()&&typeof renderAll==='function')renderAll();}
  if(pendingAdminEntry){pendingAdminEntry=false;if(canControlUsers())void openSecureAdmin();}
@@ -1035,7 +1037,7 @@ function attachEvents(){
  document.querySelectorAll('[data-she-module]').forEach(el=>el.addEventListener('click',()=>openModule(el.dataset.sheModule)));
  $('sheLogoutBtn')?.addEventListener('click',logout);
  $('sheV24PasswordChange')?.addEventListener('click',openPasswordChange);
- $('sheSearchBackButton')?.addEventListener('click',()=>{if(requestedEntry==='risk')location.href='index.html';else applyPortalView('portal');});
+ $('sheSearchBackButton')?.addEventListener('click',()=>{location.href='index.html';});
 $('sheRiskRefreshBtn')?.addEventListener('click',refreshSafetyReadOnly);
  $('sheRefreshAccess')?.addEventListener('click',()=>checkAccess(true));
  document.addEventListener('she:session-reset',()=>{closeSecureAdmin();approvalAccounts=[];$('sheSecureUsers')?.replaceChildren();$('sheSettingsPending')?.replaceChildren();$('sheSettingsApprovalEditor')?.replaceChildren();document.querySelector('.she-settings-dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}));});
