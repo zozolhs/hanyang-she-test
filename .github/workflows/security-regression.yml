@@ -1,6 +1,7 @@
 name: SHE V24 Security Regression
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -78,6 +79,8 @@ jobs:
       - name: Verify permissions, business workflows and API security
         run: node tests/security-regression.mjs
       - name: Credential-free negative API security smoke checks
+        # Checks the deployed server, which a pull request does not change: main and manual runs only.
+        if: github.event_name != 'pull_request'
         run: node tests/security-live-smoke.mjs
       - name: Verify conditional reads, batched initial loads, and Excel save compatibility
         run: node tests/performance-regression.mjs
@@ -109,6 +112,8 @@ jobs:
         run: node tests/library-compression.mjs
 
       - name: Verify law module cards and active workspace navigation
+        env:
+          EHS_LIVE_SMOKE: ${{ github.event_name != 'pull_request' && '1' || '0' }}
         run: node tests/law-workspace-navigation.mjs
 
       - name: Verify mobile portal personalized greeting

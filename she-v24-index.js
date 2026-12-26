@@ -23,6 +23,26 @@ const IDLE_MS=3600000, BEAT_MS=60000, SESSION_CHECK_MS=15000, SESSION_CHECK_HIDD
 let sessionCheckTimer=null,sessionCheckPending=false,lastSessionCheck=0,serverEnded=false;
 const REALTIME_KEY="sb_publishable_K7UKB4Kn2wiijlqPBXZL0Q_NOt3frvV",REALTIME_URL="wss://ahmqthuympannqsrszvv.supabase.co/realtime/v1/websocket";
 const REALTIME_CHECK_MS=60000,ROUTINE_CHECK_MS=300000,HIDDEN_BEAT_MS=180000;
+// A visible screen nobody has touched for a while checks in every 2 minutes instead of every
+// minute, only while the realtime channel is proven. The first input checks again at once.
+const QUIET_AFTER_MS=180000,QUIET_MS=120000;
+// The round trip server -> realtime -> this tab is proven once and trusted for 10 minutes for the
+// same login in the same tab. Every page still joins the private channel, and the server refuses
+// that join for an ended session. Any channel failure drops the proof, so the next join is probed.
+const RT_PROOF_KEY="she_v24_rt_proof",RT_PROOF_MS=600000;
+function realtimeProofs(){
+  try{const v=JSON.parse(sessionStorage.getItem(RT_PROOF_KEY)||"null");if(token&&v&&v.t===token.slice(-16)&&v.at&&typeof v.at==="object")return v.at;}catch{}
+  return {};
+}
+function realtimeProven(name){const age=Date.now()-Number(realtimeProofs()[name]||NaN);return age>=0&&age<RT_PROOF_MS;}
+function recordRealtimeProof(name){if(token)writeTab(RT_PROOF_KEY,JSON.stringify({t:token.slice(-16),at:{...realtimeProofs(),[name]:Date.now()}}));}
+function dropRealtimeProof(name){
+  try{
+    if(!name){sessionStorage.removeItem(RT_PROOF_KEY);return;}
+    const at={...realtimeProofs()};delete at[name];
+    if(token)writeTab(RT_PROOF_KEY,JSON.stringify({t:token.slice(-16),at}));
+  }catch{}
+}
 let rtSyncProof=false,rtSyncTimer=null,rtSyncDeadline=null,permissionHintTimer=null,rtEverProved=false;
 const syncKeys=new Set();
 const syncScope=(()=>{const path=location.pathname.split("/").pop();
@@ -61,7 +81,8 @@ function sessionCheckKey(){return sessionId?IDLE_PREFIX+"check:"+sessionId:null;
 function recordSessionCheck(){lastSessionCheck=Date.now();const k=sessionCheckKey();if(k)writeLocal(k,lastSessionCheck);}
 function latestSessionCheck(){const n=Number(readLocal(sessionCheckKey()));return Math.max(lastSessionCheck,n>0&&n<=Date.now()?n:0);}
 // A hidden tab cannot act without the user, and becoming visible runs an immediate check.
-function sessionCheckPeriod(){return document.hidden?SESSION_CHECK_HIDDEN_MS:rtProof?REALTIME_CHECK_MS:SESSION_CHECK_MS;}
+function quietScreen(){return rtProof&&Date.now()-latestActivity()>=QUIET_AFTER_MS;}
+function sessionCheckPeriod(){return document.hidden?SESSION_CHECK_HIDDEN_MS:quietScreen()?QUIET_MS:rtProof?REALTIME_CHECK_MS:SESSION_CHECK_MS;}
 function latestActivity(){
   const key=activityKey(), now=Date.now();
   const shared=key?Number(readLocal(key)):0;
@@ -73,6 +94,8 @@ function persistActivity(){
   const key=activityKey();if(key&&Number(readLocal(key))<lastActivity)writeLocal(key,lastActivity);
   lastPersist=lastActivity;
 }
+// The main screen keeps its newest-notice answer for a minute (ehs-home-dashboard.js).
+function dropHomeNotice(){try{sessionStorage.removeItem("ehs_home_notice_v1");}catch{}}
 let announcementPending=null,announcementBanner=null,announcementSeen=new Set();
 function clearAnnouncement(){announcementPending=null;announcementSeen.clear();announcementBanner?.remove();announcementBanner=null;}
 function showAnnouncement(){
@@ -150,7 +173,7 @@ function checkDeadline(){
   if(remaining<=0){expireIdle();return;}
   deadlineTimer=setTimeout(checkDeadline,remaining);
 }
-function beatPeriod(){return document.hidden?HIDDEN_BEAT_MS:BEAT_MS;}
+function beatPeriod(){return document.hidden?HIDDEN_BEAT_MS:quietScreen()?QUIET_MS:BEAT_MS;}
 function scheduleBeat(delay=beatPeriod()){
   clearTimeout(beatTimer);beatTimer=null;
   if(token&&sessionId&&!ending)beatTimer=setTimeout(sendPresence,delay);
@@ -255,6 +278,7 @@ async function startRealtime(){
   function failScope(){
     clearTimeout(rtSyncDeadline);rtSyncDeadline=null;rtSyncProof=false;
     const previousTopic=scopedTopic,previousRef=scopeJoinRef;
+    dropRealtimeProof(syncScope);
     if(previousTopic&&scopeJoined){try{send("phx_leave",{},String(++seq),previousTopic);}catch{}}
     scopeJoined=false;scopeSeen=false;scopeAccepted=false;scopeNonce="";scopeJoinRef=null;scopedTopic=null;
     // A failed roster data subscription must recover even while the session
@@ -273,7 +297,7 @@ async function startRealtime(){
     rtSyncDeadline=setTimeout(failScope,12000);
     try{send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:true}},scopeJoinRef,scopedTopic);}catch{failScope();}
   }
-  const fail=()=>{if(!current())return;stopRealtime();scheduleSessionCheck();retryRealtime();};
+  const fail=()=>{if(!current())return;dropRealtimeProof();stopRealtime();scheduleSessionCheck();retryRealtime();};
   function prove(){
     if(!current()||!joined||!probeAccepted||!probeSeen||rtProof)return;
     clearTimeout(rtDeadline);rtDeadline=null;rtProof=true;rtFailures=0;scheduleSessionCheck();if(rtEverProved)queuePermissionHint();rtEverProved=true;joinScope();
@@ -297,14 +321,17 @@ async function startRealtime(){
         if(msg.event==="phx_error"||msg.event==="phx_close"){failScope();return;}
         if(msg.event==="phx_reply"&&msg.ref===scopeJoinRef&&!scopeJoined){
           if(msg.payload?.status!=="ok"){failScope();return;}
-          scopeJoined=true;scopeNonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
+          scopeJoined=true;
+          // This session is already registered for the scope and the path was proven minutes ago.
+          if(realtimeProven(syncScope)){scopeSeen=scopeAccepted=true;proveScope();return;}
+          scopeNonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
           clearTimeout(rtSyncDeadline);rtSyncDeadline=setTimeout(failScope,12000);
           try{const ref=scopeJoinRef,nonceAtStart=scopeNonce;const result=await request("auth","realtime_sync_watch",{scope:syncScope,nonce:nonceAtStart});if(!current()||scopeJoinRef!==ref||scopeNonce!==nonceAtStart)return;scopeAccepted=result?.ok===true;if(!scopeAccepted){failScope();return;}proveScope();}catch{failScope();}
           return;
         }
         if(msg.event==="broadcast"&&scopeJoined){
           const p=msg.payload;
-          if(p?.event==="sync_probe"&&scopeNonce&&p.payload?.nonce===scopeNonce){scopeSeen=true;proveScope();}
+          if(p?.event==="sync_probe"&&scopeNonce&&p.payload?.nonce===scopeNonce){scopeSeen=true;recordRealtimeProof(syncScope);proveScope();}
           else if(p?.event==="data_committed"&&rtSyncProof)queueSyncKeys(p.payload?.keys);
         }
         return;
@@ -313,22 +340,23 @@ async function startRealtime(){
       if(msg.event==="phx_error"||msg.event==="phx_close"){fail();return;}
       if(msg.event==="phx_reply"&&msg.ref===joinRef&&!joined){
         if(msg.payload?.status!=="ok"){fail();return;}
-        joined=true;nonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
+        joined=true;const proven=realtimeProven("session");if(!proven)nonce=rtHex(crypto.getRandomValues(new Uint8Array(16)));
         clearTimeout(rtDeadline);rtDeadline=setTimeout(fail,12000);
         rtHeartbeat=setInterval(()=>{
           if(!current())return;
           if(rtAwaiting!==null){fail();return;}
           try{rtAwaiting=String(++seq);send("heartbeat",{},rtAwaiting,"phoenix");}catch{fail();}
         },20000);
+        if(proven){probeAccepted=probeSeen=true;prove();return;}
         try{const result=await request("auth","realtime_probe",{nonce});if(!current())return;probeAccepted=result?.ok===true;if(!probeAccepted){fail();return;}prove();}
         catch{fail();}
         return;
       }
       if(msg.event==="broadcast"&&joined){
         const p=msg.payload;
-        if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;prove();}
+        if(p?.event==="session_probe"&&nonce&&p.payload?.nonce===nonce){probeSeen=true;recordRealtimeProof("session");prove();}
         else if(p?.event==="session_revoked"&&p.payload?.kind==="session_revoked")void checkRealtimeHint(epoch);
-        else if(p?.event==="community_announcement"&&rtProof)queueAnnouncement(p.payload);
+        else if(p?.event==="community_announcement"&&rtProof){dropHomeNotice();queueAnnouncement(p.payload);}
         else if(p?.event==="permission_changed"&&p.payload?.kind==="permission_changed"){queuePermissionHint();if(!rtSyncProof&&!scopeJoinRef)joinScope();}
       }
     };
@@ -362,12 +390,13 @@ function onActivity(e){
   const now=Date.now();
   // Avoid synchronously reading storage for every mouse move.
   if(now-lastPersist<1000){lastActivity=Math.max(lastActivity,now);return;}
-  const age=now-latestActivity();
+  const age=now-latestActivity(),wasQuiet=quietScreen();
   if(readLocal(activityKey())==="0"||age>=IDLE_MS){expireIdle();return;}
   lastActivity=now;
   persistActivity();
   // A late genuine input must reach the server before the previous idle deadline.
   if(age>=50*60000)void sendPresence(true);
+  else if(wasQuiet){void sendPresence();scheduleSessionCheck();}
 }
 for(const name of ["pointerdown","pointermove","keydown","wheel","touchstart"]){
   document.addEventListener(name,onActivity,{capture:true,passive:true});
@@ -1640,7 +1669,7 @@ window.SHESEC=Object.freeze({
   homeSummary:()=>request("statistics","home",{}),
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
-  community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
+  community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data).finally(dropHomeNotice)),
   edge:edgeCall,client,rosterSplit,educationSplit,healthFollowup,securityAdmin,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,

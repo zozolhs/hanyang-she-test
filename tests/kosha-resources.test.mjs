@@ -19,7 +19,8 @@ test('rate limiting applies even on cache hits',async()=>{const h=handler();for(
 test('law revision lookup uses official ID and bounded dates',async()=>{const urls=[];const h=handler({fetcher:async u=>{urls.push(u);return urls.length===1?json({LawSearch:{law:[{법령명한글:'산업안전보건법',법령ID:'12345'}]}}):json({LawSearch:{totalCnt:'1',law:[{법령명한글:'산업안전보건법',조문정보:'제1조'}]}})}});const p={action:'law_changes',law:'산업안전보건법',from:'20261101',to:'20261130',page:1};assert.equal((await call(h,p)).status,200);assert.equal(urls[1].searchParams.get('ID'),'12345');assert.equal(urls[1].searchParams.get('target'),'lsJoHstInf');assert.equal((await call(h,{...p,from:'20260101'})).status,400);});
 test('missing credential fails safely without external call',async()=>{const h=handler({getKey:()=>undefined,fetcher:async()=>{throw Error('not reached')}});assert.equal((await call(h)).status,503);});
 
-test('deployed gateway rejects unauthenticated and cross-origin requests', {skip:process.env.CI!=='true'}, async()=>{
+// Calls the live server, so it runs only where the deployed state is checked (security-regression.yml on main).
+test('deployed gateway rejects unauthenticated and cross-origin requests', {skip:process.env.EHS_LIVE_SMOKE!=='1'}, async()=>{
   const endpoint='https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-kosha-resources';
   const unauth=await fetch(endpoint,{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
   assert.equal(unauth.status,401);assert.equal((await unauth.json()).error,'로그인이 필요합니다.');
