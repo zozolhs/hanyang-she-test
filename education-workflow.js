@@ -24,6 +24,8 @@ function metrics(){
  const events=state.events||[];
  const pending=events.filter(e=>e.kind==="education"&&pastEducationEnd(e));
  const upcoming=events.filter(e=>e.status==="scheduled"&&e.date>=now&&e.date<end);
+ const paged=globalThis.EHSEducationPaged;
+ if(paged?.active){const n=paged.people;return {pending,upcoming,incomplete:n.incomplete,rate:n.active?Math.round((n.active-n.incomplete)/n.active*100):0,active:n.active};}
  const active=[...(state.workerIndex?.values()||[])];
  const incomplete=active.filter(w=>!required.every(key=>educationState(w[key]).completed));
  const completed=active.length-incomplete.length;
@@ -44,7 +46,7 @@ function render(){
   const item=node("div","she-edu-pending-item");
   const info=node("div","she-edu-pending-text");
   info.append(node("strong","",event.title||"교육"),node("small","",
-   event.date+" · "+(event.attendeeKeys?.length||0)+"명 등록 · "+(event.location||"장소 미정")));
+   event.date+" · "+(globalThis.EHSEducationPaged?.attendeeCount(event)??(event.attendeeKeys?.length||0))+"명 등록 · "+(event.location||"장소 미정")));
   item.append(info);
   if(canEdit()){
    const action=node("button","","출석 확인·완료 확정");action.type="button";
@@ -57,6 +59,17 @@ function schedule(){
  if(pending)return;pending=true;
  requestAnimationFrame(()=>{pending=false;render();});
 }
+// The server applies the same rules to the whole roster. A scoped page has never seen completed courses, so it asks without a month.
+async function suggestFromServer(course,month,text){
+ const button=$id("sheEduAutoSelect"),draft=state.draftAttendees;button.disabled=true;
+ try{
+  const keys=await globalThis.EHSEducationPaged.suggest(course,month);
+  if(state.draftAttendees!==draft||$id("eventModal").hidden)return;
+  for(const key of keys)draft.add(key);
+  renderAttendeeOptions();$id("sheEduPresetInfo").textContent=text(keys.length);
+ }catch(error){notify("자동 선택에 실패했습니다. "+(error.message||""));}
+ finally{button.disabled=false;}
+}
 function suggestCourseAttendees(){
  if(!canEdit()||!state.rosterReady)return;
  const course=$id("eventCourse").value;
@@ -64,6 +77,8 @@ function suggestCourseAttendees(){
  if(course==="eduMsds")return alert("MSDS는 연명부 교육이력과 연동하지 않습니다. 수강자를 직접 선택해 주세요.");
  if(course==="eduRegular"){
   const month=String($id("eventDate").value||today()).slice(0,7);
+  const text=eligible=>month+" 정기교육 미완료 대상 "+eligible+"명 자동 선택. 실제 교육 대상자를 확인 후 저장하세요.";
+  if(globalThis.EHSEducationPaged?.active)return void suggestFromServer(course,typeof scoped!=="undefined"&&scoped?"":month,text);
   const completed=new Set();
   for(const e of state.events||[]){
    if(e.kind==="education"&&e.category==="regular"&&e.status==="completed"&&e.confirmedAt&&String(e.date||"").startsWith(month+"-")&&Array.isArray(e.confirmedKeys)){
@@ -75,9 +90,12 @@ function suggestCourseAttendees(){
    if(workerEligible(worker,course)&&!completed.has(key)){state.draftAttendees.add(key);eligible++;}
   }
   renderAttendeeOptions();
-  $id("sheEduPresetInfo").textContent=month+" 정기교육 미완료 대상 "+eligible+"명 자동 선택. 실제 교육 대상자를 확인 후 저장하세요.";
+  $id("sheEduPresetInfo").textContent=text(eligible);
   return;
  }
+ const text=eligible=>"미이수·만료·7일 이내 도래 대상 "+eligible+
+ "명 자동 선택. 실제 교육 대상 적합성을 확인 후 저장하세요.";
+ if(globalThis.EHSEducationPaged?.active)return void suggestFromServer(course,"",text);
  const todayDate=strictDate(today());
  const todayPlus7=new Date(todayDate);todayPlus7.setDate(todayPlus7.getDate()+7);
  let eligible=0;
@@ -89,8 +107,7 @@ function suggestCourseAttendees(){
   }
  }
  renderAttendeeOptions();
- $id("sheEduPresetInfo").textContent="미이수·만료·7일 이내 도래 대상 "+eligible+
- "명 자동 선택. 실제 교육 대상 적합성을 확인 후 저장하세요.";
+ $id("sheEduPresetInfo").textContent=text(eligible);
 }
 function findConflicts(){
  const id=state.editingId,date=$id("eventDate").value;
@@ -116,6 +133,11 @@ function findConflicts(){
 }
 function preventConflicts(event){
  if(!canEdit())return;
+ const date=$id("eventDate").value;
+ // Attendees of the other courses of that day decide the warning: load them, then submit again.
+ if(globalThis.EHSEducationPaged?.needEvents("conflict",state.events.filter(e=>e.date===date).map(e=>e.id),()=>{if(!$id("eventModal").hidden)$id("eventForm").requestSubmit();})){
+  event.preventDefault();event.stopImmediatePropagation();return;
+ }
  const conflicts=findConflicts();
  if(!conflicts.length)return;
  const txt=conflicts.slice(0,5).map(c=>
@@ -146,6 +168,10 @@ function applyHandoff(){
   !Array.isArray(payload.keys)||payload.keys.length>150)return;
  const kind=payload.kind==="iris"?"iris":"education";
  if((route&&route!==kind)||(source==="iris"&&kind!=="iris"))return notify("일정 등록 구분이 일치하지 않습니다. 연명부에서 다시 선택해 주세요.");
+ enroll(payload,kind);
+}
+function enroll(payload,kind){
+ if(globalThis.EHSEducationPaged?.need("handoff",new Set(payload.keys.filter(key=>typeof key==="string")),()=>enroll(payload,kind)))return;
  const matched=[...new Set(payload.keys)].filter(key=>typeof key==="string"&&
   state.workerIndex?.has(key)&&workerEligible(state.workerIndex.get(key),"",kind));
  if(!matched.length)return notify(kind==="iris"?"홍채등록 가능 인원이 없습니다. 필수 5종 이수, 물산입사일 및 등록 가능 상태를 확인하세요.":"전달받은 인원이 현재 연명부와 일치하지 않습니다.");

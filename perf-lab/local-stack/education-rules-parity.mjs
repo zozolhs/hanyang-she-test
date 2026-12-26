@@ -52,7 +52,7 @@ const pj=edge.slice(edge.indexOf('  const safe=new Set(["uid","workerNo","name",
 const project=new Function('includeBirth','held',pj+';return projectWorker;')(birth,held);
 state.roster=items.map(project);state.events=X.extractEvents({items:events});state.events.sort(X.compareEvents);X.rebuildWorkerIndex();
 const strip=({__key,__fiveComplete,...w})=>Object.fromEntries(Object.entries(w).sort());const srt=w=>Object.fromEntries(Object.entries(w).sort());
-const o=await call({mode:'overview',companies:true}),st=X.calculateStats(state.roster),m=box.WF.metrics();
+const o=await call({mode:'overview',by_company:true}),st=X.calculateStats(state.roster),m=box.WF.metrics();
 same('stats',[st.total,st.active,st.completed,st.expired],[o.facets.total,o.facets.active,o.facets.completed,o.facets.expired]);
 same('companies',st.companies,[...o.facets.companies].sort((a,b)=>b.total-a.total||a.company.localeCompare(b.company,'ko')).map(c=>({company:c.company,total:c.total,completed:c.completed,expired:c.expired})));
 same('index',[m.active,m.incomplete],[o.facets.index,o.facets.incomplete]);

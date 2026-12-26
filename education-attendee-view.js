@@ -63,7 +63,11 @@ function hide(){
  focusReturn=null;
 }
 function rosterLookup(keys=null,strict=false){
- const map=new Map();
+ const map=new Map(),paged=globalThis.EHSEducationPaged;
+ if(paged?.active){
+  for(const key of keys||educationEvent(selectedEventId)?.attendeeKeys||[]){const rows=paged.rows(key);if(rows.length)map.set(key,strict&&rows.length>1?null:rows[0]);}
+  return map;
+ }
  if(!Array.isArray(state.roster)||(keys&&!keys.size))return map;
  // A dense request uses the original full-map path. Do not pay an extra
  // membership check per record or allocate a second dense key set.
@@ -171,6 +175,9 @@ async function download(file){
    templateInput.hidden=false;templateInput.style.maxWidth="240px";templateInput.click();return;
   }
   templateInput.hidden=true;
+  const paged=globalThis.EHSEducationPaged;
+  await paged?.ensureEvents([eventId]);if(paged?.active)await paged.ensure(educationEvent(eventId).attendeeKeys);
+  if(!current())return;
   const event=educationEvent(eventId),rows=exportRows(event);
   if(!rows.length)throw Error("다운로드할 수강자가 없습니다.");
   const missing=rows.filter(r=>!r.birth).length;
@@ -185,6 +192,8 @@ async function download(file){
 function render(){
  const event=educationEvent(selectedEventId);
  if(!event){hide();return;}
+ const paged=globalThis.EHSEducationPaged;
+ if(paged?.needEvents("attendees",[event.id],render)||paged?.need("attendees",event.attendeeKeys||[],render))return;
  heading.textContent=event.title+" · 수강자 전체 명단";
  meta.textContent=event.date+" · "+(event.status==="completed"?"교육완료 확정":event.status==="cancelled"?"취소된 교육":"등록된 교육")+" · "+(event.location||"장소 미정");
  const info=attendeeRows(event);
@@ -215,6 +224,7 @@ function open(eventId){
  focusReturn=document.activeElement;
  selectedEventId=eventId;
  search.value="";
+ if(globalThis.EHSEducationPaged?.active){heading.textContent=educationEvent(eventId).title+" · 수강자 전체 명단";meta.textContent="";summary.textContent="조회 중…";tableBody.replaceChildren();downloadButton.hidden=true;downloadButton.style.display="none";}
  render();
  if(selectedEventId===null)return;
  overlay.hidden=false;overlay.style.display="flex";

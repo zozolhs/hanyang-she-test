@@ -23,7 +23,7 @@ const e=(tag,cls,value)=>{
 const textVal=v=>String(v??"").trim();
 const normalize=v=>textVal(v).normalize("NFKC").toLocaleLowerCase("ko");
 const canRead=()=>typeof state!=="undefined"&&state.authorized===true&&state.ready===true&&
- state.rosterReady===true&&state.rosterAllowed===true&&Array.isArray(state.roster);
+ state.rosterReady===true&&state.rosterAllowed===true&&(Array.isArray(state.roster)||globalThis.EHSEducationPaged?.active===true);
 function workers(){
  return state.roster.filter(w=>w&&typeof w==="object");
 }
@@ -115,12 +115,19 @@ function renderEmpty(text,columns){
  const tr=e("tr"),td=e("td","she-lookup-empty",text);
  td.colSpan=columns;tr.append(td);tableBody.replaceChildren(tr);
 }
-function pageRows(rows){
- const count=Math.max(1,Math.ceil(rows.length/MAX_ROWS));
+// The server filters, sorts and cuts the page over the whole roster; undefined: not split, null: not here yet.
+function serverPage(){
+ const paged=globalThis.EHSEducationPaged;if(!paged?.active)return undefined;
+ const res=paged.page("lookup",{mode:mode==="history"?"history":"iris",search:normalize(search.value),page,...(mode==="history"?{status,due:historyDue}:{})},render);
+ if(res)page=res.page;
+ return res;
+}
+function pageRows(rows,found){
+ const count=Math.max(1,Math.ceil((found?found.matched:rows.length)/MAX_ROWS));
  page=Math.max(0,Math.min(page,count-1));
- pagerInfo.textContent="조회 "+rows.length.toLocaleString("ko-KR")+"건 · "+(page+1)+" / "+count+" 페이지";
+ pagerInfo.textContent="조회 "+(found?found.matched:rows.length).toLocaleString("ko-KR")+"건 · "+(page+1)+" / "+count+" 페이지";
  prev.disabled=page===0;next.disabled=page>=count-1;
- return rows.slice(page*MAX_ROWS,(page+1)*MAX_ROWS);
+ return found?rows:rows.slice(page*MAX_ROWS,(page+1)*MAX_ROWS);
 }
 function badge(value){
  const node=e("span","she-lookup-pill "+value.kind,value.label);
@@ -154,10 +161,12 @@ function buildHistoryFilters(){
 }
 function renderHistory(){
  const today=strictDate(todayString());
- const all=workers();
+ const found=serverPage();if(found===null){buildHistoryFilters();summary.textContent="조회 중…";return;}
+ const all=found?[]:workers();
  const q=normalize(search.value);
  const dueFilter=historyDue!=="all",dueByWorker=new Map();
- const people=all.filter(w=>{
+ if(found&&dueFilter)for(const w of found.rows)dueByWorker.set(w,historyDueEntry(w,today,historyDue));
+ const people=found?found.rows:all.filter(w=>{
   const resigned=Boolean(textVal(w.resignDate));
   if(status==="active"&&resigned)return false;
   if(status==="resigned"&&!resigned)return false;
@@ -174,7 +183,7 @@ function renderHistory(){
   }
   return true;
  });
- people.sort((a,b)=>(dueFilter?dueByWorker.get(a).dueMs-dueByWorker.get(b).dueMs:0)||
+ if(!found)people.sort((a,b)=>(dueFilter?dueByWorker.get(a).dueMs-dueByWorker.get(b).dueMs:0)||
   Number(Boolean(textVal(a.resignDate)))-Number(Boolean(textVal(b.resignDate)))||
   textVal(a.company).localeCompare(textVal(b.company),"ko")||
   compareWorkerNo(textVal(a.workerNo),textVal(b.workerNo)));
@@ -182,7 +191,7 @@ function renderHistory(){
  description.textContent="근로자별 교육 항목의 8h 이수·진행·만료·미이수 상태를 한눈에 확인합니다.";
  buildHistoryFilters();
  setColumns(["근로자번호","이름","업체","생년월일",...(dueFilter?["가장 빠른 만료일 / 남은 기간"]:[]),...COURSE_FIELDS.map(([,label])=>label)]);
- const visible=pageRows(people),frag=document.createDocumentFragment();
+ const visible=pageRows(people,found),frag=document.createDocumentFragment();
  for(const w of visible){
   const tr=e("tr",textVal(w.resignDate)?"she-lookup-retired":"");
   addTextCells(tr,[textVal(w.workerNo)||"—",textVal(w.name)||"—",textVal(w.company)||"—",textVal(w.birth)||"—"]);
@@ -202,9 +211,10 @@ function renderHistory(){
  }
  if(!people.length)renderEmpty(dueFilter?"해당 기간에 만료 대상인 재직 근로자가 없습니다.":"해당 조건에 맞는 근로자가 없습니다.",4+COURSE_FIELDS.length+(dueFilter?1:0));
  else tableBody.replaceChildren(frag);
- const retired=all.filter(w=>Boolean(textVal(w.resignDate))).length;
- summary.textContent="전체 "+all.length.toLocaleString("ko-KR")+"명 · 재직 "+(all.length-retired).toLocaleString("ko-KR")+
- "명 · 퇴사 "+retired.toLocaleString("ko-KR")+"명 · 검색 "+people.length.toLocaleString("ko-KR")+"명"+(dueFilter&&people.length?" · 가장 빠른 만료일 "+dueByWorker.get(people[0]).due:"");
+ const total=found?found.total:all.length,matched=found?found.matched:people.length;
+ const retired=found?found.total-found.active:all.filter(w=>Boolean(textVal(w.resignDate))).length;
+ summary.textContent="전체 "+total.toLocaleString("ko-KR")+"명 · 재직 "+(total-retired).toLocaleString("ko-KR")+
+ "명 · 퇴사 "+retired.toLocaleString("ko-KR")+"명 · 검색 "+matched.toLocaleString("ko-KR")+"명"+(dueFilter&&people.length?" · 가장 빠른 만료일 "+(found?found.first_due:dueByWorker.get(people[0]).due):"");
  document.getElementById("sheLookupFootnote").textContent=
   "교육별 8h 이수 기준이며, 만료는 기존 연명부 규칙(교육일 + 2개월, 8h 미만)을 따릅니다. 정기교육 월별 이수 현황은 상단의 정기안전교육 완료 현황 ‘간편 보기’에서 확인할 수 있습니다. 퇴사일 입력자는 회색 표시합니다."+(dueFilter?" 도래일 필터는 재직자 중 날짜가 있는 8h 미만 교육만 대상으로 하며, 용접공 크레인은 제외합니다. 만료 임박은 남은 기간 오름차순, 만료자는 오래된 만료일부터 표시합니다.":"");
 }
@@ -215,9 +225,10 @@ function isIrisCandidate(w,today){
 }
 function renderIrisCandidates(){
  const today=strictDate(todayString()),q=normalize(search.value);
- const candidates=workers().filter(w=>isIrisCandidate(w,today));
- const rows=candidates.filter(w=>!q||[w.workerNo,w.name,w.company,w.birth].some(v=>normalize(v).includes(q)));
- rows.sort((a,b)=>textVal(a.company).localeCompare(textVal(b.company),"ko")||
+ const found=serverPage();if(found===null){summary.textContent="조회 중…";return;}
+ const candidates=found?[]:workers().filter(w=>isIrisCandidate(w,today));
+ const rows=found?found.rows:candidates.filter(w=>!q||[w.workerNo,w.name,w.company,w.birth].some(v=>normalize(v).includes(q)));
+ if(!found)rows.sort((a,b)=>textVal(a.company).localeCompare(textVal(b.company),"ko")||
   compareWorkerNo(textVal(a.workerNo),textVal(b.workerNo))||
   textVal(a.name).localeCompare(textVal(b.name),"ko"));
  title.textContent="홍채등록 대상자 바로 확인";
@@ -226,7 +237,7 @@ function renderIrisCandidates(){
  const guide=e("span","she-lookup-note","필수 5종 8h 이수 · 물산입사일 미입력 · 재직자 · 홍채등록 가능");
  filters.append(guide);
  setColumns(["근로자번호","이름","업체","생년월일",...COURSE_FIELDS.filter(([key])=>REQUIRED.includes(key)).map(([,label])=>label),"물산입사일","상태"]);
- const visible=pageRows(rows),frag=document.createDocumentFragment();
+ const visible=pageRows(rows,found),frag=document.createDocumentFragment();
  for(const w of visible){
   const tr=e("tr");
   addTextCells(tr,[textVal(w.workerNo)||"—",textVal(w.name)||"—",textVal(w.company)||"—",textVal(w.birth)||"—"]);
@@ -239,7 +250,7 @@ function renderIrisCandidates(){
  }
  if(!rows.length)renderEmpty("조건에 맞는 홍채등록 대상자가 없습니다.",4+REQUIRED.length+2);
  else tableBody.replaceChildren(frag);
- summary.textContent="전체 홍채등록 대상 "+candidates.length.toLocaleString("ko-KR")+"명 · 검색 "+rows.length.toLocaleString("ko-KR")+"명";
+ summary.textContent="전체 홍채등록 대상 "+(found?found.all:candidates.length).toLocaleString("ko-KR")+"명 · 검색 "+(found?found.matched:rows.length).toLocaleString("ko-KR")+"명";
  document.getElementById("sheLookupFootnote").textContent=
   "필수 5종 이수 및 물산입사일 미입력인 재직자 중 홍채등록 가능 인원만 표시합니다. 완료 확정 후 물산입사일이 입력되면 제외됩니다. 입사 가능 확인이 필요한 인원은 확인 후 다시 표시됩니다.";
 }

@@ -118,6 +118,31 @@ async function educationRoster(a:Account,input:Record<string,unknown>={}) {
   await observeRead(a.id,"education_roster",row.items.length);
   return {workers:row.items.map(projectWorker),updated_at:row.updated_at,view};
 }
+// Split education reads: counts, one page, or the asked people. The database applies the same field
+// allowlist as educationRoster(); birth dates only with explicit ROSTER access.
+const eduText=(v:unknown,len=400)=>v===undefined||(typeof v==="string"&&v.length<=len);
+const eduList=(v:unknown)=>v===undefined||(Array.isArray(v)&&v.length<=2000&&v.every(x=>typeof x==="string"&&x.length<=300));
+const eduDay=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+async function readEducationPeople(a:Account,q:Record<string,unknown>) {
+  if(!q||typeof q!=="object"||Array.isArray(q)||!eduDay(q.today)||
+    !["overview","keys","window","select","suggest","history","iris","scoped","month","match"].includes(String(q.mode))||
+    ["search","course","kind","status","due","month","if_view","if_day"].some(k=>!eduText(q[k]))||
+    ["if_updated_at","if_schedule"].some(k=>q[k]!==undefined&&q[k]!==null&&(typeof q[k]!=="string"||(q[k] as string).length>64||!Number.isFinite(Date.parse(q[k] as string))))||
+    ["keys","numbers","names","births","companies"].some(k=>!eduList(q[k]))||
+    ["page","limit"].some(k=>q[k]!==undefined&&(!Number.isInteger(q[k])||(q[k] as number)<0||(q[k] as number)>1000000)))
+    throw new ApiError(400,"교육 명단 조회 조건 형식 오류");
+  const includeBirth=a.role==="super_admin" || ((a.role==="admin" || a.role==="viewer_admin") && a.permissions?.roster===true);
+  const {data,error}=await db.rpc("she_v24_education_people",{p:q,p_birth:includeBirth});
+  if(error)throw new ApiError(503,"교육 연명부 조회 실패");
+  if(data?.status==="not_found")throw new ApiError(503,"교육 연명부가 없습니다.");
+  if(data?.status!=="ok"&&data?.status!=="unchanged")throw new ApiError(400,"교육 명단 조회 조건 형식 오류");
+  if(Array.isArray(data.rows)&&data.rows.length)await observeRead(a.id,"education_roster",data.rows.length);
+  return data as Record<string,unknown>;
+}
+async function educationPeople(a:Account,input:Record<string,unknown>) {
+  if(!eduAllowed(a,String(input.scope||"")))throw new ApiError(403,"교육 연명부 조회 권한이 없습니다.");
+  return await readEducationPeople(a,input.q as Record<string,unknown>);
+}
 const CASES="she_v24_health_followup_cases", ACTIONS="she_v24_health_followup_actions";
 const CASE_FIELDS="id,worker_uid,worker_no,worker_name,company,planned_entry,opened_on,reason,status,next_action,closed_on,version,updated_at";
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -364,6 +389,7 @@ Deno.serve(async (req:Request)=>{
       throw new ApiError(400,"요청 형식 오류");
     switch(input.action){
       case "education_scoped_roster":return send(req,200,await educationRoster(a,input));
+      case "education_scoped_people":return send(req,200,await educationPeople(a,input));
       case "education_scoped_read":return send(req,200,await educationScoped(a,input));
       case "education_scoped_save":return send(req,200,await notifyCommitted(["education"],await educationScoped(a,input,true)));
       case "iris_confirm":return send(req,200,await notifyCommitted(["roster","education","health"],await confirmIris(a,input)));

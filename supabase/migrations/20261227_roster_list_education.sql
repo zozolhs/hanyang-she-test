@@ -112,13 +112,14 @@ declare v_rev timestamptz; v_sched timestamptz; v_day date; mode text:=p->>'mode
 begin
  select updated_at into v_rev from public.hanyang_safety_store_base where id='main_v1_roster_master';
  if not found then return jsonb_build_object('status','not_found');end if;
+ if exists(select 1 from public.she_v24_education_events_state where not usable and count>0) then return jsonb_build_object('status','invalid');end if; -- unknown schedule format: the screen reads everything as before
  select rev into v_sched from public.she_v24_education_events_state where usable;
  v_day:=she_v24_internal.js_date(p->>'today');
  if v_day is null then return jsonb_build_object('status','invalid');end if;
  held:=she_v24_internal.edu_held();
  v_view:=md5(array_to_string(held,E'\u0001'))||case when p_birth then ':b' else ':r' end;
  if mode='overview' and p->>'if_view'=v_view and p ? 'if_updated_at' and (p->>'if_updated_at')::timestamptz=v_rev and p->>'if_day'=v_day::text
-  and (p->>'if_schedule')::timestamptz is not distinct from v_sched and p->'companies' is distinct from 'true'::jsonb then
+  and (p->>'if_schedule')::timestamptz is not distinct from v_sched and p->'by_company' is distinct from 'true'::jsonb then
   return jsonb_build_object('status','unchanged','updated_at',v_rev,'view',v_view);end if;
  select x.facets into f from public.she_v24_education_facets x where x.rev=v_rev and x.sched=coalesce(v_sched,'epoch'::timestamptz) and x.day=v_day;
  if f is null then f:=she_v24_internal.edu_facets(v_day);fresh:=true;end if;
@@ -126,7 +127,7 @@ begin
  out_:=jsonb_build_object('status','ok','updated_at',v_rev,'view',v_view,'schedule',v_sched)||case when fresh then jsonb_build_object('facets_fresh',f) else '{}'::jsonb end;
 
  if mode='overview' then
-  return out_||jsonb_build_object('facets',f-'shadow'-case when p->'companies'='true'::jsonb then 'shadow' else 'companies' end);
+  return out_||jsonb_build_object('facets',f-'shadow'-case when p->'by_company'='true'::jsonb then 'shadow' else 'companies' end);
  elsif mode='keys' then
   -- every row of the asked people, in roster order (a number used twice returns both rows)
   if jsonb_typeof(p->'keys') is distinct from 'array' or jsonb_array_length(p->'keys')>2000 then return jsonb_build_object('status','invalid');end if;
@@ -220,7 +221,7 @@ end $f$;
 -- The schedule: every event, with the people lists only for the asked period, open work and the newest events.
 -- A small schedule is sent whole (p.whole_below bytes), because one answer is then the cheapest way.
 create or replace function public.she_v24_education_schedule(p jsonb) returns jsonb language plpgsql stable set search_path to '' as $f$
-declare b record; st public.she_v24_education_events_state%rowtype; whole boolean; ids text[]; rows_ jsonb; v_today text:=coalesce(p->>'today','');
+declare b record; st public.she_v24_education_events_state%rowtype; whole boolean; ids text[]; rows_ jsonb;
 begin
  select updated_at,documents into b from public.hanyang_safety_store_base where id='main_v1_edu_schedule';
  if not found then return jsonb_build_object('status','not_found');end if;
@@ -236,10 +237,10 @@ begin
  whole:=st.bytes<coalesce((p->>'whole_below')::bigint,0);
  with n as (select id,row_number() over (order by date desc,ord desc) k from public.she_v24_education_events)
  select coalesce(jsonb_agg(case when whole or e.date between coalesce(p->>'from','') and coalesce(p->>'to','') or n.k<=30
-    or (coalesce(e.light->>'status','scheduled') not in ('completed','cancelled') and coalesce(e.light->>'irisProgress','')<>'completed' and e.date<=v_today)
-   then jsonb_build_object('stamp',e.item_md5,'item',e.item) else jsonb_build_object('light',e.light) end order by e.ord),'[]'::jsonb) into rows_
+    or (coalesce(e.light->>'status','scheduled') not in ('completed','cancelled') and coalesce(e.light->>'irisProgress','')<>'completed')
+   then jsonb_build_object('stamp',e.item_md5,'item',e.item) else jsonb_build_object('stamp',e.item_md5,'light',e.light) end order by e.ord),'[]'::jsonb) into rows_
  from public.she_v24_education_events e join n on n.id=e.id;
- return jsonb_build_object('status','ok','updated_at',b.updated_at,'documents',b.documents,'events',rows_);
+ return jsonb_build_object('status','ok','updated_at',b.updated_at,'documents',b.documents,'reports_stamp',md5(coalesce(b.documents->0->'reports','[]'::jsonb)::text),'events',rows_);
 end $f$;
 
 -- Save of changed events only. Each one names the stored text it was based on (stamp); an event somebody else changed or
@@ -271,7 +272,7 @@ begin
  if not changed then return jsonb_build_object('status','ok','updated_at',cur.updated_at,'unchanged',true,'base',cur.updated_at);end if;
  v_docs:=jsonb_build_array(head||((p->'meta')-'reports_stamp')||jsonb_build_object('__schema','hanyang_edu_schedule_v2','itemCount',jsonb_array_length(v_items)))||coalesce((select jsonb_agg(d order by n) from jsonb_array_elements(cur.documents) with ordinality x(d,n) where n>1),'[]'::jsonb);
  res:=public.she_v24_cas_update_store('main_v1_edu_schedule',cur.updated_at,v_docs,v_items,cur.users,p_actor);
- return res||jsonb_build_object('base',cur.updated_at,'documents',v_docs,'stamps',(select coalesce(jsonb_object_agg(e.id,e.item_md5),'{}'::jsonb) from public.she_v24_education_events e join jsonb_array_elements(v_ops) o on o->>'id'=e.id));
+ return res||jsonb_build_object('base',cur.updated_at,'documents',v_docs,'reports_stamp',md5(coalesce(v_docs->0->'reports','[]'::jsonb)::text),'stamps',(select coalesce(jsonb_object_agg(e.id,e.item_md5),'{}'::jsonb) from public.she_v24_education_events e join jsonb_array_elements(v_ops) o on o->>'id'=e.id));
 end $f$;
 
 do $g$

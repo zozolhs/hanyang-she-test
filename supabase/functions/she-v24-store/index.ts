@@ -123,6 +123,53 @@ async function educationRoster(a:Account,input:Record<string,unknown>={}) {
   await observeRead(a.id,"education_roster",row.items.length);
   return {workers:row.items.map(projectWorker),updated_at:row.updated_at,view};
 }
+// Split education reads: counts, one page, or the asked people. The database applies the same field
+// allowlist as educationRoster(); birth dates only with explicit ROSTER access.
+const eduText=(v:unknown,len=400)=>v===undefined||(typeof v==="string"&&v.length<=len);
+const eduList=(v:unknown)=>v===undefined||(Array.isArray(v)&&v.length<=2000&&v.every(x=>typeof x==="string"&&x.length<=300));
+const eduDay=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+async function readEducationPeople(a:Account,q:Record<string,unknown>) {
+  if(!q||typeof q!=="object"||Array.isArray(q)||!eduDay(q.today)||
+    !["overview","keys","window","select","suggest","history","iris","scoped","month","match"].includes(String(q.mode))||
+    ["search","course","kind","status","due","month","if_view","if_day"].some(k=>!eduText(q[k]))||
+    ["if_updated_at","if_schedule"].some(k=>q[k]!==undefined&&q[k]!==null&&(typeof q[k]!=="string"||(q[k] as string).length>64||!Number.isFinite(Date.parse(q[k] as string))))||
+    ["keys","numbers","names","births","companies"].some(k=>!eduList(q[k]))||
+    ["page","limit"].some(k=>q[k]!==undefined&&(!Number.isInteger(q[k])||(q[k] as number)<0||(q[k] as number)>1000000)))
+    throw new ApiError(400,"교육 명단 조회 조건 형식 오류");
+  const includeBirth=a.role==="super_admin" || ((a.role==="admin" || a.role==="viewer_admin") && a.permissions?.roster===true);
+  const {data,error}=await db.rpc("she_v24_education_people",{p:q,p_birth:includeBirth});
+  if(error)throw new ApiError(503,"교육 연명부 조회 실패");
+  if(data?.status==="not_found")throw new ApiError(503,"교육 연명부가 없습니다.");
+  if(data?.status!=="ok"&&data?.status!=="unchanged")throw new ApiError(400,"교육 명단 조회 조건 형식 오류");
+  if(Array.isArray(data.rows)&&data.rows.length)await observeRead(a.id,"education_roster",data.rows.length);
+  return data as Record<string,unknown>;
+}
+async function educationPeople(a:Account,input:Record<string,unknown>) {
+  if(!canRead(a,"education"))throw new ApiError(403,"교육 연명부 조회 권한이 없습니다.");
+  return await readEducationPeople(a,input.q as Record<string,unknown>);
+}
+async function educationSchedule(a:Account,input:Record<string,unknown>) {
+  if(!canRead(a,"education"))throw new ApiError(403,"업무 데이터 조회 권한이 없습니다.");
+  const q=input.q as Record<string,unknown>;
+  if(!q||typeof q!=="object"||Array.isArray(q)||!eduDay(q.today)||["from","to"].some(k=>q[k]!==undefined&&!eduDay(q[k]))||
+    (q.ids!==undefined&&(!eduList(q.ids)||(q.ids as unknown[]).length>500))||(q.whole_below!==undefined&&(!Number.isInteger(q.whole_below)||(q.whole_below as number)<0))||
+    (q.if_updated_at!==undefined&&(typeof q.if_updated_at!=="string"||q.if_updated_at.length>64||!Number.isFinite(Date.parse(q.if_updated_at)))))
+    throw new ApiError(400,"교육 일정 조회 조건 형식 오류");
+  const {data,error}=await db.rpc("she_v24_education_schedule",{p:q});
+  if(error)throw new ApiError(503,"업무 데이터 조회 실패");
+  if(!["ok","unchanged","whole","not_found"].includes(String(data?.status)))throw new ApiError(400,"교육 일정 조회 조건 형식 오류");
+  return data as Record<string,unknown>;
+}
+// Only the events a screen changed. The database checks each one against the text it was read as.
+async function educationCommitEvents(a:Account,input:Record<string,unknown>) {
+  if(!canWrite(a,"education"))throw new ApiError(403,"업무 데이터 수정 권한이 없습니다.");
+  const {data,error}=await db.rpc("she_v24_education_commit_events",{p_actor:a.id,p:{ops:input.ops,meta:input.meta}});
+  if(error)throw new ApiError(409,"교육 일정 저장 실패: 확정된 이력과 최신 일정을 확인하세요.");
+  if(data?.status==="conflict")throw new ApiError(409,"다른 관리자가 같은 일정을 먼저 저장했습니다. 다시 불러온 뒤 저장하세요.");
+  if(data?.status!=="ok")throw new ApiError(400,"교육 일정 변경분 형식 오류");
+  if(data.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope:"education",account_id:a.id}));
+  return data as Record<string,unknown>;
+}
 async function confirmEducation(a:Account,input:Record<string,unknown>) {
   if (!canWrite(a,"education"))throw new ApiError(403,"교육 확정 권한이 없습니다.");
   const id=input.event_id,expected=input.expected_updated_at,attendance=input.attendance;
@@ -757,6 +804,9 @@ Deno.serve(async (req:Request)=>{
       case "safety_snapshot_commit":return send(req,200,await notifyCommitted(["safety"],await safetySnapshotCommit(a,input)));
       case "safety_document_delete":return send(req,200,await notifyCommitted(["safety"],await safetyDeleteDocument(a,input)));
       case "store_education_roster":return send(req,200,await educationRoster(a,input));
+      case "education_people":return send(req,200,await educationPeople(a,input));
+      case "education_schedule":return send(req,200,await educationSchedule(a,input));
+      case "education_commit_events":return send(req,200,await notifyCommitted(["education"],await educationCommitEvents(a,input)));
       case "store_confirm_education":return send(req,200,await notifyCommitted(["roster","education"],await confirmEducation(a,input)));
       case "onepage_get":return send(req,200,await onepageGet(a));
       case "onepage_put":return send(req,200,await onepagePut(a,input));

@@ -398,8 +398,8 @@ const inFlightReads=new Map();
 function request(kind,action,data={},signal=null){
   // A read its screen may cancel is never shared with another reader.
   if(signal)return requestDirect(kind,action,data,signal);
-  const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match"].includes(action)||
-    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action)||
+  const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action)||
+    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action)||
     kind==="community"&&["list","detail"].includes(action)&&data.count_view!==true||
     kind==="statistics"&&["monthly","home"].includes(action)||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   if(!share||!token){
@@ -423,8 +423,8 @@ async function requestDirect(kind,action,data={},signal=null){
   // Only timeout idempotent reads. Aborting an import commit could make a
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","security_overview","devtools_policy","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
-    kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match"].includes(action) ||
-    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster"].includes(action) ||
+    kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action) ||
+    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action) ||
     kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && ["monthly","home"].includes(action) || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
@@ -1053,6 +1053,17 @@ const rosterSplit=Object.freeze({
   match:(p,signal)=>request("store","roster_match",p,signal),
   commit:(ops,meta)=>protectWrite(()=>commitRosterRows(ops,meta))
 });
+// Split education access: counts, one page or the people of the opened event; changed events only when saving.
+const educationSplit=Object.freeze({
+  people:(q,scope)=>scope?extensionRequest("education_scoped_people",{scope,q}):request("store","education_people",{q}),
+  schedule:q=>request("store","education_schedule",{q}),
+  commit:(ops,meta)=>protectWrite(async()=>{
+    const res=await request("store","education_commit_events",{ops,meta});
+    fullRows.delete("main_v1_edu_schedule");
+    if(res?.status!=="ok"||typeof res.updated_at!=="string")throw failure("저장 결과를 확인할 수 없습니다.",503);
+    return res;
+  })
+});
 
 function applyReadDelta(base,d,id){
   if(d?.protocol===2)return applyRosterDeltaV2(base,d,id);
@@ -1600,7 +1611,7 @@ window.SHESEC=Object.freeze({
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data)),
-  edge:edgeCall,client,rosterSplit,healthFollowup,securityAdmin,educationScoped:Object.freeze({
+  edge:edgeCall,client,rosterSplit,educationSplit,healthFollowup,securityAdmin,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
