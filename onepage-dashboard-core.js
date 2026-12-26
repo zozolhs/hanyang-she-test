@@ -8,7 +8,7 @@ const V24={
     if(!tok)throw Error("V24 계정 로그인이 필요합니다.");
     let res;
     try{res=await fetch(this.url+(kind==="auth"?"she-v24-auth":"she-v24-store"),{
-      method:"POST",credentials:"omit",cache:"no-store",
+      method:"POST",credentials:"omit",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},
       body:JSON.stringify({action,...info})})}
     catch{throw Error("ONE-PAGE 서버와 연결할 수 없습니다.");}

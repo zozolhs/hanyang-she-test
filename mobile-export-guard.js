@@ -34,7 +34,6 @@ async function report(key){
     const response=await fetch(AUTH_URL,{
       method:"POST",
       credentials:"omit",
-      cache:"no-store",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
       body:JSON.stringify({action:"mobile_export_attempt",export_key:key})
     });

@@ -153,7 +153,7 @@ async function requestSharedTemplate(local){
  const token=sessionStorage.getItem("she_v24_opaque_session_test");
  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw Error("로그인이 필요합니다.");
  const payload=local?{template:btoa(String.fromCharCode(...local))}:{};
- const response=await fetch(TEMPLATE_URL,{method:"POST",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload)});
+ const response=await fetch(TEMPLATE_URL,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload)});
  let data;try{data=await response.json();}catch{throw Error("원본 양식 서버 연결 실패");}
  if(!response.ok)throw Error(data.error||"공용 양식 조회 실패");
  if(data.template==null)return null;

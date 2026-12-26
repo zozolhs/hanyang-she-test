@@ -542,13 +542,20 @@ Deno.serve(async (req: Request) => {
         // Optional piggyback: a presence write failure must not break existing me checks.
         const age=body.activity_age_ms;
         let presence_ok=false;
+        // Optional: the same policy answer as the devtools_policy action, saving the page a second call.
+        const policy=body.devtools_policy===true?db.rpc("she_v24_devtools_policy",{p_account:account.id}).then(r=>r,()=>null):null;
         if(typeof age==="number" && Number.isInteger(age) && age>=0 && age<3600000){
           try{
             const {data,error}=await db.rpc("she_v24_touch_presence",{p_session_id:session.id,p_activity_age_ms:age});
             presence_ok=!error&&!!data;
           }catch{/* independent presence signal; preserve verified auth response */}
         }
-        result = { account: {...publicAccount(account),maintenance:maintenanceActive}, session_id:session.id,last_activity_at:session.last_activity_at,presence_ok }; break;
+        result = { account: {...publicAccount(account),maintenance:maintenanceActive}, session_id:session.id,last_activity_at:session.last_activity_at,presence_ok };
+        if(policy){
+          const p=(await policy)?.data;
+          if(p)result.devtools_policy={enabled:p.enabled===true,action:p.action,exempt:p.exempt===true};
+        }
+        break;
       }
       case "realtime_probe": {
         const nonce=body.nonce;

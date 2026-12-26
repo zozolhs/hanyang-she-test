@@ -53,7 +53,16 @@ async function action(a:Account,x:Record<string,unknown>){
  }
  if(op==="create"){
    const category=str(x.category,30);if(!categories[board].includes(category))fail(400,"게시글 분류 오류");
-   const post=checked(await db.from(P).insert({board,category,title:str(x.title,150),body:str(x.body,10000),author_id:a.id,author_name:await displayName()}).select("id").single());
+   // A resend after a lost answer carries the same request_id, which is the post's own key:
+   // the first insert wins and the resend gets that post back instead of creating a second one.
+   const request=x.request_id===undefined?null:idValue(x.request_id);
+   const saved=await db.from(P).insert({...(request?{id:request}:{}),board,category,title:str(x.title,150),body:str(x.body,10000),author_id:a.id,author_name:await displayName()}).select("id").single();
+   if(request&&saved.error?.code==="23505"){
+     const prior=checked(await db.from(P).select("id").eq("id",request).eq("board",board).eq("author_id",a.id).maybeSingle());
+     if(!prior)fail(409,"다시 작성해 주세요.");
+     return {id:prior.id,notification:"not_requested",duplicate:true};
+   }
+   const post=checked(saved);
    const notification=announcement&&x.notify===true?await notifyAnnouncement(a.id,post.id):"not_requested";
    return {id:post.id,notification};
  }

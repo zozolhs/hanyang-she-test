@@ -56,7 +56,7 @@ async function request(action,data={}){
  if(!token)throw Error("로그인이 필요합니다.");
  const ctl=action==="list"?new AbortController():null,timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
  try{
- const res=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-permission-v2",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"omit",cache:"no-store",...(ctl?{signal:ctl.signal}:{})});
+ const res=await fetch("https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-permission-v2",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"omit",...(ctl?{signal:ctl.signal}:{})});
  const result=await res.json();
  if(sessionStorage.getItem(key)!==token)throw Error("로그인 세션이 변경되었습니다.");
  if(!res.ok)throw Error(result.error||"서버 요청 실패");

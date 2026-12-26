@@ -1,0 +1,1 @@
+for d in ${*:-lab lab10k lab20k load_a load_b}; do psql -q -h /tmp -p 55432 -U postgres $d -c "update she_v24_sessions set last_activity_at=now(),revoked_at=null,expires_at=now()+interval '7 days' where refresh_hash in (select refresh_hash from she_v24_sessions) and last_activity_at is not null" ; done

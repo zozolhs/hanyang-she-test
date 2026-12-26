@@ -1401,9 +1401,11 @@
         const chunkIds = Array.from({ length: scanChunkCount }, (_, i) => `${CHUNK_PREFIX}${i}`);
         // Fetch two-chunk (~1 MB) batches concurrently instead of chaining
         // five serial requests. Do not load untrusted or incomplete snapshots.
-        const groups=[];
-        for(let start=0;start<chunkIds.length;start+=2)
-          groups.push(chunkIds.slice(start,start+2));
+        // A snapshot already verified on this device is only revalidated: one conditional request.
+        const groups=[],groupSize=await window.SHESEC?.riskSnapshotCached?.(chunkIds,metaRow.updated_at)?chunkIds.length:2;
+        if (thisRun !== riskLoadRun) return;
+        for(let start=0;start<chunkIds.length;start+=groupSize)
+          groups.push(chunkIds.slice(start,start+groupSize));
         let completed=0;
         const batches=await mapRiskBatches(groups,window.matchMedia('(max-width:900px), (pointer:coarse)').matches?2:3,async group=>{
           for(let attemptNo=0;attemptNo<2;attemptNo++){
@@ -1492,6 +1494,7 @@
       } else {
         isPartialRecoveryState = false;
         lastVerifiedRiskUpdatedAt = metaRow.updated_at;
+        window.SHESEC?.riskSnapshotVerified?.(metaRow.updated_at);
         riskLoadPhase = "ready";
         if (typeof renderAll === "function") renderAll();
         await saveToLocalIDB({
