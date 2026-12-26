@@ -1401,8 +1401,8 @@
         const chunkIds = Array.from({ length: scanChunkCount }, (_, i) => `${CHUNK_PREFIX}${i}`);
         // Fetch two-chunk (~1 MB) batches concurrently instead of chaining
         // five serial requests. Do not load untrusted or incomplete snapshots.
-        // A snapshot already verified on this device is only revalidated: one conditional request.
-        const groups=[],groupSize=await window.SHESEC?.riskSnapshotCached?.(chunkIds,metaRow.updated_at)?chunkIds.length:2;
+        // A snapshot already verified on this device is only revalidated: one conditional request per 30 chunks (server limit).
+        const groups=[],groupSize=await window.SHESEC?.riskSnapshotCached?.(chunkIds,metaRow.updated_at)?30:2;
         if (thisRun !== riskLoadRun) return;
         for(let start=0;start<chunkIds.length;start+=groupSize)
           groups.push(chunkIds.slice(start,start+groupSize));

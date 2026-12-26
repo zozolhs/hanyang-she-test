@@ -872,9 +872,9 @@ async function riskCacheLoad(ids){
   if(stale.length)void riskCacheTx("readwrite",store=>{for(const k of stale)store.delete(k);return null;});
 }
 // True only if every chunk of the snapshot verified under this exact metadata version is still
-// on this device. The caller may then revalidate all chunks in one conditional request.
+// on this device. The caller may then revalidate up to 30 chunks per conditional request.
 async function riskSnapshotCached(ids,version){
-  if(!Array.isArray(ids)||!ids.length||ids.length>30||typeof version!=="string"||readLocal(RISK_SNAPSHOT_KEY)!==version)return false;
+  if(!Array.isArray(ids)||!ids.length||typeof version!=="string"||readLocal(RISK_SNAPSHOT_KEY)!==version)return false;
   await riskCacheLoad(ids);
   return ids.every(id=>fullRows.has(id)||riskCandidates.has(id));
 }
@@ -978,11 +978,18 @@ async function sendRosterDeltaV2(delta,epoch,session){
   if(!parts.length||rosterRequestBytes("roster_delta_commit",{...metadata,batch_id})>1300000)
     throw failure("연명부 메타데이터가 저장 크기 제한을 초과했습니다.",413);
   try{
-    for(let i=0;i<parts.length;i++){
+    const send=async i=>{
       active();
       const ack=await request("store","roster_delta_part",{batch_id,expected_updated_at:delta.expected_updated_at,part_index:i,part_count:parts.length,ops:parts[i]});
       if(ack?.status!=="ok"||ack.part_index!==i)throw failure("연명부 분할 저장을 확인할 수 없습니다.",503);
-    }
+    };
+    // Part 0 opens the batch on the server; the others may then travel together. Every sender
+    // has stopped before an error leaves here, so no part can arrive after the abort below.
+    await send(0);
+    let next=1,failed=null;
+    const sender=async()=>{while(!failed&&next<parts.length){try{await send(next++);}catch(error){failed??=error;}}};
+    await Promise.all([sender(),sender(),sender()]);
+    if(failed)throw failed;
     active();
   }catch(error){
     // A failed staging request cannot have committed business data. Best-effort
