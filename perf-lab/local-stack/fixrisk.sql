@@ -1,0 +1,2 @@
+with c as (select x->>'docId' did,count(*) n from public.hanyang_safety_store_base b cross join lateral jsonb_array_elements(b.items) x where b.id like 'main_v10_chunk_%' group by 1)
+update public.hanyang_safety_store_base m set documents=(select jsonb_agg(z.doc||jsonb_build_object('displayCount',coalesce(c.n,0)) order by ord) from jsonb_array_elements(m.documents) with ordinality z(doc,ord) left join c on c.did=z.doc->>'id') where id='main_v10_meta' and (m.items->0->>'totalItems')::int=11474;
