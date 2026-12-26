@@ -41,7 +41,7 @@ const lazyIndex=lazyFirst.search;lazy.smartSearchText(searchRows[0]);
 check("smart_search_reuses_index",lazyFirst.search===lazyIndex&&lazyIndex.size===10000);
 searchRows[0].name="수정";searchRV.filterEpoch++;const lazyNext=lazy.getSmartMemo(searchRows);
 check("smart_search_rebuild_after_edit",lazyNext.search===null&&lazy.smartSearchText(searchRows[0])===referenceSearch(searchRows[0])&&lazyNext.search!==lazyIndex);
-const smartCount=new Function("smartSelectable",between(roster,"function smartSelectionState(","function syncSmartChecks(")+"\nreturn smartSelectionState")(rec=>Boolean(rec&&!rec.resigned));
+const smartCount=new Function("smartSelectable","class SmartWindow{}\n"+between(roster,"function smartSelectionState(","function syncSmartChecks(")+"\nreturn smartSelectionState")(rec=>Boolean(rec&&!rec.resigned));
 for(const n of [0,1,24,150,5285,10000]){
  const records=Array.from({length:n},(_,i)=>({uid:String(i),resigned:i%7===0}));
  for(const step of [1,2,7,150,10001]){
