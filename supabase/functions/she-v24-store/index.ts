@@ -50,6 +50,14 @@ function educationRosterView(row:Record<string,unknown>) {
     items, users:[], redacted_for_education:true
   };
 }
+// Whole roster as text built once by the database. Any other answer falls back to the store view.
+// deno-lint-ignore no-explicit-any
+async function readRosterRow(columns:string):Promise<{data:any,error:unknown}> {
+  const {data,error}=await db.rpc("she_v24_roster_read_full");
+  if(!error&&data?.id==="main_v1_roster_master"&&typeof data.updated_at==="string"&&Array.isArray(data.items)&&data.items.length===data.count)
+    return {data:{id:data.id,documents:data.documents,items:data.items,users:data.users,updated_at:data.updated_at},error:null};
+  return await db.from("hanyang_safety_store").select(columns).eq("id","main_v1_roster_master").maybeSingle();
+}
 async function educationRoster(a:Account,input:Record<string,unknown>={}) {
   if (!canRead(a,"education"))throw new ApiError(403,"교육 연명부 조회 권한이 없습니다.");
   // Explicit ROSTER access only: canRead(roster) also permits redacted education reads.
@@ -109,8 +117,7 @@ async function educationRoster(a:Account,input:Record<string,unknown>={}) {
         item_count:delta.item_count,changes:delta.changes.map((ch:{index:number,key:string,item:Record<string,unknown>})=>({index:ch.index,key:ch.key,item:projectWorker(ch.item)}))},view};
     }
   }
-  const {data:row,error}=await db.from("hanyang_safety_store")
-    .select("items,updated_at").eq("id","main_v1_roster_master").maybeSingle();
+  const {data:row,error}=await readRosterRow("items,updated_at");
   if(error)throw new ApiError(503,"교육 연명부 조회 실패");
   if(!row||!Array.isArray(row.items))throw new ApiError(503,"교육 연명부가 없습니다.");
   await observeRead(a.id,"education_roster",row.items.length);
@@ -466,8 +473,8 @@ async function getRow(a:Account,input:Record<string,unknown>,counts=false) {
       return {delta:{...delta,base_updated_at:input.if_updated_at},view,...(scope==="roster"?{roster_delta_v2:true}:{})};
     }
   }
-  const {data:row,error}=await db.from("hanyang_safety_store")
-    .select("id,documents,items,users,updated_at").eq("id",id).maybeSingle();
+  const {data:row,error}=id==="main_v1_roster_master"?await readRosterRow("id,documents,items,users,updated_at"):
+    await db.from("hanyang_safety_store").select("id,documents,items,users,updated_at").eq("id",id).maybeSingle();
   if (error)throw new ApiError(503,"업무 데이터 조회 실패");
   if (!row)throw new ApiError(404,"해당 업무 데이터가 없습니다.");
   if (![row.documents,row.items,row.users].every(Array.isArray))
