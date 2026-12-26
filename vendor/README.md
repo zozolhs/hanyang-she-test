@@ -10,11 +10,14 @@ mix cached copies.
 | `xlsx-0.20.3.full.min.js` | SheetJS CE 0.20.3 | `https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` → `dist/xlsx.full.min.js` (SheetJS no longer publishes to npm) | Apache-2.0 |
 | `exceljs-4.4.0.min.js` | exceljs 4.4.0 | npm `exceljs@4.4.0` → `dist/exceljs.min.js` | MIT |
 | `pdf-3.11.174.min.js`, `pdf.worker-3.11.174.min.js` | pdfjs-dist 3.11.174 | npm `pdfjs-dist@3.11.174` → `build/` | Apache-2.0 |
+| `avif-enc-2.1.1.js`, `avif-enc-2.1.1.wasm` | @jsquash/avif 2.1.1 (libavif, libaom) | npm `@jsquash/avif@2.1.1` → `codec/enc/avif_enc.js`, `avif_enc.wasm` (single-thread build; loaded only by `safety-image-worker.mjs`) | Apache-2.0; libavif and libaom BSD-2-Clause |
 | `pptxgen-4.0.0.bundle.js` | pptxgenjs 4.0.0 | npm `pptxgenjs@4.0.0` → `dist/pptxgen.bundle.js` | MIT |
 
-SHA-256 (check with `sha256sum vendor/*.js`):
+SHA-256 (check with `sha256sum vendor/*.js vendor/*.wasm`):
 
 ```
+c6805e62cae5c1b9870fcc0448437da9e4edfc58c3da264af52361281082c63c  avif-enc-2.1.1.js
+d9f2a95164362af48558d176e619becfd49dd97b50b86c679b47100860522b3d  avif-enc-2.1.1.wasm
 7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9  exceljs-4.4.0.min.js
 5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946  pdf-3.11.174.min.js
 feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b  pdf.worker-3.11.174.min.js
