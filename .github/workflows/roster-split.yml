@@ -1,0 +1,35 @@
+name: Split roster and education reads (isolated PostgreSQL)
+on:
+  push:
+    paths: ['supabase/migrations/20261227_*.sql','supabase/rollback/20261227_*.sql','qa/roster-split-lab.sh','perf-lab/local-stack/roster-*.mjs','perf-lab/local-stack/education-rules-parity.mjs','perf-lab/local-stack/difficult-roster.mjs','roster-dashboard-core.js','roster-smart-view.js','education-*.js','.github/workflows/roster-split.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --prefix "$RUNNER_TEMP/pg" --no-save --ignore-scripts --no-audit --no-fund pg@8
+      - name: Search rules, saves, headcount limit, rollback
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: test-only-password
+        run: PG_FROM="$RUNNER_TEMP/pg/" LIST_ROUNDS=200 EDU_ROUNDS=150 STEPS=200 ./qa/roster-split-lab.sh

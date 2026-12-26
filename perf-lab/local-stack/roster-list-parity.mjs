@@ -3,10 +3,10 @@
 // The browser rules are taken from the real source files; nothing is re-implemented here.
 import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import {createRequire} from 'node:module';import {difficultRoster} from './difficult-roster.mjs';
 const root=process.env.ROOT||path.resolve(import.meta.dirname,'../..');
-const pg=createRequire('/opt/lab/')('pg');
+const pg=createRequire(process.env.PG_FROM||'/opt/lab/')('pg');
 const N=Number(process.argv[2]||1500),ROUNDS=Number(process.argv[3]||400);
 const {rnd,pick,item,jobs,comps,names,nos,terms}=difficultRoster(Number(process.argv[4]||7));
-const db=new pg.Client({host:'/tmp',port:55432,user:'postgres',database:process.env.DB||'rl'});await db.connect();
+const db=new pg.Client({host:process.env.PGHOST||'/tmp',port:Number(process.env.PGPORT||55432),user:'postgres',database:process.env.DB||'rl'});await db.connect();
 const day=process.env.DAY||'2026-12-27';
 // ---- browser side
 const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{id,value:'',options:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},addEventListener(){},querySelectorAll:()=>[],replaceChildren(){},closest:()=>null,append(){},hidden:false});return els.get(id);};

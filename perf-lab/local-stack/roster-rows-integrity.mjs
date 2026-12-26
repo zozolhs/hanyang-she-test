@@ -1,7 +1,7 @@
 // Saves of changed workers only, checked against a simple model of the roster after every step.
 // usage: DB=rl node roster-rows-integrity.mjs [steps] [parallel writers]
 import {createRequire} from 'node:module';import crypto from 'node:crypto';
-const pg=createRequire('/opt/lab/')('pg'),cfg={host:'/tmp',port:55432,user:'postgres',database:process.env.DB||'rl'};
+const pg=createRequire(process.env.PG_FROM||'/opt/lab/')('pg'),cfg={host:process.env.PGHOST||'/tmp',port:Number(process.env.PGPORT||55432),user:'postgres',database:process.env.DB||'rl'};
 const STEPS=Number(process.argv[2]||400),WRITERS=Number(process.argv[3]||12);
 const db=new pg.Client(cfg);await db.connect();const q=async(s,p)=>(await db.query(s,p)).rows;
 const actor=(await q("select id from she_v24_accounts where login_id='lab-super'"))[0].id,ses=crypto.randomBytes(32).toString('hex');

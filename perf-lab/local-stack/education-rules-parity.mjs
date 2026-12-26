@@ -1,9 +1,9 @@
 // Compares the education server functions with the browser rules of the real source files on difficult data.
 // usage: DB=e1 node education-rules-parity.mjs [rows] [rounds] [seed]
 import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import {createRequire} from 'node:module';import {difficultRoster} from './difficult-roster.mjs';
-const root=process.env.ROOT||path.resolve(import.meta.dirname,'../..');const pg=createRequire('/opt/lab/')('pg');
+const root=process.env.ROOT||path.resolve(import.meta.dirname,'../..');const pg=createRequire(process.env.PG_FROM||'/opt/lab/')('pg');
 const N=Number(process.argv[2]||1200),ROUNDS=Number(process.argv[3]||300);const {rnd,pick,item,comps,terms}=difficultRoster(Number(process.argv[4]||3));
-const db=new pg.Client({host:'/tmp',port:55432,user:'postgres',database:process.env.DB||'e1'});await db.connect();
+const db=new pg.Client({host:process.env.PGHOST||'/tmp',port:Number(process.env.PGPORT||55432),user:'postgres',database:process.env.DB||'e1'});await db.connect();
 const day='2026-12-27';
 const els=new Map();const node=()=>({value:'',style:{},dataset:{},hidden:true,textContent:'',classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},removeAttribute(){},append(){},appendChild(){},replaceChildren(){},querySelector:()=>node(),querySelectorAll:()=>[],options:[],add(){},isConnected:false,focus(){}});
 const el=id=>{if(!els.has(id))els.set(id,node());return els.get(id);};
