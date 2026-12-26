@@ -582,10 +582,10 @@ async function rosterDeltaAbort(a:Account,input:Record<string,unknown>,req:Reque
 const ROSTER_RETRY_CODES=new Set(["57014","55P03","40P01","40001"]);
 const ROSTER_RETRY_DELAYS=[400,800,1600];
 const ROSTER_RETRY_BUDGET_MS=30000;
-async function rosterCommitWithRetry(args:Record<string,unknown>){
+async function rosterCommitWithRetry(args:Record<string,unknown>,name="she_v24_roster_commit_v2"){
   const started=Date.now();
   for(let attempt=0;;attempt++){
-    const {data,error}=await db.rpc("she_v24_roster_commit_v2",args);
+    const {data,error}=await db.rpc(name,args);
     const code=String((error as {code?:unknown}|null)?.code??"");
     if(!error||!ROSTER_RETRY_CODES.has(code)||attempt>=ROSTER_RETRY_DELAYS.length||Date.now()-started>ROSTER_RETRY_BUDGET_MS)return {data,error};
     console.info("SHE_V24_ROSTER_RETRY",JSON.stringify({attempt:attempt+1,code}));
@@ -610,6 +610,75 @@ async function rosterDeltaCommit(a:Account,input:Record<string,unknown>,req:Requ
   const {data,error}=await rosterCommitWithRetry(args);
   if(error)throw new ApiError(503,"연명부 변경분 저장 실패");
   const result=rosterDeltaStatus(data);
+  if(result.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope:"roster",account_id:a.id}));
+  return result;
+}
+
+// Split roster reads: one screenful, the rows of a selection, or the rows that match an uploaded sheet.
+// Only accounts that may read the full roster; education-only accounts keep their own redacted reads.
+function requireFullRoster(a:Account){
+  if(!canRead(a,"roster")||(a.role!=="super_admin"&&a.permissions?.roster!==true))throw new ApiError(403,"연명부 조회 권한이 없습니다.");
+}
+const listOf=(v:unknown,max:number,len=100)=>v===undefined||(Array.isArray(v)&&v.length<=max&&v.every(x=>typeof x==="string"&&x.length<=len));
+async function rosterQuery(a:Account,input:Record<string,unknown>){
+  requireFullRoster(a);
+  const q=input.q as Record<string,unknown>;
+  if(!q||typeof q!=="object"||Array.isArray(q)||typeof q.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(q.today)||
+    ["search","company","job","process","batch","resign","due","sort","dir","quick","view","facets_for","if_updated_at"].some(k=>q[k]!==undefined&&(typeof q[k]!=="string"||(q[k] as string).length>400))||
+    ["offset","limit"].some(k=>q[k]!==undefined&&(!Number.isInteger(q[k])||(q[k] as number)<0||(q[k] as number)>1000000))||
+    (q.hours!==undefined&&(typeof q.hours!=="number"||!Number.isFinite(q.hours)))||(q.if_updated_at!==undefined&&!rosterVersion(q.if_updated_at))||
+    !listOf(q.edu,20)||!listOf(q.deleted,20000)||!listOf(q.selected,20000)||!listOf(q.health_uids,20000)||
+    (q.edits!==undefined&&(!Array.isArray(q.edits)||q.edits.length>2000||q.edits.some(e=>!e||typeof e!=="object"||typeof (e as Record<string,unknown>).uid!=="string"))))
+    throw new ApiError(400,"연명부 조회 조건 형식 오류");
+  const {data,error}=await db.rpc("she_v24_roster_query",{p:q});
+  if(error)throw new ApiError(503,"연명부 조회 실패");
+  if(data?.status==="not_found")throw new ApiError(404,"해당 업무 데이터가 없습니다.");
+  if(data?.status!=="ok"&&data?.status!=="unchanged")throw new ApiError(400,"연명부 조회 조건 형식 오류");
+  if(Array.isArray(data.rows)&&data.rows.length)await observeRead(a.id,"roster",data.rows.length);
+  return data;
+}
+async function rosterRows(a:Account,input:Record<string,unknown>){
+  requireFullRoster(a);
+  if(!listOf(input.uids,2000)||(input.after!==undefined&&!Number.isInteger(input.after))||(input.limit!==undefined&&!Number.isInteger(input.limit)))throw new ApiError(400,"연명부 조회 조건 형식 오류");
+  const {data,error}=await db.rpc("she_v24_roster_rows",{p:{uids:input.uids,after:input.after,limit:input.limit}});
+  if(error||data?.status!=="ok"||!Array.isArray(data.items))throw new ApiError(503,"연명부 조회 실패");
+  await observeRead(a.id,"roster",data.items.length);
+  return data;
+}
+async function rosterMatch(a:Account,input:Record<string,unknown>){
+  requireFullRoster(a);
+  if(!listOf(input.number_keys,2000,300)||!listOf(input.person_keys,2000,300))throw new ApiError(400,"연명부 조회 조건 형식 오류");
+  const {data,error}=await db.rpc("she_v24_roster_match",{p:{number_keys:input.number_keys,person_keys:input.person_keys,duplicates:input.duplicates===true}});
+  if(error||data?.status!=="ok"||!Array.isArray(data.rows))throw new ApiError(503,"연명부 조회 실패");
+  if(data.rows.length)await observeRead(a.id,"roster",data.rows.length);
+  return data;
+}
+// Saves of changed workers only. Each row carries the version it was read at; the database checks every one.
+function rosterRowsStatus(data:Record<string,unknown>|null){
+  if(data?.status==="conflict")throw new ApiError(409,"다른 사용자가 먼저 수정했습니다. 다시 불러온 뒤 저장하세요.");
+  if(data?.status==="bad_row")throw new ApiError(400,`${data.no}번째 행${data.reason}`);
+  if(data?.status==="limit")throw new ApiError(400,`연명부 저장 한도 ${data.limit}명을 넘습니다. 기존 자료는 변경되지 않았습니다.`);
+  return rosterDeltaStatus(data);
+}
+async function rosterStageRows(a:Account,input:Record<string,unknown>,req:Request){
+  if(!canWrite(a,"roster"))throw new ApiError(403,"연명부 수정 권한이 없습니다.");
+  const index=input.part_index,total=input.part_count;
+  if(!rosterBatchId(input.batch_id)||typeof index!=="number"||!Number.isInteger(index)||typeof total!=="number"||!Number.isInteger(total)||
+    total<1||total>64||index<0||index>=total||!Array.isArray(input.ops)||input.ops.length<1||input.ops.length>2000)throw new ApiError(400,"연명부 분할 자료 형식 오류");
+  const {data,error}=await db.rpc("she_v24_roster_stage_rows",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
+    p_batch:input.batch_id,p_index:index,p_total:total,p_ops:input.ops});
+  if(error)throw new ApiError(503,"연명부 분할 자료 저장 실패");
+  return rosterRowsStatus(data);
+}
+async function rosterCommitRows(a:Account,input:Record<string,unknown>,req:Request){
+  if(!canWrite(a,"roster"))throw new ApiError(403,"연명부 수정 권한이 없습니다.");
+  const batch=input.batch_id,meta=input.meta as Record<string,unknown>;
+  if(!meta||typeof meta!=="object"||Array.isArray(meta)||(batch===undefined?(!Array.isArray(input.ops)||input.ops.length<1):(!rosterBatchId(batch)||Object.hasOwn(input,"ops"))))
+    throw new ApiError(400,"연명부 변경분 형식 오류");
+  const {data,error}=await rosterCommitWithRetry({p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),
+    p_batch:batch??null,p_ops:input.ops??null,p_meta:meta},"she_v24_roster_commit_rows");
+  if(error)throw new ApiError(503,"연명부 변경분 저장 실패");
+  const result=rosterRowsStatus(data);
   if(result.unchanged!==true)console.info("SHE_V24_AUDIT",JSON.stringify({event:"sensitive_data_write",scope:"roster",account_id:a.id}));
   return result;
 }
@@ -676,6 +745,11 @@ Deno.serve(async (req:Request)=>{
       case "roster_delta_part":return send(req,200,await rosterDeltaPart(a,input,req));
       case "roster_delta_abort":return send(req,200,await rosterDeltaAbort(a,input,req));
       case "roster_delta_commit":return send(req,200,await notifyCommitted(["roster"],await rosterDeltaCommit(a,input,req)));
+      case "roster_query":return send(req,200,await rosterQuery(a,input));
+      case "roster_rows":return send(req,200,await rosterRows(a,input));
+      case "roster_match":return send(req,200,await rosterMatch(a,input));
+      case "roster_stage_rows":return send(req,200,await rosterStageRows(a,input,req));
+      case "roster_commit_rows":return send(req,200,await notifyCommitted(["roster"],await rosterCommitRows(a,input,req)));
       case "store_patch":return send(req,200,await notifyCommitted(input.id==="main_v1_roster_master"?["roster"]:["education"],await patchRow(a,input)));
       case "store_put_batch":return send(req,200,await notifyCommitted(["safety"],await putSafetyBatch(a,input)));
       case "safety_import_part":return send(req,200,await safetyImportPart(a,input));
