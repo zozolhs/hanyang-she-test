@@ -294,7 +294,7 @@ const firstDifference = (a, b, at = '') => {
   return `${at}: ${String(JSON.stringify(a)).slice(0, 300)} <> ${String(JSON.stringify(b)).slice(0, 300)}`;
 };
 const compareRoot = process.env.RISK_COMPARE_ROOT, fuzz = Number(process.env.RISK_FLOW_FUZZ || 6), seed = Number(process.env.RISK_FLOW_SEED || 1);
-const browser = await pw.chromium.launch({...(exe ? {executablePath: exe} : {}), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage']});
+const browser = await pw.chromium.launch({env: {...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8"}, ...(exe ? {executablePath: exe} : {}), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage']});
 try {
   const stored = JSON.parse(await fs.readFile(path.join(here, FIXTURE), 'utf8').catch(() => '{}')), write = {};
   for (const [role, width] of [['super_admin', 1440], ['viewer_admin', 390]]) {
