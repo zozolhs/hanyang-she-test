@@ -30,3 +30,20 @@ The ten allowlisted functions retain their declarations, parameters, initial ale
 ## Phase 4 — deferred worksheet parser
 
 Keep source identity, original numbering, displayed measures and source-field edit helpers in the eager `risk-excel.js`. Load the unchanged worksheet parsing functions in `risk-excel-parser.js` only for Excel upload, in parallel with the existing XLSX engine. The local loader coalesces calls, times out after 25 seconds and permits retry. The file-read generation, session token, write permission and modal state are checked before and after asynchronous file reading. New file selection (including PDF/image), cancel, close, tab switch, permission hint, session reset and pagehide invalidate pending reads. Existing preview data and server import logic remain unchanged. CSS/Tailwind and server code are untouched. Earlier phases are reconstructed only after checking live phase-4 files against exact allowlisted transformations. Browser tests compare the actual requested uncompressed risk-only bytes and real XLSX preview against phase 3; they do not claim production timings.
+
+## Phase 5 (2026-12-27): code that could not run, and the Excel file that was read twice
+
+Execution order today: all scripts are `defer`, so they run in document order after the page is parsed: core, excel, import, she-v24-index, server-compat (starts its listeners at once), search, v24-ui (assigns `renderItemCards`, `isServerAdmin`, `requireServerAdmin`, wraps the write entry points, then checks access). Rows are loaded only after that check. `risk-excel-parser.js` is loaded when a workbook is chosen.
+
+Removed because nothing could reach it (checked by call graph and by function coverage of the full-flow test on the old code):
+
+- server-compat: the old card virtualizer and its own search bar (switched off by `__sheManagedPagination`, set on the only page that loads this file), the disabled IndexedDB store, the search for data variables by name with `eval` (it always ended at `documentsData` and `riskItemsData`; they are now used directly, still replaced in place), session, badge and delete-button helpers without effect.
+- core: the first version of `renderItemCards`, always replaced by the one in v24-ui before any row exists.
+- import: `applyUploadedItemsByMode`, which had no caller since uploads became one server transaction.
+- v24-ui: a second copy of the main page's settings, approval and security screens. The live ones are in `portal-master.js`; no control on risk.html opened the copy.
+
+Changed: a chosen workbook is parsed once (`readRiskWorkbook`) and shared by the upload window and the serial-number map. Neither writes to the workbook.
+
+Kept on purpose, although it looks old: the sample-document filter (`doc-1` to `doc-6`), the serial-number map in localStorage and its matching order, duplicate rules, the snapshot count and version checks, the refusal of overtaken saves.
+
+`qa/risk-full-flow-browser.mjs` replays Excel extraction, search, sort, detail, edit, save, delete and refresh. Its stored record was made with the code before this phase. Compare with an old checkout through `RISK_COMPARE_ROOT`.

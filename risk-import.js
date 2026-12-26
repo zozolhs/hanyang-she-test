@@ -28,117 +28,6 @@
       return false;
     }
 
-    function applyUploadedItemsByMode({ fileName, defaultDocTitle, evalType, areaTag, revNo, revDate, newItems }) {
-      const checkedRadio = document.querySelector('input[name="uploadModeRadio"]:checked');
-      const mode = checkedRadio ? checkedRadio.value : 'replace';
-      const selectEl = document.getElementById('uploadExistingDocSelect');
-      const selectedExistingId = selectEl ? selectEl.value : null;
-      const customTitle = document.getElementById('uploadTargetDocTitle').value.trim();
-
-      let targetDoc = null;
-
-      if ((mode === 'replace' || mode === 'append') && selectedExistingId) {
-        targetDoc = documentsData.find(d => d.id === selectedExistingId);
-      }
-
-      if (targetDoc && mode === 'replace') {
-        riskItemsData = riskItemsData.filter(item => item.docId !== targetDoc.id);
-        if (customTitle) targetDoc.title = customTitle;
-        targetDoc.evalType = evalType;
-        targetDoc.areaTag = areaTag;
-        targetDoc.fileName = fileName;
-        targetDoc.revNo = revNo;
-        targetDoc.revDate = revDate;
-        targetDoc.displayCount = newItems.length;
-
-        if (!targetDoc.revHistory) targetDoc.revHistory = [];
-        targetDoc.revHistory.unshift({
-          revNo: revNo,
-          revDate: revDate,
-          fileName: fileName,
-          note: `기존 데이터 삭제 후 개정 파일(${newItems.length}건)로 덮어쓰기 교체`
-        });
-
-        const prepared = newItems.map((item, idx) => ({
-          ...item,
-          id: 'item-rep-' + Date.now() + '-' + idx,
-          docId: targetDoc.id,
-          docName: targetDoc.title
-        }));
-        riskItemsData = prepared.concat(riskItemsData);
-
-        selectedDocumentId = targetDoc.id;
-        document.getElementById('uploadTargetDocTitle').value = '';
-        cancelExcelMapper();
-        closeAdminModal();
-        renderAll();
-        showToast(`🔄 [${targetDoc.title}]의 기존 구버전 데이터를 삭제하고 새 개정본(${revNo} · ${newItems.length}건)으로 교체했습니다!`);
-      } else if (targetDoc && mode === 'append') {
-        if (customTitle) targetDoc.title = customTitle;
-        targetDoc.evalType = evalType;
-        targetDoc.areaTag = areaTag;
-        targetDoc.fileName = fileName;
-        targetDoc.revNo = revNo;
-        targetDoc.revDate = revDate;
-        targetDoc.displayCount = (Number(targetDoc.displayCount) || 0) + newItems.length;
-
-        if (!targetDoc.revHistory) targetDoc.revHistory = [];
-        targetDoc.revHistory.unshift({
-          revNo: revNo,
-          revDate: revDate,
-          fileName: fileName,
-          note: `기존 항목 유지 + 신규 ${newItems.length}건 누적 추가`
-        });
-
-        const prepared = newItems.map((item, idx) => ({
-          ...item,
-          id: 'item-app-' + Date.now() + '-' + idx,
-          docId: targetDoc.id,
-          docName: targetDoc.title
-        }));
-        riskItemsData = prepared.concat(riskItemsData);
-
-        selectedDocumentId = targetDoc.id;
-        document.getElementById('uploadTargetDocTitle').value = '';
-        cancelExcelMapper();
-        closeAdminModal();
-        renderAll();
-        showToast(`➕ [${targetDoc.title}]에 새 항목 ${newItems.length}건이 누적 추가되었습니다! (${revNo})`);
-      } else {
-        const finalTitle = customTitle || defaultDocTitle;
-        const newDocId = 'doc-' + Date.now();
-        targetDoc = {
-          id: newDocId,
-          title: finalTitle,
-          evalType: evalType,
-          areaTag: areaTag,
-          displayCount: newItems.length,
-          fileName: fileName,
-          revNo: revNo,
-          revDate: revDate,
-          revHistory: [
-            { revNo: revNo, revDate: revDate, fileName: fileName, note: '신규 문서 파일 업로드 등록' }
-          ]
-        };
-        documentsData.unshift(targetDoc);
-
-        const prepared = newItems.map((item, idx) => ({
-          ...item,
-          id: 'item-new-' + Date.now() + '-' + idx,
-          docId: targetDoc.id,
-          docName: targetDoc.title
-        }));
-        riskItemsData = prepared.concat(riskItemsData);
-
-        selectedDocumentId = targetDoc.id;
-        document.getElementById('uploadTargetDocTitle').value = '';
-        cancelExcelMapper();
-        closeAdminModal();
-        renderAll();
-        showToast(`🆕 신규 문서 [${targetDoc.title}] (${revNo} · ${newItems.length}건)가 등록되었습니다!`);
-      }
-    }
-
     let pdfCloudImportBusy = false;
     async function commitPdfRiskImport(items, file, title, evalType, areaTag, revNo, revDate) {
       if (!requireServerAdmin() || pdfCloudImportBusy) return;
@@ -313,6 +202,22 @@
       }).finally(()=>{riskExcelParserPending=null;});
       return riskExcelParserPending;
     }
+    // One selected file is parsed once. The upload window and the serial-number map
+    // (risk-server-compat.js) only read the workbook, so they can share it.
+    const riskWorkbookReads=new WeakMap();
+    function readRiskWorkbook(file){
+      let pending=riskWorkbookReads.get(file);
+      if(!pending){
+        pending=new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=e=>{try{resolve(XLSX.read(new Uint8Array(e.target.result),{type:'array'}));}catch(error){reject(error);}};
+          reader.onerror=()=>reject(Object.assign(new Error('unreadable'),{unreadable:true}));
+          reader.readAsArrayBuffer(file);
+        });
+        riskWorkbookReads.set(file,pending);
+      }
+      return pending;
+    }
     async function handleExcelFileUpload(file) {
       if(!requireServerAdmin())return;
       const serial=++riskExcelReadSerial;
@@ -323,19 +228,15 @@
       try {
         await Promise.all([window.EHSLibs.ensure("xlsx"),ensureRiskExcelParser()]);
         if(!current())return;
-        const reader = new FileReader();
-        reader.onload = function (e) {
-          if(!current())return;
-          try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            openSmartExcelMapperWithWorkbook(workbook, file.name);
-          } catch (err) {
-            showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');
-          }
-        };
-        reader.onerror=()=>{if(current())showToast('엑셀 파일을 읽지 못했습니다. 다시 선택하세요.');};
-        reader.readAsArrayBuffer(file);
+        let workbook;
+        try{workbook=await readRiskWorkbook(file);}
+        catch(err){
+          if(current())showToast(err?.unreadable?'엑셀 파일을 읽지 못했습니다. 다시 선택하세요.':'엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');
+          return;
+        }
+        if(!current())return;
+        try{openSmartExcelMapperWithWorkbook(workbook,file.name);}
+        catch(err){showToast('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');}
       }catch(err){if(current())showToast(err.message);}
     }
 
@@ -547,8 +448,6 @@
         ((customTitle && scopeNorm(d.title) === scopeNorm(customTitle)) ||
          scopeNorm(d.fileName) === scopeNorm(activeExcelFileName))
       );
-      const replacementDoc = selectedMode === 'replace' ? existing
-        : selectedMode === 'new' ? matchedExisting : null;
       const finalTitle = customTitle ||
         (selectedMode !== 'new' ? (existing?.title || fileTitle) : matchedExisting?.title || fileTitle);
       // A browser preview may be stale. Large-replacement safeguards use
