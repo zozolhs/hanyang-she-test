@@ -15,13 +15,13 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.
 const exe=process.env.EHS_CHROME||'/usr/bin/google-chrome';
 const b=await chromium.launch({executablePath:exe,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const routes={safety:'safety_menu.html',health:'health_menu.html',roster:'roster.html',education:'dashboard.html',performance:'performance.html',statistics:'statistics.html'};
-async function session(width,role,perms,summary){
+async function session(width,role,perms,summary,notices){
  const c=await b.newContext({viewport:{width,height:900}});
  const nav=[];
  await c.route('**/*',async route=>{const u=new URL(route.request().url());if(!u.href.startsWith(base))return route.abort();
   const file=u.pathname.slice(1);if(route.request().isNavigationRequest()&&file!=='index.html'){nav.push(file);return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>stub</title>'});}
   return route.continue();});
- await c.addInitScript(([role,perms,summary])=>{
+ await c.addInitScript(([role,perms,summary,notices])=>{
   let logged=false;
   const prof={id:'qa',name:'가상 담당자',role,status:'approved',permissions:perms,maintenance:false};
   const permit=(p,m)=>!!p&&(p.role==='super_admin'||(m==='safety_menu'||m==='safety_view'?perms.safety===true:m==='health_menu'?perms.health===true:m==='education_menu'?perms.education===true:perms[m]===true));
@@ -30,8 +30,9 @@ async function session(width,role,perms,summary){
    login:async()=>{logged=true;sessionStorage.setItem('she_v24_opaque_session_test','qa-token');return prof;},
    logout:async()=>{logged=false;sessionStorage.removeItem('she_v24_opaque_session_test');document.dispatchEvent(new Event('she:session-reset'));},
    users:async()=>[],registrationStatus:async()=>({enabled:false}),adminAccessSnapshot:async()=>[],connectedUsers:async()=>[],securityEvents:async()=>[],
-   ...(summary?{homeSummary:async()=>{window.__homeCalls=(window.__homeCalls||0)+1;if(summary==='fail'){const e=new Error('x');e.status=503;throw e;}return JSON.parse(summary);}}:{})};
- },[role,perms,summary]);
+   ...(summary?{homeSummary:async()=>{window.__homeCalls=(window.__homeCalls||0)+1;if(summary==='fail'){const e=new Error('x');e.status=503;throw e;}return JSON.parse(summary);}}:{}),
+   ...(notices?{community:async(action,data)=>{(window.__noticeCalls=window.__noticeCalls||[]).push([action,data.board]);if(notices==='fail')throw new Error('x');return {posts:JSON.parse(notices)};}}:{})};
+ },[role,perms,summary,notices]);
  const p=await c.newPage();const errors=[],dialogs=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());void d.accept();});
  await p.goto(base+'index.html',{waitUntil:'domcontentloaded'});
@@ -85,6 +86,29 @@ try{
   assert.deepEqual(await s.p.locator('#sheHomeDashboard [data-kpi-value]').allTextContents(),['-','-','-','-']);
   assert.deepEqual(s.errors,[]);await s.c.close();
   console.log('HOME_REDESIGN_BROWSER',JSON.stringify({width,routes:Object.keys(routes).length+2,permissionGate:true,settingsSuperOnly:true,noFabricatedNumbers:true}));
+ }
+ // Latest notice bar: between the cards and the dashboard, newest post wins over a pinned
+ // older one, NEW only for 3 days, text never parsed as HTML, empty/failed states stay usable.
+ for(const width of [1920,1366,390,360]){
+  const ago=h=>new Date(Date.now()-h*3600000).toISOString(),title='<b>동절기</b> 한파 대비 작업안전 수칙 및 휴게시설 운영 안내 '.repeat(3).trim();
+  const posts=JSON.stringify([{id:'1',title:'고정된 예전 공지',pinned:true,created_at:ago(2000)},{id:'2',title,pinned:false,created_at:ago(5)},{id:'3',title:'지난 공지',pinned:false,created_at:ago(100)}]);
+  let s=await session(width,'viewer_admin',{safety:true},undefined,posts);const bar=s.p.locator('#sheHomeNotice'),text=s.p.locator('[data-notice-title]');
+  await s.p.waitForFunction(()=>document.querySelector('[data-notice-title]').textContent.includes('동절기'));
+  assert.equal(await text.textContent(),title);assert.equal(await s.p.locator('[data-notice-title] b').count(),0);
+  assert.equal(await s.p.locator('[data-notice-new]').isVisible(),true);assert.match(await s.p.locator('[data-notice-date]').textContent(),/^20\d{2}\. \d{2}\. \d{2}$/);
+  const box=await s.p.evaluate(()=>{const q=x=>document.querySelector(x).getBoundingClientRect(),n=q('#sheHomeNotice');return {after:n.top>=q('#shePortal .she-modules').bottom,before:n.bottom<=q('#sheHomeDashboard').top,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,h:n.height,inside:q('.she-home-notice-go').right<=n.right};});
+  assert.ok(box.after&&box.before&&box.inside&&box.overflow<=0&&box.h>=40&&box.h<=90,JSON.stringify(box));
+  await s.p.evaluate(()=>{for(let i=0;i<5;i++)document.body.classList.toggle('qa-x');document.dispatchEvent(new Event('visibilitychange'));});await s.p.waitForTimeout(200);
+  assert.deepEqual(await s.p.evaluate(()=>window.__noticeCalls),[['list','announcements']],'one list call');
+  if(process.env.EHS_NOTICE_SHOT)await s.p.screenshot({path:process.env.EHS_NOTICE_SHOT+width+'.png'});
+  await bar.click();await s.p.waitForURL('**/community.html?board=announcements*');assert.deepEqual(s.nav,['community.html']);assert.deepEqual(s.errors,[]);await s.c.close();
+  s=await session(width,'viewer_admin',{safety:true},undefined,JSON.stringify([{id:'3',title:'지난 공지',created_at:ago(100)}]));
+  await s.p.waitForFunction(()=>document.querySelector('[data-notice-title]').textContent==='지난 공지');assert.equal(await s.p.locator('[data-notice-new]').isVisible(),false);
+  await s.p.evaluate(()=>window.SHEIndex.logout());await s.p.locator('#sheGateName').waitFor({state:'visible'});assert.equal(await s.p.locator('[data-notice-title]').textContent(),'공지 확인 중','logout clears the title');await s.c.close();
+  for(const [v,msg] of [['[]','등록된 공지사항이 없습니다.'],['fail','공지사항을 불러오지 못했습니다. 눌러서 게시판에서 확인하세요.']]){
+   s=await session(width,'viewer_admin',{safety:true},undefined,v);await s.p.waitForFunction(m=>document.querySelector('[data-notice-title]').textContent===m,msg);assert.deepEqual(s.errors,[]);await s.c.close();
+  }
+  console.log('HOME_NOTICE_BAR',JSON.stringify({width,...box}));
  }
  // Connected summary (mocked server response): values render, one call per tab, failure shows "-".
  {
