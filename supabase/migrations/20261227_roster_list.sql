@@ -79,7 +79,7 @@ create table if not exists public.she_v24_roster_list(
  e_five boolean not null, e_done boolean not null, e_welder boolean not null,
  e_dues date[] not null, e_due_min date,
  e_no_iris boolean not null,
- e_search text collate "C" not null,  -- name, company, worker number, job (lower case, \u0001 between)
+ e_search text collate "C" not null,  -- name, company, worker number, job (lower case, one space between)
  e_lookup text collate "C" not null,  -- worker number, name, company (NFKC lower case, \u0001 between)
  e_birth text collate "C" not null
 );
@@ -184,13 +184,13 @@ begin
   end if;
   if vals[i]<>'' then
    d:=she_v24_internal.edu_due(vals[i]);
-   -- the crane course of a welder is kept as the last element of a separate rule: see e_welder in the readers
+   -- always eight entries; readers skip the last one (crane) for a welder where the screen does
    if d is not null then r.e_dues:=r.e_dues||d;else r.e_dues:=r.e_dues||null::date;end if;
   else r.e_dues:=r.e_dues||null::date;end if;
  end loop;
  select min(x) into r.e_due_min from unnest(r.e_dues) x;
  r.e_no_iris:=r.no_iris;
- r.e_search:=lower(concat_ws(E'\u0001',coalesce(p->>'name',''),r.company,coalesce(p->>'workerNo',''),r.job) collate "und-x-icu");
+ r.e_search:=lower(concat_ws(' ',coalesce(p->>'name',''),r.company,coalesce(p->>'workerNo',''),r.job) collate "und-x-icu");
  r.e_lookup:=concat_ws(E'\u0001',she_v24_internal.js_fold(no),she_v24_internal.js_fold(r.e_name),she_v24_internal.js_fold(e_company_raw));
  r.e_birth:=she_v24_internal.js_fold(she_v24_internal.js_trim(coalesce(p->>'birth','')));
  return r;
@@ -254,7 +254,7 @@ select she_v24_internal.roster_list_order(order_uids) from public.she_v24_roster
 create index if not exists she_v24_roster_list_ord_idx on public.she_v24_roster_list(ord) include (uid);
 create index if not exists she_v24_roster_list_number_idx on public.she_v24_roster_list(number_key) where number_key<>'';
 create index if not exists she_v24_roster_list_person_idx on public.she_v24_roster_list(person_key) where person_key<>'';
-create index if not exists she_v24_roster_list_ekey_idx on public.she_v24_roster_list(e_key);
+create index if not exists she_v24_roster_list_ekey_idx on public.she_v24_roster_list(e_key,ord);
 create index if not exists she_v24_roster_list_bad_idx on public.she_v24_roster_list(ord) where bad is not null;
 analyze public.she_v24_roster_list;
 do $c$
