@@ -20,7 +20,7 @@
  .st-page .brand svg{width:28px;height:26px;flex:none}
  .st-page .brand strong{font-size:14px;white-space:nowrap}
  .st-page .brand span{display:none}
- .st-page .top .home{font-size:12px;min-height:40px;display:flex;align-items:center;padding:8px 10px}
+ 
  .st-page .crumb{font-size:12px;gap:7px;min-height:24px;margin:0 0 8px}
  .st-page .hero{min-height:0;padding:13px 15px;border-radius:10px;gap:10px}
  .st-page .hero h1{font-size:25px;line-height:1.25;margin:4px 0}
