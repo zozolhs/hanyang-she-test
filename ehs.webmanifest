@@ -1,0 +1,13 @@
+{
+  "name": "EHS 통합 플랫폼",
+  "short_name": "EHS",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "browser",
+  "icons": [
+    { "src": "./assets/app-icon/ehs-192.png?v=20261226-icon1", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app-icon/ehs-512.png?v=20261226-icon1", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app-icon/ehs-maskable-512.png?v=20261226-icon1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
