@@ -38,7 +38,7 @@
 
 <link rel="stylesheet" id="rosterPortalHeader20261201" href="./roster-dashboard-header.css?v=20261210-roster-split1">
 <link rel="stylesheet" id="rosterWorkspace20261201" href="./roster-dashboard-workspace.css?v=20261210-roster-split1">
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261218-audit1">
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261227-logohome1">
 <script defer src="./ehs-workspace.js?v=20261218-audit1"></script>
 <style id="ehsQuietEntry20261201">
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
@@ -60,14 +60,13 @@
 
 <div class="container roster-shell">
     <div class="roster-portal-topbar">
-      <div class="portal-brand"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <a class="portal-brand" href="index.html" aria-label="HANYANG ENG EHS 통합 플랫폼, 메인화면으로 이동" title="메인화면으로 이동"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
               <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div>
+            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></a>
     <div class="roster-header-actions">
         <span id="rosterAuthBadge" class="roster-auth-badge"></span>
-        <button type="button" class="btn roster-nav" data-href="index.html">🏠 EHS 메인으로</button>
         <button type="button" class="btn roster-nav" data-on-click="reloadRoster">↻ 서버 새로고침</button>
         <button type="button" class="btn btn-primary" data-on-click="saveRoster" data-args='[true]'>💾 서버 저장</button>
     </div>

@@ -6,7 +6,7 @@
    "<link rel=\"stylesheet\" href=\"./mobile-main.css?v=20261121c\" media=\"screen\">",
    "<link rel=\"stylesheet\" id=\"sheAdminMatrixStyles\" href=\"./portal-admin-matrix.css?v=20261211-main-split1\">",
    "<link rel=\"stylesheet\" id=\"shePortalDesign20261130\" href=\"./portal-design.css?v=20261211-main-split1\">",
-   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261218-audit1\">"
+   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261227-logohome1\">"
   ]
  },
  "dashboard.html": {
@@ -17,7 +17,7 @@
    "<link rel=\"stylesheet\" href=\"./education-dashboard-base.css?v=20261210-edu-split1\">",
    "<link rel=\"stylesheet\" id=\"eduDashboardHeaderDesign20261130\" href=\"./education-dashboard-header.css?v=20261210-edu-split1\">",
    "<link rel=\"stylesheet\" id=\"eduWorkspace20261201\" href=\"./education-dashboard-workspace.css?v=20261210-edu-split1\">",
-   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261218-audit1\">"
+   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261227-logohome1\">"
   ]
  },
  "roster.html": {
@@ -39,7 +39,7 @@
    "<link rel=\"stylesheet\" href=\"./risk-base.css?v=20261210-risk-split1\">",
    "<link rel=\"stylesheet\" href=\"./mobile-main.css?v=20261121c\" media=\"screen\">",
    "<link rel=\"stylesheet\" href=\"./risk-admin.css?v=20261210-risk-split1\">",
-   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261218-audit1\">"
+   "<link rel=\"stylesheet\" href=\"./ehs-workspace.css?v=20261227-logohome1\">"
   ]
  }
 }
