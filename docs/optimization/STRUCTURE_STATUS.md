@@ -1,7 +1,8 @@
 # 2차 구조적 최적화 진행 기록
 
 지시: 2026-12-27 02:52 KST. 순서는 1순위(연명부·교육일정 분할 조회), 2순위(2만 명 저장 제한 구조), 3순위(위험성평가 코드 정리).
-작업 브랜치: `claude/project-thread-fgf5xu`. 운영 반영 전까지 운영 DB·Edge·화면은 바뀌지 않습니다.
+2026-12-27 07:46 KST 운영 반영 완료: DB 이관 3개, Edge `she-v24-store` v39와 `she-v24-extension-v2` v11, 화면 PR 71(10da0da).
+반영 전후 명단 592명과 교육일정 25건의 내용이 같음을 확인했습니다. 로그인한 운영 화면과 실제 휴대폰은 확인하지 못했습니다.
 
 ## 설계
 
@@ -40,5 +41,5 @@ DB(`20261227_roster_capacity`, `roster_list`, `roster_list_education`), Edge(`sh
 
 ## 되돌리기
 
-화면, Edge, DB 순서로 되돌립니다. DB는 `20261227_roster_list_rollback.sql` 다음에 `20261227_roster_capacity_rollback.sql`입니다. 원본 표는 바꾸지 않으므로 자료는 그대로 남습니다.
+화면, Edge, DB 순서로 되돌립니다. Edge는 커밋 b91bd2d의 코드로 다시 배포합니다. DB는 `20261227_roster_list_rollback.sql` 다음에 `20261227_roster_capacity_rollback.sql`입니다. 원본 표는 바꾸지 않으므로 자료는 그대로 남습니다.
 인원이 20,000명을 넘은 뒤 되돌리면 예전 화면은 저장할 수 없으므로 그 경우에는 앞으로 고칩니다.
