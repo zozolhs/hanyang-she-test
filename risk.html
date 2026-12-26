@@ -12,7 +12,7 @@
   <script defer src="./mobile-export-guard.js?v=20261226-opt1"></script>
   <script defer src="./ehs-actions.js?v=20261218-1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-d/iRsoTEPtewVSxchgO4bU1VGQT2dgpz1BpSQpxfnZs=' 'sha256-KDyFQLOU2Ko+NDOvJpm1DWT5BziZqTAPa7O0BVukV3k=' 'sha256-CrAl7+tAtdl/VJ1KBNyAVRtP8ZKg4s2+NOC2vEFwXd8='; script-src-attr 'none'">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-d/iRsoTEPtewVSxchgO4bU1VGQT2dgpz1BpSQpxfnZs=' 'sha256-KDyFQLOU2Ko+NDOvJpm1DWT5BziZqTAPa7O0BVukV3k='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
   <title>한양이엔지 EHS 플랫폼 | 위험성평가 검색기</title>
   <!-- Tailwind CSS (prebuilt static file; was the cdn.tailwindcss.com in-browser compiler) -->
@@ -32,13 +32,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 </style>
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#itemCardsContainer,#documentCardsContainer,#itemListView{min-width:0;max-width:100%}#itemCardsContainer{overflow-wrap:anywhere}#itemListView input:not([type=checkbox]):not([type=radio]),#itemListView select{font-size:16px}#itemListView button:not([hidden]),#documentCardsContainer button:not([hidden]){min-height:44px}#itemCardsContainer>div{min-width:0}}</style>
 <link rel="stylesheet" href="./ehs-mobile-c.css?v=20261207-c1" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./ehs-shell.css?v=20261227-shell1">
 </head>
-<body class="min-h-screen flex flex-col she-locked">
+<body class="ehs-shell min-h-screen flex flex-col she-locked">
 <script>try{if(sessionStorage.getItem("she_v24_opaque_session_test"))document.documentElement.classList.add("ehs-quiet-session");}catch(_){}</script>
 
 <div data-ehs-entry-pending id="sheAuthOverlay" class="she-modal-backdrop" role="dialog" aria-modal="true" aria-label="한양이엔지 EHS 로그인">
   <div class="she-gate-box"><span class="she-gate-logo">HANYANG ENG · EHS</span>
-    <h2>🔐 EHS 플랫폼 로그인</h2><p>Safety · Health · Education<br>서버에서 가입 승인된 계정만 열람할 수 있습니다.</p>
+    <h2>EHS 플랫폼 로그인</h2><p>Safety · Health · Education<br>서버에서 가입 승인된 계정만 열람할 수 있습니다.</p>
     <form id="sheGateForm" class="she-gate-form">
       <label>접속 구분 <select id="sheGateMode"><option value="login">기존회원 로그인</option><option value="register">신규 가입 승인 신청</option></select></label>
       <label>아이디 <input type="text" id="sheGateName" required autocomplete="username" minlength="4" maxlength="32" pattern="[a-z0-9][a-z0-9._-]{3,31}" placeholder="고유 아이디"></label>
@@ -59,114 +60,41 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
 
 
-  <!-- =========================================================
-       상단 네비게이션 헤더
-  ========================================================== -->
-  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
-    <div id="sheHeaderShell" class="max-w-[1180px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <div id="sheHeaderBrandRow" class="flex items-center space-x-4 cursor-pointer" data-on-click="resetToHome">
-        <div class="flex items-center select-none" id="headerLogoWrapper">
-          <img id="customHeaderLogoImg" src="" alt="HANYANG ENG" class="hidden h-8 w-auto object-contain" />
-          <div id="defaultHeaderLogoSvg" class="flex items-center gap-2">
-            <svg class="w-8 h-7 shrink-0" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <header class="portal-header"><div class="portal-brand"><img id="customHeaderLogoImg" src="" alt="HANYANG ENG" class="hidden portal-custom-logo"><span class="brand-lockup" id="defaultHeaderLogoSvg"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
               <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg>
-            <span class="font-extrabold text-[21px] sm:text-[23px] tracking-tight text-[#16286e] leading-none" style="font-family: 'Pretendard', 'Arial Black', sans-serif; letter-spacing: -0.03em;">
-              HANYANG ENG
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <button id="sheMobileMenuToggle" class="she-mobile-menu-toggle" type="button"
-        aria-controls="sheHeaderToolbar" aria-expanded="false">☰ 메뉴</button>
-      <div id="sheHeaderToolbar" class="flex items-center space-x-2" data-mobile-open="false">
-        <button data-on-click="openLoginSwitchModal" type="button" title="현재 계정 및 업무 권한 상세보기" aria-label="현재 계정 및 업무 권한 상세보기" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 transition">
-          <span class="w-2 h-2 rounded-full bg-emerald-500" id="currentUserDot"></span>
-          <span id="currentUserBadge">접속중: 김안전</span>
-          <span id="currentUserRoleBadge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white">서버관리자</span>
-          <span class="text-[11px] text-blue-600 font-semibold underline ml-0.5" id="sheHeaderAccessShortcut">권한</span>
-        </button>
-
-<div id="sheHeaderActions" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-left:auto;">
-  <button id="sheSearchBackButton" class="she-header-control" type="button" style="display:none">🏠 EHS 메인으로</button>
-  <button id="sheRiskRefreshBtn" class="she-header-control" type="button" style="display:none" title="서버에서 위험성평가 자료를 읽기 전용으로 다시 불러옵니다">🔄 자료 새로고침</button>
-  <button id="sheV24PasswordChange" class="she-header-control" type="button" style="display:none">🔑 비밀번호 변경</button>
-  <button id="sheLogoutBtn" class="she-header-control" type="button" style="display:none">🚪 로그아웃</button>
-</div>
-      </div>
-    </div>
-  </header>
-  <script>
-    // 모바일에서는 기본적으로 관리 기능을 접고, 필요한 경우에만 열어 사용합니다.
-    (() => {
-      const trigger = document.getElementById('sheMobileMenuToggle');
-      const panel = document.getElementById('sheHeaderToolbar');
-      if (!trigger || !panel) return;
-      const setOpen = open => {
-        panel.dataset.mobileOpen = String(open);
-        trigger.setAttribute('aria-expanded', String(open));
-        trigger.textContent = open ? '✕ 닫기' : '☰ 메뉴';
-      };
-      trigger.addEventListener('click', () => setOpen(panel.dataset.mobileOpen !== 'true'));
-      panel.addEventListener('click', event => {
-        if (event.target.closest('button') && window.matchMedia('(max-width:767px)').matches) {
-          // 실행 동작은 기존 버튼에 맡깁니다. 메뉴만 접어 화면을 확보합니다.
-          setOpen(false);
-        }
-      });
-      document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && panel.dataset.mobileOpen === 'true') {
-          setOpen(false); trigger.focus();
-        }
-      });
-      window.addEventListener('resize', () => {
-        if (window.innerWidth > 767 && panel.dataset.mobileOpen === 'true') setOpen(false);
-      });
-    })();
-  </script>
+            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></div><a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg> EHS 메인으로</a></header>
 
   <!-- =========================================================
        메인 컨텐츠 컨테이너
   ========================================================== -->
 
-  <main class="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 py-8">
-    <aside class="ehs-risk-workspace" aria-label="통합 업무 메뉴"><details open><summary>WORKSPACE</summary><nav class="ehs-workspace-nav" aria-label="통합 업무 모듈" data-ehs-workspace="risk">
+  <main class="perf-shell">
+<aside class="health-sidebar" aria-label="안전 업무 메뉴">
+  <details class="workspace-disclosure" open>
+  <summary class="workspace-toggle" aria-label="WORKSPACE 접기 또는 펼치기" title="WORKSPACE 접기 / 펼치기"><span class="sidebar-caption">WORKSPACE</span><svg class="workspace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg></summary>
+  <nav class="ehs-workspace-nav" aria-label="통합 업무 모듈" data-ehs-workspace="risk">
     <button type="button" class="ehs-workspace-link" data-ehs-module="home" disabled aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg><span class="ehs-workspace-label">메인화면</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
     <button type="button" class="ehs-workspace-link side-current" data-ehs-module="safety" disabled aria-disabled="true" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 16v-2a9 9 0 0 1 18 0v2m-18 0H2a2 2 0 0 0 0 4h20a2 2 0 0 0 0-4h-1M10 5V3h4v2m-4 0v7m4-7v7"/></svg><span class="ehs-workspace-label">안전</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
     <button type="button" class="ehs-workspace-link" data-ehs-module="health" disabled aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/><path d="M4 11h4l2-4 3 8 2-4h5"/></svg><span class="ehs-workspace-label">보건</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
     <button type="button" class="ehs-workspace-link" data-ehs-module="roster" disabled aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="6" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3Z"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M2 19H0v-2a4 4 0 0 1 4-4m16 0a4 4 0 0 1 4 4v2h-2"/></svg><span class="ehs-workspace-label">근로자 연명부</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
     <button type="button" class="ehs-workspace-link" data-ehs-module="education" disabled aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18m-13 5 2 2 5-5"/></svg><span class="ehs-workspace-label">교육관리 및 일정</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
     <button type="button" class="ehs-workspace-link" data-ehs-module="admin" disabled aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M9 2h6l1 4 4 1 2 5-3 3v4l-5 3-3-3-4 1-4-4 2-4-2-4 5-2Z"/></svg><span class="ehs-workspace-label">설정</span><svg class="ehs-workspace-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></button>
-  </nav></details></aside>
-    <div id="sheSafetySyncStatus" role="status" aria-live="polite" style="text-align:right;font-size:12px;color:#64748b;margin:-6px 0 12px">안전 자료 연결 상태 확인 중...</div>
-
-    <!-- 1. 히어로 배너 영역 -->
-    <section class="hero-banner-bg rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden mb-10 relative">
-      <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
-        
-        <div class="lg:col-span-7 p-6 sm:p-10 lg:pl-12 z-10">
-          <div class="w-5 h-0.5 bg-amber-500 mb-3"></div>
-          <h1 class="text-2xl sm:text-[32px] font-extrabold text-slate-900 tracking-tight mb-2">
-            위험성평가 검색기
-          </h1>
-          <p class="text-slate-500 text-sm sm:text-[15px] mb-7">
-            작업명을 입력하면 관련 위험성평가를 찾아드립니다.
-          </p>
-
-          <form data-on-submit="handleSearchSubmit" data-pass="event" class="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center max-w-xl focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition">
-            <div class="pl-3.5 pr-2 text-slate-400">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-              </svg>
-            </div>
+  </nav>
+  <div class="sidebar-footer"><span>HANYANG EHS</span><small>SAFETY MANAGEMENT</small></div>
+  </details>
+</aside>
+<section class="perf-main">
+<nav class="perf-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><a href="safety_menu.html">안전</a><span aria-hidden="true">›</span><span aria-current="page">위험성평가</span></nav>
+<div class="perf-page-head"><h1 class="perf-title">위험성평가</h1><p class="perf-sub">작업명을 입력하면 관련 위험성평가를 찾아드립니다.</p></div>
+    <section class="panel risk-search-panel" aria-label="위험성평가 검색">
+          <form data-on-submit="handleSearchSubmit" data-pass="event" class="risk-search">
             <input
               type="text"
               id="searchInput"
               placeholder="작업명 입력 (예: TBM, 준비 작업, 릴선, 반입, 덕트)"
-              class="w-full py-2.5 px-2 text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-none bg-transparent"
+              aria-label="작업명 검색"
             />
             <button
               type="button"
@@ -179,79 +107,19 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             </button>
             <button
               type="submit"
-              class="bg-[#1d6ce0] hover:bg-blue-700 text-white font-semibold text-sm sm:text-base px-6 py-2.5 rounded-lg shadow-xs transition shrink-0"
+              class="risk-primary"
             >
               검색
             </button>
           </form>
-
-          <div class="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span class="font-medium text-slate-400 mr-1">추천 검색:</span>
-            <button data-on-click="quickSearch" data-args='["TBM"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">TBM 진행</button>
-            <button data-on-click="quickSearch" data-args='["자재 반입"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">자재 반입 및 운반</button>
-            <button data-on-click="quickSearch" data-args='["덕트"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">덕트 설치</button>
-            <button data-on-click="quickSearch" data-args='["조도"]' class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-600 transition">조도 확보</button>
+          <div class="risk-suggest">
+            <span>추천 검색:</span>
+            <button data-on-click="quickSearch" data-args='["TBM"]'>TBM 진행</button>
+            <button data-on-click="quickSearch" data-args='["자재 반입"]'>자재 반입 및 운반</button>
+            <button data-on-click="quickSearch" data-args='["덕트"]'>덕트 설치</button>
+            <button data-on-click="quickSearch" data-args='["조도"]'>조도 확보</button>
           </div>
-        </div>
-
-        <div class="lg:col-span-5 relative h-56 sm:h-64 lg:h-72 flex items-center justify-center overflow-hidden">
-          <svg class="w-full h-full object-cover" viewBox="0 0 500 300" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <pattern id="hexGrid" width="46" height="40" patternUnits="userSpaceOnUse">
-                <path d="M23 0L46 11.5V34.5L23 46L0 34.5V11.5L23 0Z" stroke="#dbeafe" stroke-width="1.2" fill="none"/>
-              </pattern>
-              <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#e0f2fe"/>
-                <stop offset="100%" stop-color="#bae6fd"/>
-              </linearGradient>
-              <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#f8fafc"/>
-                <stop offset="100%" stop-color="#cbd5e1"/>
-              </linearGradient>
-              <linearGradient id="pipeBlue" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#38bdf8"/>
-                <stop offset="100%" stop-color="#0284c7"/>
-              </linearGradient>
-            </defs>
-            <rect width="500" height="300" fill="url(#hexGrid)" opacity="0.85"/>
-            <polygon points="40,235 470,235 450,260 20,260" fill="#cbd5e1" opacity="0.5"/>
-            <line x1="25" y1="240" x2="465" y2="240" stroke="#64748b" stroke-width="2"/>
-            <rect x="65" y="95" width="115" height="145" fill="#1e3a8a" rx="2"/>
-            <rect x="70" y="102" width="105" height="138" fill="url(#glassGrad)"/>
-            <line x1="96" y1="102" x2="96" y2="240" stroke="#1e40af" stroke-width="2"/>
-            <line x1="122" y1="102" x2="122" y2="240" stroke="#1e40af" stroke-width="2"/>
-            <line x1="148" y1="102" x2="148" y2="240" stroke="#1e40af" stroke-width="2"/>
-            <rect x="175" y="88" width="215" height="152" fill="url(#wallGrad)" stroke="#64748b" stroke-width="1.5"/>
-            <rect x="168" y="80" width="228" height="10" fill="#475569"/>
-            <rect x="200" y="65" width="45" height="15" fill="#94a3b8" stroke="#475569"/>
-            <rect x="260" y="68" width="55" height="12" fill="#94a3b8" stroke="#475569"/>
-            <rect x="242" y="104" width="92" height="17" rx="2.5" fill="#ffffff" stroke="#cbd5e1"/>
-            <path d="M247 110C247 109.5 247.5 109.5 248 110C250 111.5 251.5 113.5 252 117.5C249 117.5 247 115.5 247 112.5V110Z" fill="#16286e"/>
-            <path d="M259 110C259 109.5 258.5 109.5 258 110C256 111.5 254.5 113.5 254 117.5C257 117.5 259 115.5 259 112.5V110Z" fill="#16286e"/>
-            <path d="M250.5 108H255.5C254.2 110.5 253.5 113 253.2 117.5H252.8C252.5 113 251.8 110.5 250.5 108Z" fill="#16286e"/>
-            <text x="262" y="115.5" fill="#16286e" font-size="8.2" font-weight="900" letter-spacing="-0.2">HANYANG ENG</text>
-            <rect x="390" y="145" width="58" height="95" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
-            <rect x="408" y="92" width="22" height="53" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
-            <ellipse cx="419" cy="92" rx="11" ry="3.5" fill="#64748b"/>
-            <circle cx="424" cy="72" r="10" fill="#e2e8f0" opacity="0.7"/>
-            <circle cx="435" cy="54" r="14" fill="#f1f5f9" opacity="0.6"/>
-            <circle cx="448" cy="35" r="18" fill="#f8fafc" opacity="0.5"/>
-            <path d="M190 135 H355 V195" stroke="url(#pipeBlue)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M190 135 H355 V195" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
-            <path d="M235 135 V180 H315 V205" stroke="url(#pipeBlue)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M195 162 H280 V205" stroke="#0ea5e9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="190" y="195" width="38" height="45" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-            <rect x="196" y="203" width="26" height="15" fill="#bae6fd"/>
-            <rect x="262" y="195" width="38" height="45" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-            <rect x="268" y="203" width="26" height="15" fill="#bae6fd"/>
-            <rect x="335" y="195" width="38" height="45" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-            <rect x="341" y="203" width="26" height="15" fill="#bae6fd"/>
-            <rect x="75" y="212" width="30" height="28" fill="#0f102a"/>
-            <rect x="80" y="215" width="20" height="25" fill="#fde047" opacity="0.75"/>
-          </svg>
-        </div>
-
-      </div>
+      <div class="risk-sync"><span id="sheSafetySyncStatus" role="status" aria-live="polite">안전 자료 연결 상태 확인 중...</span><button id="sheRiskRefreshBtn" type="button" style="display:none" title="서버에서 위험성평가 자료를 읽기 전용으로 다시 불러옵니다">자료 새로고침</button></div>
     </section>
 
     <!-- 2. 위험성평가 결과 헤더 및 필터 탭 영역 -->
@@ -282,11 +150,6 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       </div>
 
       <div id="workplaceOnepagePanel" class="hidden bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm mb-4">
-        <div class="px-4 py-3 bg-blue-50 border-b border-blue-100 flex justify-between gap-2 flex-wrap">
-          <div><strong class="text-sm text-blue-950">ONE-PAGE 수시 위험성평가 실시 현황</strong>
-          <p class="text-xs text-slate-600 mt-1">월별 실적 · 원본·이행사진·메일·제출 관리 · 엑셀 및 PDF 보고서</p></div>
-          <span class="text-xs text-slate-500">V24 SAFETY 권한 적용</span>
-        </div>
         <iframe id="workplaceOnepageFrame" title="ONE-PAGE 수시 위험성평가 통합 관리"
           loading="lazy" referrerpolicy="no-referrer"
           style="display:block;border:0;width:100%;height:min(85vh,960px);min-height:650px"
@@ -301,10 +164,10 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
                 등록된 위험성평가 <span id="docCountText">6</span>개 문서
               </h3>
               <span id="adminEditGuideBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-[#1d6ce0] border border-blue-200 font-semibold">
-                🛡️ 서버관리자 모드: 문서 제목·개정 수정 및 파일 덮어쓰기가 활성화되었습니다
+                서버관리자 모드: 문서 제목·개정 수정 및 파일 덮어쓰기가 활성화되었습니다
               </span>
               <span id="readOnlyGuideBadge" class="hidden text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-semibold">
-                🔒 열람 전용 모드 (일반 기술인·관리자): 데이터 수정 및 파일 업로드는 서버관리자만 가능합니다
+                열람 전용 모드 (일반 기술인·관리자): 데이터 수정 및 파일 업로드는 서버관리자만 가능합니다
               </span>
             </div>
             <p class="text-xs text-slate-500 mt-0.5">
@@ -316,7 +179,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
               + 새 위험성평가 문서 등록
             </button>
             <button id="adminUploadDocBtn" data-on-click="openAdminModal" data-args='["excel"]' class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition">
-              📄 엑셀·PDF 자동 반영
+              엑셀·PDF 자동 반영
             </button>
             <button data-on-click="showAllItemsView" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
               전체 항목 바로보기 &gt;
@@ -336,7 +199,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
                 SUP 덕트 설치 작업 정기 위험성평가
               </h3>
               <button id="editSelectedDocBtn" data-on-click="editCurrentlySelectedDocument" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#1d6ce0] border border-slate-200 text-xs font-bold transition">
-                ✎ 문서 제목·분류 수정
+                문서 제목·분류 수정
               </button>
             </div>
             <p id="selectedDocSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
@@ -391,6 +254,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
       </div>
 
     </section>
+</section>
   </main>
 
   <!-- =========================================================
@@ -415,7 +279,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             data-on-click="toggleModalEditMode"
             class="px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#1d6ce0] text-xs sm:text-sm font-bold transition"
           >
-            ✎ 웹에서 내용 수정
+            웹에서 내용 수정
           </button>
           <button
             data-on-click="closeItemDetailModal"
@@ -462,14 +326,14 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
                 data-on-click="openOriginalImageViewerByCurrentModal"
                 class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition flex items-center gap-1"
               >
-                🔍 원본 이미지 전체화면 확대보기
+                원본 이미지 전체화면 확대보기
               </button>
               <button
                 type="button"
                 data-on-click="downloadCurrentModalImage"
                 class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
               >
-                💾 원본 저장
+                원본 저장
               </button>
             </div>
           </div>
@@ -566,13 +430,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
             <div>
-              <label class="block text-xs font-extrabold text-slate-800">🖼️ 작업장 평가 원본 이미지 첨부 / 교체</label>
+              <label class="block text-xs font-extrabold text-slate-800">작업장 평가 원본 이미지 첨부 / 교체</label>
               <p class="text-[11px] text-slate-500">작업장 평가 시트 캡처본, 현장 위험요인 사진, 도면 이미지(.jpg, .png, .webp)를 등록하세요.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <input type="file" id="editItemImageInput" accept="image/*" data-on-change="handleEditModalImageChange" data-pass="event" class="hidden" />
               <button type="button" data-click-opens="editItemImageInput" class="px-3 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white text-xs font-bold transition">
-                📷 이미지 파일 선택
+                이미지 파일 선택
               </button>
               <button type="button" id="removeEditImageBtn" data-on-click="clearEditModalImage" class="hidden px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition">
                 이미지 삭제
@@ -720,12 +584,12 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         </div>
 
         <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-xs text-slate-600 leading-relaxed">
-          💡 문서 제목·평가 분류·<strong>개정번호·개정일자</strong>를 수정하면, 메인 문서 카드에 최신 개정 배지가 표시되며 하위 안전대책 항목들의 <strong>[개정 정보]</strong>와 <strong>[승인일(개정일)]</strong>도 자동으로 함께 업데이트됩니다.
+          문서 제목·평가 분류·<strong>개정번호·개정일자</strong>를 수정하면, 메인 문서 카드에 최신 개정 배지가 표시되며 하위 안전대책 항목들의 <strong>[개정 정보]</strong>와 <strong>[승인일(개정일)]</strong>도 자동으로 함께 업데이트됩니다.
         </div>
 
         <div id="docDirectReplaceBox" class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-extrabold text-indigo-950">🔄 최신 개정본 파일(엑셀·PDF)로 데이터 교체</div>
+            <div class="text-xs font-extrabold text-indigo-950">최신 개정본 파일(엑셀·PDF)로 데이터 교체</div>
             <p class="text-[11px] text-indigo-700 mt-0.5">
               기존 구버전 항목들을 삭제하고 새 개정 파일의 데이터로 즉시 덮어씁니다.
             </p>
@@ -735,12 +599,12 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             data-on-click="openReplaceUploadForCurrentDoc"
             class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shrink-0 shadow-2xs transition"
           >
-            📂 개정 파일 덮어쓰기 &gt;
+            개정 파일 덮어쓰기 &gt;
           </button>
         </div>
 
         <div id="docRevHistoryBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-          <div class="text-xs font-bold text-slate-700 mb-1.5">📋 문서 개정 이력 (Revision History)</div>
+          <div class="text-xs font-bold text-slate-700 mb-1.5">문서 개정 이력 (Revision History)</div>
           <div id="docRevHistoryList" class="space-y-1 max-h-24 overflow-y-auto text-[11px] text-slate-600"></div>
         </div>
 
@@ -781,7 +645,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         <div class="flex items-center gap-2">
           <input type="file" id="logoFileInput" accept="image/*" data-on-change="handleCustomLogoUpload" data-pass="event" class="hidden" />
           <button data-click-opens="logoFileInput" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
-            🖼️ 로고 이미지 파일 변경
+            로고 이미지 파일 변경
           </button>
           <button data-on-click="closeAdminModal" class="px-4 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-sm font-semibold">
             닫기 &times;
@@ -804,13 +668,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
         
         <div class="bg-blue-50/60 border border-blue-200 rounded-xl p-4">
           <label class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-2.5">
-            📌 STEP 1. 개정 파일 업로드 반영 방식 선택
+            STEP 1. 개정 파일 업로드 반영 방식 선택
           </label>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-[#1d6ce0] bg-white cursor-pointer transition" id="modeLabel_replace">
               <input type="radio" name="uploadModeRadio" value="replace" checked data-on-change="handleUploadModeChange" class="mt-0.5 accent-[#1d6ce0]" />
               <div>
-                <div class="text-xs font-extrabold text-slate-900">🔄 기존 문서 덮어쓰기 (교체)</div>
+                <div class="text-xs font-extrabold text-slate-900">기존 문서 덮어쓰기 (교체)</div>
                 <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
                   기존 구버전 항목을 삭제하고 <strong>새 개정 파일 내용으로 100% 교체</strong>합니다. (개정 시 권장)
                 </p>
@@ -819,7 +683,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
             <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer transition" id="modeLabel_append">
               <input type="radio" name="uploadModeRadio" value="append" data-on-change="handleUploadModeChange" class="mt-0.5 accent-[#1d6ce0]" />
               <div>
-                <div class="text-xs font-extrabold text-slate-900">➕ 기존 문서에 항목 누적 추가</div>
+                <div class="text-xs font-extrabold text-slate-900">기존 문서에 항목 누적 추가</div>
                 <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
                   기존 데이터는 그대로 유지하고 새 파일의 항목만 추가로 합칩니다.
                 </p>
@@ -921,22 +785,22 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-indigo-200">
             <div>
-              <label class="block text-xs font-extrabold text-blue-700 mb-1">📌 [작업명 / 단위작업] 열</label>
+              <label class="block text-xs font-extrabold text-blue-700 mb-1">[작업명 / 단위작업] 열</label>
               <select id="mapCol_task" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-blue-300 text-xs font-bold text-slate-800 bg-blue-50/40"></select>
               <p class="text-[10px] text-slate-400 mt-1">세로 병합된 작업명이 끝까지 자동 유지됩니다.</p>
             </div>
             <div>
-              <label class="block text-xs font-extrabold text-slate-700 mb-1">⚙️ [기인물 / 설비·물질] 열</label>
+              <label class="block text-xs font-extrabold text-slate-700 mb-1">[기인물 / 설비·물질] 열</label>
               <select id="mapCol_cause" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-800 bg-white"></select>
               <p class="text-[10px] text-slate-400 mt-1">조도, 릴선/리드선 등 병합 셀 자동 채움</p>
             </div>
             <div>
-              <label class="block text-xs font-extrabold text-red-600 mb-1">⚠️ [유해·위험요인] 열</label>
+              <label class="block text-xs font-extrabold text-red-600 mb-1">[유해·위험요인] 열</label>
               <select id="mapCol_hazard" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-red-300 text-xs font-bold text-slate-800 bg-red-50/30"></select>
               <p class="text-[10px] text-slate-400 mt-1">감전·화재 등 2줄 병합 시 감소대책 혼입 방지</p>
             </div>
             <div>
-              <label class="block text-xs font-extrabold text-emerald-700 mb-1">🛡️ [안전대책 / 감소대책] 열</label>
+              <label class="block text-xs font-extrabold text-emerald-700 mb-1">[안전대책 / 감소대책] 열</label>
               <select id="mapCol_measure" data-on-change="updateMapperPreview" class="w-full px-2.5 py-2 rounded-lg border border-emerald-300 text-xs font-bold text-slate-800 bg-emerald-50/30"></select>
               <p class="text-[10px] text-slate-400 mt-1">인접한 [사고] 배지 칸과 본문 열을 자동 결합합니다.</p>
             </div>
@@ -944,7 +808,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
           <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="bg-slate-100 px-4 py-2 border-b border-slate-200 flex items-center justify-between">
-              <span class="text-xs font-extrabold text-slate-700">🔍 내 엑셀에서 추출될 데이터 실시간 미리보기 (상위 11건 확인 가능)</span>
+              <span class="text-xs font-extrabold text-slate-700">내 엑셀에서 추출될 데이터 실시간 미리보기 (상위 11건 확인 가능)</span>
               <span id="mapperTotalExtractCountBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-extrabold">총 0건 추출 예정</span>
             </div>
             <div class="overflow-x-auto max-h-72 overflow-y-auto">
@@ -1002,11 +866,11 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif" multiple data-on-change="handleUnifiedFileUpload" data-pass="event" class="hidden"/>
           <div class="flex flex-wrap justify-center gap-2.5">
             <button data-click-opens="excelFileInput" class="px-5 py-2.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-xs transition">
-              📂 내 컴퓨터에서 엑셀 / PDF / 이미지 선택
+              내 컴퓨터에서 엑셀 / PDF / 이미지 선택
             </button>
 
             <button data-on-click="downloadTemplateExcel" class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition" data-mobile-spreadsheet-export data-mobile-export-key="risk_template_excel">
-              📥 표준 엑셀 양식 다운로드 (.xlsx)
+              표준 엑셀 양식 다운로드 (.xlsx)
             </button>
           </div>
         </div>
@@ -1056,13 +920,13 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
           <div class="bg-white p-3.5 rounded-xl border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-extrabold text-slate-800">🖼️ 작업장 평가 원본 이미지 파일 첨부 (선택)</div>
+              <div class="text-xs font-extrabold text-slate-800">작업장 평가 원본 이미지 파일 첨부 (선택)</div>
               <p class="text-[11px] text-slate-500 mt-0.5">첨부 시 열람자가 해당 항목에서 원본 이미지 파일을 그대로 확대해 볼 수 있습니다.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <input type="file" id="manualItemImageInput" accept="image/*" data-on-change="handleManualItemImageChange" data-pass="event" class="hidden" />
               <button type="button" data-click-opens="manualItemImageInput" class="px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1d6ce0] border border-blue-200 text-xs font-bold transition">
-                📷 원본 이미지 선택
+                원본 이미지 선택
               </button>
               <span id="manualImageFileNameLabel" class="text-xs text-slate-500 font-medium">선택된 파일 없음</span>
             </div>
@@ -1118,7 +982,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
           확대 (+)
         </button>
         <button data-on-click="downloadViewerOriginalImage" class="px-3.5 py-1.5 rounded-lg bg-[#1d6ce0] hover:bg-blue-600 text-xs font-bold transition">
-          💾 원본 파일 다운로드
+          원본 파일 다운로드
         </button>
         <button data-on-click="closeOriginalImageViewer" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-bold transition">
           닫기 &times;
@@ -1145,7 +1009,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
   <!-- =========================================================
        애플리케이션 핵심 데이터 및 동작 스크립트
   ========================================================== -->
-  <script defer src="./risk-core.js?v=20261218-struct1"></script>
+  <script defer src="./risk-core.js?v=20261227-shell1"></script>
   <script defer src="./risk-excel.js?v=20261210-risk-split4"></script>
   <script defer src="./risk-import.js?v=20261218-struct1"></script>
 <!-- ================== SUPABASE 행번호1순위정밀매칭(1472오류해결) · 모달행고착제거 · 전구간3ms중복제거 · 무한스크롤 완전체 모듈 (v32 Master) ================== -->
@@ -1158,7 +1022,7 @@ html.ehs-quiet-session #sheAuthOverlay[data-ehs-entry-pending] { display:none !i
 
 <!-- SHE 통합 master script: 600ms 건강검진 타이머 폐기 -->
 <script defer src="./risk-search.js?v=20261210-risk-split2"></script>
-<script defer id="sheIndexMasterScript" data-version="20261123-safety-search-fix1" src="./risk-v24-ui.js?v=20261226-back1"></script>
+<script defer id="sheIndexMasterScript" data-version="20261123-safety-search-fix1" src="./risk-v24-ui.js?v=20261227-shell1"></script>
 <script src="./onepage-viewport.js?v=20261121c" defer></script>
 </body>
 </html>

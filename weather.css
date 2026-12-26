@@ -3,6 +3,7 @@
   border: 1px solid #dce7f6;
   border-radius: 12px;
   padding: 12px;
+  margin-top: 14px;
   min-width: 0;
 }
 
@@ -23,7 +24,7 @@
 #weatherWide, .weather-actions button {
   border: 0;
   border-radius: 10px;
-  background: #1355b7;
+  background: #16286e;
   color: #fff;
   font: bold 16px system-ui;
   cursor: pointer;

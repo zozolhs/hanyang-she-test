@@ -229,7 +229,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
       hcAccess.allowed = false;
       hcAccess.writable = false;hcAccess.super=false;hcVerifiedToken=null;hcVerifiedAccount=null;
       hcClearModeData();
-      const followup=document.getElementById("hcFollowupBtn");if(followup){followup.hidden=true;followup.style.display="none";}
+      window.SHEWorkspace?.clear();
       document.documentElement.classList.add("hc-locked");
       const box = document.getElementById("hcAccessOverlay");
       document.getElementById("hcLockTitle").textContent = title;
@@ -242,16 +242,16 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
     async function hcVerifyAccess(silent = false) {
       if (hcAccess.checking) return hcWorkCurrent(hcAccessEpoch);
       const token=hcToken();
-      if(!token){hcShowBlock('🔒 HEALTH 접속 제한','메인 포털에서 로그인하세요.');return false;}
-      if(hcVerifiedToken&&hcVerifiedToken!==token)hcShowBlock('🔒 HEALTH 세션 변경','다시 확인 중입니다.');
+      if(!token){hcShowBlock('HEALTH 접속 제한','메인 포털에서 로그인하세요.');return false;}
+      if(hcVerifiedToken&&hcVerifiedToken!==token)hcShowBlock('HEALTH 세션 변경','다시 확인 중입니다.');
       const epoch=hcAccessEpoch;
       hcAccess.checking = true;
       try {
         const result = await window.SHESEC.guard('health', true);
         if(epoch!==hcAccessEpoch)return false;
-        if(token!==hcToken()){hcShowBlock('🔒 HEALTH 세션 변경','다시 로그인해 주세요.');return false;}
+        if(token!==hcToken()){hcShowBlock('HEALTH 세션 변경','다시 로그인해 주세요.');return false;}
         if (!result.ok) {
-          hcShowBlock(result.reason === 'maintenance' ? '🔧 서버 점검 중' : '🔒 HEALTH 접속 제한',
+          hcShowBlock(result.reason === 'maintenance' ? '서버 점검 중' : 'HEALTH 접속 제한',
             result.reason === 'maintenance' ? '현재 서버 점검 중입니다.' :
             'Supabase Auth 로그인 및 HEALTH 승인 권한을 확인해 주세요. 메인 포털에서 로그인하세요.');
           return false;
@@ -264,7 +264,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
         hcAccess.allowed = true;
         hcAccess.writable = writable;
         hcAccess.super = p.role === 'super_admin';
-        const followup=document.getElementById("hcFollowupBtn");followup.hidden=false;followup.style.display="";
+        window.SHEWorkspace?.apply(p);
         ['hcSelectPdfBtn','hcDownloadExcelBtn','hcResetBtn'].forEach(id=>{
           const element=document.getElementById(id);
           if(element){element.disabled=!hcAccess.writable;element.title=hcAccess.writable?'':'HEALTH 열람 전용: PDF 변환·출력 권한 없음';}
@@ -272,22 +272,22 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
         document.getElementById('hcDropzone')?.setAttribute('aria-disabled',String(!hcAccess.writable));
         hcAccess.lastChecked = Date.now();
         document.getElementById('hcAdminRoleText').textContent = hcAccess.super ?
-          `🛡️ 최고관리자(${p.name}) 접속 중` : `🏥 HEALTH ${hcAccess.writable?'열람·수정':'열람 전용'} (${p.name})`;
+          `최고관리자(${p.name}) 접속 중` : `${hcAccess.writable?'열람·수정':'열람 전용'} (${p.name})`;
         document.getElementById('hcAccessOverlay').hidden = true;
         document.documentElement.classList.remove('hc-locked');
         return true;
       } catch (err) {
         if(epoch!==hcAccessEpoch)return false;
         if (!silent) console.error('HEALTH 서버 검증 실패', err);
-        hcShowBlock('⚠️ 인증 실패','로그인 정보를 확인한 뒤 다시 시도해 주세요.');
+        hcShowBlock('인증 실패','로그인 정보를 확인한 뒤 다시 시도해 주세요.');
         return false;
       } finally { hcAccess.checking = false; }
     }
 
     function hcRequireAccess() {
       if (!hcWorkCurrent(hcAccessEpoch)) {
-        if(hcAccess.allowed)hcShowBlock('🔒 HEALTH 세션 변경','다시 로그인해 주세요.');
-        alert("🔒 HEALTH 모듈 접속 권한을 확인할 수 없습니다.");
+        if(hcAccess.allowed)hcShowBlock('HEALTH 세션 변경','다시 로그인해 주세요.');
+        alert("HEALTH 모듈 접속 권한을 확인할 수 없습니다.");
         return false;
       }
       return true;
@@ -573,7 +573,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
       wrap.style.display = "block";
       document.getElementById("hcProgressLabel").textContent = label;
       document.getElementById("hcProgressFill").style.width = `${Math.max(0, Math.min(100, percent))}%`;
-      document.getElementById("hcSelectPdfBtn").textContent = `⏳ ${label}`;
+      document.getElementById("hcSelectPdfBtn").textContent = `${label}`;
     }
 
     async function handlePdfFiles(fileList) {
@@ -582,7 +582,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
       const epoch=hcAccessEpoch;
       const files = Array.from(fileList).filter(f => /\.pdf$/i.test(f.name));
       if (files.length === 0) {
-        alert("⚠️ PDF 파일(.pdf)만 업로드할 수 있습니다.");
+        alert("PDF 파일(.pdf)만 업로드할 수 있습니다.");
         return;
       }
       files.sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -633,11 +633,11 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
         failed.push(`일괄 작업 중지: ${err.message || String(err)}`);
       } finally {
         selectBtn.disabled = !hcWorkCurrent(hcAccessEpoch,true);
-        selectBtn.textContent = "📁 검진 PDF 파일 선택하기";
+        selectBtn.textContent = "검진 PDF 파일 선택하기";
         hcBatchBusy = false;
         if (hcWorkCurrent(epoch,true)&&failed.length) {
           errorBox.style.display = "block";
-          errorBox.textContent = `⚠️ 변환 실패 ${failed.length}건\n${failed.join("\n")}`;
+          errorBox.textContent = `변환 실패 ${failed.length}건\n${failed.join("\n")}`;
         }
         if (!hcWorkCurrent(hcAccessEpoch)) hcClearModeData();
         if(hcWorkCurrent(hcAccessEpoch))updateStatsAndTable();
@@ -881,8 +881,8 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
     });
 
     document.addEventListener("she:permission-hint",()=>void hcVerifyAccess(true));
-document.addEventListener("she:session-reset",()=>hcShowBlock("🔒 HEALTH 세션 변경","다시 로그인해 주세요."));
+document.addEventListener("she:session-reset",()=>hcShowBlock("HEALTH 세션 변경","다시 로그인해 주세요."));
     window.addEventListener("pagehide", () => {
-      hcShowBlock('🔒 HEALTH 화면 종료','다시 확인 중입니다.');
+      hcShowBlock('HEALTH 화면 종료','다시 확인 중입니다.');
     });
   

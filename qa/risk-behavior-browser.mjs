@@ -113,9 +113,13 @@ async function record(root, role, width) {
     await page.evaluate(() => { document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden')); window.openAdminModal('excel'); });
     await page.waitForTimeout(300); out.steps.adminExcel = await view(); await shot('adminExcel');
     await page.evaluate(() => document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden')));
-    const account = page.locator('button[title="현재 계정 및 업무 권한 상세보기"]');
-    if (await account.isVisible()) await account.click(); else await account.evaluate(b => b.click()); // hidden in the phone header
-    await page.waitForTimeout(500); out.steps.account = await view(); await shot('account');
+    // The account, password and logout controls live on the main screen; this page has the common header and menu.
+    out.steps.shell = await page.evaluate(() => ({
+      home: document.querySelector('.portal-header > a')?.getAttribute('href'),
+      oldControls: document.querySelectorAll('#sheLogoutBtn,#sheV24PasswordChange,#sheMobileMenuToggle,button[title="현재 계정 및 업무 권한 상세보기"]').length,
+      current: document.querySelector('[data-ehs-workspace="risk"] .side-current')?.dataset.ehsModule,
+      locked: document.querySelector('[data-ehs-workspace="risk"] [data-ehs-module="safety"]')?.disabled,
+    }));
     // The retired name+birthdate gate, master password and local member list must stay removed.
     retired.push(...await page.evaluate(() => ['openWorkerGateModal', 'handleWorkerGateSubmit', 'openServerAdminAuthModal', 'handleServerAdminPasswordSubmit', 'quickSwitchToServerAdmin', 'approvePendingUser', 'deleteUserById', 'clearSampleTestUsers', 'switchActiveUser', 'renderUserList']
       .filter(n => typeof window[n] === 'function').concat(['workerGateModal', 'serverAdminAuthModal', 'loginSwitchModal', 'userEditModal', 'adminTab_users', 'accessDeniedOverlay'].filter(id => document.getElementById(id)))));
@@ -158,7 +162,7 @@ try {
       assert.ok(now.steps.detail.modals.includes('itemDetailModal') && now.steps.detail.text.includes('안전고리 체결'));
       assert.deepEqual(now.retired, [], 'retired legacy code is back');
       assert.deepEqual(now.reads, ['main_v10_chunk_0', 'main_v10_meta'], 'only the risk rows are read (not the retired member list)');
-      assert.ok(now.steps.account.text.includes('검증 담당자'));
+      assert.deepEqual(now.steps.shell, {home: 'index.html', oldControls: 0, current: 'safety', locked: false});
       if (role === 'super_admin') {
         assert.equal(now.steps.legacy.isServerAdmin, 'true');
         const parts = now.log.filter(l => l.includes('safety_import_part'));

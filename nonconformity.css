@@ -30,3 +30,11 @@
 
 .nc-penalty-link{margin:14px 0;padding:12px;border:1px solid #d7e2ee;background:#f4f7fc;border-radius:8px}.nc-penalty-link input,.nc-penalty-link select{width:100%;margin:6px 0}.nc-penalty-link button{margin:6px 0}
 #recordForm .nc-regdate{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}#recordForm .nc-regdate label{min-width:0;max-width:220px}#recordForm .nc-regdate .note{margin:0 0 10px;font-size:12px;color:#475569}
+
+/* 2026-12-27: 휴대폰에서 등록 월, 검색어, 버튼을 칸에 맞춰 배열 */
+@media(max-width:700px){
+ #listing .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ #listing .search{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+ #listing #month,#listing #search{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
+ #listing #write{width:100%}
+}

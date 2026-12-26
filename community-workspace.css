@@ -40,3 +40,34 @@ main:has(>#app.community-layout:not([hidden])>.community-workspace:not([hidden])
 .community-workspace .sidebar-footer{display:none}
 #app.community-layout:has(>.community-workspace:not([hidden]))>.community-content{padding:12px 12px 28px}
 }
+/* 2026-12-27: 머리글과 제목 상자를 안전·보건·실적·통계 화면과 같은 높이, 글자 크기로 맞춘다. */
+html body>header.top.top{min-height:56px;padding:10px clamp(14px,2vw,30px);gap:8px;flex-wrap:nowrap;border-bottom:1px solid #16286e;box-sizing:border-box}
+html .top.top .brand{gap:10px;flex-wrap:nowrap;min-width:0;margin-right:auto}
+html .top.top .brand svg{width:32px;height:28px;flex:none}
+html .top.top .brand strong{font:800 23px/1 Pretendard,'Arial Black',sans-serif;letter-spacing:-.03em;white-space:nowrap}
+html .top.top .brand span{margin-left:8px;padding-left:18px;border-left:1px solid #b6c6db;font-size:15px;line-height:24px;white-space:nowrap}
+html .top.top .home{display:flex;align-items:center;gap:7px;min-height:0;padding:7px 12px;border-color:#d4e0ee;border-radius:7px;font-size:13px;font-weight:400;line-height:1.5}
+html .top.top .home svg{width:17px;height:17px;flex:none}
+html .top.top .home:hover{background:#edf4fc}
+html .community-content .crumb{gap:9px;margin:0 0 13px 4px;font-size:13px;font-weight:750}
+html .community-content .crumb a{color:#526d8a}
+html #app.community-layout .community-content>.panel{margin-top:14px;padding:16px}
+html .community-content .hero.hero{min-height:0!important;padding:18px 22px!important;gap:16px;border-radius:12px;background:linear-gradient(105deg,#f8fbff,#e6f1fc)}
+html .community-content .hero.hero .eyebrow{display:none}
+html .community-content .hero.hero h1{margin:0 0 5px;font-size:26px;font-weight:850;line-height:1.5;letter-spacing:-.045em;color:#101f58}
+html .community-content .hero.hero p{font-size:13px;line-height:1.5}
+html .community-content .hero.hero .hero-symbol{width:52px!important;height:52px!important;border-radius:10px}
+html .community-content .hero.hero .hero-symbol svg{width:32px;height:32px}
+@media(max-width:650px){
+html #app.community-layout{align-content:start}
+html body>header.top.top{padding:10px 12px}
+html .top.top .brand{gap:7px}
+html .top.top .brand::before{float:none;margin-right:5px}
+.community-workspace .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(-90deg)}
+html .top.top .brand strong{font-size:19px}
+html .top.top .brand span{display:none}
+html .top.top .home{font-size:12px;padding:6px 9px}
+html .community-content .hero.hero{padding:15px!important}
+html .community-content .hero.hero h1{font-size:22px}
+html .community-content .hero.hero .hero-symbol{width:42px!important;height:42px!important}
+}

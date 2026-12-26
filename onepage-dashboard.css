@@ -82,7 +82,7 @@ body.editing .row{border-color:#facc15;box-shadow:0 0 0 1px #fde68a}
 .pager small{display:block;font-weight:500;color:#64748b;font-size:11px}
 .empty{padding:40px;text-align:center;color:#64748b}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;z-index:90;display:none;max-width:92%;box-shadow:0 8px 22px rgba(0,0,0,.3)}
-.fab{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:99px;background:#2563eb;color:#fff;font-size:28px;font-weight:800;border:0;box-shadow:0 6px 18px rgba(37,99,235,.5);cursor:pointer;z-index:20}
+.fab{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:99px;background:#16286e;color:#fff;font-size:28px;font-weight:800;border:0;box-shadow:0 6px 18px rgba(37,99,235,.5);cursor:pointer;z-index:20}
 /* 모달/사진 */
 .mdl{position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:60;display:none;align-items:center;justify-content:center;padding:12px}
 .mdl .box{background:#fff;border-radius:16px;width:100%;max-width:980px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden}
@@ -172,3 +172,20 @@ body.editing .row{border-color:#facc15;box-shadow:0 0 0 1px #fde68a}
  .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
  .mdl{padding:0;align-items:flex-end}.mdl .box{max-height:94dvh;border-radius:18px 18px 0 0}
 }
+
+/* 2026-12-27: 위험성평가 화면과 같은 색, 버튼 크기, 글자 크기 (화면 조작부만. 출력물과 표 양식은 그대로) */
+body{background:#fff}
+.top{padding:12px 16px;border-bottom-color:#dce7f6}
+.top h1{color:#101f58;letter-spacing:-.035em}.top h1 small{margin-top:3px;font-size:13px;letter-spacing:0;color:#435871}
+.btn{border-color:#d4e0ee;border-radius:7px;color:#16286e}.btn:hover{background:#f0f6fc}
+.btn.pri,.btn.dk{background:#16286e;border-color:#16286e;color:#fff}.btn.pri:hover,.btn.dk:hover{background:#203b82}
+.months{gap:0;padding:0 16px;border-bottom-color:#d7e2ee}
+.months button{padding:10px 16px;border:0;border-bottom:3px solid transparent;border-radius:0;color:#526d8a;font-size:15px}
+.months button.on{background:none;color:#16286e;border-color:#16286e}
+.sum{padding:12px 16px}.wrap{padding:4px 16px 8px}
+.list{max-width:none}
+.chip{border-color:#dce7f6;border-radius:7px;color:#16286e}
+.row{border-color:#dce7f6;box-shadow:0 2px 6px #15286e0a}
+.rl .no,.noin{background:#16286e}
+.pager{border-top-color:#dce7f6}
+@media screen and (min-width:601px) and (max-width:900px){.top{flex-wrap:wrap;overflow-x:visible}}

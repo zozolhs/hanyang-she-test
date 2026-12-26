@@ -25,6 +25,7 @@ function closeDetail(force=false){
  $('personSummary').replaceChildren();$('historyRows').replaceChildren();$('detailBody').hidden=true;$('detailEmpty').hidden=false;$('closeDetail').hidden=true;$('detailTitle').textContent='개인별 관리 이력';return true;
 }
 function lock(reason){
+ window.SHEWorkspace?.clear();
  authorized=false;account=null;canDelete=writable=false;generation++;listSeq++;clearTimeout(searchTimer);loading=false;dirty=false;cases=[];workers.clear();workersReady=false;offset=0;total=0;scopeStats={scopeTotal:0,due:0,overdue:0,longDelay:0};
  $('caseRows').replaceChildren();$('worker').replaceChildren();$('search').value='';$('candidateSearch').value='';closeDetail(true);
  $('app').hidden=true;$('gate').hidden=false;$('gateText').textContent=reason;message('');
@@ -37,7 +38,7 @@ async function verify(){
   const r=await window.SHESEC.guard('health_followup',true);
   if(!r.ok){lock('승인된 보건 사후관리 담당 권한이 필요합니다.');return false;}
   if(account&&account!==r.profile.id)lock('계정 변경으로 기존 화면을 정리했습니다.');
-  account=r.profile.id;canDelete=r.profile.role==='super_admin';const prevWrite=writable;writable=window.SHESEC.canWrite(r.profile,'health_followup');if(prevWrite&&!writable)closeDetail(true);$('newCase').hidden=!writable;authorized=true;$('gate').hidden=true;$('app').hidden=false;return true;
+  account=r.profile.id;canDelete=r.profile.role==='super_admin';const prevWrite=writable;writable=window.SHESEC.canWrite(r.profile,'health_followup');if(prevWrite&&!writable)closeDetail(true);$('newCase').hidden=!writable;authorized=true;window.SHEWorkspace?.apply(r.profile);$('gate').hidden=true;$('app').hidden=false;return true;
  }catch(e){lock(e.message||'보건 권한 확인 실패');return false;}
  finally{verifying=false;}
 }
