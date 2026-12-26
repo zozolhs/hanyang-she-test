@@ -147,7 +147,14 @@ async function load(force=false){
 // 최신 공지 바: newest 커뮤니티 공지사항 by registration time. The board list puts
 // pinned posts first, so the newest one is picked here, not taken from the top.
 const NOTICE_MS=60*1000,NOTICE_NEW_MS=3*24*60*60*1000;
+// Kept in this tab for a minute so going back and forth between menus asks once.
+// she-v24-index.js drops it when a post is written here or a new one is announced.
+const NOTICE_KEY="ehs_home_notice_v1";
 let noticeSeq=0,noticeAccount="",noticeAt=0;
+function keptNotice(account){
+ try{const c=JSON.parse(sessionStorage.getItem(NOTICE_KEY)||"null"),age=Date.now()-c?.at;if(c&&c.account===account&&age>=0&&age<NOTICE_MS)return c;}catch(_){}
+ return null;
+}
 function paintNotice(post,msg){
  const bar=$("sheHomeNotice");if(!bar)return;
  const at=post?Date.parse(post.created_at):NaN,known=Number.isFinite(at);
@@ -165,14 +172,16 @@ async function loadNotice(force=false){
  if(typeof sec?.community!=="function"||profile?.status!=="approved"||document.body.classList.contains("she-locked"))return;
  const account=String(profile.id||profile.login_id||"");
  if(!force&&account===noticeAccount&&Date.now()-noticeAt<NOTICE_MS)return;
- const first=account!==noticeAccount,n=++noticeSeq;noticeAccount=account;noticeAt=Date.now();
+ const first=account!==noticeAccount,n=++noticeSeq,kept=!force&&first&&keptNotice(account);noticeAccount=account;noticeAt=Date.now();
+ if(kept){noticeAt=kept.at;paintNotice(kept.post,"등록된 공지사항이 없습니다.");return;}
  try{
   const r=await sec.community("list",{board:"announcements",offset:0,search:""});if(n!==noticeSeq)return;
   const newest=arr(r?.posts).reduce((a,p)=>!a||Date.parse(p.created_at)>Date.parse(a.created_at)?p:a,null);
   paintNotice(newest,"등록된 공지사항이 없습니다.");
+  try{sessionStorage.setItem(NOTICE_KEY,JSON.stringify({account,at:Date.now(),post:newest&&{title:newest.title,created_at:newest.created_at}}));}catch(_){}
  }catch(_){if(n===noticeSeq&&first){paintNotice(null,"공지사항을 불러오지 못했습니다. 눌러서 게시판에서 확인하세요.");}}
 }
-function clearNotice(){noticeSeq++;noticeAccount="";noticeAt=0;paintNotice(null,"공지 확인 중");}
+function clearNotice(){noticeSeq++;noticeAccount="";noticeAt=0;try{sessionStorage.removeItem(NOTICE_KEY);}catch(_){}paintNotice(null,"공지 확인 중");}
 function clear(){clearNotice();seq++;lastAccount="";failedAt=0;try{sessionStorage.removeItem(CACHE_KEY);}catch(_){}renderPending();}
 
 // PC fit: scale the whole main screen uniformly so it uses ~90% of the window
