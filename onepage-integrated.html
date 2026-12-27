@@ -25,11 +25,11 @@
 body:not([data-v24-ready="true"]) .top button,body:not([data-v24-ready="true"]) .months,
 body:not([data-v24-ready="true"]) .sum,body:not([data-v24-ready="true"]) .wrap,
 body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{display:none!important}
-</style><link rel="stylesheet" href="./onepage-dashboard.css?v=20261227-shell1">
+</style><link rel="stylesheet" href="./onepage-dashboard.css?v=20261228-score1">
 <link rel="stylesheet" href="./mobile-onepage.css?v=20261121b" media="screen">
 </head>
 <body data-v24-ready="false">
-<div class="top">
+<div class="top" role="banner">
   <h1>ONE-PAGE 수시 위험성평가 실시 현황<small>현장 변경사항 수시 위험성평가 · 원본/사진/메일 제출 확인 · 월간 위험성평가 회의 자료</small></h1>
   <span class="emode" id="emode" hidden>수정 모드</span>
   <button class="btn" id="bEdit" hidden>수정</button>
@@ -46,7 +46,7 @@ body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{
 <div id="onepageConnection" role="status" aria-live="polite" style="background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:800;padding:6px 14px">V24 승인 및 ONE-PAGE 서버 자료 확인 중...</div>
 <div class="months" id="months"></div>
 <div class="sum" id="sum"></div>
-<div class="wrap" id="wrap"></div>
+<div class="wrap" id="wrap" role="main"></div>
 <div class="pager" id="pager"></div>
 <button class="fab" id="fab" title="이 달에 항목 추가">＋</button>
 <div class="toast" id="toast"></div>
@@ -56,6 +56,6 @@ body:not([data-v24-ready="true"]) .pager,body:not([data-v24-ready="true"]) .fab{
 <div id="printArea"></div>
 <input type="file" id="fx" accept=".xlsx,.xls" hidden>
 <input type="file" id="fp" accept="image/*" multiple hidden>
-<script defer src="./onepage-dashboard-core.js?v=20261227-shell1"></script>
+<script defer src="./onepage-dashboard-core.js?v=20261228-score1"></script>
 </body>
 </html>

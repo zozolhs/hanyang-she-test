@@ -428,7 +428,7 @@ function request(kind,action,data={},signal=null){
   // A read its screen may cancel is never shared with another reader.
   if(signal)return requestDirect(kind,action,data,signal);
   const share=kind==="store"&&["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action)||
-    kind==="extension"&&["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action)||
+    kind==="extension"&&["health_candidates","health_list","health_summary","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action)||
     kind==="community"&&["list","detail"].includes(action)&&data.count_view!==true||
     kind==="statistics"&&["monthly","home"].includes(action)||kind==="nonconformity"&&["list","detail"].includes(action)||kind==="performance"&&["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   if(!share||!token){
@@ -453,7 +453,7 @@ async function requestDirect(kind,action,data={},signal=null){
   // successful server transaction look like a failed upload to the operator.
   const readOnly = kind==="auth" && ["me","presence","presence_users","security_events","security_overview","devtools_policy","session_check","realtime_probe","realtime_sync_watch"].includes(action) ||
     kind==="store" && ["store_get","store_get_batch","store_list","store_counts","store_education_roster","roster_query","roster_rows","roster_match","education_people","education_schedule"].includes(action) ||
-    kind==="extension" && ["health_candidates","health_list","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action) ||
+    kind==="extension" && ["health_candidates","health_list","health_summary","health_history","health_flags","education_scoped_read","education_scoped_roster","education_scoped_people"].includes(action) ||
     kind==="community" && ["list","detail"].includes(action) && data.count_view!==true || kind==="statistics" && ["monthly","home"].includes(action) || kind==="nonconformity" && ["list","detail"].includes(action) || kind==="performance" && ["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action);
   const controller=readOnly ? new AbortController() : null;
   let timeoutId=null;
@@ -1648,6 +1648,7 @@ async function edgeCall(name,o={}){
 const healthFollowup=Object.freeze({
   candidates:()=>extensionRequest("health_candidates"),
   list:(offset=0,active=false,search="",filter="")=>extensionRequest("health_list",{offset,active,search,filter}),
+  summary:()=>extensionRequest("health_summary"),
   history:(case_id,offset=0)=>extensionRequest("health_history",{case_id,offset}),
   flags:()=>extensionRequest("health_flags"),
   append:data=>protectWrite(()=>extensionRequest("health_append",data)),

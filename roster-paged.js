@@ -146,7 +146,7 @@ async function filter(resetPage=true){
     if(error.overlay){S.refilter=true;paint();announce();return false;}
     console.warn('연명부 조회 실패',error.status||'');
     $('rosterPageInfo').textContent='조회 실패 · 기존 화면 유지';
-    if(error.status!==401&&error.status!==403)setSaveStatus('⚠ 연명부 조회 실패 · 다시 검색하거나 새로고침하세요.','error');
+    if(error.status!==401&&error.status!==403)setSaveStatus('연명부 조회 실패 · 다시 검색하거나 새로고침하세요.','error');
     return false;
   }finally{clearTimeout(slow);}
 }
@@ -315,10 +315,10 @@ async function save(){
   validate(ops);
   const meta={updatedBy:rosterState.user?.name||'',updatedAt:new Date().toISOString(),educationKeys:EDU_KEYS.slice(),
     expiryRule:'incomplete_and_education_date_plus_2_calendar_months',completeRule:'at_least_8h'};
-  setSaveStatus('↻ 서버에 저장 중…');
+  setSaveStatus('서버에 저장 중…');
   const seen=S.seen;let stored=0,res;
   try{res=await api().commit(ops,meta,(group,part)=>{
-    stored+=group.length;if(stored<ops.length)setSaveStatus(`↻ 서버에 저장 중… (${stored.toLocaleString('ko-KR')}/${ops.length.toLocaleString('ko-KR')})`);
+    stored+=group.length;if(stored<ops.length)setSaveStatus(`서버에 저장 중… (${stored.toLocaleString('ko-KR')}/${ops.length.toLocaleString('ko-KR')})`);
     keep(group,sent,part.updated_at);
   });}catch(error){
     if(error.partial){

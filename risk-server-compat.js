@@ -793,7 +793,7 @@
       const unsafeEmpty = serverDocs.length > 0 && docs.length === 0;
       const unsafeDrop = serverTotal >= 100 && items.length < serverTotal * 0.8;
       if (unsafeEmpty || unsafeDrop) {
-        setStatus("err",`⚠️ 자료 대량 감소 감지 · 저장 차단 (서버 ${serverTotal}건 / 현재 ${items.length}건)`);
+        setStatus("err",`자료 대량 감소 감지 · 저장 차단 (서버 ${serverTotal}건 / 현재 ${items.length}건)`);
         if (showNotification) alert("평가 자료가 대량 감소하는 변경이 감지돼 저장을 차단했습니다. 기존 서버 자료를 확인하세요.");
         return;
       }
@@ -832,12 +832,12 @@
       if (lastVerifiedRiskUpdatedAt)
         setStatus("ok", `DB 저장됨 (${items.length.toLocaleString()}건 · ${nowStr})`);
       if (showNotification && typeof showToast === "function") {
-        showToast(`☁️ 문서 ${docs.length}개 · 세부항목 ${items.length.toLocaleString()}건이 저장되었습니다.`);
+        showToast(`문서 ${docs.length}개 · 세부항목 ${items.length.toLocaleString()}건이 저장되었습니다.`);
       }
     } catch(saveError) {
       unconfirmedRiskChanges = true;
       const reason = saveError?.message || "알 수 없는 저장 오류";
-      setStatus("err","❌ 위험성평가 저장 실패 · 기존 DB 상태 보존: "+reason);
+      setStatus("err","위험성평가 저장 실패 · 기존 DB 상태 보존: "+reason);
       console.error("[EHS SAFETY] atomic save rejected:",reason);
       if(showNotification)alert("위험성평가 저장 실패: "+reason);
     } finally {
@@ -1110,7 +1110,7 @@
     btn.id = "hyScrollTopBtn";
     btn.type = "button";
     btn.title = "맨 위로 이동";
-    btn.textContent = "⬆️";
+    btn.textContent = "↑";
     btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
     document.body.appendChild(btn);
 
@@ -1132,7 +1132,7 @@
       vp.name = "viewport";
       document.head.appendChild(vp);
     }
-    vp.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no";
+    vp.content = "width=device-width, initial-scale=1.0";
   }
 
   function fixMobileHeaderLayout() {

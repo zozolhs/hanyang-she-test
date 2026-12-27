@@ -16,10 +16,10 @@
 .she-ux-panel{margin:14px 0 18px;padding:18px;border:1px solid #d9e3ef;border-radius:16px;background:#fff;box-shadow:0 5px 20px rgba(14,36,77,.04);color:#14243c}
 .she-ux-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .she-ux-title{font-size:18px;font-weight:800;color:#15336c}
-.she-ux-muted{font-size:12px;color:#64748b}
+.she-ux-muted{font-size:12px;color:#53657e}
 .she-ux-modes{display:flex;gap:6px;flex-wrap:wrap}
 .she-ux-modes button,.she-ux-chip,.she-smart-action{padding:8px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#263c59;cursor:pointer;font-weight:700;font-size:13px}
-.she-ux-modes button[aria-pressed="true"],.she-ux-chip[aria-pressed="true"],.she-smart-action.primary{background:#1d6ce0;color:#fff;border-color:#1d6ce0}
+.she-ux-modes button[aria-pressed="true"],.she-ux-chip[aria-pressed="true"],.she-smart-action.primary{background:#16286e;color:#fff;border-color:#16286e}
 .she-ux-chip:focus-visible,.she-smart-action:focus-visible,.she-ux-modes button:focus-visible{outline:3px solid #90c5fa;outline-offset:2px}
 .she-smart-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
 .she-smart-controls input,.she-smart-controls select{padding:10px 12px;min-height:41px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1e293b}
@@ -65,9 +65,6 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-edu-pending-item strong{display:block;font-size:13px}
 .she-edu-pending-item small{font-size:11px;color:#78611b}
 .she-edu-pending-item button{padding:7px 11px;border-radius:8px;border:1px solid #d97706;background:#fff7ed;color:#92400e;font-weight:700;cursor:pointer}
-.she-edu-preset{margin:10px 0;padding:10px;border-radius:12px;border:1px dashed #9cbee5;background:#f4f8ff}
-.she-edu-preset select{width:100%;max-width:430px;border:1px solid #bfcee4;border-radius:8px;padding:9px;color:#1e293b;background:#fff}
-.she-edu-preset small{display:block;color:#64748b;margin-top:5px}
 #sheRosterHandoffHint{padding:8px 12px;margin:6px 0;border:1px solid #b6d9fc;background:#eff6ff;color:#1e40af;border-radius:9px}
 @media(max-width:900px){
  .she-smart-body{grid-template-columns:minmax(0,1fr)}
@@ -140,11 +137,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 #dataTable tbody tr.she-roster-resigned td input[type="text"],
 #dataTable tbody tr.she-roster-resigned td input[type="date"]{
   background:#e9edf1!important;
-  color:#64748b!important;
-}
-#dataTable tbody tr.she-roster-resigned td input:focus{
-  outline:2px solid #64748b;
-  outline-offset:1px;
+  color:#4b5665!important;
 }
 #dataTable tbody tr.she-roster-resigned td input.roster-invalid{
   border-color:#dc2626!important;
@@ -154,7 +147,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
   border-color:#b6c0cb;
   color:#334155;
 }
-#dataTable tbody tr.she-roster-resigned td::before{color:#64748b}
+#dataTable tbody tr.she-roster-resigned td::before{color:#4b5665}
 .she-smart-person.she-roster-resigned{
   background:#d7dce3!important;
   border-color:#b7c1ce;
@@ -162,7 +155,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-smart-person.she-roster-resigned .she-smart-person-main strong,
 .she-smart-person.she-roster-resigned .she-smart-person-main span,
 .she-smart-person.she-roster-resigned .she-smart-person-main small{
-  color:#64748b!important;
+  color:#4b5665!important;
 }
 
 /* All field VALUES for a worker with a nonempty resignation-date field are grey.
@@ -175,19 +168,19 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-smart-person.she-roster-resigned *,
 .she-smart-detail.she-roster-resigned,
 .she-smart-detail.she-roster-resigned *{
-  color:#626d7b!important;
+  color:#4b5665!important;
 }
 #dataTable tbody tr.she-roster-resigned td input,
 #dataTable tbody tr.she-roster-resigned td select,
 #dataTable tbody tr.she-roster-resigned td textarea,
 #dataTable tbody tr.she-roster-resigned td .roster-crane-na,
 #dataTable tbody tr.she-roster-resigned td .roster-required-warning{
-  color:#626d7b!important;
+  color:#4b5665!important;
   background-color:#e4e7eb!important;
   border-color:#b9c1ca!important;
 }
 #dataTable tbody tr.she-roster-resigned td input::placeholder{
-  color:#858e99!important;
+  color:#5a6573!important;
 }
 #dataTable tbody tr.she-roster-resigned td input:focus,
 #dataTable tbody tr.she-roster-resigned td select:focus{
@@ -286,7 +279,7 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
 .roster-phone-copy-button:disabled { opacity:.6; }
 .roster-phone-copy-feedback { font-size:12px;color:#475569; }
 /* roster-person-popup.css */
-#dataTable .roster-person-number{appearance:none;border:0;background:transparent;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;padding:6px 2px;min-width:28px;cursor:pointer;border-radius:4px;white-space:nowrap}
+#dataTable .roster-person-number{appearance:none;border:0;background:transparent;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;padding:6px 2px;min-width:32px;min-height:28px;cursor:pointer;border-radius:4px;white-space:nowrap}
 #dataTable .roster-person-number:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 #rosterPersonPopup{box-sizing:border-box;width:min(1320px,calc(100% - 32px));max-width:none;max-height:90vh;margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:16px;background:#f8fafc;color:#17233b;overflow:auto;box-shadow:0 24px 80px #0005;white-space:normal}
 #rosterPersonPopup::backdrop{background:rgba(15,23,42,.62)}
@@ -311,8 +304,8 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
 /* roster-dashboard-base.css */
 
         :root {
-            --primary: #0052cc;
-            --primary-hover: #0747a6;
+            --primary: #16286e;
+            --primary-hover: #101f58;
             --bg-color: #f8fafc;
             --card-bg: #ffffff;
             --text-main: #0f172a;
@@ -379,29 +372,15 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
             flex-wrap: wrap;
         }
         .quick-tool-box span.title { font-weight: 700; color: #004080; margin-right: 5px; }
-        
-        .hour-radio-group {
-            display: inline-flex;
-            gap: 8px;
-            background: #fff;
-            padding: 4px 8px;
-            border-radius: 6px;
-            border: 1px solid #b3d4fc;
-            margin-right: 10px;
-            align-items: center;
-        }
-        .hour-radio-group { flex-wrap:wrap; }
         #rosterHealthHeader[hidden],#dataTable .roster-health-cell[hidden],#sheSmartHealthQuick[hidden]{display:none!important}
         .roster-health-cell[data-state="hold"],.roster-health-badge[data-state="hold"]{color:#991b1b;background:#fee2e2;font-weight:700}
         .roster-health-cell[data-state="cleared"],.roster-health-badge[data-state="cleared"]{color:#1d4ed8;background:#dbeafe;font-weight:700}
         .roster-health-badge{display:inline-block;padding:3px 6px;border-radius:5px;font-size:12px;white-space:nowrap}
         #dataTable .roster-health-cell{font-size:13px;white-space:nowrap}
 
-        .hour-radio-group label { font-size: 12px; font-weight: 700; color: #004080; cursor: pointer; display: flex; align-items: center; gap: 3px; }
-
         .status-filter-box {
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
+            background: #f4f8fd;
+            border: 1px solid #dce7f6;
             padding: 14px 18px;
             border-radius: 8px;
             margin-bottom: 20px;
@@ -410,21 +389,21 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
             gap: 16px;
             align-items: center;
         }
-        .status-filter-box .filter-box-title { font-weight: 700; font-size: 13px; color: #166534; margin-right: 5px; }
+        .status-filter-box .filter-box-title { font-weight: 700; font-size: 13px; color: #16286e; margin-right: 5px; }
         .checkbox-label {
             display: inline-flex;
             align-items: center;
             gap: 5px;
             font-size: 13px;
             font-weight: 600;
-            color: #14532d;
+            color: #16286e;
             cursor: pointer;
             background: #fff;
             padding: 4px 10px;
             border-radius: 4px;
-            border: 1px solid #86efac;
+            border: 1px solid #d4e0ee;
         }
-        .checkbox-label input { cursor:pointer; width:24px; height:24px; margin:0; accent-color:#15803d; }
+        .checkbox-label input { cursor:pointer; width:24px; height:24px; margin:0; accent-color:#16286e; }
         .checkbox-label { min-height:36px; box-sizing:border-box; }
         /* Larger native checkboxes and independent click targets. */
         #sheSmartRoster .she-smart-check,
@@ -451,27 +430,19 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
             display:inline-flex; align-items:center; gap:8px; min-height:40px;
             padding:0 8px; border-radius:6px; cursor:pointer; font-weight:700; color:#163e73;
         }
-        .roster-smart-select-hint { font-size:12px; color:#64748b; }
+        .roster-smart-select-hint { font-size:12px; color:#53657e; }
         @media(max-width:720px) {
             .roster-smart-select-hint { flex-basis:100%; }
             #sheSmartRoster .roster-check-hit { width:44px; height:44px; flex-basis:44px; }
         }
         .roster-filter-hours {
             display:flex; flex-wrap:wrap; align-items:center; gap:6px;
-            margin-left:auto; padding-left:14px; border-left:1px solid #86efac;
-            min-width:0; max-width:100%; color:#14532d;
+            margin-left:auto; padding-left:14px; border-left:1px solid #dce7f6;
+            min-width:0; max-width:100%; color:#16286e;
         }
         .roster-filter-hours-title { font-size:13px; font-weight:700; white-space:nowrap; }
-        .roster-filter-hour-option {
-            display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
-            padding:4px 8px; border:1px solid #86efac; border-radius:4px;
-            font-size:13px; font-weight:600; background:#fff; cursor:pointer;
-        }
-        .roster-filter-hour-option input { margin:0; width:14px; height:14px; accent-color:#15803d; cursor:pointer; }
-        .roster-filter-hour-option:has(input:checked) { background:#dcfce7; border-color:#16a34a; }
-        .roster-filter-hour-option:focus-within { outline:2px solid #15803d; outline-offset:2px; }
         @media (max-width:720px) {
-            .roster-filter-hours { flex-basis:100%; margin-left:0; padding:10px 0 0; border-left:0; border-top:1px solid #86efac; }
+            .roster-filter-hours { flex-basis:100%; margin-left:0; padding:10px 0 0; border-left:0; border-top:1px solid #dce7f6; }
         }
 
         .btn {
@@ -485,15 +456,16 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
         }
         .btn-primary { background: var(--primary); color: white; }
         .btn-primary:hover { background: var(--primary-hover); }
-        .btn-success { background: #16a34a; color: white; }
-        .btn-success:hover { background: #15803d; }
-        .btn-danger { background: var(--danger); color: white; }
-        .btn-danger:hover { background: var(--danger-hover); }
+        .btn-outline { background: #fff; color: #16286e; border: 1px solid #d4e0ee; }
+        .btn-outline:hover { background: #f0f6fc; }
+        .btn-danger { background: #fff; color: #b91c1c; border: 1px solid #f0c4c4; }
+        .btn-danger:hover { background: #fff5f5; }
         
         .btn-action-blue { 
             background: var(--primary); 
             color: white; 
             font-size: 12px; 
+            min-height: 28px;
             padding: 6px 10px; 
             font-weight: 600;
         }
@@ -699,8 +671,6 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
         .roster-lock-card p { color:#475569; font-size:14px; line-height:1.65; margin-bottom:18px; }
         .roster-header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
         .roster-nav { border:1px solid #cbd5e1; color:#16286e; background:#fff; }
-        .roster-info-line { display:flex; align-items:center; flex-wrap:wrap; gap:10px;
-          margin-top:8px; font-size:12px; color:#64748b; }
         .roster-auth-badge { background:#e8efff; color:#16286e; font-weight:700;
           border:1px solid #d3e2ff; padding:5px 9px; border-radius:99px; }
         #rosterSaveStatus { font-size:12px; font-weight:700; color:#475569; }
@@ -727,7 +697,7 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
         .roster-pagination {display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 14px;
           padding:10px 12px;border:1px solid #dbe7f5;border-radius:8px;background:#f8fbff;font-size:12px;}
         .roster-pagination #rosterPageInfo {font-weight:800;color:#16286e;margin-right:6px;}
-        .roster-pagination #rosterSelectedCount {font-weight:700;color:#1d4ed8;}
+        .roster-pagination #rosterSelectedCount {font-weight:700;color:#16286e;}
         .roster-pagination-hint {color:#64748b;}
         .table-container{overflow-anchor:none;overflow-y:auto;}
         #dataTable .roster-virtual-spacer tr,#dataTable .roster-virtual-spacer td{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}
@@ -744,7 +714,7 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
           .btn { padding:8px 10px; font-size:12px; }
         }
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
-    .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
+    .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:7px 4px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
 /* mobile-roster.css (media screen) */
 @media screen{
 /* ROSTER: PC의 4,050px 표는 보존하고, 좁은 화면에서 각 근로자의 세부 정보를 접고 펼칩니다. */
@@ -756,12 +726,10 @@ html.ehs-roster-mobile-privacy #sheRosterDetail .roster-phone-copy-tools { displ
   .page-title { font-size:19px!important; line-height:1.4; overflow-wrap:anywhere; }
   .roster-header-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .roster-header-actions .btn { min-height:40px; padding:9px 6px; white-space:normal; overflow-wrap:anywhere; }
-  .roster-info-line { gap:5px 8px; overflow-wrap:anywhere; }
   .control-panel { display:grid; grid-template-columns:minmax(0,1fr)!important; gap:9px; padding:12px!important; }
   .control-group, .control-group input, .control-group select { width:100%; min-width:0; }
   input, select { font-size:16px!important; }
   .quick-tool-box,.status-filter-box { padding:11px!important; gap:9px; align-items:flex-start; }
-  .hour-radio-group { flex-wrap:wrap; gap:8px; }
   .action-bar { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
   .action-bar > div:last-child { display:grid!important; grid-template-columns:1fr 1fr; }
   .action-bar .btn, .bottom-action-bar .btn { min-height:42px; }

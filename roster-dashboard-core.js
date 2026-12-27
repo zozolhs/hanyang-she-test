@@ -203,7 +203,7 @@ async function verifyRosterAccess(force = false) {
       const result = await window.SHESEC.guard('roster', true);
       if (!result.ok) {
         rosterState.authorized = false;
-        displayAccess(result.reason === 'maintenance' ? '🔧 서버 점검 중' : '🔒 ROSTER 접근 제한',
+        displayAccess(result.reason === 'maintenance' ? '서버 점검 중' : 'ROSTER 접근 제한',
           '승인된 ROSTER 권한 관리자만 접속할 수 있습니다. EHS 플랫폼에서 로그인하세요.',
           result.reason === 'maintenance');
         return false;
@@ -215,13 +215,13 @@ async function verifyRosterAccess(force = false) {
       rosterState.isSuper = result.profile.role === 'super_admin';
       applyRosterWritePermissions();
       rosterState.lastVerifiedAt = Date.now();
-      $('rosterAuthBadge').textContent = rosterState.isSuper ? '🛡️ 최고관리자' :
-        `📋 ROSTER 관리자 · ${result.profile.name}`;
+      $('rosterAuthBadge').textContent = rosterState.isSuper ? '최고관리자' :
+        `ROSTER 관리자 · ${result.profile.name}`;
       unlockAccess(); void refreshRosterHealth(); return true;
     } catch (error) {
       rosterState.authorized = false;
       console.error('ROSTER 권한 확인 오류',error);
-      displayAccess('⚠️ 서버 인증 실패','Supabase 인증 또는 RLS 설정을 확인하세요.');
+      displayAccess('서버 인증 실패','Supabase 인증 또는 RLS 설정을 확인하세요.');
       return false;
     }
   })();
@@ -248,7 +248,7 @@ function requireRosterEdit() {
 
 function requireAccess() {
   if (!rosterState.authorized || !rosterState.ready) {
-    alert('🔒 연명부 접근 권한이 없거나 데이터 로딩 중입니다.');
+    alert('연명부 접근 권한이 없거나 데이터 로딩 중입니다.');
     return false;
   }
   return true;
@@ -580,7 +580,7 @@ function createRow(record) {
   checkCell.appendChild(checkHit);
   const numberCell=row.insertCell(),numberButton=document.createElement('button');
   numberButton.type='button';numberButton.className='roster-person-number';numberButton.title='근로자 상세정보 보기';
-  numberButton.textContent=String((rosterView.byIndex.get(data.uid)??0)+1);numberButton.setAttribute('aria-label',(data.name||'근로자')+' 상세정보 보기');
+  numberButton.textContent=String((rosterView.byIndex.get(data.uid)??0)+1);numberButton.setAttribute('aria-label',numberButton.textContent+' '+(data.name||'근로자')+' 상세정보 보기');
   numberCell.append(numberButton);row._rosterNumberButton=numberButton;
   for (const f of FIELD_DEFS) {
     const td = row.insertCell();td.dataset.rosterField=f.key;
@@ -595,8 +595,9 @@ function createRow(record) {
     input.readOnly = !canEditRoster();
     input.autocomplete = 'off';
     if (f.key === 'workerNo') input.maxLength = 32;
-    if(f.key==='educationBatch'){input.maxLength=5;input.title='차수 직접 지정 (예: 8 또는 8차)';td.classList.add('roster-batch-cell');}
+    if(f.key==='educationBatch'){input.maxLength=5;input.title='차수 직접 지정 (예: 8 또는 8차)';input.setAttribute('aria-label','차수');td.classList.add('roster-batch-cell');}
     if (f.key === 'notes') input.title = '특이사항 기록';
+    if (f.key === 'notes') input.setAttribute('aria-label', '비고');
     td.appendChild(input);
     row._rosterInputs[f.key] = input;
     if (ROSTER_DISPLAY_EDU_KEYS.includes(f.key)) appendRosterEducationParts(row,td,input,f);
@@ -739,7 +740,7 @@ function patchRosterRow(row, record) {
     if (changedWorker) check.setAttribute('aria-label', `선택: ${record.name || record.workerNo || '신규 인원'}`);
   }
   const number = String((rosterView.byIndex.get(record.uid) ?? 0) + 1);
-  if(row._rosterNumberButton){row._rosterNumberButton.textContent=number;row._rosterNumberButton.setAttribute('aria-label',(record.name||'근로자')+' 상세정보 보기');}
+  if(row._rosterNumberButton){row._rosterNumberButton.textContent=number;row._rosterNumberButton.setAttribute('aria-label',number+' '+(record.name||'근로자')+' 상세정보 보기');}
   let rulesChanged = changedWorker;
   for (const field of FIELD_DEFS) {
     const input = row._rosterInputs[field.key];
@@ -901,7 +902,7 @@ function validateRecordsForSave(items,rowNumber=index=>index+1) {
 
 function showSaveError(error) {
   console.error('ROSTER 저장 실패:', error);
-  setSaveStatus('⚠ 저장 실패 · 변경사항 미저장', 'error');
+  setSaveStatus('저장 실패 · 변경사항 미저장', 'error');
 }
 
 // Mere focus is not a write. Deferred date/batch inputs must still be protected
@@ -1054,7 +1055,7 @@ async function saveRoster(manual = true) {
     };
     const documents = [meta, ...rosterState.originalDocuments.slice(1)];
     const payload = {items, documents, updated_at:nowIso};
-    setSaveStatus('↻ 서버에 저장 중…');
+    setSaveStatus('서버에 저장 중…');
     let saved;
     if (rosterState.hasServerRow) {
       let query = rosterState.client.from(ROSTER_CONFIG.table)
@@ -1093,7 +1094,7 @@ async function saveRoster(manual = true) {
     return true;
   } catch (error) {
     showSaveError(error);
-    if (error?.partial) setSaveStatus(`⚠ ${error.partial.total.toLocaleString('ko-KR')}건 중 ${error.partial.saved.toLocaleString('ko-KR')}건 저장 · 나머지는 화면에 남아 있음 · 다시 저장하세요`, 'error');
+    if (error?.partial) setSaveStatus(`${error.partial.total.toLocaleString('ko-KR')}건 중 ${error.partial.saved.toLocaleString('ko-KR')}건 저장 · 나머지는 화면에 남아 있음 · 다시 저장하세요`, 'error');
     if (manual) alert(`연명부 저장에 실패했습니다.\n${error.message || String(error)}\n저장되지 않은 데이터는 화면에 남아 있습니다.`);
     return false;
   } finally {
@@ -1431,18 +1432,18 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
   const button=$('excelDownloadButton');
   rosterState.exportInProgress=true;
   button.disabled=true;
-  button.textContent='↻ 엑셀 도구 불러오는 중…';
+  button.textContent='엑셀 도구 불러오는 중…';
   const exportAccount=rosterState.user?.id;
   try {
     const exportToken=sessionStorage.getItem('she_v24_opaque_session_test');
     const sameExportSession=()=>!!exportToken&&exportToken===sessionStorage.getItem('she_v24_opaque_session_test')&&rosterState.user?.id===exportAccount;
     const paged=pagedRoster();
-    const exportRows=(paged?await paged.exportRows(rosterView.selected,count=>{button.textContent='↻ 명단 '+count+'명 읽는 중…';}):rosterExportRecords(rosterView.records,rosterView.selected)).map(normalizeRecord);
+    const exportRows=(paged?await paged.exportRows(rosterView.selected,count=>{button.textContent='명단 '+count+'명 읽는 중…';}):rosterExportRecords(rosterView.records,rosterView.selected)).map(normalizeRecord);
     const [,renderer]=await Promise.all([window.EHSLibs.ensure('exceljs'),ensureRosterExcelRenderer()]);
     if(!requireAccess()||!sameExportSession()||window.SHEMobileExportGuard?.block("roster_excel"))return;
-    button.textContent='↻ 엑셀 양식 작성 중…';
+    button.textContent='엑셀 양식 작성 중…';
     const workbook=new ExcelJS.Workbook();
-    await renderer.write(workbook,exportRows,(done,total)=>{button.textContent='↻ 엑셀 '+done+'/'+total+'명 작성 중…';});
+    await renderer.write(workbook,exportRows,(done,total)=>{button.textContent='엑셀 '+done+'/'+total+'명 작성 중…';});
     const buffer=await workbook.xlsx.writeBuffer();
     if(!requireAccess()||!sameExportSession()||window.SHEMobileExportGuard?.block("roster_excel"))return;
     const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
@@ -1461,7 +1462,7 @@ async function exportRosterExcel() { if (window.SHEMobileExportGuard?.block("ros
   } finally {
     rosterState.exportInProgress=false;
     button.disabled=false;
-    button.textContent='📥 엑셀 다운로드';
+    button.textContent='엑셀 다운로드';
   }
 }
 
@@ -2105,7 +2106,7 @@ function showRosterImportReport(report,applied) {
   const panel=$('rosterImportAudit');
   panel.hidden=false;
   panel.open=Boolean(report.entries.length);
-  $('rosterImportAuditSummary').textContent='📋 '+rosterAuditSummary(report,applied);
+  $('rosterImportAuditSummary').textContent=''+rosterAuditSummary(report,applied);
   $('rosterImportAuditDetails').textContent=report.entries.length
     ? report.entries.slice(0,80).map(x=>`[${x.kind}] ${x.where} / ${x.worker} — ${x.note}`).join('\n')+
        (report.entries.length>80?`\n…나머지 ${report.entries.length-80}건은 CSV 보고서를 다운로드하여 확인하세요.`:'')
@@ -2262,9 +2263,9 @@ async function importRosterExcel(file, mode='protect') {
   mode=mode==='latest'?'latest':'protect';
   const status=$('rosterImportStatus');
   try {
-    status.textContent='↻ 엑셀 도구 불러오는 중…';
+    status.textContent='엑셀 도구 불러오는 중…';
     await window.EHSLibs.ensure('xlsx');
-    status.textContent=`↻ ${file.name} 분석 중…`;
+    status.textContent=`${file.name} 분석 중…`;
     const buffer=await file.arrayBuffer();
     if(!requireRosterEdit())return;
     const book=await readRosterWorkbook(buffer);
@@ -2276,13 +2277,13 @@ async function importRosterExcel(file, mode='protect') {
     }
     if(!requireRosterEdit())return;
     if(rosterView.pendingEducationParts.size || rosterState.saving || rosterState.autosavePaused){
-      status.textContent='⚠ 기존 저장 처리 또는 충돌 해결 후 다시 업로드해 주세요.';
+      status.textContent='기존 저장 처리 또는 충돌 해결 후 다시 업로드해 주세요.';
       alert(status.textContent);return;
     }
     const excluded=new Set(groups.filter(g=>g.choice==='exclude').map(g=>g.key));
     const selected=result.records.filter((record,index)=>!excluded.has(rosterImportGroupKey(record,index)));
     const paged=pagedRoster();
-    if(paged)status.textContent='↻ 서버 명단과 비교 중…';
+    if(paged)status.textContent='서버 명단과 비교 중…';
     const importBase=paged?await paged.importBase(selected):null;
     if(!requireRosterEdit())return;
     const importRevision=rosterState.revision,importStamp=rosterState.serverTimestamp;
@@ -2317,11 +2318,11 @@ async function importRosterExcel(file, mode='protect') {
       if(importBase)paged.applyImport(importBase,importChanges);
       else renderRows(merged.records);
       markDirty();
-      status.textContent='↻ 업로드 데이터 서버 저장 중…';
+      status.textContent='업로드 데이터 서버 저장 중…';
       saved=await saveRoster(false);
       if(importBase)await filterTable();
       headline=saved?'서버 저장 완료':'서버 저장 미확인 · 화면 변경사항은 남아 있습니다. 저장 상태를 확인하세요.';
-      status.textContent=saved?`✓ ${s.added}명 추가 · 교육 ${s.updatedEducation}건 갱신 · 서버 저장 완료`:'⚠ 업로드 변경사항 서버 저장 미확인';
+      status.textContent=saved?`✓ ${s.added}명 추가 · 교육 ${s.updatedEducation}건 갱신 · 서버 저장 완료`:'업로드 변경사항 서버 저장 미확인';
     } else if(applied) {
       headline='변경할 데이터 없음 · 기존 명부 유지';
       status.textContent='✓ '+headline;
@@ -2331,7 +2332,7 @@ async function importRosterExcel(file, mode='protect') {
     rosterImportResultDialog({...merged,applied:applied&&saved},headline);
   } catch(error) {
     console.error('ROSTER 엑셀 분석 오류:',error);
-    status.textContent='⚠ 엑셀 업로드 오류 · 기존 명부 유지';
+    status.textContent='엑셀 업로드 오류 · 기존 명부 유지';
     alert('엑셀 업로드가 중단됐습니다.\n'+(error.message||String(error)));
   } finally { rosterState.importing=false; $('excelUpload').value=''; $('overwriteExcelUpload').value=''; }
 }
@@ -2500,8 +2501,8 @@ async function initializeRoster() {
     await loadRoster(true);
   } catch (error) {
     console.error('ROSTER 초기화 실패:',error);
-    displayAccess('⚠️ 연명부 불러오기 실패', `데이터를 불러오지 못했습니다. ${error.message || String(error)}`);
-    setSaveStatus('⚠ 서버 조회 실패', 'error');
+    displayAccess('연명부 불러오기 실패', `데이터를 불러오지 못했습니다. ${error.message || String(error)}`);
+    setSaveStatus('서버 조회 실패', 'error');
   }
 }
 

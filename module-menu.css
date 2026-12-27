@@ -1,0 +1,147 @@
+/* 안전·보건·실적 메뉴 화면이 함께 쓰는 모양 (2026-12-27에 세 화면의 같은 \3c style>을 옮김) */
+:root{color-scheme:light;--navy:#111827;--blue:#1d4ed8;--green:#15803d;--text:#172b4d;--muted:#64748b;--line:#d7e2ee;--bg:#eef3f8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font:15px/1.6 'Malgun Gothic',system-ui,sans-serif;color:var(--text)}[hidden]{display:none!important}
+header{background:#0b4388;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;flex-wrap:wrap}header strong{font-size:16px}header a{color:#fff;text-decoration:none;border:1px solid #475569;border-radius:7px;padding:7px 12px;font-size:13px}header a:hover{background:#263244}
+h1{font-size:clamp(22px,3vw,30px);text-align:center;margin:0;color:#172c65;letter-spacing:-.6px}.subtitle{text-align:center;color:var(--muted);margin:5px 0 26px}.cards{border-top:1px solid var(--line);padding-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.module{appearance:none;font:inherit;display:flex;flex-direction:column;text-align:left;background:#fff;color:var(--text);padding:24px;border:1px solid #d4deea;border-radius:12px;min-height:280px;cursor:pointer;min-width:0;transition:border-color .16s,box-shadow .16s,transform .16s}
+.module:hover:not(:disabled){border-color:var(--accent);box-shadow:0 7px 18px #1c335c12;transform:translateY(-2px)}
+.module:focus-visible,header a:focus-visible,#retry:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+.module:disabled{cursor:not-allowed;opacity:.58}.module .symbol{color:var(--accent);width:34px;height:34px;margin-bottom:14px}.module h2{font-size:20px;line-height:1.35;margin:0 0 5px;letter-spacing:-.4px}.module .description{font-size:13px;color:var(--muted);margin:0}.module ul{list-style:none;padding:15px 0 0;margin:17px 0 20px;border-top:1px solid var(--line);width:100%;font-size:14px;line-height:1.9}.module .enter{display:flex;align-items:center;justify-content:space-between;margin-top:auto;width:100%;background:var(--accent);color:#fff;font-weight:700;padding:9px 12px;border-radius:7px;font-size:14px}.module:disabled .enter{background:#64748b}
+#gate{text-align:center;color:var(--muted)}#gate h1{margin-bottom:12px}#retry{font:inherit;border:1px solid #b8c8df;border-radius:7px;background:#fff;color:var(--blue);padding:8px 14px;cursor:pointer}#accessNote{color:var(--muted);font-size:12px}
+@media(max-width:600px){main{padding:0 12px;margin:20px auto}.panel{padding:18px}.cards{grid-template-columns:1fr;gap:12px;padding-top:18px}.module{min-height:0;padding:20px}.module ul{margin:12px 0}.subtitle{font-size:13px;margin-bottom:18px}header{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){.module{transition:none}.module:hover{transform:none}}
+
+/* Health landing page only. Artwork is local SVG; no external image requests. */
+.health-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:center;min-height:264px;padding:30px 36px 42px;border:1px solid #d3e3f5}
+.health-hero .hero-copy{position:relative;z-index:1;padding-left:16px;border-left:5px solid #1459a4}
+.health-hero h1{font-size:clamp(30px,4.2vw,49px);text-align:left;letter-spacing:-1.7px}
+.health-hero .hero-text{font-size:clamp(15px,1.8vw,19px);word-break:keep-all}
+.health-hero .hero-art{display:block;position:relative;z-index:1;justify-self:center}
+.health-hero .hero-waves{position:absolute;z-index:0;inset:auto 0 0;width:100%;pointer-events:none}
+#menu .subtitle{text-align:left;font-size:13px;margin:20px 2px 10px;color:#526a86;font-weight:600}
+#menu .cards{border-top:0;padding-top:0}
+@media(max-width:600px){
+  .health-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);min-height:170px;padding:18px 13px 32px;gap:4px}
+  .health-hero .hero-copy{border-left-width:3px;padding-left:8px}
+  .health-hero h1{font-size:26px;letter-spacing:-.8px;margin-bottom:8px}
+  .health-hero .hero-text{font-size:12px;line-height:1.55}
+  .health-hero .hero-waves{height:53px}
+  #menu .subtitle{margin:15px 2px 9px}
+  #menu .module{min-height:0}
+}
+
+/* Full-width corporate portal shell; local to health_menu.html. */
+.portal-header{padding:12px 26px;position:relative;z-index:2}
+.portal-brand{display:flex;align-items:center;min-width:0}
+.portal-brand strong{letter-spacing:-1.1px;white-space:nowrap}
+.portal-brand strong span{font-weight:400;letter-spacing:-.6px}
+.brand-divider{width:1px;flex:none}
+.portal-name{font-weight:700;white-space:nowrap}
+main{max-width:none;margin:0;padding:0}
+.panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+#gate{max-width:640px;margin:clamp(28px,10vh,100px) auto;padding:30px 20px;background:white;border:1px solid var(--line);border-radius:12px}
+#menu{display:grid;grid-template-columns:244px minmax(0,1fr)}
+.health-sidebar{border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0}
+.sidebar-caption{font-size:11px;color:#56728f;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px}
+.health-sidebar nav{display:grid;gap:6px}
+.health-sidebar nav a,.side-current{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none}
+.health-sidebar nav svg{width:21px;height:21px;flex:none}
+.health-sidebar nav a:hover{background:#edf4fc;color:#0b478e}
+.health-sidebar .side-current{color:#fff}
+.health-sidebar a:focus-visible,.health-breadcrumb a:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.sidebar-footer{margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px}
+.sidebar-footer small{font-size:11px;letter-spacing:.4px;color:#5a718b}
+.health-workspace{min-width:0;margin:0 auto}
+.health-breadcrumb{display:flex;align-items:center}
+.health-breadcrumb a{color:#526d8a;text-decoration:none}
+.health-hero{min-height:clamp(252px,25vw,356px);padding:32px clamp(24px,4vw,62px) 55px}
+.health-hero h1{font-size:clamp(32px,4vw,56px);letter-spacing:-2px}
+.work-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 12px}
+.work-heading h2{font-size:19px;color:#173558;margin:0;font-weight:800}
+#menu .work-heading .subtitle{margin:0;font-size:13px;font-weight:500}
+#menu .cards{gap:16px}
+#menu .module .symbol{width:36px;height:36px;padding:6px;border-radius:8px;box-sizing:content-box;margin-bottom:12px}
+#menu .module .enter{border-radius:8px}
+#accessNote{text-align:left;margin:15px 3px 0}
+@media(min-width:901px){.health-sidebar{position:sticky;top:0;align-self:start}}
+@media(max-width:900px){#menu{grid-template-columns:190px minmax(0,1fr)}.health-workspace{padding:16px}.health-hero .hero-waves{height:78px}#menu .module{padding:17px;min-height:0}.module h2{font-size:18px}.portal-brand{gap:10px}}
+@media(max-width:650px){.portal-header{min-height:56px;padding:10px 12px;gap:8px}.portal-name,.brand-divider{display:none}#menu{display:block;min-height:calc(100vh - 56px)}.health-sidebar{padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}.health-sidebar nav{grid-template-columns:1fr 1fr;gap:8px}.health-sidebar nav a,.side-current{min-height:38px;padding:6px 10px;font-size:13px;gap:8px}.health-sidebar nav svg{width:17px;height:17px}.sidebar-caption,.sidebar-footer{display:none}.health-breadcrumb{margin-bottom:10px}.health-hero h1{letter-spacing:-1px}.health-hero .hero-copy{padding-left:8px;border-left-width:3px}.work-heading{margin:16px 0 10px}#menu .cards{gap:11px}#gate{margin:24px 12px}}
+
+/* Health-only dashboard additions, no API or database dependencies. */
+.brand-lockup{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.portal-logo{flex:none}
+#menu .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+#menu .module{padding:19px 20px;min-height:222px}
+#menu .module h2{font-size:clamp(17px,1.5vw,20px);word-break:keep-all}
+#menu .module.planned-module:disabled{opacity:1;background:#fff;cursor:not-allowed}
+#menu .planned-module .enter{background:#e8eff7;color:#607792}
+.health-overview{margin-top:22px;padding:20px 22px;background:#fff;border:1px solid #dce6f1}
+.overview-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.overview-heading h2{display:flex;align-items:center;gap:9px;font-size:19px;color:#173558;margin:0}
+.overview-heading h2 svg{width:22px;height:22px;color:#14569f}
+.overview-heading>span{font-size:12px;color:#56728f}
+.overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.overview-item{background:#eaf3fd;border:1px solid #e0ebf8;border-radius:10px;padding:17px 18px;min-width:0}
+.overview-label{display:flex;align-items:center;gap:9px;color:#173558;font-size:15px;font-weight:750;word-break:keep-all}
+.overview-label svg{width:25px;height:25px;color:#155395;flex:none}
+.overview-value{font-size:36px;font-weight:800;line-height:1.2;color:#0b3267;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.overview-value small{font-size:15px;font-weight:600}
+.overview-item p{margin:0;color:#4a627e;font-size:11px}
+@media(max-width:1050px){#menu .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#menu .cards{grid-template-columns:1fr}#menu .module{min-height:0;padding:17px}.brand-lockup{gap:7px}.health-overview{padding:14px 12px;margin-top:15px}.overview-grid{gap:7px}.overview-item{padding:10px 7px}.overview-label{flex-direction:column;align-items:flex-start;gap:4px;font-size:12px}.overview-label svg{width:20px;height:20px}.overview-value{font-size:26px}.overview-value small{font-size:12px}.overview-item p{font-size:11px}.overview-heading h2{font-size:17px}}
+
+/* White workspace and native disclosure; no changes to authentication or JS. */
+:root{--bg:#fff}
+body,.health-workspace,#menu{background:#fff}
+.health-sidebar{background:#fff}
+.workspace-disclosure{display:flex;flex-direction:column;flex:1;min-width:0}
+.workspace-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none}
+.workspace-toggle::-webkit-details-marker{display:none}
+.workspace-toggle::marker{content:""}
+.workspace-toggle .sidebar-caption{display:block;margin:0;white-space:nowrap}
+.workspace-toggle:hover{background:#edf4fc}
+.workspace-toggle:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.workspace-chevron{width:21px;height:21px;flex:none}
+.workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(180deg)}
+.workspace-disclosure:not([open]) .workspace-toggle{margin-bottom:0}
+.workspace-disclosure:not([open])>.sidebar-footer,.workspace-disclosure:not([open])>nav{display:none}
+@media(min-width:651px){
+  #menu:has(.workspace-disclosure:not([open])){grid-template-columns:58px minmax(0,1fr)}
+  #menu:has(.workspace-disclosure:not([open])) .health-sidebar{padding:17px 7px}
+  .workspace-disclosure:not([open]) .workspace-toggle{justify-content:center;padding:7px 0}
+  .workspace-disclosure:not([open]) .sidebar-caption{display:none}
+}
+@media(max-width:650px){
+  .workspace-toggle{padding:5px 10px;min-height:32px;margin-bottom:4px}
+  .workspace-chevron{width:17px;height:17px;transform:rotate(90deg)}
+  .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(-90deg)}
+  .workspace-toggle .sidebar-caption{display:block;font-size:11px}
+}
+
+/* Match the EHS main portal's white header, navy branding and light pictogram theme. */
+.portal-header{background:#fff;color:#16286e;border-bottom:1px solid #16286e;min-height:56px;padding:10px clamp(14px,2vw,30px);box-shadow:none}
+.portal-brand{color:#16286e;gap:18px}
+.portal-brand strong{font-size:23px;line-height:1;letter-spacing:-.03em;font-family:Pretendard,'Arial Black',sans-serif;font-weight:800}
+.portal-logo{width:32px;height:28px}
+.brand-divider{background:#b6c6db;height:24px}
+.portal-name{color:#16286e;font-size:15px}
+#menu{min-height:calc(100vh - 56px)}
+.health-workspace{max-width:none;width:100%;padding:12px 16px 36px}
+.health-breadcrumb{color:#16286e;font-size:13px;font-weight:750;gap:9px;margin:0 0 13px 4px}
+.health-hero{background:radial-gradient(ellipse at 12% 48%,#fff 0%,#f0f6fd 35%,#c4e1fb 100%);border-color:#dce9f8;border-radius:16px;box-shadow:0 2px 8px #16286e08;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);min-height:clamp(235px,24vw,355px);padding:26px clamp(22px,4vw,64px) 34px;gap:8px}
+.health-hero .hero-copy{border:0;padding:0;min-width:0}
+.health-hero h1{font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;border:0;padding:0}
+.health-hero .hero-text{font-size:clamp(15px,1.7vw,25px);font-weight:650;color:#435871;letter-spacing:-.02em;line-height:1.6;margin:12px 0 0}
+.health-hero .hero-art{height:auto;max-height:282px;width:100%;overflow:visible}
+.health-hero .hero-waves{height:28%}
+#menu .module,.health-overview{border-color:#dce7f6;border-radius:12px;box-shadow:0 3px 9px #15286e10}
+#menu .module:hover:not(:disabled){transform:none;border-color:#9ebfe9;box-shadow:0 5px 14px #16286e18}
+#menu .module .symbol{background:#e7f2fd;color:#1252aa}
+#menu .module h2{color:#101f58;letter-spacing:-.045em}
+#menu .module .description{color:#435871}
+#menu .module .enter{background:#eff6fd;color:#16286e;border:1px solid #dce7f6}
+#menu .module:disabled .enter{background:#f1f5f9;color:#64748b}
+.health-sidebar .side-current{background:#16286e}
+@media(min-width:901px){.health-sidebar{min-height:calc(100vh - 56px)}}
+@media(max-width:900px){.health-hero{min-height:210px;padding:22px 20px 34px}.health-hero .hero-art{max-height:190px}}
+@media(max-width:650px){.portal-brand{gap:8px}.portal-brand strong{font-size:19px}.portal-logo{width:25px;height:23px}.health-workspace{padding:12px 12px 28px}.health-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px;gap:12px}.health-hero h1{font-size:28px}.health-hero .hero-copy{padding:0;border:0}.health-hero .hero-text{font-size:14px;margin-top:6px}.health-hero .hero-art{max-height:140px}.health-hero .hero-waves{height:28%}}

@@ -1,7 +1,7 @@
 
         :root {
-            --primary: #0052cc;
-            --primary-hover: #0747a6;
+            --primary: #16286e;
+            --primary-hover: #101f58;
             --bg-color: #f8fafc;
             --card-bg: #ffffff;
             --text-main: #0f172a;
@@ -68,29 +68,15 @@
             flex-wrap: wrap;
         }
         .quick-tool-box span.title { font-weight: 700; color: #004080; margin-right: 5px; }
-        
-        .hour-radio-group {
-            display: inline-flex;
-            gap: 8px;
-            background: #fff;
-            padding: 4px 8px;
-            border-radius: 6px;
-            border: 1px solid #b3d4fc;
-            margin-right: 10px;
-            align-items: center;
-        }
-        .hour-radio-group { flex-wrap:wrap; }
         #rosterHealthHeader[hidden],#dataTable .roster-health-cell[hidden],#sheSmartHealthQuick[hidden]{display:none!important}
         .roster-health-cell[data-state="hold"],.roster-health-badge[data-state="hold"]{color:#991b1b;background:#fee2e2;font-weight:700}
         .roster-health-cell[data-state="cleared"],.roster-health-badge[data-state="cleared"]{color:#1d4ed8;background:#dbeafe;font-weight:700}
         .roster-health-badge{display:inline-block;padding:3px 6px;border-radius:5px;font-size:12px;white-space:nowrap}
         #dataTable .roster-health-cell{font-size:13px;white-space:nowrap}
 
-        .hour-radio-group label { font-size: 12px; font-weight: 700; color: #004080; cursor: pointer; display: flex; align-items: center; gap: 3px; }
-
         .status-filter-box {
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
+            background: #f4f8fd;
+            border: 1px solid #dce7f6;
             padding: 14px 18px;
             border-radius: 8px;
             margin-bottom: 20px;
@@ -99,21 +85,21 @@
             gap: 16px;
             align-items: center;
         }
-        .status-filter-box .filter-box-title { font-weight: 700; font-size: 13px; color: #166534; margin-right: 5px; }
+        .status-filter-box .filter-box-title { font-weight: 700; font-size: 13px; color: #16286e; margin-right: 5px; }
         .checkbox-label {
             display: inline-flex;
             align-items: center;
             gap: 5px;
             font-size: 13px;
             font-weight: 600;
-            color: #14532d;
+            color: #16286e;
             cursor: pointer;
             background: #fff;
             padding: 4px 10px;
             border-radius: 4px;
-            border: 1px solid #86efac;
+            border: 1px solid #d4e0ee;
         }
-        .checkbox-label input { cursor:pointer; width:24px; height:24px; margin:0; accent-color:#15803d; }
+        .checkbox-label input { cursor:pointer; width:24px; height:24px; margin:0; accent-color:#16286e; }
         .checkbox-label { min-height:36px; box-sizing:border-box; }
         /* Larger native checkboxes and independent click targets. */
         #sheSmartRoster .she-smart-check,
@@ -140,27 +126,19 @@
             display:inline-flex; align-items:center; gap:8px; min-height:40px;
             padding:0 8px; border-radius:6px; cursor:pointer; font-weight:700; color:#163e73;
         }
-        .roster-smart-select-hint { font-size:12px; color:#64748b; }
+        .roster-smart-select-hint { font-size:12px; color:#53657e; }
         @media(max-width:720px) {
             .roster-smart-select-hint { flex-basis:100%; }
             #sheSmartRoster .roster-check-hit { width:44px; height:44px; flex-basis:44px; }
         }
         .roster-filter-hours {
             display:flex; flex-wrap:wrap; align-items:center; gap:6px;
-            margin-left:auto; padding-left:14px; border-left:1px solid #86efac;
-            min-width:0; max-width:100%; color:#14532d;
+            margin-left:auto; padding-left:14px; border-left:1px solid #dce7f6;
+            min-width:0; max-width:100%; color:#16286e;
         }
         .roster-filter-hours-title { font-size:13px; font-weight:700; white-space:nowrap; }
-        .roster-filter-hour-option {
-            display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
-            padding:4px 8px; border:1px solid #86efac; border-radius:4px;
-            font-size:13px; font-weight:600; background:#fff; cursor:pointer;
-        }
-        .roster-filter-hour-option input { margin:0; width:14px; height:14px; accent-color:#15803d; cursor:pointer; }
-        .roster-filter-hour-option:has(input:checked) { background:#dcfce7; border-color:#16a34a; }
-        .roster-filter-hour-option:focus-within { outline:2px solid #15803d; outline-offset:2px; }
         @media (max-width:720px) {
-            .roster-filter-hours { flex-basis:100%; margin-left:0; padding:10px 0 0; border-left:0; border-top:1px solid #86efac; }
+            .roster-filter-hours { flex-basis:100%; margin-left:0; padding:10px 0 0; border-left:0; border-top:1px solid #dce7f6; }
         }
 
         .btn {
@@ -174,15 +152,16 @@
         }
         .btn-primary { background: var(--primary); color: white; }
         .btn-primary:hover { background: var(--primary-hover); }
-        .btn-success { background: #16a34a; color: white; }
-        .btn-success:hover { background: #15803d; }
-        .btn-danger { background: var(--danger); color: white; }
-        .btn-danger:hover { background: var(--danger-hover); }
+        .btn-outline { background: #fff; color: #16286e; border: 1px solid #d4e0ee; }
+        .btn-outline:hover { background: #f0f6fc; }
+        .btn-danger { background: #fff; color: #b91c1c; border: 1px solid #f0c4c4; }
+        .btn-danger:hover { background: #fff5f5; }
         
         .btn-action-blue { 
             background: var(--primary); 
             color: white; 
             font-size: 12px; 
+            min-height: 28px;
             padding: 6px 10px; 
             font-weight: 600;
         }
@@ -388,8 +367,6 @@
         .roster-lock-card p { color:#475569; font-size:14px; line-height:1.65; margin-bottom:18px; }
         .roster-header-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
         .roster-nav { border:1px solid #cbd5e1; color:#16286e; background:#fff; }
-        .roster-info-line { display:flex; align-items:center; flex-wrap:wrap; gap:10px;
-          margin-top:8px; font-size:12px; color:#64748b; }
         .roster-auth-badge { background:#e8efff; color:#16286e; font-weight:700;
           border:1px solid #d3e2ff; padding:5px 9px; border-radius:99px; }
         #rosterSaveStatus { font-size:12px; font-weight:700; color:#475569; }
@@ -416,7 +393,7 @@
         .roster-pagination {display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 14px;
           padding:10px 12px;border:1px solid #dbe7f5;border-radius:8px;background:#f8fbff;font-size:12px;}
         .roster-pagination #rosterPageInfo {font-weight:800;color:#16286e;margin-right:6px;}
-        .roster-pagination #rosterSelectedCount {font-weight:700;color:#1d4ed8;}
+        .roster-pagination #rosterSelectedCount {font-weight:700;color:#16286e;}
         .roster-pagination-hint {color:#64748b;}
         .table-container{overflow-anchor:none;overflow-y:auto;}
         #dataTable .roster-virtual-spacer tr,#dataTable .roster-virtual-spacer td{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;}
@@ -433,5 +410,5 @@
           .btn { padding:8px 10px; font-size:12px; }
         }
         @media (max-width:440px) { .control-panel {grid-template-columns:1fr;} }
-    .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:5px 2px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
+    .roster-date-sort{appearance:none;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:7px 4px;white-space:nowrap}.roster-date-sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}.roster-date-sort span{display:inline-block;min-width:1em}.roster-date-sort[aria-pressed="true"] span{font-weight:900}
     

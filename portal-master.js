@@ -79,7 +79,7 @@ if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&
  // Both the legacy header and module cards now use the verified V24 identity.
  const dot=$('currentUserDot'),role=$('currentUserRoleBadge');
  if(dot)dot.className='w-2 h-2 rounded-full '+(state.authorized?'bg-emerald-500':'bg-slate-400');
- if(role){role.textContent=!state.authorized?'미로그인':isSuper()?'최고관리자':u?.role==='admin'?'관리자':u?.role==='viewer_admin'?'조회관리자':'일반 사용자';role.className='px-1.5 py-0.5 rounded text-[10px] '+(isSuper()?'font-extrabold bg-blue-600 text-white':'font-bold bg-slate-200 text-slate-700');}
+ if(role){role.textContent=!state.authorized?'미로그인':isSuper()?'최고관리자':u?.role==='admin'?'관리자':u?.role==='viewer_admin'?'조회관리자':'일반 사용자';role.className='px-1.5 py-0.5 rounded text-[11px] '+(isSuper()?'font-extrabold bg-blue-600 text-white':'font-bold bg-slate-200 text-slate-700');}
 }
 function applyPortalView(view){
  if(!state.authorized)return;
@@ -180,7 +180,7 @@ async function showCurrentPermissions(){
  const dlg=el('div',null,'position:fixed;inset:0;z-index:100080;background:#020617b5;display:flex;align-items:center;justify-content:center;padding:18px;');
  dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-label','내 권한 보기');
  const box=el('section',null,'background:white;border-radius:18px;width:min(450px,100%);max-height:90vh;overflow:auto;padding:24px;box-shadow:0 20px 60px #02061755');
- const heading=el('h2','🔐 내 업무 권한','color:#16286e;font-weight:900;font-size:21px;margin:0 0 12px');
+ const heading=el('h2','내 업무 권한','color:#16286e;font-weight:900;font-size:21px;margin:0 0 12px');
  const content=el('div','서버에서 권한을 확인하는 중입니다.','color:#475569;font-size:13px');
  const actions=el('div',null,'display:flex;flex-wrap:wrap;gap:8px;margin-top:18px');
  const close=el('button','닫기','border:1px solid #cbd5e1;border-radius:9px;background:white;color:#334155;padding:9px 15px;font-weight:800;cursor:pointer');
@@ -228,7 +228,7 @@ function openPasswordChange(){
  backdrop.setAttribute('role','dialog');backdrop.setAttribute('aria-modal','true');
  backdrop.setAttribute('aria-label','비밀번호 변경');
  const box=document.createElement('div');box.className='she-gate-box';
- const title=document.createElement('h2');title.textContent='🔑 비밀번호 변경';
+ const title=document.createElement('h2');title.textContent='비밀번호 변경';
  const form=document.createElement('form');form.className='she-gate-form';
  const input=(label,auto)=>{
   const wrap=document.createElement('label');wrap.append(document.createTextNode(label+' '));
@@ -272,7 +272,7 @@ function openModule(module){
  if(previewModules.has(module)){if(!canControlUsers())return;location.href='ehs-preview.html?module='+encodeURIComponent(module);return;}
  if(module==='safety'&&!canSafetyView())return alert('SAFETY 열람 권한이 없습니다.');
  if(module==='admin'){if(!canControlUsers())return alert('최고관리자 전용입니다.');return openSecureAdmin();}
- if(!hasAccess(module))return alert(`🔒 ${module.toUpperCase()} 권한이 없습니다.`);
+ if(!hasAccess(module))return alert(`${module.toUpperCase()} 권한이 없습니다.`);
  const urls={safety:'safety_menu.html?v=20261202-structure1',health:'health_menu.html',roster:'roster.html',education:'dashboard.html',performance:'performance.html',statistics:'statistics.html'};
  if(urls[module]){
   // UI-only marker helps module pages distinguish portal navigation from direct entry.
@@ -286,7 +286,7 @@ function ensurePortalAdminTemplates(){
  if(ready())return Promise.resolve(window.EHSPortalAdminTemplates);
  if(portalAdminTemplatePending)return portalAdminTemplatePending;
  portalAdminTemplatePending=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src='./portal-admin-templates.js?v=20261211-main-split4';script.async=true;
+  const script=document.createElement('script');script.src='./portal-admin-templates.js?v=20261228-score1';script.async=true;
   let done=false,timer=null;
   const finish=err=>{if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;if(err){script.remove();reject(err);}else resolve(window.EHSPortalAdminTemplates);};
   script.onload=()=>finish(ready()?null:new Error('설정 화면 초기화 실패'));
@@ -310,14 +310,14 @@ function setupSecureAdmin(templates){
  signupToggle.id='sheV24SignupToggle';signupToggle.textContent='가입 신청 상태 확인';
  signupToggle.style.cssText='padding:8px 12px;border:1px solid #93c5fd;border-radius:9px;background:white;color:#1d4ed8;font-weight:800';
  const refreshMembers=document.createElement('button');
- refreshMembers.type='button';refreshMembers.textContent='↻ 회원 목록 새로고침';
+ refreshMembers.type='button';refreshMembers.textContent='회원 목록 새로고침';
  refreshMembers.id='sheSecureRefreshMembers';
  refreshMembers.style.cssText='padding:8px 12px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:#334155;font-weight:800';
  const securityButton=document.createElement('button');
- securityButton.type='button';securityButton.textContent='🛡 보안 이력';
+ securityButton.type='button';securityButton.textContent='보안 이력';
  securityButton.style.cssText=refreshMembers.style.cssText;
  const guardButton=document.createElement('button');
- guardButton.type='button';guardButton.textContent='🚫 보안 차단 관리';guardButton.id='sheSecurityGuardButton';
+ guardButton.type='button';guardButton.textContent='보안 차단 관리';guardButton.id='sheSecurityGuardButton';
  guardButton.style.cssText=refreshMembers.style.cssText;
  signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton);
  div.querySelector('.she-admin-table-wrap').before(signupBar);
@@ -348,7 +348,7 @@ function setupSecureAdmin(templates){
   try{
    await window.SHESEC.setRegistration(!current);
    await refreshSignupStatus();
-  }catch(err){signupStatus.textContent='⚠️ '+(err.message||'가입 접수 설정 오류');}
+  }catch(err){signupStatus.textContent=''+(err.message||'가입 접수 설정 오류');}
   finally{signupToggle.disabled=false;}
  });
  refreshMembers.addEventListener('click',async()=>{
@@ -411,7 +411,7 @@ async function refreshSignupStatus(){
  toggle.dataset.enabled=String(enabled);
  toggle.textContent=enabled?'신규 가입 접수 닫기':'신규 가입 접수 2시간 열기';
  const ending=enabled&&value.expires_at?new Date(value.expires_at).toLocaleString('ko-KR'):'';
- status.textContent=enabled?'✅ 신규 가입 접수 중 (자동 종료: '+ending+')':'🔒 현재 신규 회원가입 접수 중지';
+ status.textContent=enabled?'신규 가입 접수 중 (자동 종료: '+ending+')':'현재 신규 회원가입 접수 중지';
 }
 // On-demand security audit: independent of the permission editor, no automatic polling.
 let securityActorNames=new Map();
@@ -716,16 +716,16 @@ async function refreshUsers(){
      const confirmed=result?.account;
      if(result?.verified!==true||confirmed?.id!==u.id){
        row.dataset.sheDirty='1';
-       $('sheSecureMsg').textContent='⚠️ '+(result?.message||'저장 후 최신 서버 상태 확인이 필요합니다. 회원 목록을 새로고침하세요.');
+       $('sheSecureMsg').textContent=''+(result?.message||'저장 후 최신 서버 상태 확인이 필요합니다. 회원 목록을 새로고침하세요.');
        return;
      }
      u.role=confirmed.role;u.status=confirmed.status;u.permissions=confirmed.permissions;u.updated_at=confirmed.updated_at;
      u.locked_until=confirmed.locked_until||null;u.server_now=result.server_now;
      const locked=renderLoginLock(lockInfo,u);
      row.dataset.sheDirty='0';
-     $('sheSecureMsg').textContent='✅ '+u.name+' 계정의 상태·권한이 서버에서 확인됐습니다.'+
+     $('sheSecureMsg').textContent=''+u.name+' 계정의 상태·권한이 서버에서 확인됐습니다.'+
        (u.status==='approved'?(locked?' 단, 기존 보안 잠금이 해제된 후 로그인할 수 있습니다.':' 승인 완료 · 즉시 로그인 가능 (점검 모드 및 인증 제한 제외).'):'');
-    }catch(err){$('sheSecureMsg').textContent='⚠️ '+err.message;}
+    }catch(err){$('sheSecureMsg').textContent=''+err.message;}
     finally{controls.forEach((c,i)=>c.disabled=disabledBefore[i]);save.disabled=mySelf;}
    };
    const actions=cell('');
@@ -734,14 +734,14 @@ async function refreshUsers(){
    const detail=document.createElement('button');detail.type='button';detail.textContent='세부 설정';detail.className='perm-v2-detail';detail.disabled=mySelf;detail.onclick=()=>window.SHEPermissionV2.openEditor({user:u,users,checks,role,onApply:markDirty,allowed:()=>canControlUsers()&&settingsView==='permission'&&row.isConnected&&!save.disabled});group.append(detail,save);
    if(!mySelf&&u.role!=='super_admin'){
     const remove=document.createElement('button');
-    remove.type='button';remove.textContent='🗑 삭제';
+    remove.type='button';remove.textContent='삭제';
     remove.title=u.login_id+' 계정 영구 삭제';
     remove.setAttribute('aria-label',u.name+' ('+u.login_id+') 계정 삭제');
     remove.style.cssText='background:#fff1f2;color:#be123c;border:1px solid #fecdd3;border-radius:7px;padding:7px 10px;font-weight:bold';
     remove.onclick=async()=>{
      const otherUnsaved=Array.from(body.querySelectorAll('tr[data-she-dirty="1"]')).some(r=>r!==row);
      if(otherUnsaved && !window.confirm('다른 회원의 저장되지 않은 권한 변경사항이 있습니다. 삭제 후 목록을 새로고침하면 사라집니다. 계속하시겠습니까?'))return;
-     const typed=prompt('⚠️ 계정을 영구 삭제합니다.\n\n대상: '+u.name+' ('+u.login_id+')\n삭제하면 해당 아이디로 다시 로그인할 수 없으며 기존 세션도 종료됩니다.\n\n삭제하려면 아이디를 정확히 입력하세요:', '');
+     const typed=prompt('계정을 영구 삭제합니다.\n\n대상: '+u.name+' ('+u.login_id+')\n삭제하면 해당 아이디로 다시 로그인할 수 없으며 기존 세션도 종료됩니다.\n\n삭제하려면 아이디를 정확히 입력하세요:', '');
      if(typed===null)return;
      if(typed!==u.login_id){alert('아이디가 일치하지 않아 삭제를 취소했습니다.');return;}
      if(!confirm(u.login_id+' 계정을 정말 영구 삭제하시겠습니까?\n삭제된 계정은 복구할 수 없습니다.'))return;
@@ -749,9 +749,9 @@ async function refreshUsers(){
      try{
       await window.SHESEC.deleteUser(u.id,u.login_id);
       await refreshUsers();
-      $('sheSecureMsg').textContent='✅ '+u.login_id+' 계정이 영구 삭제됐습니다. 기존 로그인 세션도 종료됐습니다.';
+      $('sheSecureMsg').textContent=''+u.login_id+' 계정이 영구 삭제됐습니다. 기존 로그인 세션도 종료됐습니다.';
      }catch(err){
-      $('sheSecureMsg').textContent='⚠️ 계정 삭제 실패: '+(err.message||String(err));
+      $('sheSecureMsg').textContent='계정 삭제 실패: '+(err.message||String(err));
       remove.disabled=false;save.disabled=false;
      }
     };
@@ -767,14 +767,14 @@ async function refreshUsers(){
   const filter=()=>{let n=0;const term=$('permV2Search').value.trim().toLowerCase(),r=$('permV2Role').value,m=$('permV2Module').value,l=$('permV2Level').value;for(const tr of body.rows){const levels=[...tr.querySelectorAll('[data-perm-module]')].filter(c=>!m||c.dataset.permModule===m).map(c=>c.querySelector('.perm-v2-level')?.textContent);const yes=(!term||tr.dataset.permSearch.includes(term))&&(!r||tr.dataset.permRole===r)&&(!l||levels.includes(l));tr.hidden=!yes;if(yes)n++;}$('permV2Count').textContent=n+'명 표시';};for(const id of ['permV2Search','permV2Role','permV2Module','permV2Level'])$(id).oninput=filter;filter();
   fitPermissionDepartment();
   $('sheSecureMsg').textContent=`권한 관리 계정 ${visibleUsers.length}명 · 권한 변경 시 즉시 DB 반영`;
- }catch(err){$('sheSecureMsg').textContent='⚠️ 인원 조회 실패: '+err.message;}
+ }catch(err){$('sheSecureMsg').textContent='인원 조회 실패: '+err.message;}
 }
 let maintenanceChangeBusy=false;
 function updateAdminMaintenanceUI(){
  const status=$('sheAdminMaintenanceStatus'),button=$('sheAdminMaintenanceButton');
  if($('sheSettingsServerStatus'))$('sheSettingsServerStatus').textContent=state.maintenance?'서버 점검 중':'정상 운영 중';
  if($('sheSettingsServer'))$('sheSettingsServer').disabled=maintenanceChangeBusy;
- if(status)status.textContent=state.maintenance?'🔴 서버 점검 중 · 일반 사용자 접근 제한':'🟢 정상 운영 중 · 서버 점검 OFF';
+ if(status)status.textContent=state.maintenance?'서버 점검 중 · 일반 사용자 접근 제한':'정상 운영 중 · 서버 점검 OFF';
  if(button){
   button.textContent=state.maintenance?'서버 점검 종료':'서버 점검 시작';
   button.disabled=maintenanceChangeBusy;

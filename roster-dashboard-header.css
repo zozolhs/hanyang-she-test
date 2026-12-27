@@ -33,12 +33,8 @@ body {background:#fff;padding:0!important;}
 .roster-shell .roster-workspace > .roster-upload-actions {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 8px;padding:0;width:100%;min-width:0;}
 .roster-shell .roster-workspace > .roster-upload-actions .roster-import-message {margin-right:auto;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:#475569;overflow-wrap:anywhere;}
 .roster-shell .roster-workspace > .roster-upload-actions .btn {white-space:nowrap;padding:7px 12px;font-size:14px;min-height:34px;}
-.roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode {margin-left:5px;white-space:nowrap;}
-.roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode select {min-width:0;max-width:100%!important;font-size:13px;}
 .roster-shell .roster-workspace > .roster-upload-actions .roster-import-message:empty {display:none;}
 @media(max-width:767px) {
   .roster-shell .roster-workspace > .roster-upload-actions .roster-import-message {margin-right:0;flex-basis:100%;}
-  .roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode {margin-left:0;white-space:normal;flex:1 1 180px;flex-wrap:wrap;}
   .roster-shell .roster-workspace > .roster-upload-actions .btn {min-height:40px;padding:9px 8px;}
-  .roster-shell .roster-workspace > .roster-upload-actions .roster-upload-mode select {flex:1 1 140px;}
 }

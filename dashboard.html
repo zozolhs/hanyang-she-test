@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/app-icon/ehs-32.png?v=20261226-icon1">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/app-icon/ehs-192.png?v=20261226-icon1">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon/ehs-apple-180.png?v=20261226-icon1">
-  <link rel="stylesheet" href="./dashboard.bundle.css?v=e7ecfa5f01">
+  <link rel="stylesheet" href="./dashboard.bundle.css?v=a242e9436f">
     <script defer src="./mobile-export-guard.js?v=20261226-opt1"></script>
   <script defer src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
   <script defer src="./ehs-adaptive-worker.js?v=20261218-struct1"></script>
@@ -18,7 +18,7 @@
   <title>한양이엔지 EHS 플랫폼 | EDUCATION 교육관리</title>
   <script>document.documentElement.classList.add("edu-locked");</script>
   <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script defer src="./she-v24-index.js?v=20261227-split2"></script>
+  <script defer src="./she-v24-index.js?v=20261228-score1"></script>
   <script defer src="./she-watermark.js?v=20261221-wm1"></script>
   <!-- XLSX loads only when an attendance Excel file is selected. -->
   
@@ -29,7 +29,7 @@
 </style>
 <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){#app .edu-workspace,#app .dashboard-grid,#app .card,#app .report-scroll,#app #eduHistoryScopedRows{min-width:0;max-width:100%;box-sizing:border-box}#app .report-scroll,#app #eduHistoryScopedRows{overflow:auto;overscroll-behavior-x:contain}#eduScopeNav button,.schedule-item-actions button,.calendar-toolbar .btn,.participant-list .btn{min-height:44px}#eduScopeNav{display:flex;flex-wrap:wrap;gap:6px}#app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea{font-size:16px}.schedule-item-actions{flex-wrap:wrap}.schedule-info{min-width:0;overflow-wrap:anywhere}.calendar-grid{min-width:0}.cal-cell{min-width:0;overflow-wrap:anywhere}.cal-cell .cal-date{min-height:30px}.report-table th,.report-table td{white-space:nowrap}}</style>
-<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261215-c2" media="screen and (max-width: 767px)">
+<link rel="stylesheet" href="./ehs-mobile-c.css?v=20261228-score1" media="screen and (max-width: 767px)">
 <style id="education-calendar-enlarged">
 #app .calendar-card[aria-labelledby="calendarTitle"] #calendarTitle{font-size:24px;font-weight:900;color:#16286e}
 #app .calendar-card[aria-labelledby="calendarTitle"] .month-title{font-size:20px;font-weight:900;min-width:130px}
@@ -53,7 +53,7 @@
 #eventForm #eventBatchPalette{min-width:100px;max-width:100%;flex:1 1 120px}
 #eventForm #eventBatchColorReset,#eventForm #eventBatchRgb{min-height:36px}
 #app .calendar-display-settings{margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;padding:9px 12px;background:#f8fafc;color:#334155}
-#app .calendar-display-settings summary{cursor:pointer;font-size:15px;font-weight:800}
+#app .calendar-display-settings summary{cursor:pointer;padding-block:4px;font-size:15px;font-weight:800}
 #app .calendar-display-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
 #app .calendar-display-controls select{padding:6px;border:1px solid #94a3b8;border-radius:6px}
 #app .calendar-group-choices{display:flex;flex-wrap:wrap;gap:8px;max-height:140px;overflow:auto}
@@ -156,7 +156,7 @@
  #eventForm #eventBatchColorHint{grid-column:1/-1}
 }
 </style>
-<link rel="stylesheet" href="./education-mobile.css?v=20261226-1">
+<link rel="stylesheet" href="./education-mobile.css?v=20261228-score1">
 </head>
 <body>
   <div data-ehs-entry-pending id="eduAccessOverlay" role="alertdialog" aria-modal="true" aria-labelledby="accessTitle">
@@ -168,18 +168,18 @@
   </div>
 
   <div id="app" class="container">
-    <div class="edu-portal-topbar">
+    <header class="edu-portal-topbar">
       <a class="portal-brand" id="portalBtn" href="index.html" aria-label="HANYANG ENG EHS 통합 플랫폼, 메인화면으로 이동" title="메인화면으로 이동"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
               <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></a>
+            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span> <span class="portal-name">EHS 통합 플랫폼</span></a>
     <div class="dashboard-header-actions">
       <span class="auth-badge" id="eduUserBadge"></span>
-      <button type="button" id="refreshAllBtn" class="btn btn-outline">↻ 서버 새로고침</button>
+      <button type="button" id="refreshAllBtn" class="btn btn-outline">서버 새로고침</button>
       <button type="button" id="saveScheduleBtn" class="btn btn-primary">일정 저장</button>
     </div>
-    </div>
+    </header>
     <div class="edu-workspace-layout">
       <aside class="edu-sidebar" aria-label="교육 업무 메뉴">
   <details class="workspace-disclosure" open>
@@ -239,7 +239,7 @@
       <section class="card calendar-card" aria-labelledby="calendarTitle">
         <div class="card-header">
           <h2 id="calendarTitle" class="card-title" style="margin:0">월간 교육 일정 캘린더</h2>
-          <button type="button" hidden id="monthExpand" class="btn btn-primary" aria-haspopup="dialog">⛶ 전체보기</button>
+          <button type="button" hidden id="monthExpand" class="btn btn-primary" aria-haspopup="dialog">전체보기</button>
           <div class="calendar-toolbar">
             <button id="prevMonthBtn" class="btn btn-outline" type="button">‹ 이전달</button>
             <span id="monthLabel" class="month-title">-</span>
@@ -619,7 +619,7 @@
   <div id="eduToast" role="status" aria-live="polite" class="toast" hidden></div>
 
   <script defer src="./education-dashboard-pptx.js?v=20261210-edu-split4"></script>
-  <script defer src="./education-dashboard-core.js?v=20261227-split1"></script>
+  <script defer src="./education-dashboard-core.js?v=20261228-score1"></script>
 <script defer src="./education-paged.js?v=20261227-split1"></script>
 <script defer src="./education-workflow.js?v=20261227-split1"></script>
 <script defer src="./education-attendee-view.js?v=20261227-split1"></script>

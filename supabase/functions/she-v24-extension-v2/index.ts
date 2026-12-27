@@ -250,6 +250,14 @@ async function healthList(a:Account,input:Record<string,unknown>){
   await observeRead(a.id,"health_list",Array.isArray(data?.cases)?data.cases.length:0);
   return data as Record<string,unknown>;
 }
+// Counts only, for the health menu. The offset is past the end, so no person is read or returned.
+async function healthSummary(a:Account){
+  healthPermission(a);
+  const {data,error}=await db.rpc("she_v24_health_followup_list",{p_offset:1000000,p_active:true,p_search:"",p_filter:"retest"});
+  if(error||!data)throw new ApiError(503,"보건관리 현황 집계 실패");
+  const n=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)?v:null;
+  return {active:n(data.scopeTotal),retest:n(data.total),due:n(data.due),overdue:n(data.overdue)};
+}
 async function healthHistory(a:Account,input:Record<string,unknown>){
   healthPermission(a);
   const id=uuid(input.case_id),offset=offsetValue(input.offset);
@@ -396,6 +404,7 @@ Deno.serve(async (req:Request)=>{
       case "education_confirm_details":return send(req,200,await notifyCommitted(["roster","education"],await confirmDetails(a,input)));
       case "education_delete_completed":return send(req,200,await notifyCommitted(["education"],await deleteCompletedEducation(a,input)));
       case "health_candidates":return send(req,200,await healthCandidates(a));
+      case "health_summary":return send(req,200,await healthSummary(a));
       case "health_list":return send(req,200,await healthList(a,input));
       case "health_history":return send(req,200,await healthHistory(a,input));
       case "health_flags":return send(req,200,await healthFlags(a));

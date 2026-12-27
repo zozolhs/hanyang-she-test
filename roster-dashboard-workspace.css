@@ -9,7 +9,7 @@
 .roster-shell .roster-workspace > .roster-top-status {display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:7px 0 14px;min-height:24px;font-size:13px;background:transparent;border:0;border-radius:0;padding:0;}
 .roster-shell .roster-workspace > .roster-top-status span {line-height:1.4;overflow-wrap:anywhere;}
 .roster-shell .roster-sidebar {background:#fff;border-right:1px solid #dce6f1;padding:24px 13px 20px;display:flex;flex-direction:column;min-width:0;}
-.roster-shell .sidebar-caption {font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
+.roster-shell .sidebar-caption {font-size:11px;color:#56728f;font-weight:800;letter-spacing:1.3px;margin:0 12px 11px;}
 .roster-shell .roster-sidebar nav {display:grid;gap:6px;}
 .roster-shell .roster-sidebar nav a,.roster-shell .roster-sidebar .side-current {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 13px;border-radius:8px;color:#233d5d;font-size:15px;font-weight:700;text-decoration:none;}
 .roster-shell .roster-sidebar nav svg {width:21px;height:21px;flex:none;}
@@ -17,7 +17,7 @@
 .roster-shell .roster-sidebar .side-current {background:#16286e;color:#fff;}
 .roster-shell .roster-sidebar a:focus-visible,.roster-shell .roster-breadcrumb a:focus-visible {outline:3px solid #93c5fd;outline-offset:2px;}
 .roster-shell .sidebar-footer {margin-top:auto;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;}
-.roster-shell .sidebar-footer small {font-size:9px;letter-spacing:.8px;color:#8497ad;}
+.roster-shell .sidebar-footer small {font-size:11px;letter-spacing:.4px;color:#5a718b;}
 .roster-shell .workspace-disclosure {display:flex;flex-direction:column;flex:1;min-width:0;}
 .roster-shell .workspace-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:7px 10px;margin:0 0 9px;cursor:pointer;list-style:none;border-radius:7px;color:#155395;user-select:none;}
 .roster-shell .workspace-toggle::-webkit-details-marker {display:none;}

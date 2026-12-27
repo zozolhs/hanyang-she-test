@@ -20,16 +20,16 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 .ehs-shell .workspace-toggle::marker{content:""}
 .ehs-shell .workspace-toggle:hover{background:#edf4fc}
 .ehs-shell .workspace-toggle:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
-.ehs-shell .workspace-toggle .sidebar-caption{font-size:11px;color:#7185a0;font-weight:800;letter-spacing:1.3px;white-space:nowrap}
+.ehs-shell .workspace-toggle .sidebar-caption{font-size:11px;color:#56728f;font-weight:800;letter-spacing:1.3px;white-space:nowrap}
 .ehs-shell .workspace-chevron{width:21px;height:21px;flex:none}
 .ehs-shell .workspace-disclosure:not([open]) .workspace-chevron{transform:rotate(180deg)}
 .ehs-shell .workspace-disclosure:not([open])>:is(.sidebar-footer,nav){display:none}
 .ehs-shell .health-sidebar .ehs-workspace-nav{padding:0!important;gap:6px!important}
 .ehs-shell .sidebar-footer{margin-top:14px;padding:14px 10px 0;border-top:1px solid #e4ebf3;color:#56728f;display:grid;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px}
-.ehs-shell .sidebar-footer small{font-size:9px;letter-spacing:.8px;color:#8497ad}
+.ehs-shell .sidebar-footer small{font-size:11px;letter-spacing:.4px;color:#5a718b}
 .ehs-shell .perf-main{display:block;min-width:0;max-width:none;margin:0;padding:12px 16px 36px;box-sizing:border-box}
 .ehs-shell .perf-breadcrumb{display:flex;align-items:center;gap:9px!important;flex-wrap:wrap;padding:0!important;margin:0 0 13px 4px;color:var(--navy);font-size:13px;font-weight:750;line-height:1.5}
-.ehs-shell .perf-breadcrumb a{padding:10px 8px!important;margin:-10px -8px;border:0;background:none;color:#526d8a;font-size:inherit!important;text-decoration:none}
+.ehs-shell .perf-breadcrumb a{padding:12px 8px!important;margin:-12px -8px;border:0;background:none;color:#526d8a;font-size:inherit!important;text-decoration:none}
 .ehs-shell .perf-breadcrumb a:hover{text-decoration:underline}
 .ehs-shell .perf-page-head{position:relative;padding:18px 22px;margin:0 0 14px;background:linear-gradient(105deg,#f8fbff,#e6f1fc);border:1px solid #dce9f8;border-radius:12px}
 .ehs-shell .perf-title{margin:0 0 5px;font-size:26px;font-weight:850;line-height:1.5;letter-spacing:-.045em;color:var(--ink)}
@@ -66,7 +66,7 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 
 /* 위험성평가 */
 .risk-search{display:flex;gap:8px;margin:0}
-.risk-search input{flex:1;min-width:0;padding:9px 12px;border:1px solid #d4deea;border-radius:7px;background:#fff;color:#1e293b;font-size:15px}
+.risk-search input{flex:1;min-width:0;padding:9px 12px;border:1px solid #d4deea;border-radius:7px;background:#fff;color:#1e293b;font-size:16px}
 .risk-search input:focus{outline:2px solid #93c5fd;outline-offset:1px}
 .ehs-shell :is(.risk-search,.risk-suggest,.risk-sync) button{min-height:40px;padding:9px 16px;border:1px solid var(--ctl);border-radius:7px;background:#fff;color:var(--navy);font-size:14px;font-weight:700;white-space:nowrap}
 .ehs-shell .risk-search button.hidden{display:none}
@@ -109,7 +109,9 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 .ehs-shell :is(.risk-search,.risk-sync) button{min-height:44px}
 .ehs-shell #sheRiskRefreshBtn{align-items:center}
 .ehs-shell #documentGridView>div:first-child>div:last-child button{flex:1 1 130px;letter-spacing:-.03em}
-.ehs-shell .risk-suggest button{min-height:36px}
+.ehs-shell .risk-suggest button{min-height:44px}
+.ehs-shell .risk-search input{font-size:16px}
+.ehs-shell :is(#documentGridView,#itemListView,#sheSafetyDetailPanel) button:not(.risk-on){min-height:44px}
 }
 
 /* 건강검진 변환기 */

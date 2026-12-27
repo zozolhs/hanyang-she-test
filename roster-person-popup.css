@@ -1,4 +1,4 @@
-#dataTable .roster-person-number{appearance:none;border:0;background:transparent;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;padding:6px 2px;min-width:28px;cursor:pointer;border-radius:4px;white-space:nowrap}
+#dataTable .roster-person-number{appearance:none;border:0;background:transparent;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:800;padding:6px 2px;min-width:32px;min-height:28px;cursor:pointer;border-radius:4px;white-space:nowrap}
 #dataTable .roster-person-number:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 #rosterPersonPopup{box-sizing:border-box;width:min(1320px,calc(100% - 32px));max-width:none;max-height:90vh;margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:16px;background:#f8fafc;color:#17233b;overflow:auto;box-shadow:0 24px 80px #0005;white-space:normal}
 #rosterPersonPopup::backdrop{background:rgba(15,23,42,.62)}

@@ -96,7 +96,7 @@ a.she-home-chip:hover{border-color:#93b4e0;color:#16286e}
 .she-home-badge.is-warn{background:#fff1e8;color:#c2410c}
 /* 패널티 대상자 panel: name over 업체명 · 공종, stage badge; scrolls past ~4 rows */
 .she-home-panel-count{margin-left:auto;font-size:13px;font-weight:800;color:#c2410c;font-variant-numeric:tabular-nums}
-.she-home-penalties{max-height:212px;overflow-y:auto;overscroll-behavior:contain}
+.she-home-penalties{max-height:212px;overflow-y:auto}
 .she-home-list li>.she-home-pen-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .she-home-pen-who strong,.she-home-pen-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .she-home-pen-who strong{font-size:14px;font-weight:800;color:#0f1b3d}
