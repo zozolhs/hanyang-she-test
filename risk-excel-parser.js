@@ -238,6 +238,26 @@
         }
       }
 
+      // One '유해위험요인' title may cover two data columns: the cause (고소작업대) on the left and the
+      // hazard (끼임) on the right. Without this the cause was read as the hazard.
+      if (causeCol === -1 && headerRowIdx >= 0 && hazardCol >= 0) {
+        const title = rows2D[headerRowIdx] || [];
+        const filled = [];
+        for (let c = hazardCol; c < headers.length && (c === hazardCol || !cleanHeaderToken(title[c])); c++) {
+          let count = 0;
+          for (let r = startRow; r < sampleEnd; r++) {
+            const row = rows2D[r] || [], val = String(row[c] || '').trim();
+            if (val && !/^[★☆\s]+$/.test(val) && cleanHeaderToken(row[hazardCol]) !== cleanHeaderToken(title[hazardCol])) count++;
+          }
+          if (count >= 3) filled.push({ c, count });
+        }
+        if (filled.length === 2 && filled[0].c === hazardCol &&
+            Math.min(filled[0].count, filled[1].count) * 2 >= Math.max(filled[0].count, filled[1].count)) {
+          causeCol = filled[0].c;
+          hazardCol = filled[1].c;
+        }
+      }
+
       if (measureCol === -1 && headers.length >= 4) {
         let maxAvgLen = -1;
         let bestCol = headers.length - 1;
@@ -470,8 +490,62 @@
         });
       }
 
-      return extracted;
+      return joinPageSplitRows(extracted, rows2D, headerRowIdx, serialColumn);
+    }
+
+    // A long item cut by a page break continues under the repeated title row, without a number.
+    // Put that text back into its own item so that the numbers stay those of the printed sheet.
+    // Anything that does not meet every condition is kept as it is and reported for a person to check.
+    function joinPageSplitRows(items, rows2D, headerRowIdx, serialColumn) {
+      const report = { joined: [], review: [] };
+      const done = list => { list.splitReport = report; return list; };
+      if (serialColumn < 0 || !items.some(it => it.sourceSerialNo !== null)) return done(items);
+
+      const titles = (rows2D[headerRowIdx] || []).map(cleanHeaderToken);
+      const mustBeBlank = [];
+      titles.forEach((t, c) => {
+        if (['위험성결정', '잔여위험성', '개선후위험성', '조치자', '확인자', '담당자'].includes(t)) mustBeBlank.push(c);
+      });
+      const rowIndex = it => parseInt(it.rowNo, 10) - 1;
+      const titleBetween = (from, to) => {
+        for (let r = from + 1; r < to; r++) {
+          if (cleanHeaderToken((rows2D[r] || [])[serialColumn]) === titles[serialColumn]) return true;
+        }
+        return false;
+      };
+      const bodyOf = it => it.excelSourceParts?.body ?? it.measureText;
+      let vocabulary = null;
+      const joinText = (head, tail) => {
+        // Some sheets repeat the end of the previous page: keep it once.
+        for (let n = Math.min(head.length, tail.length); n >= 10; n--) {
+          if (head.endsWith(tail.slice(0, n))) return head + tail.slice(n);
+        }
+        // '원상' + '복구' is one word when the same file writes '원상복구' elsewhere.
+        const a = head.match(/\S+$/)?.[0] || '', b = tail.match(/^\S+/)?.[0] || '';
+        vocabulary ??= [...new Set(items.flatMap(it => it.measureText.split(/\s+/)))].join('\n');
+        const oneWord = /[가-힣]$/.test(a) && /^[가-힣]/.test(b) &&
+          (/^(에|에서|을|를|은|는|의|로|으로)$/.test(b) || vocabulary.includes(a + b));
+        return head + (oneWord ? '' : ' ') + tail;
+      };
+
+      const result = [];
+      let owner = null, lastRow = -1;
+      for (const it of items) {
+        const r = rowIndex(it);
+        if (it.sourceSerialNo !== null) { result.push(it); owner = it; lastRow = r; continue; }
+        const isTail = owner && mustBeBlank.length >= 2 &&
+          mustBeBlank.every(c => !String((rows2D[r] || [])[c] ?? '').trim()) &&
+          titleBetween(lastRow, r) &&
+          ['taskTitle', 'causeObj', 'hazardText'].every(k => owner[k] === it[k]);
+        if (!isTail) { result.push(it); owner = null; report.review.push(it.rowNo); continue; }
+        const before = bodyOf(owner), body = joinText(before, bodyOf(it));
+        owner.measureText = body + owner.measureText.slice(before.length);
+        if (owner.excelSourceParts) owner.excelSourceParts = { ...owner.excelSourceParts, body };
+        report.joined.push({ no: owner.sourceSerialNo, rowNo: it.rowNo });
+        lastRow = r;
+      }
+      return done(result);
     }
 
 
-window.EHSRiskExcelParserReady='20261210-risk-split4';
+window.EHSRiskExcelParserReady='20261228-join1';

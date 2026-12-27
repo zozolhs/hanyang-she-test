@@ -260,7 +260,7 @@
         return `
         <div ${sheAction('openDocumentItems', [doc.id])} class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
           <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1d6ce0] font-bold text-xs">
                   ${sheDisplayText(doc.evalType)}
@@ -268,8 +268,8 @@
                 <span class="text-xs font-semibold text-slate-500">
                   ${sheDisplayText(doc.areaTag)}
                 </span>
-                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1">
-                  <span>${sheDisplayText(revNoText)}</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                  <span class="text-emerald-700">${sheDisplayText(revNoText)}</span>
                   <span class="text-emerald-400">|</span>
                   <span>개정일 ${sheDisplayText(revDateText)}</span>
                 </span>
@@ -299,7 +299,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <span class="text-xs sm:text-sm text-slate-500 font-medium">
-              ${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · <span class="text-[11px] text-slate-500">${sheDisplayText(doc.fileName || '원본파일')}</span>
+              ${adminMode ? `${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · ` : ''}<span class="text-[11px] text-slate-500">${sheDisplayText(doc.fileName || '원본파일')}</span>
             </span>
             <span class="text-xs sm:text-sm font-bold text-[#1d6ce0] group-hover:translate-x-0.5 transition inline-flex items-center shrink-0">
               항목 보기 &gt;
