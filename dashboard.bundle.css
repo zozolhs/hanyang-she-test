@@ -636,9 +636,9 @@ body {background:#fff;}
    the layout (negative margin offsets the padding). */
 nav[aria-label="현재 위치"] a,[class*="breadcrumb"] a,nav.crumb a{display:inline-block;padding:10px 8px;margin:-10px -8px}
 @media (pointer:coarse){
- :is(nav[aria-label="현재 위치"],[class*="breadcrumb"],nav.crumb) a{min-width:44px;padding-block:12px;margin-block:-12px;box-sizing:border-box}
+ :is(nav[aria-label="현재 위치"],[class*="breadcrumb"],nav.crumb) a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;padding-block:12px;margin-block:-12px;box-sizing:border-box}
  /* 손가락으로 누르는 버튼·링크는 최소 40px (qa/access-browser.mjs) */
- :is(.ehs-shell .perf-main button:not(.risk-on),.btn,.btn-sm,.theme-sort,.post-link,.she-home-chip,.she-mobile-menu-toggle,.she-roster-modes button,.stats-toolbar button,.period-tab,#weatherFallback,#nlOfficial,#krOfficial,.touch-link){min-height:44px;min-width:44px}
+ :is(.ehs-shell .perf-main button:not(.risk-on),.btn,.btn-sm,.theme-sort,.post-link,.she-home-chip,.she-mobile-menu-toggle,.she-roster-modes button,.stats-toolbar button,.period-tab,#weatherFallback,#nlOfficial,#nlSearch,#krOfficial,#stFind,.touch-link){min-height:44px;min-width:44px}
  :is(.touch-link,#weatherFallback,#krOfficial):not([hidden]){display:inline-flex;align-items:center}
  .theme-pick input[type=checkbox]:not([hidden]){margin:8px}
  :is(#nlQuery,#nlScope,#nlFilter,#krMode,#krQuery,#searchInput,#itemListView input,#itemListView select){font-size:16px}
