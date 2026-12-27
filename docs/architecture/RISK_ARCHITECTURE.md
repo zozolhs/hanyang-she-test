@@ -47,3 +47,6 @@ Changed: a chosen workbook is parsed once (`readRiskWorkbook`) and shared by the
 Kept on purpose, although it looks old: the sample-document filter (`doc-1` to `doc-6`), the serial-number map in localStorage and its matching order, duplicate rules, the snapshot count and version checks, the refusal of overtaken saves.
 
 `qa/risk-full-flow-browser.mjs` replays Excel extraction, search, sort, detail, edit, save, delete and refresh. Its stored record was made with the code before this phase. Compare with an old checkout through `RISK_COMPARE_ROOT`.
+
+## Items cut by a page break (2026-12-28)
+The approved sheets repeat the title row on every printed page, and a long measure continues below it without a number. `joinPageSplitRows` in `risk-excel-parser.js` puts that text back into its own item, so that the numbers on the phone stay those of the printed sheet. It joins only when all of these hold: a repeated title row lies between the two rows; the number, rating, remaining risk, action and check cells are blank; and task, cause and hazard equal those of the item before. Every other row without a number is kept, listed in the upload window (`#mapperSplitReport`) and must be confirmed before saving. `autoGuessColumns` also recognises one hazard title that covers the cause and the hazard columns. Test: `tests/risk-page-split.mjs`.

@@ -1,6 +1,7 @@
     let activeExcelWorkbook = null;
     let activeExcelFileName = '';
     let activeExcelSheetRowsMap = {};
+    let mapperSplitReport = { joined: [], review: [] }; // rows cut by a page break, see joinPageSplitRows
 // EHS import workflow boundary
     function handleUnifiedFileUpload(event) {
       if (!requireServerAdmin()) return;
@@ -183,11 +184,11 @@
     document.addEventListener('she:permission-hint',invalidateRiskExcelRead);
     window.addEventListener('pagehide',invalidateRiskExcelRead);
     function ensureRiskExcelParser(){
-      if(window.EHSRiskExcelParserReady==='20261210-risk-split4')return Promise.resolve();
+      if(window.EHSRiskExcelParserReady==='20261228-join1')return Promise.resolve();
       if(riskExcelParserPending)return riskExcelParserPending;
       riskExcelParserPending=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='./risk-excel-parser.js?v=20261210-risk-split4';
+        script.src='./risk-excel-parser.js?v=20261228-join1';
         script.async=true;
         let done=false,timer=null;
         const finish=error=>{
@@ -195,7 +196,7 @@
           script.onload=script.onerror=null;
           if(error){script.remove();reject(error);}else resolve();
         };
-        script.onload=()=>finish(window.EHSRiskExcelParserReady==='20261210-risk-split4'?null:new Error('엑셀 분석 모듈을 초기화하지 못했습니다.'));
+        script.onload=()=>finish(window.EHSRiskExcelParserReady==='20261228-join1'?null:new Error('엑셀 분석 모듈을 초기화하지 못했습니다.'));
         script.onerror=()=>finish(new Error('엑셀 분석 모듈을 불러오지 못했습니다. 파일을 다시 선택하세요.'));
         timer=setTimeout(()=>finish(new Error('엑셀 분석 모듈 로딩 시간이 초과되었습니다. 파일을 다시 선택하세요.')),25000);
         try{document.head.appendChild(script);}catch(error){finish(error);}
@@ -356,6 +357,7 @@
       };
 
       let totalItems = [];
+      const split = { joined: [], review: [] };
       // Default: selected data sheet only. When all-sheets is explicitly
       // enabled, omit cover/approval/index sheets from risk-item extraction.
       const targetSheets = (importAllSheets ? activeExcelWorkbook.SheetNames : [selectedSheet])
@@ -368,6 +370,8 @@
         const hIdx = (sName === selectedSheet) ? baseHeaderRowIdx : detectBestHeaderRowIndex(rows2D);
         const sheetItems = extractItemsFromSheet2D(rows2D, sName, hIdx, colMap, metaInfo);
         totalItems = totalItems.concat(sheetItems);
+        split.joined.push(...(sheetItems.splitReport?.joined || []));
+        split.review.push(...(sheetItems.splitReport?.review || []));
       });
 
       // Keep equal content on distinct source rows. Only repeated extraction
@@ -381,7 +385,23 @@
         return true;
       });
 
+      mapperSplitReport = split;
       return totalItems;
+    }
+
+    function showMapperSplitReport() {
+      const box = document.getElementById('mapperSplitReport');
+      if (!box) return;
+      const { joined, review } = mapperSplitReport;
+      const some = list => list.slice(0, 20).join(', ') + (list.length > 20 ? ` 외 ${list.length - 20}건` : '');
+      box.replaceChildren();
+      const line = (text, tone) => {
+        const p = document.createElement('p');
+        p.className = tone; p.textContent = text; box.append(p);
+      };
+      if (joined.length) line(`페이지가 넘어가며 잘린 글 ${joined.length}건을 원래 번호에 합쳤습니다: ${some([...new Set(joined.map(j => j.no))].map(n => n + '번'))}`, 'text-emerald-700 font-bold');
+      if (review.length) line(`번호가 없어 확인이 필요한 줄 ${review.length}건: 엑셀 ${some(review)}`, 'text-red-600 font-bold');
+      box.classList.toggle('hidden', !joined.length && !review.length);
     }
 
     function updateMapperPreview() {
@@ -393,6 +413,7 @@
         countBadge.textContent = `총 ${items.length.toLocaleString()}건 추출 예정`;
       }
 
+      showMapperSplitReport();
       if (!tbody) return;
 
       if (items.length === 0) {
@@ -432,6 +453,13 @@
         alert('작업명 분류가 누락된 항목이 '+unclassified.length+'건 있습니다.\n다른 작업명의 안전대책이 섞이지 않도록 Excel 작업명 열을 다시 확인하세요. 저장은 진행하지 않습니다.');
         return;
       }
+      const unnumbered = mapperSplitReport.review;
+      if (unnumbered.length && !window.confirm(
+        '번호가 없는 줄이 '+unnumbered.length+'건 있습니다: 엑셀 '+unnumbered.slice(0,10).join(', ')+(unnumbered.length>10?' 등':'')+'\n'+
+        '이대로 저장하면 번호 없는 별도 항목으로 등록됩니다.\n'+
+        '취소하면 저장하지 않습니다. 엑셀을 확인한 후 다시 올려 주세요.'
+      )) return;
+
       let selectedMode = document.querySelector('input[name="uploadModeRadio"]:checked')?.value || 'new';
       let selectedId = document.getElementById('uploadExistingDocSelect')?.value || '';
       const existing = documentsData.find(d => d.id === selectedId);
