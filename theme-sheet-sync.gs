@@ -604,7 +604,9 @@ var $=function(i){return document.getElementById(i);},el=function(t,x,c){var n=d
 var step=1,busy=false,marks=[],wrote=[],free=[],any="",crew="",req="",points=[],shown="";
 var SIGN=[["○","양호"],["×","불량"],["-","해당없음"]];
 function id(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():"r"+Date.now()+Math.random().toString(36).slice(2);}
-function pick(sel,list){sel.replaceChildren(new Option("선택하세요",""));list.forEach(function(x){sel.add(new Option(x,x));});}
+function pick(sel,list,name){sel.replaceChildren(new Option("선택하세요",""));list.forEach(function(x){sel.add(new Option(name?name(x):x,x));});}
+/* 목록 시트의 일일 테마는 위에서부터 월~금입니다. 보이는 글자에만 요일을 붙이고, 보내는 값은 그대로입니다. */
+function dayName(x){var i=D.themes.filter(function(t){return t.indexOf("[일일] ")===0;}).indexOf(x);return i>=0&&i<5?"월화수목금".charAt(i)+"요일 · "+x:x;}
 function say(t,at){$("msg").textContent=t||"";$("msg").hidden=!t;if(t)(at||$("msg")).scrollIntoView({block:"center"});return false;}
 function seg(name,list,value,change,label){var box=el("div",undefined,"seg");box.setAttribute("role","radiogroup");box.setAttribute("aria-label",label);list.forEach(function(o){var l=el("label"),i=el("input");i.type="radio";i.name=name;i.value=o[0];i.checked=o[0]===value;i.onchange=function(){change(o[0]);};l.append(i,el("span",o[1]));box.append(l);});return box;}
 function field(o,k,label,need,max,area){var l=el("label",label+" ","f"),i=el(area?"textarea":"input");if(need)l.append(el("b","*","r"));i.maxLength=max;i.value=o[k]||"";i.dataset.k=k;i.oninput=function(){o[k]=i.value;};l.append(i);return l;}
@@ -629,7 +631,7 @@ function finds(){var r=$("p3");r.replaceChildren();fields=[];
 }
 function last(){return step===3||(step===2&&!wrong().length&&marks.filter(Boolean).length===points.length);}
 function draw(){for(var i=1;i<4;i++)$("p"+i).hidden=step!==i;$("done").hidden=step!==4;if(step===3)finds();label();}
-function label(){$("step").textContent=step===1?"기본 정보":step===2?"점검표 · "+$("theme").value:step===3?(points.length?"불량 문항 부적합 작성 · "+wrong().length+"건":"불합리 작성"):"완료";$("back").hidden=step===1||step===4;$("next").textContent=busy?"제출 중입니다…":step===4?"하나 더 작성":last()?"제출":"다음";$("back").disabled=$("next").disabled=busy;}
+function label(){$("step").textContent=step===1?"기본 정보":step===2?"점검표 · "+dayName($("theme").value):step===3?(points.length?"불량 문항 부적합 작성 · "+wrong().length+"건":"불합리 작성"):"완료";$("back").hidden=step===1||step===4;$("next").textContent=busy?"제출 중입니다…":step===4?"하나 더 작성":last()?"제출":"다음";$("back").disabled=$("next").disabled=busy;}
 function go(n){step=n;say("");draw();window.scrollTo(0,0);}
 function check1(){var need=[["day","점검일을"],["theme","테마명을"],["trade","공종을"],["inspector","점검자를"]];for(var i=0;i<need.length;i++)if(!$(need[i][0]).value.trim())return say(need[i][1]+" 입력하세요.",$(need[i][0]));if($("day").value>D.today)return say("점검일은 오늘까지 고를 수 있습니다.",$("day"));if(!/^[1-9][0-9]{0,3}$/.test($("teams").value))return say("점검한 팀 수는 1 이상의 숫자로 입력하세요.",$("teams"));return true;}
 function check2(){var miss=null,c=$("p2").children;for(var n=0;n<points.length;n++){c[n].classList.toggle("miss",!marks[n]);if(!marks[n]&&!miss)miss=c[n];}return miss?say("고르지 않은 문항이 있습니다.",miss):true;}
@@ -642,5 +644,5 @@ $("next").onclick=function(){if(busy)return;
  if(step===2){if(!check2())return;if(wrong().length)go(3);else submit();return;}
  if(check3())submit();};
 $("back").onclick=function(){if(!busy)go(step===3&&points.length?2:1);};$("p2").addEventListener("change",label);
-pick($("theme"),D.themes);pick($("trade"),D.trades);$("day").value=$("day").max=D.today;draw();
+pick($("theme"),D.themes,dayName);pick($("trade"),D.trades);$("day").value=$("day").max=D.today;draw();
 })();</script></body></html>`;
