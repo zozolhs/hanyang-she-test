@@ -23,7 +23,7 @@ const expected={
   "roster.html":[/id="excelDownloadButton"/,/id="rosterImportReportDownload"/],
   "dashboard.html":[/id="eduExcelErrorBtn"/,/id="irisExcelErrorBtn"/,
     /id="exportBatchBtn"/,/id="exportReportBtn"/],
-  "health_check.html":[/id="hcDownloadExcelBtn"/],
+  "health_check.html":[/id="hcDownloadExcelBtn"/,/id="hcMergePdfBtn"/],
   "onepage-integrated.html":[/id="bExport"/]
 };
 test("Mobile/touch responsive policy hides controls, not desktop stylesheet",()=>{

@@ -130,6 +130,9 @@ body.ehs-shell{--ink:#101f58;--navy:#16286e;--line:#dce7f6;--ctl:#d4e0ee;display
 .ehs-shell .hc-dropzone-desc{color:#53657e}
 .ehs-shell :is(.hc-select-btn,.hc-download-btn){min-height:40px;padding:9px 16px;border:1px solid var(--navy);border-radius:7px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;box-shadow:none}
 .ehs-shell :is(.hc-select-btn,.hc-download-btn):hover{background:#203b82}
+.ehs-shell .hc-merge-btn{background:#fff;color:var(--navy)}
+.ehs-shell .hc-merge-btn:hover{background:#eef4fc}
+.ehs-shell .hc-download-btn:disabled{opacity:.6;cursor:not-allowed}
 .ehs-shell .hc-reset-btn{min-height:40px;border-radius:7px;background:#fff;color:#b91c1c}
 .ehs-shell .hc-stat-card{padding:14px 16px;border:0;border-radius:8px;background:#f0f6fd;box-shadow:none}
 .ehs-shell .hc-stat-label{color:#53657e;font-size:13px;font-weight:400}
