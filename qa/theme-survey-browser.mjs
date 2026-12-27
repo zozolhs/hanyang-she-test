@@ -27,7 +27,14 @@ try {
   await page.addInitScript(() => { const mk = (ok, no) => ({withSuccessHandler: f => mk(f, no), withFailureHandler: f => mk(ok, f), ehsSurveySave: d => { window.gsSave(d).then(ok, no); }, ehsSurveySend: d => { window.gsSend(d).then(ok, no); }}); window.google = {script: {run: mk()}}; });
   await page.route('**/*', r => r.fulfill({contentType: 'text/html; charset=utf-8', body: html.replace('<head>', '<head><meta name="viewport" content="width=device-width,initial-scale=1">')})); await page.goto('http://survey.test/');
   const next = page.locator('#next'), shot = n => OUT ? page.screenshot({path: OUT + '/' + n, fullPage: true}) : null, mark = (n, t) => page.locator('#p2 .card').nth(n).locator('.seg label', {hasText: t}).click(), msg = t => page.locator('#msg', {hasText: t}).waitFor(), titles = () => page.locator('#p3 h2').allInnerTexts();
+  // the daily themes show their weekday (order of the list sheet); the weekly ones and every value sent stay as they were
+  const themes = () => page.locator('#theme option').evaluateAll(l => l.map(o => [o.text, o.value]));
+  assert.deepEqual(await themes(), [['선택하세요', ''], ['월요일 · [일일] 가 테마', '[일일] 가 테마'], ['[주간] 나 테마', '[주간] 나 테마']]);
+  const list = sheets[2].grid, few = list.splice(0, list.length, list[0], ...['일일 a', '주간 w', '일일 b', '일일 c', '일일 d', '일일 e', '일일 f'].map(x => [...x.split(' '), '덕트'])); delete cache.EHS_LISTS;
+  const week = await browser.newPage(); await week.setContent(g.doGet().html); list.splice(0, list.length, ...few); delete cache.EHS_LISTS;
+  assert.deepEqual((await week.locator('#theme option').allInnerTexts()).slice(1), ['월요일 · [일일] a', '[주간] w', '화요일 · [일일] b', '수요일 · [일일] c', '목요일 · [일일] d', '금요일 · [일일] e', '[일일] f']); await week.close();
   await next.click(); await msg('테마명을'); await page.locator('#theme').selectOption('[일일] 가 테마'); await page.locator('#trade').selectOption('덕트'); await page.locator('#zone').fill('2F'); assert.equal(await page.locator('#team').count(), 0); await page.locator('#inspector').fill('=나'); await page.locator('#org').fill('우리'); await shot('survey-1.png'); await next.click();
+  assert.equal(await page.locator('#step').innerText(), '점검표 · 월요일 · [일일] 가 테마');
   assert.deepEqual(await page.locator('#p2 h2').allInnerTexts(), ['1. 안전모 </script><b>착용', '2. 소화기 비치', '3. 통로 정리', '4. 사다리 고정']);
   await mark(0, '양호'); await mark(1, '불량'); await mark(2, '해당없음'); await next.click(); await msg('고르지 않은 문항'); assert.equal(await page.locator('.card.miss').count(), 1); await mark(3, '불량'); await shot('survey-2.png'); await next.click();
   // only the failed items are there: nothing to write or tick for the others
