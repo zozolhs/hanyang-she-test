@@ -10,6 +10,8 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
     let hcStatsMemo = null;
     let hcFilterMemo = null;
     const hcSearchMemo = new WeakMap();
+    // Source PDF of each converted record (a File reference, not its bytes); released with the record.
+    const hcSourceFiles = new WeakMap();
     // Separate in-memory lists and view state. No shared PDF or persistent storage.
     let hcMode = "legacy", hcExportBusy = false;
     const hcModes = {legacy:null,v2:null};
@@ -265,9 +267,9 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
         hcAccess.writable = writable;
         hcAccess.super = p.role === 'super_admin';
         window.SHEWorkspace?.apply(p);
-        ['hcSelectPdfBtn','hcDownloadExcelBtn','hcResetBtn'].forEach(id=>{
+        ['hcSelectPdfBtn','hcDownloadExcelBtn','hcMergePdfBtn','hcResetBtn'].forEach(id=>{
           const element=document.getElementById(id);
-          if(element){element.disabled=!hcAccess.writable;element.title=hcAccess.writable?'':'HEALTH 열람 전용: PDF 변환·출력 권한 없음';}
+          if(element){element.disabled=!hcAccess.writable;element.title=hcAccess.writable?(id==='hcMergePdfBtn'?'등록한 PDF를 엑셀과 같은 순서로 한 파일로 합칩니다.':''):'HEALTH 열람 전용: PDF 변환·출력 권한 없음';}
         });
         document.getElementById('hcDropzone')?.setAttribute('aria-disabled',String(!hcAccess.writable));
         hcAccess.lastChecked = Date.now();
@@ -619,6 +621,7 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
             if (record.__gradeUncertain) record.비고사항 =
               `[결과 판정 확인 필요] ${record.비고사항 || ""}`;
             hcAssertWorkCurrent(epoch,true);
+            hcSourceFiles.set(record,file);
             parsedRecords.push(record);
             success++;
           } catch (err) {
@@ -810,6 +813,63 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    // 엑셀과 같은 행 순서로 원본 PDF를 한 파일로 합친다. 서버로 보내지 않고 브라우저 안에서만 처리한다.
+    async function downloadMergedPdf() { if (window.SHEMobileExportGuard?.block("health_pdf")) return;
+      if (!hcRequireWrite()) return;
+      if (hcBatchBusy) {
+        alert("PDF 변환 완료 후 합친 PDF를 다운로드해 주세요.");
+        return;
+      }
+      const epoch=hcAccessEpoch,mode=hcMode;
+      const rows=mode==="v2"?parsedRecords.filter(r=>r.__v2Export):parsedRecords.slice();
+      if (!rows.length) {
+        alert("합칠 PDF가 없습니다. 먼저 PDF 파일을 업로드해 주세요.");
+        return;
+      }
+      const current=()=>hcWorkCurrent(epoch,true)&&hcMode===mode;
+      const btn=document.getElementById("hcMergePdfBtn"),label=btn.textContent;
+      try {
+        btn.textContent="PDF 합치는 중";
+        const {PDFDocument}=await window.EHSLibs.ensure("pdflib");
+        if(!current())return;
+        const merged=await PDFDocument.create(),failed=[];
+        for (let i=0;i<rows.length;i++) {
+          btn.textContent=`PDF 합치는 중 ${i+1}/${rows.length}`;
+          const file=hcSourceFiles.get(rows[i]);
+          try {
+            const bytes=await file.arrayBuffer();
+            if(!current())return;
+            // 열람 암호 없이 편집만 제한된 병원 PDF도 빈 암호로 열어 합친다.
+            const source=await PDFDocument.load(bytes,{password:"",updateMetadata:false});
+            for(const page of await merged.copyPages(source,source.getPageIndices()))merged.addPage(page);
+          } catch (err) {
+            failed.push(file?.name||rows[i].근로자명);
+            console.error("PDF 합치기 실패:", err);
+          }
+          if(!current())return;
+        }
+        // 빠진 사람이 있는 합본은 만들지 않는다.
+        if (failed.length) {
+          alert(`다음 PDF를 읽지 못해 합치지 않았습니다. 등록한 뒤 파일을 옮기거나 지웠다면 다시 등록해 주세요.\n\n${failed.join("\n")}`);
+          return;
+        }
+        const out=await merged.save();
+        if(!current())return;
+        const url=URL.createObjectURL(new Blob([out],{type:"application/pdf"}));
+        const a=document.createElement("a");
+        a.href=url;
+        a.download=`건강검진_결과지_합본_${sheKstToday().replace(/-/g,"")}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      } catch (error) {
+        alert("PDF를 합치지 못했습니다. "+(error.message||String(error)));
+      } finally {
+        btn.textContent=label;
+      }
+    }
+
     const dropzone = document.getElementById("hcDropzone");
     const selectBtn = document.getElementById("hcSelectPdfBtn");
     const pdfInput = document.getElementById("hcPdfInput");
@@ -878,6 +938,11 @@ function sheKstToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Se
       if(hcExportBusy)return;
       hcExportBusy=true;
       try{await downloadCompletedExcel();}finally{hcExportBusy=false;}
+    });
+    document.getElementById("hcMergePdfBtn").addEventListener("click",async()=>{
+      if(hcExportBusy)return;
+      hcExportBusy=true;
+      try{await downloadMergedPdf();}finally{hcExportBusy=false;}
     });
 
     document.addEventListener("she:permission-hint",()=>void hcVerifyAccess(true));

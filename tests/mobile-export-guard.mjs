@@ -17,7 +17,7 @@ const pages=[
   ["risk.html",["risk_template_excel"]],
   ["roster.html",["roster_excel","roster_audit_csv"]],
   ["dashboard.html",["education_match_csv","iris_match_csv","education_batch_csv","education_report_csv"]],
-  ["health_check.html",["health_excel"]],
+  ["health_check.html",["health_excel","health_pdf"]],
   ["onepage-integrated.html",["onepage_excel"]],
 ];
 let passed=0;

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="./mobile-spreadsheet-export.css?v=20261122-1">
   <script defer src="./mobile-export-guard.js?v=20261226-opt1"></script>
   <script defer src="./ehs-actions.js?v=20261218-1"></script>
-  <script defer src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
+  <script defer src="./ehs-deferred-libs.js?v=20261228-pdfmerge1"></script>
   <!-- Browser-side baseline: does not alter login, account approval, or inline app scripts. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src-elem 'self' 'sha256-vMb8b7leaeo09V7vLczejcUie9zLAg/mT+3prf4rdKM='; script-src-attr 'none'">
   <meta name="referrer" content="no-referrer">
@@ -71,7 +71,7 @@
 <style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){.hc-container,.hc-table-wrap{min-width:0;max-width:100%;box-sizing:border-box}.hc-table-wrap{overflow-x:auto;overscroll-behavior-x:contain}.hc-search-input,.hc-container input,.hc-container select{font-size:16px}.hc-mode-tabs button,#hcSelectPdfBtn{min-height:44px}.hc-stats-grid{min-width:0}.hc-table th,.hc-table td{word-break:keep-all;overflow-wrap:normal}.hc-table td{font-size:14px}}</style>
 <link rel="stylesheet" href="./ehs-workspace.css?v=20261228-score1">
 <link rel="stylesheet" href="./ehs-mobile-c.css?v=20261228-score1" media="screen and (max-width: 767px)">
-<link rel="stylesheet" href="./ehs-shell.css?v=20261228-score1">
+<link rel="stylesheet" href="./ehs-shell.css?v=20261228-pdfmerge1">
 <script defer src="./ehs-workspace.js?v=20261218-audit1"></script>
 </head>
 <body class="ehs-shell">
@@ -170,6 +170,7 @@
           <input type="text" id="hcSearchInput" class="hc-search-input" placeholder="성명·병원·비고 검색..." />
           <button type="button" class="hc-reset-btn" id="hcResetBtn">목록 초기화</button>
           <button type="button" class="hc-download-btn" id="hcDownloadExcelBtn" data-mobile-spreadsheet-export data-mobile-export-key="health_excel">사내 업로드용 엑셀 다운로드</button>
+          <button type="button" class="hc-download-btn hc-merge-btn" id="hcMergePdfBtn" title="등록한 PDF를 엑셀과 같은 순서로 한 파일로 합칩니다." data-mobile-spreadsheet-export data-mobile-export-key="health_pdf">PDF 합쳐서 다운로드</button>
         </div>
       </div>
 
@@ -217,7 +218,7 @@
 </section>
   </main>
 
-  <script defer src="./health-check-core.js?v=20261227-shell1"></script>
+  <script defer src="./health-check-core.js?v=20261228-pdfmerge1"></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body>
 </html>

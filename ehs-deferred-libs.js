@@ -6,7 +6,8 @@
  const libs=Object.freeze({
    xlsx:{global:'XLSX',src:'./vendor/xlsx-0.20.3.full.min.js'},
    exceljs:{global:'ExcelJS',src:'./vendor/exceljs-4.4.0.min.js'},
-   pdfjs:{global:'pdfjsLib',src:'./vendor/pdf-3.11.174.min.js'}
+   pdfjs:{global:'pdfjsLib',src:'./vendor/pdf-3.11.174.min.js'},
+   pdflib:{global:'PDFLib',src:'./vendor/pdf-lib-cantoo-2.11.1.min.js'}
  });
  const inflight=new Map();
  function ensure(name){
