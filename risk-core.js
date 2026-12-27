@@ -260,7 +260,7 @@
         return `
         <div ${sheAction('openDocumentItems', [doc.id])} class="bg-white rounded-xl border border-slate-200/90 p-6 hover:border-blue-400 hover:shadow-md transition cursor-pointer flex flex-col justify-between group">
           <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1d6ce0] font-bold text-xs">
                   ${sheDisplayText(doc.evalType)}
@@ -268,8 +268,8 @@
                 <span class="text-xs font-semibold text-slate-500">
                   ${sheDisplayText(doc.areaTag)}
                 </span>
-                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1">
-                  <span>${sheDisplayText(revNoText)}</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                  <span class="text-emerald-700">${sheDisplayText(revNoText)}</span>
                   <span class="text-emerald-400">|</span>
                   <span>개정일 ${sheDisplayText(revDateText)}</span>
                 </span>
