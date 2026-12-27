@@ -299,7 +299,7 @@
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <span class="text-xs sm:text-sm text-slate-500 font-medium">
-              ${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · <span class="text-[11px] text-slate-500">${sheDisplayText(doc.fileName || '원본파일')}</span>
+              ${adminMode ? `${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · ` : ''}<span class="text-[11px] text-slate-500">${sheDisplayText(doc.fileName || '원본파일')}</span>
             </span>
             <span class="text-xs sm:text-sm font-bold text-[#1d6ce0] group-hover:translate-x-0.5 transition inline-flex items-center shrink-0">
               항목 보기 &gt;
