@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Isolated database check of the split roster and education reads (20261227_*.sql): production schema snapshot plus
+# Isolated database check of the split roster and education reads (20261227_*.sql, 20261228_*.sql): production schema snapshot plus
 # every later migration, synthetic workers, then
 #   1. server search, sort, filter and counts against the rules in the browser source files,
 #   2. saves of changed workers only, against a model of the roster, with parallel writers,
@@ -35,11 +35,11 @@ for f in supabase/migrations/20261221_{roster_rows,security_guard,sync_functions
 $P -d $LAB -c "set session_replication_role=replica; update she_v24_roster_workers w set item=n.item,item_md5=md5(n.item::text) from (select uid,regexp_replace(item::text,'\"(\\d+h) \\((\\d{4}-\\d\\d-\\d\\d)\\)\"','\"\\2 \\1\"','g')::jsonb item from she_v24_roster_workers) n where n.uid=w.uid and n.item is distinct from w.item"
 schema() { pg_dump -s -d $LAB | grep -vE '^(--|\\|SET |$)' | md5sum; }
 content() { psql -X -At -d $LAB -c "select md5(string_agg(uid||item_md5,',' order by uid)) from she_v24_roster_workers" -c "select md5(items::text||documents::text) from hanyang_safety_store where id='main_v1_edu_schedule'" -c "select md5(order_uids::text) from she_v24_roster_revisions where order_uids is not null order by rev desc limit 1"; }
-apply() { for f in supabase/migrations/20261227_*.sql; do $P -1 -d $LAB -f $f >/dev/null; done; }
+apply() { for f in supabase/migrations/2026122[78]_*.sql; do $P -1 -d $LAB -f $f >/dev/null; done; }
 s0=$(schema); d0=$(content)
 apply; s1=$(schema)
 [ "$(content)" = "$d0" ] || { echo "migration changed stored data"; exit 1; }
-for f in supabase/rollback/20261227_roster_list_rollback.sql supabase/rollback/20261227_roster_capacity_rollback.sql; do $P -1 -d $LAB -f $f >/dev/null; done
+for f in supabase/rollback/20261228_roster_search_index_rollback.sql supabase/rollback/20261227_roster_list_rollback.sql supabase/rollback/20261227_roster_capacity_rollback.sql; do $P -1 -d $LAB -f $f >/dev/null; done
 [ "$(schema)" = "$s0" ] && [ "$(content)" = "$d0" ] || { echo "rollback is not exact"; exit 1; }
 apply; apply; [ "$(schema)" = "$s1" ] && [ "$(content)" = "$d0" ] || { echo "applying again differs"; exit 1; }
 echo "rollback and re-apply: exact"

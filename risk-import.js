@@ -50,7 +50,7 @@
       let confirmLargeReplacement=false;
       if(earlier && oldCount>=100 && items.length<oldCount*0.8) {
         if(!window.confirm(
-          '⚠️ PDF 최신본 교체로 위험성평가 항목이 감소합니다.\n' +
+          'PDF 최신본 교체로 위험성평가 항목이 감소합니다.\n' +
           '기존 '+oldCount+'건 → PDF 추출 '+items.length+'건\n' +
           '작업명과 안전대책이 원본에 맞는지 검토한 후 확인을 누르세요.'
         )) return;
@@ -72,13 +72,13 @@
         },(part,total)=>{
           if(status)status.textContent='PDF 자료 서버 전송 '+part+'/'+total;
         });
-        if(status)status.textContent='✅ PDF 서버 저장 '+saved.imported_items+'건';
+        if(status)status.textContent='PDF 서버 저장 '+saved.imported_items+'건';
         closeAdminModal();
         try {
           await window.sheV32.reloadSafetyDataReadOnly();
           selectedDocumentId=saved.doc_id;
           renderAll();
-          showToast('✅ PDF 위험성평가 최신본 서버 반영: '+saved.imported_items+'건');
+          showToast('PDF 위험성평가 최신본 서버 반영: '+saved.imported_items+'건');
         }catch(err){
           alert('PDF '+saved.imported_items+'건은 서버에 저장됐습니다. 화면을 새로고침하여 확인하세요.');
         }
@@ -269,7 +269,7 @@
       document.getElementById('excelColumnMapperBox').classList.remove('hidden');
 
       onMapperSheetOrHeaderRowChange('sheet');
-      showToast(`📊 [${fileName}]의 가로·세로 병합 구조 및 단계별 작업명을 자동 분석했습니다!`);
+      showToast(`[${fileName}]의 가로·세로 병합 구조 및 단계별 작업명을 자동 분석했습니다!`);
     }
 
     function cancelExcelMapper() {
@@ -291,7 +291,7 @@
         headerRowIdx = detectBestHeaderRowIndex(rows2D);
         const maxScan = Math.min(rows2D.length, 25);
         const optionsHtml = [
-          `<option value="-1">⚡ 표 제목 없음 (1행부터 바로 데이터 시작)</option>`
+          `<option value="-1">표 제목 없음 (1행부터 바로 데이터 시작)</option>`
         ];
         for (let r = 0; r < maxScan; r++) {
           const rowPreview = (rows2D[r] || [])
@@ -399,7 +399,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="7" class="py-6 text-center text-red-600 font-bold">
-              ⚠️ 현재 선택한 열(Column)에서 추출된 데이터가 없습니다. 위 드롭다운에서 [데이터 시작 방식]이나 [안전대책 열]을 변경해 보세요!
+              현재 선택한 열(Column)에서 추출된 데이터가 없습니다. 위 드롭다운에서 [데이터 시작 방식]이나 [안전대책 열]을 변경해 보세요!
             </td>
           </tr>
         `;
@@ -424,7 +424,7 @@
       if (!requireServerAdmin() || excelCloudImportBusy) return;
       const items = getCurrentMapperExtractedItems();
       if (items.length === 0) {
-        showToast('⚠️ 추출된 위험성평가 항목이 0건입니다. Excel 열 매칭을 확인하세요.');
+        showToast('추출된 위험성평가 항목이 0건입니다. Excel 열 매칭을 확인하세요.');
         return;
       }
       const unclassified = items.filter(it => !String(it.taskTitle || '').trim() || it.taskTitle === '미분류 작업');
@@ -519,7 +519,7 @@
         const oldCount=Number(replacementDoc?.displayCount ?? 0);
         if(replacementDoc && oldCount>=100 && items.length<oldCount*0.8){
           if(!window.confirm(
-            '⚠️ 서버 기준 최신 평가항목 수가 크게 줄어듭니다.\n' +
+            '서버 기준 최신 평가항목 수가 크게 줄어듭니다.\n' +
             '문서: ' + replacementDoc.title + '\n' +
             '기존: ' + oldCount.toLocaleString() + '건 → 신규: ' + items.length.toLocaleString() + '건\n' +
             '원본 시트 및 열 매칭이 올바른지 확인하고 교체하시겠습니까?'
@@ -533,7 +533,7 @@
         },(part,total)=>{
           if(status)status.textContent='Excel 자료 전송 중 '+part+'/'+total+' · 서버 확정 대기';
         });
-        if(status)status.textContent='✅ 최신 위험성평가 저장 완료 · '+saved.imported_items+'건 / 중복 '+(saved.duplicates_removed || 0)+'건 정리';
+        if(status)status.textContent='최신 위험성평가 저장 완료 · '+saved.imported_items+'건 / 중복 '+(saved.duplicates_removed || 0)+'건 정리';
         cancelExcelMapper();
         closeAdminModal();
         // The server is authoritative. Only after its atomic commit succeeds
@@ -542,12 +542,12 @@
           await window.sheV32.reloadSafetyDataReadOnly();
           selectedDocumentId = saved.doc_id;
           renderAll();
-          showToast('✅ 최신본 반영: '+saved.document_title+' · '+saved.imported_items+'건 / 중복 '+(saved.duplicates_removed || 0)+'건 제외');
+          showToast('최신본 반영: '+saved.document_title+' · '+saved.imported_items+'건 / 중복 '+(saved.duplicates_removed || 0)+'건 제외');
         } catch(refreshError) {
           alert('서버에 '+saved.imported_items+'건 저장됐습니다. 화면 갱신은 실패했으니 새로고침 후 다시 확인하세요. ('+refreshError.message+')');
         }
       } catch(err) {
-        if(status)status.textContent='❌ 업로드 저장 실패 · 기존 서버 데이터 보존';
+        if(status)status.textContent='업로드 저장 실패 · 기존 서버 데이터 보존';
         alert('Excel 저장 실패: '+(err?.message||'알 수 없는 오류')+'\n기존 평가 자료는 변경되지 않았습니다. 파일을 다시 선택하기 전에 원인을 확인하세요.');
       } finally {
         excelCloudImportBusy=false;

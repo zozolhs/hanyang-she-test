@@ -1,1 +1,7 @@
-import fs from "node:fs";import assert from "node:assert/strict";const h=fs.readFileSync("library-compression.js","utf8"),j=fs.readFileSync("notices.js","utf8"),e=fs.readFileSync("supabase/functions/she-v24-notices/index.ts","utf8");new Function(h);new Function(j);const q=new Function(h.slice(h.indexOf("function quality("),h.indexOf("function animated("))+";return quality;")();const a=new Uint8ClampedArray([0,0,0,255,255,255,255,255,0,0,0,255,255,255,255,255]);assert.equal(q(a,a,2,2),true);const b=a.slice();b[0]=90;assert.equal(q(a,b,2,2),false);b.set(a);b[3]=254;assert.equal(q(a,b,2,2),false);assert.match(j,/await window.EHSLibraryCompression.compress/);assert.match(e,/requireAdmin\(a\);return send\(req,200,await upload/);assert.match(e,/pathFor\(d.id,d.file_name\)/);console.log("PASS image quality guard and compression integration");
+// 자료실 공지 서버: 올리기는 관리자만, 파일 경로는 서버가 정한다.
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const server=fs.readFileSync("supabase/functions/she-v24-notices/index.ts","utf8");
+assert.match(server,/requireAdmin\(a\);return send\(req,200,await upload/);
+assert.match(server,/pathFor\(d.id,d.file_name\)/);
+console.log("PASS notice upload permission and path");

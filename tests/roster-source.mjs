@@ -8,19 +8,19 @@ export const rosterManifest=[
     "path": "roster-dashboard-base.css",
     "open": "<style>",
     "close": "</style>",
-    "tag": "<link rel=\"stylesheet\" href=\"./roster-dashboard-base.css?v=20261210-roster-split1\">"
+    "tag": "<link rel=\"stylesheet\" href=\"./roster-dashboard-base.css?v=20261228-score1\">"
   },
   {
     "path": "roster-dashboard-header.css",
     "open": "<style id=\"rosterPortalHeader20261201\">",
     "close": "</style>",
-    "tag": "<link rel=\"stylesheet\" id=\"rosterPortalHeader20261201\" href=\"./roster-dashboard-header.css?v=20261210-roster-split1\">"
+    "tag": "<link rel=\"stylesheet\" id=\"rosterPortalHeader20261201\" href=\"./roster-dashboard-header.css?v=20261228-score1\">"
   },
   {
     "path": "roster-dashboard-workspace.css",
     "open": "<style id=\"rosterWorkspace20261201\">",
     "close": "</style>",
-    "tag": "<link rel=\"stylesheet\" id=\"rosterWorkspace20261201\" href=\"./roster-dashboard-workspace.css?v=20261210-roster-split1\">"
+    "tag": "<link rel=\"stylesheet\" id=\"rosterWorkspace20261201\" href=\"./roster-dashboard-workspace.css?v=20261228-score1\">"
   }
 ];
 export const rosterCore={path:'roster-dashboard-core.js',open:'<script>',close:'</script>',tag:tag4};

@@ -7,14 +7,8 @@ body.she-locked > main,body.she-locked > header,body.she-locked #shePortal{visib
 body:not(.she-portal-active) #shePortal{display:none!important}
 #shePortal{width:min(1180px,calc(100% - 32px));margin:30px auto 80px;flex:1}
 .she-hero{background:linear-gradient(120deg,#16286e 0%,#1d6ce0 100%);color:white;border-radius:24px;padding:38px 40px 35px;box-shadow:0 18px 40px #16286e20}
-.she-kicker{font-weight:900;letter-spacing:1.7px;color:#bfdbfe;font-size:12px;margin-bottom:14px}
 .she-hero h1{font-size:clamp(23px,3.8vw,36px);font-weight:900;letter-spacing:-1.2px;line-height:1.38}
 .she-hero h1 small{display:block;font-size:clamp(15px,2.1vw,19px);font-weight:650;letter-spacing:0;margin-top:6px;color:#e0e7ff}
-.she-portal-search{margin-top:30px;display:flex;gap:8px;border-radius:14px;padding:6px;background:white;box-shadow:0 6px 25px #02061733}
-.she-portal-search input{min-width:0;flex:1;font-size:15px;font-weight:600;color:#1e293b;padding:12px 15px;border:0;outline:none;border-radius:10px}
-.she-portal-search button{border:0;border-radius:10px;padding:12px 24px;color:white;background:#16286e;font-weight:800;cursor:pointer}
-.she-portal-search button:hover{background:#0c1e5d}
-.she-section-heading{font-size:20px;font-weight:900;margin:30px 2px 17px;color:#16286e}
 .she-modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .she-module{background:white;min-height:218px;border:1px solid #dae6f5;border-radius:20px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;box-shadow:0 8px 25px #16286e0a;transition:transform .16s,border .16s}
 .she-module:hover{transform:translateY(-3px);border-color:#93c5fd;box-shadow:0 12px 32px #16286e1c}
@@ -26,7 +20,6 @@ body:not(.she-portal-active) #shePortal{display:none!important}
 .she-module.is-disabled{opacity:.54;filter:grayscale(.3)}
 .she-module.is-disabled button{background:#f1f5f9;color:#64748b;border-color:#e2e8f0}
 .she-header-control{display:none;align-items:center;gap:4px;padding:7px 10px;border-radius:9px;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
-#sheMaintenanceToggle.is-on{background:#fef3c7;color:#92400e;border-color:#f59e0b}
 #sheSearchBackButton{background:#eaf2ff;color:#1d4ed8}
 .she-modal-backdrop{position:fixed;inset:0;z-index:100030;background:rgba(5,13,37,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px}
 .she-modal-backdrop.hidden{display:none!important}
@@ -45,32 +38,8 @@ body:not(.she-portal-active) #shePortal{display:none!important}
 .she-maint-box h2{font-size:24px;color:#16286e;font-weight:900;margin:12px 0}
 .she-maint-box p{font-size:14px;color:#475569;line-height:1.7}
 .she-maint-box button{border:0;border-radius:10px;background:#1d6ce0;color:white;padding:12px 20px;font-weight:800;margin-top:17px;cursor:pointer}
-.she-permission-chips{display:flex;gap:5px;flex-wrap:wrap;min-width:290px}
-.she-permission-chips label{display:inline-flex;gap:3px;align-items:center;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;padding:5px 7px;color:#1e40af;font-size:10px;font-weight:900}
-.she-permission-chips input{accent-color:#1d6ce0;width:14px;height:14px}
-.she-fixed-label{font-size:10px;color:#2563eb;margin-top:6px;font-weight:800}
-.she-risk-card:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
-.she-risk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.she-risk-top h4{font-size:16px;font-weight:900;color:#0f172a;line-height:1.5}
-.she-risk-top>span{font-size:12px;color:#64748b;white-space:nowrap}
-.she-risk-badges{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
-.she-badge{border-radius:6px;padding:4px 8px;font-size:11px;font-weight:750;overflow-wrap:anywhere}
-.she-badge-blue{background:#eff6ff;color:#1d4ed8}.she-badge-red{background:#fef2f2;color:#b91c1c}
-.she-badge-slate{background:#f1f5f9;color:#475569}.she-badge-green{background:#ecfdf5;color:#047857}
-.she-measure{background:#f8fafd;border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin:12px 0}
-.she-measure strong{font-size:12px;color:#1d6ce0}.she-measure p{font-size:13px;color:#334155;line-height:1.75;white-space:pre-wrap;margin-top:6px}
-.she-image-row{display:flex;gap:13px;align-items:center;background:#eff6ff;border-radius:12px;padding:12px;margin:12px 0;font-size:12px;color:#1d4ed8}
-.she-image-row img{height:64px;width:100px;object-fit:cover;border-radius:6px;flex-shrink:0}
-.she-risk-meta{display:flex;gap:15px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:12px;color:#64748b;line-height:1.6}
-.she-risk-meta b{color:#1d6ce0}
-#shePaginationBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 8px;margin:10px 0;color:#334155;font-size:13px;font-weight:750}
-#shePaginationBar[hidden]{display:none!important}
-#sheLoadMore{background:#1d6ce0;color:white;border-radius:10px;padding:10px 19px;font-weight:800;border:0;cursor:pointer}
-#sheLoadMore[hidden]{display:none!important}
-.she-empty-items{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:38px;text-align:center;font-size:14px;color:#64748b}
-#serverAdminAuthModal,#loginSwitchModal,#workerGateModal,#accessDeniedOverlay{display:none!important}
 @media(max-width:850px){.she-modules{grid-template-columns:repeat(2,minmax(0,1fr))}#shePortal{width:calc(100% - 25px)}.she-hero{padding:28px 23px}}
-@media(max-width:620px){.she-modules{grid-template-columns:1fr}.she-module{min-height:175px}.she-portal-search button{padding:9px 14px}.she-risk-top{flex-direction:column;gap:3px}.she-hero{padding:24px 18px}.she-gate-box{padding:24px}}
+@media(max-width:620px){.she-modules{grid-template-columns:1fr}.she-module{min-height:175px}.she-hero{padding:24px 18px}.she-gate-box{padding:24px}}
 /* mobile-main.css (media screen) */
 @media screen{
 /* SHE 통합포털: 스마트폰 세로모드 전용 레이아웃. 데스크톱 기능 및 데이터 구조는 유지합니다. */
@@ -91,13 +60,8 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   #currentUserBadge { overflow-wrap:anywhere; white-space:normal!important; }
   #shePortal { width:calc(100% - 24px)!important; margin:14px auto 44px; }
   .she-hero { border-radius:17px; padding:22px 17px!important; }
-  .she-kicker { letter-spacing:.6px; font-size:10px; margin-bottom:8px; }
   .she-hero h1 { font-size:clamp(22px,6vw,28px); line-height:1.3; letter-spacing:-.7px; }
   .she-hero h1 small { font-size:13px; line-height:1.5; }
-  .she-portal-search { display:grid; grid-template-columns:minmax(0,1fr); margin-top:18px; padding:7px; border-radius:13px; gap:7px; }
-  .she-portal-search input { min-width:0; width:100%; padding:12px 10px; font-size:16px!important; }
-  .she-portal-search button { min-height:44px; padding:10px 12px; width:100%; font-size:14px; }
-  .she-section-heading { font-size:18px; margin:23px 3px 12px; }
   .she-modules { display:grid; grid-template-columns:minmax(0,1fr)!important; gap:9px; }
   .she-module { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 10px; min-height:0!important; padding:13px 14px; border-radius:15px; align-items:center; }
   .she-module > div:first-child { min-width:0; display:grid; grid-template-columns:38px minmax(0,1fr); column-gap:10px; align-items:center; }
@@ -116,9 +80,6 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   main > .hero-banner-bg form button[type=submit] { padding:11px 13px!important; }
   #categoryTabs { display:flex; flex-wrap:nowrap!important; gap:7px!important; overflow-x:auto; scrollbar-width:thin; padding:2px 2px 10px; margin-right:-12px; margin-bottom:12px!important; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; }
   #categoryTabs .cat-tab { flex:0 0 auto; white-space:nowrap; padding:10px 13px; scroll-snap-align:start; min-height:41px; }
-  #workplaceSubtabs > div { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-  #workplaceSubtabs strong { grid-column:1/-1; }
-  #workplaceSubtabs button { min-height:42px; white-space:normal; padding:8px 7px; line-height:1.35; }
   #workplaceOnepagePanel > div:first-child { padding:10px 12px; }
   #workplaceOnepageFrame {
     width:100%!important;
@@ -169,12 +130,10 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   #sheSecureAdmin .she-admin-mobile-table td > select { width:100%; min-width:0; padding:7px 5px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
   #sheSecureAdmin .she-admin-mobile-table td > input[type=checkbox] { width:20px; height:20px; }
   #sheSecureAdmin .she-admin-mobile-table td > div { min-width:0; }
-  .she-permission-chips { min-width:0; }
 }
 @media screen and (max-width:360px) {
   .she-module { grid-template-columns:1fr; }
   .she-module button { max-width:none; width:100%; min-height:36px; }
-  .she-portal-search input { font-size:15px!important; }
 }
 
 /* 2026-11-21: 스마트폰 헤더가 콘텐츠를 가리는 문제 수정.
@@ -198,7 +157,7 @@ body:not(.she-portal-active) #shePortal{display:none!important}
   body > header #sheMobileMenuToggle {
     display:inline-flex!important; grid-column:2; width:auto; min-width:73px;
     align-items:center; justify-content:center; gap:5px;
-    min-height:39px!important; padding:9px 12px!important;
+    min-height:44px!important; padding:9px 12px!important;
     margin:0; border:1px solid #cbd5e1; border-radius:10px;
     background:#f1f5f9; color:#16286e; font-size:13px!important;
     font-weight:800; line-height:1.2; cursor:pointer; white-space:nowrap;
@@ -232,7 +191,7 @@ body:not(.she-portal-active) #shePortal{display:none!important}
 }
 /* portal-admin-matrix.css */
 
-#sheSecureAdmin:not([hidden]){padding:0!important}.she-settings-header{padding:14px 20px;border-bottom:1px solid #dce6f1;color:#16286e;font-size:20px;font-weight:800;background:#fff}.she-settings-shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px)}.she-settings-sidebar{padding:24px 13px;border-right:1px solid #dce6f1;background:#fff;min-width:0}.she-settings-sidebar summary{padding:8px 11px;margin-bottom:8px;font-size:11px;letter-spacing:1.3px;font-weight:800;color:#7185a0;cursor:pointer}.she-settings-shell:has(.she-settings-sidebar details:not([open])){grid-template-columns:58px minmax(0,1fr)}.she-settings-sidebar:has(details:not([open])){padding:14px 5px}.she-settings-sidebar details:not([open]) summary{font-size:0;text-align:center}.she-settings-sidebar details:not([open]) summary:after{content:"›";font-size:24px;color:#155395}#sheSecureAdmin .she-settings-shell .she-admin-panel{width:100%;max-width:none;max-height:none;min-width:0;box-shadow:none;border-radius:0;margin:0;padding:16px!important;overflow:visible}@media(max-width:650px){.she-settings-shell,.she-settings-shell:has(.she-settings-sidebar details:not([open])){grid-template-columns:minmax(0,1fr)}.she-settings-sidebar{padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}.she-settings-sidebar details:not([open]) summary{font-size:11px;text-align:left}}
+#sheSecureAdmin:not([hidden]){padding:0!important}.she-settings-header{padding:14px 20px;border-bottom:1px solid #dce6f1;color:#16286e;font-size:20px;font-weight:800;background:#fff}.she-settings-shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 56px)}.she-settings-sidebar{padding:24px 13px;border-right:1px solid #dce6f1;background:#fff;min-width:0}.she-settings-sidebar summary{padding:8px 11px;margin-bottom:8px;font-size:11px;letter-spacing:1.3px;font-weight:800;color:#56728f;cursor:pointer}.she-settings-shell:has(.she-settings-sidebar details:not([open])){grid-template-columns:58px minmax(0,1fr)}.she-settings-sidebar:has(details:not([open])){padding:14px 5px}.she-settings-sidebar details:not([open]) summary{font-size:0;text-align:center}.she-settings-sidebar details:not([open]) summary:after{content:"›";font-size:24px;color:#155395}#sheSecureAdmin .she-settings-shell .she-admin-panel{width:100%;max-width:none;max-height:none;min-width:0;box-shadow:none;border-radius:0;margin:0;padding:16px!important;overflow:visible}@media(max-width:650px){.she-settings-shell,.she-settings-shell:has(.she-settings-sidebar details:not([open])){grid-template-columns:minmax(0,1fr)}.she-settings-sidebar{padding:8px 12px;border-right:0;border-bottom:1px solid #dce6f1}.she-settings-sidebar details:not([open]) summary{font-size:11px;text-align:left}}
 #sheSecureAdmin [hidden]{display:none!important}.she-settings-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:24px 0}.she-settings-cards button{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:22px;background:#fff;border:1px solid #dce7f6;border-radius:12px;color:#16286e;cursor:pointer;text-align:left}.she-settings-cards button:hover,.she-settings-cards .settings-active{background:#eff6ff;border-color:#93b4dd}.she-settings-cards svg{width:34px;height:34px;color:#1555a5}.she-settings-cards strong{font-size:20px}.she-settings-cards span{font-size:13px;color:#53657e}.she-settings-approval-wrap{overflow:auto;border:1px solid #dce7f6;border-radius:10px}.she-settings-approval-table{width:100%;border-collapse:collapse;text-align:center}.she-settings-approval-table th,.she-settings-approval-table td{padding:14px 10px;border-bottom:1px solid #e3ebf6}.she-settings-approval-table th{background:#eff6ff}.she-settings-name{background:none;color:#1555a5;text-decoration:underline;font-weight:700;border:0;cursor:pointer}.she-settings-editor{margin:18px 0;padding:18px;border:1px solid #dce7f6;border-radius:10px;display:grid;gap:14px}.she-settings-editor label{display:grid;gap:6px;font-weight:700}.she-settings-editor input,.she-settings-editor select{width:100%;padding:10px;border:1px solid #c5d6ee;border-radius:7px;background:white}.she-settings-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.she-settings-actions button{padding:9px 14px;border:1px solid #c5d6ee;border-radius:7px;color:#16286e;background:#fff;font-weight:700}.she-settings-actions .she-settings-primary{background:#16286e;color:white}.she-settings-actions button:disabled{opacity:.45;cursor:not-allowed}.she-settings-dialog{width:min(480px,90vw);padding:24px;border:1px solid #c5d6ee;border-radius:12px;background:white;color:#16286e}.she-settings-dialog::backdrop{background:#0f172aaa}.she-settings-dialog p{margin:16px 0;line-height:1.6}@media(max-width:650px){.she-settings-cards{gap:7px}.she-settings-cards button{padding:10px}.she-settings-cards strong{font-size:17px}.she-settings-cards span{font-size:11px}}
 /* V24 user access matrix: fixed column geometry and matched checkbox rows. */
 #sheSecureAdmin .she-admin-panel {
@@ -361,8 +320,6 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 #shePortal .she-mobile-greeting{display:none}
 #shePortal .she-hero h1{font-size:clamp(28px,3.6vw,54px);line-height:1.16;letter-spacing:-.045em;font-weight:850;color:#101f58;margin:0;border:0;padding:0;word-break:keep-all}
 #shePortal .she-hero h1 small{color:#435871;font-size:clamp(15px,1.7vw,25px);font-weight:650;letter-spacing:-.02em;line-height:1.6;margin-top:12px}
-#shePortal .she-portal-art{position:relative;z-index:1;width:100%;height:auto;display:block;overflow:visible}
-#shePortal .she-portal-waves{position:absolute;z-index:0;bottom:0;left:0;width:100%;height:28%;pointer-events:none}
 #shePortal .she-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px;margin-top:clamp(18px,2.4vw,34px)}
 #shePortal .she-module{position:relative;display:flex;justify-content:center;align-items:stretch;min-height:112px!important;padding:16px 37px 16px 15px;gap:0;border:1px solid #dce7f6;border-radius:12px;background:#fff;box-shadow:0 3px 9px #15286e10;cursor:pointer;min-width:0;transition:box-shadow .15s,border-color .15s}
 #shePortal .she-module:hover{transform:none;border-color:#9ebfe9;box-shadow:0 5px 14px #16286e18}
@@ -382,7 +339,7 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 #shePortal .she-module-eyebrow{display:block;color:#1555a5;font-size:11px;letter-spacing:.5px;font-weight:850;margin-bottom:3px}
 @media(min-width:1000px){body.she-portal-active #sheHeaderShell{height:56px}}
 @media(max-width:1050px){#shePortal .she-modules{grid-template-columns:repeat(2,minmax(0,1fr))!important}#shePortal .she-hero{min-height:210px}}
-@media(max-width:620px){body.she-portal-active #shePortal{width:calc(100% - 24px)!important;margin:12px auto 35px}#shePortal .she-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px!important;gap:12px}#shePortal .she-hero h1{font-size:28px}#shePortal .she-hero h1 small{font-size:14px;margin-top:6px}#shePortal .she-portal-art{max-height:140px;width:100%}#shePortal .she-modules{grid-template-columns:1fr!important;gap:10px;margin-top:16px}#shePortal .she-module{min-height:78px!important;padding:12px 34px 12px 12px}#shePortal .she-module-icon{width:45px;height:45px}#shePortal .she-module-label{font-size:17px}#shePortal .she-module-sub{font-size:12px}#shePortal .she-module[data-she-module="admin"]{margin-top:4px;min-height:92px!important;padding:12px 34px 12px 12px}#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:45px;height:45px}}
+@media(max-width:620px){body.she-portal-active #shePortal{width:calc(100% - 24px)!important;margin:12px auto 35px}#shePortal .she-hero{grid-template-columns:1fr;min-height:0;padding:22px 18px 17px!important;gap:12px}#shePortal .she-hero h1{font-size:28px}#shePortal .she-hero h1 small{font-size:14px;margin-top:6px}#shePortal .she-modules{grid-template-columns:1fr!important;gap:10px;margin-top:16px}#shePortal .she-module{min-height:78px!important;padding:12px 34px 12px 12px}#shePortal .she-module-icon{width:45px;height:45px}#shePortal .she-module-label{font-size:17px}#shePortal .she-module-sub{font-size:12px}#shePortal .she-module[data-she-module="admin"]{margin-top:4px;min-height:92px!important;padding:12px 34px 12px 12px}#shePortal .she-module[data-she-module="admin"] .she-module-icon{width:45px;height:45px}}
 @media(prefers-reduced-motion:reduce){#shePortal .she-module{transition:none}}
 /* ehs-workspace.css */
 /* Shared permission-aware workspace navigation. */
@@ -441,10 +398,16 @@ body.she-portal-active #shePortal{width:calc(100% - 32px);max-width:1920px;margi
 
 /* Touch: give small links and chips a finger-sized hit area without moving
    the layout (negative margin offsets the padding). */
+nav[aria-label="현재 위치"] a,[class*="breadcrumb"] a,nav.crumb a{display:inline-block;padding:10px 8px;margin:-10px -8px}
 @media (pointer:coarse){
- nav[aria-label="현재 위치"] a,[class*="breadcrumb"] a,nav.crumb a{display:inline-block;padding:10px 8px;margin:-10px -8px}
- button[onclick^="quickSearch("]{min-height:32px}
+ :is(nav[aria-label="현재 위치"],[class*="breadcrumb"],nav.crumb) a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;padding-block:12px;margin-block:-12px;box-sizing:border-box}
+ /* 손가락으로 누르는 버튼·링크는 최소 40px (qa/access-browser.mjs) */
+ :is(.ehs-shell .perf-main button:not(.risk-on),.btn,.btn-sm,.theme-sort,.post-link,.she-home-chip,.she-mobile-menu-toggle,.she-roster-modes button,.stats-toolbar button,.period-tab,#weatherFallback,#nlOfficial,#nlSearch,#krOfficial,#stFind,.touch-link){min-height:44px;min-width:44px}
+ :is(.touch-link,#weatherFallback,#krOfficial):not([hidden]){display:inline-flex;align-items:center}
+ .theme-pick input[type=checkbox]:not([hidden]){margin:8px}
+ :is(#nlQuery,#nlScope,#nlFilter,#krMode,#krQuery,#searchInput,#itemListView input,#itemListView select){font-size:16px}
 }
+.touch-link,#weatherFallback:not([hidden]){display:inline-block;padding-block:4px;text-decoration:underline;text-underline-offset:3px}
 /* 머리글 로고가 메인화면 버튼을 겸한다 (2026-12-27) */
 a.portal-brand,header.top a.brand{margin-block:-6px;padding:6px 0!important;border:0;background:none;min-height:44px;box-sizing:border-box;border-radius:7px;color:#16286e;text-decoration:none;cursor:pointer;touch-action:manipulation}
 @media(hover:hover){a.portal-brand:hover,header.top a.brand:hover{background:none;opacity:.72}}

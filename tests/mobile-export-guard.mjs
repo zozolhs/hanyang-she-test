@@ -121,7 +121,7 @@ await test("Every application-owned Excel/CSV export function checks guard",()=>
  assert.match(read("roster.html"),/async function exportRosterExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_excel"\)\)/);
  assert.match(read("roster.html"),/function downloadRosterImportReport\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("roster_audit_csv"\)\)/);
  assert.match(read("health_check.html"),/async function downloadCompletedExcel\(\)\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\("health_excel"\)\)/);
- assert.match(read("onepage-integrated.html"),/\$\('bExport'\)\.onclick=\(\)=>\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\('onepage_excel'\)\)/);
+ assert.match(read("onepage-integrated.html"),/\$\('bExport'\)\.onclick\s*=\s*\(\)\s*=>\s*\{\s*if\s*\(window\.SHEMobileExportGuard\?\.block\('onepage_excel'\)\)/);
  const education=read("dashboard.html");
  for(const key of ["education_report_csv","education_batch_csv","education_generic_csv"])
    assert.ok(education.includes('SHEMobileExportGuard?.block("'+key+'")'));

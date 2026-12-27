@@ -440,7 +440,7 @@ function ehsAskDocumentRemoval(doc,totalCount) {
   heading.id='ehsDeleteWarningHeading';
   const estimated=Math.max(0,Number(doc.displayCount)||0);
   const isLarge=totalCount>=100 && estimated>totalCount*0.2;
-  heading.textContent=isLarge?'⚠️ 자료 대량 감소가 감지되었습니다. 저장을 차단할까요?':'⚠️ 문서 삭제로 자료가 감소합니다. 저장을 차단할까요?';
+  heading.textContent=isLarge?'자료 대량 감소가 감지되었습니다. 저장을 차단할까요?':'문서 삭제로 자료가 감소합니다. 저장을 차단할까요?';
   heading.style.cssText='font-size:19px;font-weight:850;color:#991b1b;line-height:1.5;margin:0 0 14px';
   const summary=document.createElement('p');
   summary.textContent='삭제 대상: '+doc.title+' ('+estimated.toLocaleString('ko-KR')+'건 예상)\n문서 ID: '+doc.id+'\n서버 전체: '+totalCount.toLocaleString('ko-KR')+'건\n선택한 문서와 관련 평가 항목만 삭제됩니다. 다른 문서는 유지됩니다.';
@@ -494,7 +494,7 @@ async function ehsDeleteRiskDocument(docId,expectedTitle) {
   const total=Number(meta.items?.[0]?.totalItems||0);
   const allow=await ehsAskDocumentRemoval(doc,total);
   if(!allow) {
-   if(status){status.textContent='✅ 삭제 차단 · 서버 자료 유지';status.style.color='#15803d';}
+   if(status){status.textContent='삭제 차단 · 서버 자료 유지';status.style.color='#15803d';}
    return;
   }
   if(status){status.textContent='선택한 문서를 서버에서 삭제 중...';status.style.color='#92400e';}
@@ -511,12 +511,12 @@ async function ehsDeleteRiskDocument(docId,expectedTitle) {
    return;
   }
   if(status){
-   status.textContent='✅ 문서 삭제 완료 · '+Number(deleted.total_items).toLocaleString('ko-KR')+'건 유지';
+   status.textContent='문서 삭제 완료 · '+Number(deleted.total_items).toLocaleString('ko-KR')+'건 유지';
    status.style.color='#15803d';
   }
   alert('서버 문서 삭제가 완료됐습니다.\n'+doc.title+'\n삭제 항목 '+Number(deleted.deleted_items).toLocaleString('ko-KR')+'건 · 남은 항목 '+Number(deleted.total_items).toLocaleString('ko-KR')+'건');
  }catch(err){
-  if(status){status.textContent='❌ 문서 삭제 미완료 · 서버 자료 확인 필요';status.style.color='#b91c1c';}
+  if(status){status.textContent='문서 삭제 미완료 · 서버 자료 확인 필요';status.style.color='#b91c1c';}
   alert('문서 삭제 실패: '+(err?.message||'알 수 없는 오류')+'\n저장된 자료를 다시 확인하세요.');
  }finally{ehsRiskDeletionBusy=false;}
 }

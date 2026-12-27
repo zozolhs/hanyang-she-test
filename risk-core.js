@@ -265,7 +265,7 @@
                 <span class="px-2.5 py-1 rounded-md bg-blue-50 text-[#1d6ce0] font-bold text-xs">
                   ${sheDisplayText(doc.evalType)}
                 </span>
-                <span class="text-xs font-semibold text-slate-400">
+                <span class="text-xs font-semibold text-slate-500">
                   ${sheDisplayText(doc.areaTag)}
                 </span>
                 <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1">
@@ -298,8 +298,8 @@
             </h4>
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-            <span class="text-xs sm:text-sm text-slate-400 font-medium">
-              ${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · <span class="text-[11px] text-slate-400">${sheDisplayText(doc.fileName || '원본파일')}</span>
+            <span class="text-xs sm:text-sm text-slate-500 font-medium">
+              ${sheDisplayText(doc.displayCount.toLocaleString())}개 항목 · <span class="text-[11px] text-slate-500">${sheDisplayText(doc.fileName || '원본파일')}</span>
             </span>
             <span class="text-xs sm:text-sm font-bold text-[#1d6ce0] group-hover:translate-x-0.5 transition inline-flex items-center shrink-0">
               항목 보기 &gt;
@@ -564,8 +564,8 @@
           const hist = doc.revHistory || [{ revNo: doc.revNo || 'Rev.1', revDate: doc.revDate || '2026-11-11', fileName: doc.fileName || '', note: '등록' }];
           historyList.innerHTML = hist.map((h, i) => `
             <div class="flex items-center justify-between py-1 ${i === 0 ? 'font-bold text-emerald-700' : 'text-slate-500'}">
-              <span>${i === 0 ? '🟢 [현재 최신본] ' : '• '}${sheDisplayText(h.revNo)} (${sheDisplayText(h.revDate)}) - ${sheDisplayText(h.note || '')}</span>
-              <span class="truncate max-w-[180px] text-[10px] text-slate-400">${sheDisplayText(h.fileName || '')}</span>
+              <span>${i === 0 ? '[현재 최신본] ' : '• '}${sheDisplayText(h.revNo)} (${sheDisplayText(h.revDate)}) - ${sheDisplayText(h.note || '')}</span>
+              <span class="truncate max-w-[180px] text-[11px] text-slate-500">${sheDisplayText(h.fileName || '')}</span>
             </div>
           `).join('');
         }
@@ -925,8 +925,8 @@
           : v.role === 'viewer_admin' ? '조회관리자'
           : '일반 사용자';
         roleBadge.className = active && v.role === 'super_admin'
-          ? 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-600 text-white'
-          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700';
+          ? 'px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-blue-600 text-white'
+          : 'px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-200 text-slate-700';
       }
       if (dot) dot.className = 'w-2 h-2 rounded-full ' +
         (active ? 'bg-emerald-500' : 'bg-slate-400');

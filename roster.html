@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/app-icon/ehs-32.png?v=20261226-icon1">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/app-icon/ehs-192.png?v=20261226-icon1">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon/ehs-apple-180.png?v=20261226-icon1">
-  <link rel="stylesheet" href="./roster.bundle.css?v=ef0f44f3da">
+  <link rel="stylesheet" href="./roster.bundle.css?v=cbf5de5abe">
     <script defer src="./mobile-export-guard.js?v=20261226-opt1"></script>
   <script defer src="./ehs-actions.js?v=20261218-1"></script>
       <script defer src="./ehs-deferred-libs.js?v=20261218-struct1"></script>
@@ -19,7 +19,7 @@
         <!-- 공개키 기반 접속: 로그인 상태는 sessionStorage만 사용 -->
     <script>document.documentElement.classList.add("roster-locked");</script>
     <!-- EHS uses the local, authenticated SHESEC gateway client; no external Supabase SDK required. -->
-  <script defer src="./she-v24-index.js?v=20261227-split2"></script>
+  <script defer src="./she-v24-index.js?v=20261228-score1"></script>
   <script defer src="./she-watermark.js?v=20261221-wm1"></script>
     <!-- XLSX/ExcelJS load on first import/export; regular roster viewing is lightweight. -->
     
@@ -31,22 +31,22 @@
 .container .roster-hour-label{font-size:13px;font-weight:700;color:#004080;white-space:nowrap}
 .container .roster-hour-select{width:auto;min-width:78px;max-width:120px;height:34px;padding:5px 9px;font-size:13px;font-weight:700;color:#16286e;background:#fff;flex:0 0 auto;cursor:pointer}
 .container .roster-filter-hours{display:inline-flex;align-items:center;flex:0 0 auto;flex-wrap:nowrap;gap:6px;margin-left:0;padding:0;border:0}
-.container .status-filter-box .roster-hour-select{border-color:#86efac;color:#14532d}
+.container .status-filter-box .roster-hour-select{border-color:#d4e0ee;color:#16286e}
 .container .roster-quick-hint{font-size:11px;color:#004080;margin:0}
 @media(max-width:720px){.container .quick-tool-box,.container .status-filter-box{align-items:center}.container .roster-filter-hours{flex-basis:auto;border:0;padding:0}.container .roster-quick-hint{flex-basis:100%}.top-header-bar .roster-brand-symbol{width:25px;height:22px}}
 </style>
 
-<link rel="stylesheet" id="rosterPortalHeader20261201" href="./roster-dashboard-header.css?v=20261210-roster-split1">
-<link rel="stylesheet" id="rosterWorkspace20261201" href="./roster-dashboard-workspace.css?v=20261210-roster-split1">
-<link rel="stylesheet" href="./ehs-workspace.css?v=20261227-logohome1">
+<link rel="stylesheet" id="rosterPortalHeader20261201" href="./roster-dashboard-header.css?v=20261228-score1">
+<link rel="stylesheet" id="rosterWorkspace20261201" href="./roster-dashboard-workspace.css?v=20261228-score1">
+<link rel="stylesheet" href="./ehs-workspace.css?v=20261228-score1">
 <script defer src="./ehs-workspace.js?v=20261218-audit1"></script>
 <style id="ehsQuietEntry20261201">
 /* Do not paint transient authorization UI. Only real denial/error reveals the gate. */
 #rosterAccessOverlay[data-ehs-entry-pending] { display:none !important; }
 </style>
 <link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
-<style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){.roster-workspace,#sheSmartRoster,#sheSmartList,#sheRosterDetail{min-width:0;max-width:100%;box-sizing:border-box}#sheSmartRoster input:not([type=checkbox]),#sheSmartRoster select{font-size:16px}#sheSmartRoster .she-smart-action,#sheSmartRoster .she-smart-person-main,#sheSmartRoster button[data-she-roster-quick]{min-height:44px}#sheSmartRoster .she-smart-person-main{min-width:0;overflow-wrap:anywhere}#sheSmartList{overscroll-behavior-y:contain}.table-container{max-width:100%;overflow:auto;overscroll-behavior-x:contain}}</style>
-<link rel="stylesheet" href="./roster-performance.css?v=20261204-response1"><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261227-scroll1" media="screen and (max-width: 767px)">
+<style id="ehs-mobile-opt9">@media(max-width:900px),(pointer:coarse){.roster-workspace,#sheSmartRoster,#sheSmartList,#sheRosterDetail{min-width:0;max-width:100%;box-sizing:border-box}#sheSmartRoster input:not([type=checkbox]),#sheSmartRoster select{font-size:16px}#sheSmartRoster .she-smart-action,#sheSmartRoster .she-smart-person-main,#sheSmartRoster button[data-she-roster-quick]{min-height:44px}#sheSmartRoster .she-smart-person-main{min-width:0;overflow-wrap:anywhere}.table-container{max-width:100%;overflow:auto;overscroll-behavior-x:contain}}</style>
+<link rel="stylesheet" href="./roster-performance.css?v=20261204-response1"><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261228-score1" media="screen and (max-width: 767px)">
 </head>
 <body>
 
@@ -54,23 +54,23 @@
     <div class="roster-lock-card">
         <h2 id="rosterAccessTitle">근로자 연명부</h2>
         <p id="rosterAccessText">업무 화면을 불러오는 중입니다.</p>
-        <a href="index.html" class="btn btn-primary" style="display:inline-block;text-decoration:none;">🏠 EHS 메인으로</a>
+        <a href="index.html" class="btn btn-primary" style="display:inline-block;text-decoration:none;">EHS 메인으로</a>
     </div>
 </div>
 
 <div class="container roster-shell">
-    <div class="roster-portal-topbar">
+    <header class="roster-portal-topbar">
       <a class="portal-brand" href="index.html" aria-label="HANYANG ENG EHS 통합 플랫폼, 메인화면으로 이동" title="메인화면으로 이동"><span class="brand-lockup"><svg class="portal-logo" aria-hidden="true" focusable="false" viewBox="0 0 44 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M2 10C2 8.5 3.5 8 5 9C11 13 17 19.5 18.5 32.5C18.6 33.5 17.8 34 16.5 34C8.5 34 2 27.5 2 18V10Z" fill="#16286e"/>
               <path d="M42 10C42 8.5 40.5 8 39 9C33 13 27 19.5 25.5 32.5C25.4 33.5 26.2 34 27.5 34C35.5 34 42 27.5 42 18V10Z" fill="#16286e"/>
               <path d="M13.5 4.5C13.5 3.2 14.5 2.5 16 2.5H28C29.5 2.5 30.5 3.2 30.5 4.5C26.5 10.5 24 19 23.2 33.5C23.1 34.2 22.6 34.5 22 34.5C21.4 34.5 20.9 34.2 20.8 33.5C20 19 17.5 10.5 13.5 4.5Z" fill="#16286e"/>
-            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span><span class="portal-name">EHS 통합 플랫폼</span></a>
+            </svg><strong>HANYANG ENG</strong></span><span class="brand-divider" aria-hidden="true"></span> <span class="portal-name">EHS 통합 플랫폼</span></a>
     <div class="roster-header-actions">
         <span id="rosterAuthBadge" class="roster-auth-badge"></span>
-        <button type="button" class="btn roster-nav" data-on-click="reloadRoster">↻ 서버 새로고침</button>
-        <button type="button" class="btn btn-primary" data-on-click="saveRoster" data-args='[true]'>💾 서버 저장</button>
+        <button type="button" class="btn roster-nav" data-on-click="reloadRoster">서버 새로고침</button>
+        <button type="button" class="btn btn-primary" data-on-click="saveRoster" data-args='[true]'>서버 저장</button>
     </div>
-    </div>
+    </header>
     <div class="roster-workspace-layout">
       <aside class="roster-sidebar" aria-label="연명부 업무 메뉴">
   <details class="workspace-disclosure" open>
@@ -108,14 +108,14 @@
     </div>
     <div class="roster-upload-actions" aria-label="연명부 엑셀 업로드">
         <span id="rosterImportStatus" class="roster-import-message" aria-live="polite"></span>
-        <button type="button" class="btn btn-success" data-click-opens="excelUpload">📤 엑셀 업로드</button>
+        <button type="button" class="btn btn-outline" data-click-opens="excelUpload">엑셀 업로드</button>
         <input type="file" id="excelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
         <button type="button" class="btn btn-primary" data-click-opens="overwriteExcelUpload">데이터 덮어쓰기</button>
         <input type="file" id="overwriteExcelUpload" style="display:none;" accept=".xlsx,.xls,.csv">
     </div>
     <section id="sheSmartRoster" class="she-ux-panel" aria-label="근로자 스마트 조회">
       <div class="she-ux-top">
-        <div><div class="she-ux-title">👥 근로자 스마트 연명부</div>
+        <div><div class="she-ux-title">근로자 스마트 연명부</div>
           <div id="sheSmartCounters" class="she-ux-muted">재직 및 교육 현황을 불러오는 중…</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
@@ -155,11 +155,11 @@
     <!-- 자동 연동 필터 영역 -->
     <div class="control-panel">
         <div class="control-group">
-            <label>통합 검색 (이름, 연락처, 근로번호 등)</label>
+            <label for="searchInput">통합 검색 (이름, 연락처, 근로번호 등)</label>
             <input type="text" id="searchInput" placeholder="검색어를 입력하세요...">
         </div>
         <div class="control-group">
-            <label>업체 필터</label>
+            <label for="filterCompany">업체 필터</label>
             <select id="filterCompany" data-on-change="filterTable">
                 <option value="">전체 업체</option>
             </select>
@@ -169,13 +169,13 @@
             <select id="filterBatch" data-on-change="filterTable"><option value="">전체 차수</option></select>
         </div>
         <div class="control-group">
-            <label>직종 필터</label>
+            <label for="filterJob">직종 필터</label>
             <select id="filterJob" data-on-change="filterTable">
                 <option value="">전체 직종</option>
             </select>
         </div>
         <div class="control-group">
-            <label>공종 필터</label>
+            <label for="filterProcess">공종 필터</label>
             <select id="filterProcess" data-on-change="filterTable">
                 <option value="">전체 공종</option>
             </select>
@@ -206,7 +206,7 @@
         <summary id="rosterImportAuditSummary">엑셀 업로드 결과</summary>
         <div class="roster-audit-actions">
             <span>동일 근로번호 우선, 근로번호 누락 시 성명+생년월일 확인 / 기존 값 보호</span>
-            <button type="button" id="rosterImportReportDownload" class="btn btn-primary" data-on-click="downloadRosterImportReport" data-mobile-spreadsheet-export data-mobile-export-key="roster_audit_csv">📄 중복·충돌 보고서 CSV 저장</button>
+            <button type="button" id="rosterImportReportDownload" class="btn btn-primary" data-on-click="downloadRosterImportReport" data-mobile-spreadsheet-export data-mobile-export-key="roster_audit_csv">중복·충돌 보고서 CSV 저장</button>
         </div>
         <pre id="rosterImportAuditDetails" aria-live="polite"></pre>
     </details>
@@ -271,7 +271,7 @@
         </div>
         <div style="display: flex; gap: 8px;">
             <button class="btn btn-primary" data-on-click="addNewRow">+ 신규 행 추가</button>
-            <button class="btn btn-danger" data-on-click="deleteSelectedRows">🗑️ 선택 삭제</button>
+            <button class="btn btn-danger" data-on-click="deleteSelectedRows">선택 삭제</button>
         </div>
     </div>
 
@@ -327,7 +327,7 @@
     </div>
 
     <div class="bottom-action-bar">
-        <button type="button" id="excelDownloadButton" class="btn btn-success" data-on-click="exportRosterExcel" data-mobile-spreadsheet-export data-mobile-export-key="roster_excel">📥 엑셀 다운로드</button>
+        <button type="button" id="excelDownloadButton" class="btn btn-outline" data-on-click="exportRosterExcel" data-mobile-spreadsheet-export data-mobile-export-key="roster_excel">엑셀 다운로드</button>
     </div>
     <div class="roster-helper">
         ※ 엑셀 업로드는 열 제목·병합 제목·교육별 DATE를 자동 인식합니다. 동일 인원은 중복 추가하지 않습니다. 엑셀 업로드는 빈칸만 보완하고 차수 열 또는 시트명의 차수를 인식합니다. 데이터 덮어쓰기는 동일 날짜의 시간 증가 또는 최신 날짜의 시간 유지·증가 교육값만 교체합니다. 충돌 및 갱신 내역은 보고서에 기록합니다. 교육 0/0h/0.0은 적용하지 않습니다. 날짜를 확인할 수 없는 1~8h 시수는 오류 인원 검토창에서 해당 교육값 제외 또는 인원 전체 제외를 선택합니다. 교육일자와 시간을 각각 입력합니다. 공통교육은 직종에 따라 관리감독자 공통/기타부서 공통으로 분류합니다. 8h 이상은 이수 완료(초록), 8h 미만이며 교육일 + 2개월 경과 시 만료(빨강)로 표시됩니다.
@@ -337,8 +337,8 @@
     </div>
 </div>
 
-<script defer src="./roster-paged.js?v=20261227-split1"></script>
-<script defer src="./roster-dashboard-core.js?v=20261227-split1"></script>
+<script defer src="./roster-paged.js?v=20261228-score1"></script>
+<script defer src="./roster-dashboard-core.js?v=20261228-score1"></script>
 <script defer src="./roster-smart-view.js?v=20261227-split1"></script>
 <script defer src="./roster-person-popup.js?v=20261227-split1"></script>
 <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>

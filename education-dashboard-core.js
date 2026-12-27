@@ -712,7 +712,7 @@
         };
         const documents = [header,...state.scheduleDocuments.slice(1)];
         const payload = { items:state.events, documents, updated_at:nowIso };
-        updateStatus('saveStatus','↻ 서버에 일정 저장 중…','pending');
+        updateStatus('saveStatus','서버에 일정 저장 중…','pending');
         let saved;
         if(scoped){
           const values=scoped==='education_reports'?state.reports:state.events.filter(e=>e.status!=='completed'&&(scoped==='education_iris'?e.kind==='iris':e.kind==='education'));
@@ -1330,7 +1330,7 @@
       if(!view.length) frag.appendChild(el('div','empty-state','표시할 일정이 없습니다. 교육 등록 또는 전체 일정을 이용하세요.'));
       for(const e of view) {
         const card=el('article','schedule-item'),info=el('div','schedule-info'),actions=el('div','schedule-item-actions');
-        info.appendChild(el('h4','',e.kind==='iris'?irisScheduleLabel(e):`${CATEGORIES[e.category]} | ${e.title}`));
+        info.appendChild(el('h3','',e.kind==='iris'?irisScheduleLabel(e):`${CATEGORIES[e.category]} | ${e.title}`));
         info.appendChild(el('p','',e.kind==='iris'
           ? `${e.date} (${['일','월','화','수','목','금','토'][strictDate(e.date)?.getDay()??0]})${e.location?' | '+e.location:''} | 인솔자: ${e.irisGuide||'미입력'}`
           : `${e.date} ${e.startTime}~${e.endTime} (${e.hours}h) | ${e.location||'장소 미정'}`));
@@ -1697,8 +1697,8 @@
           if(ev.target===cell&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openDayAgenda(key);}
         });
         const dateButton=el('button','cal-date',String(day.getDate()));dateButton.type='button';
-        dateButton.title=key+' 등록 일정 보기';
-        dateButton.setAttribute('aria-label',key+' 일정 '+events.length+'건 보기');
+        dateButton.title=key+' 등록 일정 보기';const spoken=(day.getMonth()+1)+'월 '+day.getDate()+'일';
+        dateButton.setAttribute('aria-label',day.getDate()+' ('+spoken+') 일정 '+events.length+'건 보기');
         dateButton.addEventListener('click',()=>openDayAgenda(key));cell.appendChild(dateButton);
         if(tracks[i].length){
           const trackRoot=el('div','cal-batch-tracks');

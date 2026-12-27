@@ -63,6 +63,11 @@ try {
     console.log(at, JSON.stringify(moved));
     for (const [name, d] of Object.entries(moved)) assert.ok(Math.abs(d) >= 25, `${at}: dragging "${name}" moved the page ${d}px`);
     assert.ok(await page.locator('#sheRosterDetail').isVisible(), 'dragging does not close the detail');
+    // A short result list (one person found) has nothing to scroll inside, so a drag on it must move the page.
+    const list = page.locator('#sheSmartList');
+    await list.evaluate(e => { while (e.children.length > 1) e.lastChild.remove(); e.scrollIntoView({block: 'center', behavior: 'instant'}); });
+    const lb = await list.boundingBox(), listMoved = await drag(lb.x + lb.width / 2, lb.y + lb.height / 2, 150);
+    assert.ok(Math.abs(listMoved) >= 25, `${at}: dragging a one-person result list moved the page ${listMoved}px`);
     assert.deepEqual(errors, []); await context.close();
   }
   console.log('PASS roster detail scrolls wherever it is touched');

@@ -2,10 +2,10 @@
 .she-ux-panel{margin:14px 0 18px;padding:18px;border:1px solid #d9e3ef;border-radius:16px;background:#fff;box-shadow:0 5px 20px rgba(14,36,77,.04);color:#14243c}
 .she-ux-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .she-ux-title{font-size:18px;font-weight:800;color:#15336c}
-.she-ux-muted{font-size:12px;color:#64748b}
+.she-ux-muted{font-size:12px;color:#53657e}
 .she-ux-modes{display:flex;gap:6px;flex-wrap:wrap}
 .she-ux-modes button,.she-ux-chip,.she-smart-action{padding:8px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#263c59;cursor:pointer;font-weight:700;font-size:13px}
-.she-ux-modes button[aria-pressed="true"],.she-ux-chip[aria-pressed="true"],.she-smart-action.primary{background:#1d6ce0;color:#fff;border-color:#1d6ce0}
+.she-ux-modes button[aria-pressed="true"],.she-ux-chip[aria-pressed="true"],.she-smart-action.primary{background:#16286e;color:#fff;border-color:#16286e}
 .she-ux-chip:focus-visible,.she-smart-action:focus-visible,.she-ux-modes button:focus-visible{outline:3px solid #90c5fa;outline-offset:2px}
 .she-smart-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}
 .she-smart-controls input,.she-smart-controls select{padding:10px 12px;min-height:41px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1e293b}
@@ -51,9 +51,6 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-edu-pending-item strong{display:block;font-size:13px}
 .she-edu-pending-item small{font-size:11px;color:#78611b}
 .she-edu-pending-item button{padding:7px 11px;border-radius:8px;border:1px solid #d97706;background:#fff7ed;color:#92400e;font-weight:700;cursor:pointer}
-.she-edu-preset{margin:10px 0;padding:10px;border-radius:12px;border:1px dashed #9cbee5;background:#f4f8ff}
-.she-edu-preset select{width:100%;max-width:430px;border:1px solid #bfcee4;border-radius:8px;padding:9px;color:#1e293b;background:#fff}
-.she-edu-preset small{display:block;color:#64748b;margin-top:5px}
 #sheRosterHandoffHint{padding:8px 12px;margin:6px 0;border:1px solid #b6d9fc;background:#eff6ff;color:#1e40af;border-radius:9px}
 @media(max-width:900px){
  .she-smart-body{grid-template-columns:minmax(0,1fr)}
@@ -126,11 +123,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 #dataTable tbody tr.she-roster-resigned td input[type="text"],
 #dataTable tbody tr.she-roster-resigned td input[type="date"]{
   background:#e9edf1!important;
-  color:#64748b!important;
-}
-#dataTable tbody tr.she-roster-resigned td input:focus{
-  outline:2px solid #64748b;
-  outline-offset:1px;
+  color:#4b5665!important;
 }
 #dataTable tbody tr.she-roster-resigned td input.roster-invalid{
   border-color:#dc2626!important;
@@ -140,7 +133,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
   border-color:#b6c0cb;
   color:#334155;
 }
-#dataTable tbody tr.she-roster-resigned td::before{color:#64748b}
+#dataTable tbody tr.she-roster-resigned td::before{color:#4b5665}
 .she-smart-person.she-roster-resigned{
   background:#d7dce3!important;
   border-color:#b7c1ce;
@@ -148,7 +141,7 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-smart-person.she-roster-resigned .she-smart-person-main strong,
 .she-smart-person.she-roster-resigned .she-smart-person-main span,
 .she-smart-person.she-roster-resigned .she-smart-person-main small{
-  color:#64748b!important;
+  color:#4b5665!important;
 }
 
 /* All field VALUES for a worker with a nonempty resignation-date field are grey.
@@ -161,19 +154,19 @@ body.she-roster-smart .bottom-action-bar{display:none !important}
 .she-smart-person.she-roster-resigned *,
 .she-smart-detail.she-roster-resigned,
 .she-smart-detail.she-roster-resigned *{
-  color:#626d7b!important;
+  color:#4b5665!important;
 }
 #dataTable tbody tr.she-roster-resigned td input,
 #dataTable tbody tr.she-roster-resigned td select,
 #dataTable tbody tr.she-roster-resigned td textarea,
 #dataTable tbody tr.she-roster-resigned td .roster-crane-na,
 #dataTable tbody tr.she-roster-resigned td .roster-required-warning{
-  color:#626d7b!important;
+  color:#4b5665!important;
   background-color:#e4e7eb!important;
   border-color:#b9c1ca!important;
 }
 #dataTable tbody tr.she-roster-resigned td input::placeholder{
-  color:#858e99!important;
+  color:#5a6573!important;
 }
 #dataTable tbody tr.she-roster-resigned td input:focus,
 #dataTable tbody tr.she-roster-resigned td select:focus{

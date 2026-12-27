@@ -21,7 +21,7 @@
 | 교육일정 화면 기존·신규 대조 | 통과 | `education-browser-parity.mjs` 차이 0, `education-browser-multi.mjs` 30건 |
 | 바뀐 사람만 저장, 동시 저장, 답 유실, 중간 정지 | 통과 | `roster-rows-integrity.mjs` 3,505건, `roster-bulk-browser.mjs` 11건 |
 | 저장 한도 구조 (592~50,000, 20,001 포함) | 통과 | `roster-capacity.mjs` 177건 |
-| 위험성평가 정리 전후 동일 | 통과 | `qa/risk-full-flow-browser.mjs`, `RISK_ARCHITECTURE.md` Phase 5 |
+| 위험성평가 정리 전후 동일 | 통과 | `qa/risk-full-flow-browser.mjs`, `../architecture/RISK_ARCHITECTURE.md` Phase 5 |
 | 권한 | 통과 | `permission-matrix.mjs`: 기존 조회와 같거나 더 엄격 |
 | 되돌리기 후 원래 구조·자료 일치, 재적용 | 통과 | `qa/roster-split-lab.sh` (CI) |
 | 규모별 화면·동시접속 | 측정 완료 | `structure-measurements.json` |

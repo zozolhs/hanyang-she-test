@@ -23,7 +23,7 @@ html:has(#monthViewer[open]){overflow:hidden;overscroll-behavior:none}
 .mv-week{font-size:13px;font-weight:700;text-align:center;line-height:24px;color:#536782}
 .mv-day{container-type:size;display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;min-height:0;padding:2px;margin:0;border:1px solid #e0e8f2;border-radius:8px;overflow:hidden;background:#f8fafc;color:#172d51;font:600 14px system-ui;cursor:pointer;text-align:center}
 .mv-day.has-event{background:#edf5ff;border-color:#c7dcfd}
-.mv-day.is-other-month{background:#f5f6f9;color:#8491a7}
+.mv-day.is-other-month{background:#f5f6f9;color:#5f6e84}
 .mv-day.is-today{box-shadow:inset 0 0 0 2px #1762d6}
 .mv-day:active,.mv-tools button:active,.mv-bar button:active{filter:brightness(.9)}
 .mv-day:focus-visible{outline:3px solid #1846b0;outline-offset:-3px}

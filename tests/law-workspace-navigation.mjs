@@ -1,4 +1,4 @@
-import fs from "node:fs";import assert from "node:assert/strict";
+import {tightFile} from "./tight-source.mjs";import fs from "node:fs";import assert from "node:assert/strict";
 const read=p=>fs.readFileSync(p,"utf8"),ws=read("ehs-workspace.js"),preview=read("ehs-preview.js");new Function(ws);new Function(preview);
 assert.match(ws,/b\.disabled=!ok;/);assert.doesNotMatch(ws,/b\.disabled=!ok\|\|k===current/);assert.match(ws,/if\(b\.disabled\|\|busy\)return/);assert.match(ws,/!allowed\(verified,m\)/);
 const a=preview.indexOf("const modules="),b=preview.indexOf("const svg=",a);const code=preview.slice(a,b);const icons={standards:"doc",law:"law"};const out=new Function("icons","location",code+";return {modules,route,entry,libraryEntry};")(icons,{search:"?module=law"});assert.deepEqual(out.entry.children,["law_pdf","national_law","smart_search","law_changes"]);assert.equal(out.libraryEntry,true);assert.match(out.route("law"),/^ehs-preview.html\?module=law/);assert.match(out.route("law_pdf"),/^law.html/);assert.match(out.route("national_law"),/^national-law.html/);
@@ -15,7 +15,7 @@ for (const [key, mode] of [["msds","msds"],["smart_search","smart"],["law_change
   const direct=new Function("icons","location",code+";return {entry,libraryEntry};")(icons,{search:"?module="+key});
   assert.equal(direct.libraryEntry,true);assert.ok(direct.entry);
 }
-const kr=read("kosha-resources.html"), client=read("kosha-resources.js");
+const kr=read("kosha-resources.html"), client=tightFile("kosha-resources.js");
 assert.match(kr,/data-ehs-workspace="library"/);assert.match(client,/SHESEC\.guard\("safety_view",true\)/);assert.match(client,/profile\?\.status!=="approved"/);new Function(client);
 console.log("PASS independent MSDS and law search routes with approved-account guard");
 

@@ -7,12 +7,10 @@
   .page-title { font-size:19px!important; line-height:1.4; overflow-wrap:anywhere; }
   .roster-header-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .roster-header-actions .btn { min-height:40px; padding:9px 6px; white-space:normal; overflow-wrap:anywhere; }
-  .roster-info-line { gap:5px 8px; overflow-wrap:anywhere; }
   .control-panel { display:grid; grid-template-columns:minmax(0,1fr)!important; gap:9px; padding:12px!important; }
   .control-group, .control-group input, .control-group select { width:100%; min-width:0; }
   input, select { font-size:16px!important; }
   .quick-tool-box,.status-filter-box { padding:11px!important; gap:9px; align-items:flex-start; }
-  .hour-radio-group { flex-wrap:wrap; gap:8px; }
   .action-bar { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
   .action-bar > div:last-child { display:grid!important; grid-template-columns:1fr 1fr; }
   .action-bar .btn, .bottom-action-bar .btn { min-height:42px; }
