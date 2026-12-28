@@ -184,7 +184,7 @@
       tbody.append(tr);
     }
     // A plain grid of short values keeps equal columns.
-    if (t.cols < 3 || t.cells.some(c => c[5] || !shortCell(c[4]))) table.append(columnWidths(t));
+    if (t.cols < 3 || t.cells.some(c => c[5] || !shortCell(c[4]) || /\S{6,}/.test(c[4]))) table.append(columnWidths(t));
     table.append(tbody);
     wrap.append(table);
     return wrap;
