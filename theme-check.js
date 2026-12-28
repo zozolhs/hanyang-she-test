@@ -1021,26 +1021,20 @@
       mine = s.photos.filter(p => p.kind === kind);
     box.append(el("h3", KIND[kind]));
     box.dataset.kind = kind;
-    // Uncropped photos fill the box row by row: one height per row, each as wide as its shape needs.
-    const width = matchMedia("(max-width: 700px)").matches ? 330 : 760,
-      ratio = r => r.reduce((n, p) => n + p.width / p.height, 0);
-    let shots = mine.length ? [mine] : [];
-    for (let n = 2; n <= 4 && shots.some(r => r.length > 1 && width / ratio(r) < 170); n++) shots = EHSThemePptx.photoRows(mine, n);
-    const lines = new Map();
-    for (const r of shots) {
-      const line = el("div", undefined, "theme-shot-row");
-      line.style.maxWidth = Math.round(ratio(r) * 400) + "px";
-      for (const p of r) lines.set(p.id, line);
-      list.append(line);
-    }
+    // Same-size tiles; the picker takes the free tile of the last row, or a slim bar below full rows.
+    list.dataset.count = mine.length;
     for (const p of mine) {
       const fig = el("figure"),
         img = el("img");
-      fig.style.flexGrow = p.width / p.height;
       img.alt = KIND[kind];
       img.width = p.width;
       img.height = p.height;
-      fig.append(img);
+      const open = el("button", undefined, "theme-open");
+      open.type = "button";
+      open.setAttribute("aria-label", KIND[kind] + " 크게 보기");
+      open.onclick = () => img.src && enlarge(img);
+      open.append(img);
+      fig.append(open);
       if (writable)
         fig.append(
           btn("삭제", () => {
@@ -1052,7 +1046,7 @@
               });
           })
         );
-      lines.get(p.id).append(fig);
+      list.append(fig);
       void show(p, img);
     }
     if (writable && mine.length < MAX[kind]) {
@@ -1082,6 +1076,18 @@
     } else if (!mine.length) list.append(el("p", "등록된 사진이 없습니다.", "hint"));
     box.append(list);
     return box;
+  }
+  /** The whole photo, since the tiles hide what does not fit. */
+  function enlarge(img) {
+    const d = el("dialog", undefined, "theme-zoom"),
+      big = el("img");
+    big.src = img.src;
+    big.alt = img.alt;
+    d.append(big, btn("닫기", () => d.close()));
+    d.onclick = () => d.close();
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    d.showModal();
   }
   async function show(p, img) {
     const owner = current;
