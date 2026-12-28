@@ -44,7 +44,7 @@ function memory(actor, action, d) {
   if (action === 'issue_save') { let i = mem.issues.find(x => x.id === d.id); if (i) { if (i.revision !== d.revision) return no(409); Object.assign(i, d, {revision: i.revision + 1}); } else mem.issues.push(i = {...d, id: crypto.randomUUID(), no: 'EHS불합리-' + mem.issues.length, revision: 1}); return {code: 200, id: i.id, revision: i.revision}; }
   if (action === 'issue_delete') { mem.issues.find(x => x.id === d.id).gone = true; return {code: 200, id: d.id}; }
   if (action === 'delete') { live(d.id).gone = true; return {code: 200, id: d.id}; }
-  if (action === 'photo_check') return mem.photos.filter(p => p.check_id === d.check_id && p.kind === d.kind).length >= 3 ? no(409) : {code: 200};
+  if (action === 'photo_check') return mem.photos.filter(p => p.check_id === d.check_id && p.kind === d.kind).length >= (d.kind === 'before' ? 8 : 6) ? no(409) : {code: 200};
   if (action === 'photo_add') { mem.photos.push({id: d.id, check_id: d.check_id, kind: d.kind, width: d.width, height: d.height}); return {code: 200}; }
   if (action === 'photo_delete') { const i = mem.photos.findIndex(p => p.id === d.id); const [p] = mem.photos.splice(i, 1); return {code: 200, id: p.id, check_id: p.check_id}; }
   return no(400);
@@ -160,7 +160,7 @@ try {
   await page.locator('[data-kind=before] input[type=file]').setInputFiles(files);
   await page.getByText(/사진 2장 저장 완료/).waitFor(); await page.locator('[data-kind=after] input[type=file]').setInputFiles(files[0]); await page.getByText(/사진 1장 저장 완료/).waitFor();
   for (const [k, v] of objects) if (k.startsWith('photos/')) assert.ok(v.length < 200 * 1024 && v[0] === 0xff, k + ' ' + v.length);
-  await page.locator('[data-kind=before] input[type=file]').setInputFiles(files); await page.getByText('지금은 1장 더 넣을 수 있습니다.').waitFor();
+  await page.locator('[data-kind=before] input[type=file]').setInputFiles([...files, ...files, ...files, files[0]]); await page.getByText('점검 사진은 8장까지 넣을 수 있습니다. 지금은 6장 더 넣을 수 있습니다.').waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.theme-shots img')].every(i => i.naturalWidth > 0));
   assert.equal(await page.locator('#rows tr[data-id]').count(), 1); assert.match(await page.locator('#rows tr').first().innerText(), /2 \/ 1/);
   await shot(page, 'sheet.png');
@@ -203,6 +203,20 @@ try {
   { const [w] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]), b = fs.readFileSync(await w.path()), z = await JSZip.loadAsync(b), all = await Promise.all(Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map(n => z.file(n).async('string'))); if (OUT) fs.writeFileSync(path.join(OUT, 'week.pptx'), b);
     assert.equal(all.length, 4 + count); assert.ok(all.some(x => x.includes('주간테마점검 체크시트') && x.includes('마바사아 둘') && x.includes('[가팀] 주간 불합리'))); assert.ok(all.some(x => x.includes('[홍길동팀] 정상'))); }
   await page.locator('#rows tr', {hasText: '주간 점검자'}).locator('.theme-link').click(); await page.locator('.theme-actions .perf-danger').click(); await page.getByText('삭제 완료', {exact: true}).waitFor(); await page.locator('#rows .theme-link').first().click();
+  // Full boxes: 8 점검 and 6 조치 photos, no more picker, and in the PPTX every photo inside its half without touching another.
+  const pic = k => page.locator('[data-kind=' + k + '] figure'), add = async (k, n) => { await page.locator('[data-kind=' + k + '] input[type=file]').setInputFiles(Array.from({length: n}, (_, i) => files[i % 2])); await page.getByText('사진 ' + n + '장 저장 완료').waitFor({timeout: 40000}); };
+  await add('before', 6); await add('after', 5); assert.deepEqual([await pic('before').count(), await pic('after').count(), await page.locator('.theme-drop').count()], [8, 6, 0]);
+  await page.waitForFunction(() => [...document.querySelectorAll('.theme-shots img')].every(i => i.naturalWidth > 0)); await shot(page, 'photos14.png');
+  { const [w] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]), b = fs.readFileSync(await w.path()), z = await JSZip.loadAsync(b); if (OUT) fs.writeFileSync(path.join(OUT, 'photos14.pptx'), b);
+    const x = await z.file('ppt/slides/slide4.xml').async('string'), [W, H] = (await z.file('ppt/presentation.xml').async('string')).match(/<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/).slice(1).map(Number);
+    const box = [...x.matchAll(/<p:pic[ >].*?name="(점검|조치)사진 \d+".*?<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/gs)].map(m => [m[1], ...m.slice(2).map(Number)]); assert.equal(box.length, 14);
+    for (const [i, [k, l, t, cw, ch]] of box.entries()) { assert.ok(l >= 0 && t >= 0 && l + cw <= W && t + ch <= H, 'photo on the slide'); assert.equal(k, i < 8 ? '점검' : '조치'); for (const [, l2, t2, w2, h2] of box.slice(i + 1)) assert.ok(l + cw <= l2 || l2 + w2 <= l || t + ch <= t2 || t2 + h2 <= t, 'photos do not overlap'); } }
+  // On screen every row is as wide as the box (up to 400px high), and nothing is cropped.
+  const shots = await page.locator('.theme-shot-row').evaluateAll(l => l.map(r => { const w = r.parentElement.clientWidth - 12, p = [...r.querySelectorAll('img')].map(i => { const b = i.getBoundingClientRect(); return {w: b.width, h: b.height, k: i.naturalWidth / i.naturalHeight}; }); return {fill: r.getBoundingClientRect().width / w, p}; }));
+  for (const r of shots) { const h = r.p.map(p => p.h); assert.ok(r.fill > .99 || Math.max(...h) > 380, 'row fills the box'); assert.ok(Math.max(...h) - Math.min(...h) < 4, 'one height per row'); assert.ok(r.p.every(p => Math.abs(p.w / p.h / p.k - 1) < .03), 'not cropped'); }
+  { const src = fs.readFileSync('theme-check-pptx.js', 'utf8'), plan = new Function(src.slice(src.indexOf('  const ratioOf ='), src.indexOf('  function fill(')) + 'return photoPlan;')(), n = (k, w, h) => Array.from({length: k}, () => ({width: w, height: h})), rows = (l, h) => new Set(plan(l, 4990, h, 40).map(s => Math.round(s.y))).size;
+    assert.deepEqual([rows(n(3, 4, 3), 1180), rows(n(8, 4, 3), 1980), rows(n(6, 4, 3), 1450), rows(n(8, 3, 4), 1180)], [1, 2, 2, 1]); }
+  for (const [k, n] of [['before', 2], ['after', 1]]) for (let i = await pic(k).count(); i > n; i--) { await pic(k).last().locator('button').click(); await page.waitForFunction(([k, i]) => document.querySelectorAll('[data-kind=' + k + '] figure').length === i - 1, [k, i]); await page.getByText('사진 삭제 완료').waitFor(); }
   assert.deepEqual(errors, []); console.log('THEME form, sheet, photos, monthly PPTX PASS');
   // Sheets of the Excel file: samples skipped, wrong rows named, the rest stored, then in the PPTX.
   const book = (checks, issues) => page.evaluate(async ({checks, issues}) => {

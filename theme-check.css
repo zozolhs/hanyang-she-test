@@ -32,9 +32,9 @@
 .theme-paper :is(input,textarea,select):focus{outline:2px solid #1d6ce0;outline-offset:-2px;background:#fff}
 .theme-photos{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #8a8a8a}.theme-photo+.theme-photo{border-left:1px solid #d4d4d4}
 .theme-photo h3{margin:0;background:#f2f2f2;text-align:center;font-size:14px;padding:7px;border-bottom:1px solid #d4d4d4}
-.theme-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;padding:10px;min-height:150px;align-items:center}
-.theme-shots figure{margin:0;display:grid;gap:5px;justify-items:center}.theme-shots img{width:100%;height:120px;object-fit:contain;background:#f8fafc}.theme-shots figure button{min-height:32px;padding:3px 10px;font-size:12px}
-.theme-drop{position:relative;border:2px dashed #b9cee4;border-radius:8px;min-height:110px;display:grid;place-items:center;text-align:center;padding:10px;color:#526d8a;font-size:13px;cursor:pointer;word-break:keep-all}
+.theme-shots{display:grid;gap:6px;padding:6px;min-height:150px;align-content:center}.theme-shot-row{display:flex;gap:6px;width:100%;margin:0 auto}
+.theme-shots figure{margin:0;position:relative;flex:1 1 0;min-width:0}.theme-shots img{display:block;width:100%;height:auto;background:#eef2f7}.theme-shots figure button{position:absolute;top:6px;right:6px;min-height:30px;padding:3px 10px;font-size:12px;background:#fffffff0}
+.theme-drop{position:relative;border:2px dashed #b9cee4;border-radius:8px;min-height:110px;display:grid;place-items:center;text-align:center;padding:10px;color:#526d8a;font-size:13px;cursor:pointer;word-break:keep-all}.theme-shot-row~.theme-drop{min-height:48px}
 .theme-drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.theme-drop:focus-within,.theme-over .theme-drop{border-color:#1d6ce0;background:#eff6ff}
 .theme-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.theme-actions .perf-danger{margin-right:auto}
 @media(max-width:1200px){.theme-info{grid-template-columns:repeat(2,minmax(0,1fr))}.theme-info .theme-half{grid-column:auto}.theme-info .theme-period{grid-column:1/-1}}

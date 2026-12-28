@@ -6,7 +6,8 @@
     DAY = { mon: "월", tue: "화", wed: "수", thu: "목", fri: "금" },
     ORDER = Object.keys(DAY),
     KIND = { before: "점검 사진", after: "조치 사진" },
-    PER_SIDE = 3;
+    MAX = { before: 8, after: 6 },
+    TARGET = 54 * 1024;
   const el = (tag, text, cls) => {
     const n = document.createElement(tag);
     if (text !== undefined) n.textContent = String(text);
@@ -1020,9 +1021,22 @@
       mine = s.photos.filter(p => p.kind === kind);
     box.append(el("h3", KIND[kind]));
     box.dataset.kind = kind;
+    // Uncropped photos fill the box row by row: one height per row, each as wide as its shape needs.
+    const width = matchMedia("(max-width: 700px)").matches ? 330 : 760,
+      ratio = r => r.reduce((n, p) => n + p.width / p.height, 0);
+    let shots = mine.length ? [mine] : [];
+    for (let n = 2; n <= 4 && shots.some(r => r.length > 1 && width / ratio(r) < 170); n++) shots = EHSThemePptx.photoRows(mine, n);
+    const lines = new Map();
+    for (const r of shots) {
+      const line = el("div", undefined, "theme-shot-row");
+      line.style.maxWidth = Math.round(ratio(r) * 400) + "px";
+      for (const p of r) lines.set(p.id, line);
+      list.append(line);
+    }
     for (const p of mine) {
       const fig = el("figure"),
         img = el("img");
+      fig.style.flexGrow = p.width / p.height;
       img.alt = KIND[kind];
       img.width = p.width;
       img.height = p.height;
@@ -1038,10 +1052,10 @@
               });
           })
         );
-      list.append(fig);
+      lines.get(p.id).append(fig);
       void show(p, img);
     }
-    if (writable && mine.length < PER_SIDE) {
+    if (writable && mine.length < MAX[kind]) {
       const pick = el("label", undefined, "theme-drop"),
         input = el("input");
       input.type = "file";
@@ -1053,7 +1067,7 @@
         input.value = "";
         void addPhotos(kind, files);
       };
-      pick.append(input, el("span", "사진을 끌어다 놓거나 눌러서 선택 (" + mine.length + "/" + PER_SIDE + ")"));
+      pick.append(input, el("span", "사진을 끌어다 놓거나 눌러서 선택 (" + mine.length + "/" + MAX[kind] + ")"));
       list.append(pick);
       box.addEventListener("dragover", e => {
         e.preventDefault();
@@ -1084,7 +1098,7 @@
       if (owner === current) img.alt = "사진을 불러오지 못했습니다.";
     }
   }
-  // 1280px JPEG first, then lower quality and size until about 100KB (never above 150KB unless the photo is extreme).
+  // 1280px JPEG first, then lower quality and size until about 50KB; only a very busy photo stays larger.
   async function compress(source) {
     let bitmap;
     try {
@@ -1095,28 +1109,41 @@
     try {
       const canvas = document.createElement("canvas"),
         ctx = canvas.getContext("2d", { alpha: false });
-      let best = null;
+      let best = null,
+        from = bitmap;
       for (const [side, quality] of [
-        [1280, 0.72],
         [1280, 0.6],
-        [1120, 0.58],
-        [1024, 0.52],
-        [900, 0.48],
-        [760, 0.42]
+        [1120, 0.56],
+        [1024, 0.54],
+        [1024, 0.46],
+        [900, 0.46],
+        [800, 0.44],
+        [720, 0.4],
+        [640, 0.36]
       ]) {
+        // Far too large so far: the steps close to the last one cannot be enough.
+        if (best && best.blob.size > 2.2 * TARGET && side > 900 - (best.blob.size > 4 * TARGET ? 180 : 0)) continue;
         const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
         canvas.width = Math.max(1, Math.round(bitmap.width * k));
         canvas.height = Math.max(1, Math.round(bitmap.height * k));
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(from, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
         if (!blob) throw Error("사진을 압축하지 못했습니다.");
         best = { blob, width: canvas.width, height: canvas.height };
-        if (blob.size <= 110 * 1024) break;
+        if (blob.size <= TARGET) break;
+        // A phone photo is shrunk from its full size once; the smaller tries start from that copy.
+        if (from === bitmap) {
+          from = document.createElement("canvas");
+          from.width = canvas.width;
+          from.height = canvas.height;
+          from.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0);
+        }
       }
       canvas.width = canvas.height = 1;
+      if (from !== bitmap) from.width = from.height = 1;
       return best;
     } finally {
       bitmap.close();
@@ -1141,9 +1168,9 @@
   }
   async function addPhotos(kind, files) {
     if (!writable || busy || !files.length) return;
-    const room = PER_SIDE - photos(current, kind);
+    const room = MAX[kind] - photos(current, kind);
     if (files.length > room) {
-      msg("사진은 칸마다 " + PER_SIDE + "장까지 넣을 수 있습니다. 지금은 " + room + "장 더 넣을 수 있습니다.", true);
+      msg(KIND[kind] + "은 " + MAX[kind] + "장까지 넣을 수 있습니다. 지금은 " + room + "장 더 넣을 수 있습니다.", true);
       return;
     }
     await run("사진 압축 및 저장 중", async () => {
@@ -1153,6 +1180,7 @@
         done = 0;
       try {
         for (const f of files) {
+          msg("사진 압축 및 저장 중 " + (done + 1) + "/" + files.length);
           const c = await compress(f);
           await send({
             action: "photo_add",

@@ -220,6 +220,43 @@
   }
   const dot = d => String(d).replace(/-/g, ".");
   const period = (a, b) => (a === b ? dot(a) : dot(a) + " ~ " + dot(a.slice(0, 4) === b.slice(0, 4) ? b.slice(5) : b));
+  const ratioOf = p => p.width / p.height;
+  /** Photos in order, cut into rows of about the same width. */
+  function photoRows(list, count) {
+    const total = list.reduce((n, p) => n + ratioOf(p), 0),
+      out = Array.from({ length: count }, () => []);
+    let sum = 0;
+    for (const p of list) {
+      out[Math.min(count - 1, Math.floor(((sum + ratioOf(p) / 2) / total) * count))].push(p);
+      sum += ratioOf(p);
+    }
+    return out.filter(r => r.length);
+  }
+  /** Uncropped photos side by side at one height per row, with the number of rows that covers most of the box. */
+  function photoPlan(list, width, height, gap) {
+    let best = null;
+    for (let count = 1; count <= Math.min(4, list.length); count++) {
+      const rows = photoRows(list, count),
+        room = (height - gap * (rows.length + 1)) / rows.length,
+        spots = [];
+      let area = 0,
+        y = gap;
+      for (const row of rows) {
+        const ratios = row.reduce((n, p) => n + ratioOf(p), 0),
+          h = Math.min(room, (width - gap * (row.length + 1)) / ratios);
+        let x = (width - ratios * h - gap * (row.length - 1)) / 2;
+        for (const p of row) {
+          spots.push({ x, y, w: h * ratioOf(p), h });
+          x += h * ratioOf(p) + gap;
+        }
+        area += ratios * h * h;
+        y += h + gap;
+      }
+      for (const s of spots) s.y += (height - y) / 2;
+      if (!best || area > best.area) best = { area, spots };
+    }
+    return best.spots;
+  }
   function fill(doc, sheet, pictures) {
     const { tbl, rows, cells, head, photo, cols, field } = locate(doc);
     put(field("점검기간"), period(sheet.check_from, sheet.check_to), 900, "ctr");
@@ -273,13 +310,12 @@
       const list = pictures.filter(p => p.kind === kind);
       if (!list.length) continue;
       const i = cells[photo].findIndex(c => squash(text(c)) === label),
-        slot = wOf(photo, i) / list.length;
+        spots = photoPlan(list, wOf(photo, i), heights[body], pad);
       list.forEach((pic, n) => {
-        const scale = Math.min((slot - pad * 2) / pic.width, (heights[body] - pad * 2) / pic.height),
-          w = Math.round(pic.width * scale),
-          h = Math.round(pic.height * scale);
-        const x = Math.round(x0 + xOf(photo, i) + slot * n + (slot - w) / 2),
-          y = Math.round(y0 + (heights[body] - h) / 2);
+        const w = Math.round(spots[n].w),
+          h = Math.round(spots[n].h),
+          x = Math.round(x0 + xOf(photo, i) + spots[n].x),
+          y = Math.round(y0 + spots[n].y);
         const xml =
           '<p:pic xmlns:p="' +
           P +
@@ -950,5 +986,5 @@
       mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     });
   }
-  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period });
+  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period, photoRows });
 })();
