@@ -188,10 +188,11 @@ try {
   const types = await zip.file('[Content_Types].xml').async('string'); assert.equal((types.match(/\/ppt\/slides\/slide/g) || []).length, 3 + count); assert.match(types, /Extension="jpe?g"/);
   for (const n of Object.keys(zip.files).filter(n => n.endsWith('.rels'))) { const dir = n.replace(/_rels\/[^/]+$/, ''); for (const m of (await zip.file(n).async('string')).matchAll(/Target="([^"]+)"(?![^>]*External)/g)) { const p = m[1].startsWith('/') ? m[1].slice(1) : path.posix.normalize(dir + m[1]); assert.ok(zip.file(p), n + ' → ' + p); } }
   if (other) assert.equal(((await zip.file('ppt/slides/slide5.xml').async('string')).match(/<p:pic[ >]/g) || []).length, 0, 'sheet without photos stays empty');
-  // 해당없음 (an empty row on a counted sheet): one diagonal per cell in the form and on screen; not on a sheet without counts.
-  { const rows = await page.locator('.theme-no').count(), na = page.locator('.theme-na'); assert.equal((one.match(/<a:lnBlToTr /g) || []).length, 4 * (rows - 2)); assert.equal(await na.count(), 5 * (rows - 2));
+  // 해당없음 (an empty row on a counted sheet): a diagonal in the three count cells and gray in the rest, in the form and on screen; not on a sheet without counts.
+  { const rows = await page.locator('.theme-no').count(), na = page.locator('.theme-na'); assert.equal((one.match(/<a:lnBlToTr /g) || []).length, 3 * (rows - 2)); assert.equal((one.match(/<a:solidFill><a:srgbClr val="EDEDED"\/><\/a:solidFill>(?:<a:extLst.*?<\/a:extLst>)?<\/a:tcPr>/g) || []).length, rows - 2); assert.equal(await na.count(), 5 * (rows - 2));
     assert.ok([...one.matchAll(/<a:tcPr[^>]*>(.*?)<\/a:tcPr>/gs)].filter(m => m[1].includes('lnBlToTr')).every(m => !/<a:ln[LRTB][ >]/.test(m[1].slice(m[1].indexOf('lnBlToTr')))), 'schema order');
     if (other) assert.ok(!(await zip.file('ppt/slides/slide5.xml').async('string')).includes('lnBlToTr'));
+    assert.deepEqual(await na.evaluateAll(l => [l.filter(c => getComputedStyle(c).backgroundImage !== 'none').length, l.filter(c => getComputedStyle(c).backgroundColor === 'rgb(237, 237, 237)').length]), [3 * (rows - 2), 2 * (rows - 2)]);
     await shot(page, 'na.png'); const cell = page.locator('[data-cell="1t"]'); await cell.fill('1'); assert.equal(await na.count(), 5 * (rows - 3)); await cell.fill(''); }
   // 불량팀 has its own cell on screen and stands before the finding in the form, which has no such cell.
   // 점검팀 is not shown any more; a value saved earlier survives an edit.

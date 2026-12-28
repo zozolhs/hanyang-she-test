@@ -223,6 +223,17 @@
     if (before) before.after(line);
     else pr.prepend(line);
   }
+  /** Light gray cell. The fill follows every border in the schema. */
+  function shade(cell) {
+    const d = cell.ownerDocument;
+    let pr = kids(cell, "tcPr")[0];
+    if (!pr) cell.append((pr = el(d, "tcPr")));
+    for (const x of [...pr.children]) if (/^(no|solid|grad|blip|patt|grp)Fill$/.test(x.localName)) x.remove();
+    const fill = el(d, "solidFill", {}, el(d, "srgbClr", { val: "EDEDED" })),
+      before = [...pr.children].filter(x => /^(ln|cell3D)/.test(x.localName)).pop();
+    if (before) before.after(fill);
+    else pr.prepend(fill);
+  }
   const units = s => [...s].reduce((n, c) => n + (/[\u0000-\u00ff]/.test(c) ? 0.56 : 1), 0);
   // Long notes make their row taller; the photo row gives up the same height so the sheet stays on one page.
   function noteLayout(notes, width, heights, spare) {
@@ -310,7 +321,10 @@
       const v = sheet.items[i],
         r = cells[head + 1 + i];
       for (const k of ["t", "g", "b"]) put(r[cols[k]], v[k], 900, "ctr");
-      if (na[i]) for (const k of ["t", "g", "b", "n"]) strike(r[cols[k]]);
+      if (na[i]) {
+        for (const k of ["t", "g", "b"]) strike(r[cols[k]]);
+        shade(r[cols.n]);
+      }
       notes.push(clean((v.w ? "[" + v.w + "] " : "") + v.n));
     }
     const body = photo + 1,

@@ -907,7 +907,7 @@
     if (form)
       for (const t of ["No.", "점검 내용", "점검수", "양호", "불량", "불량팀", "불합리 내용 및 조치 결과"])
         grid.append(el("div", t, "theme-th"));
-    // A row left empty on a counted sheet is 해당없음: a diagonal line per cell, gone once something is typed there.
+    // A row left empty on a counted sheet is 해당없음: a diagonal line in the count cells and gray in the others, gone once something is typed there.
     const na = EHSThemePptx.naRows(s.items);
     form?.items.forEach((it, i) => {
       const v = s.items[i],
