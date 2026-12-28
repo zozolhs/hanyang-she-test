@@ -1,6 +1,6 @@
 // OPS detail: redrawn pictures under the text, on PC and phone, under the page's own CSP.
 // Pictures here are made up; the real ones are not in this public repository.
-// Optional: SP_PACK=<pack.json> SP_DOCS=<문서번호,...> SP_OUT=<directory> takes screenshots with the real pictures.
+// Optional: SP_PACK=<pack.json> SP_RECORDS=<{document_no: record}.json> SP_DOCS=<문서번호,...> SP_OUT=<directory> takes screenshots with the real pictures.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -25,10 +25,17 @@ const pictures = {
     {caption: '이름표와 지시선', image, tags: [{t: '단부 인식대', c: 'pt', x: 40, y: 40, dx: 10, dy: -20}, {t: '<b>금지</b>', c: 'no', x: 50, y: 80, dx: 0, dy: 0}]},
     {caption: '표시', image, tags: [{t: '', c: 'ring', x: 50, y: 50, r: 12}, {t: '', c: 'no', x: 20, y: 20, r: 9}, {t: '', c: 'hit', x: 80, y: 60, r: 9}]},
     {caption: '바깥 주소', image: 'https://example.com/x.webp', tags: []}],
-  '시험-02': null, '시험-03': []};
+  '시험-02': null, '시험-03': [], '시험-04': [{caption: '그림', image, tags: []}], '시험-05': [{caption: '그림', image, tags: []}]};
+// 겹치는 글 정리: 0 번호부터의 줄. '' hides, text replaces; a table goes when its first line is listed.
+const cell = (r, c, t) => [r, c, 1, 1, t];
+const body = ['□ 기준', '본문 한 줄', '사진 이름 하나     사진 이름 둘', '② 지킬 내용      【사진 이름】', '사진 칸 하나', '남는 표 글', '남는 칸     남는 칸 둘     표 아래 사진 이름', '마지막 줄'].join('\n');
+const extracted_tables = [{start: 4, end: 6, rows: 1, cols: 2, cells: [cell(0, 0, '사진 칸 하나'), cell(0, 1, '남는 표 글')]}, {start: 6, end: 7, rows: 1, cols: 2, after: '표 아래 사진 이름', cells: [cell(0, 0, '남는 칸'), cell(0, 1, '남는 칸 둘')]}];
+const edits = {length: body.length, lines: {2: '', 3: '② 지킬 내용', 4: ''}, tables: {6: ''}};
+const records = {'시험-01': {body, extracted_tables, picture_edits: edits}, '시험-02': {body, extracted_tables, picture_edits: edits}, '시험-03': {body, extracted_tables, picture_edits: edits},
+  '시험-04': {body: body + ' 개정', extracted_tables, picture_edits: edits}, '시험-05': {body, extracted_tables, picture_edits: {length: body.length, lines: {2: 7}}}};
 const stub = `(()=>{const profile={status:"approved",role:"worker",name:"시험",permissions:{}};
-const pictures=${JSON.stringify(pictures)},rows=Object.keys(pictures).map((d,i)=>({document_no:d,category:"시험",title:d+" 기준",revision:"Rev",printed_page:i+1,pdf_page:i+1}));
-window.SHESEC={profile,permit:()=>true,guard:async()=>({ok:true,profile}),routineCheckDue:()=>false,edge:async(n,o)=>o.json.action==="list"?{rows}:{record:{...rows.find(r=>r.document_no===o.json.document_no),revision_date:"2026-01-01",source_name:"시험",body:"□ 기준\\n본문 한 줄",extracted_tables:[]},pictures:pictures[o.json.document_no]}};})();`;
+const pictures=${JSON.stringify(pictures)},records=${JSON.stringify(records)},rows=Object.keys(pictures).map((d,i)=>({document_no:d,category:"시험",title:d+" 기준",revision:"Rev",printed_page:i+1,pdf_page:i+1}));
+window.SHESEC={profile,permit:()=>true,guard:async()=>({ok:true,profile}),routineCheckDue:()=>false,edge:async(n,o)=>o.json.action==="list"?{rows}:{record:{...rows.find(r=>r.document_no===o.json.document_no),revision_date:"2026-01-01",source_name:"시험",body:"□ 기준",extracted_tables:[],...records[o.json.document_no]},pictures:pictures[o.json.document_no]}};})();`;
 async function open(viewport, script) {
   const context = await browser.newContext({viewport, deviceScaleFactor: OUT ? 2 : 1}), page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()); });
@@ -57,13 +64,22 @@ try {
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.st-pic img')].every(i => i.naturalWidth === 400)));
     assert.ok(await page.evaluate(() => document.getElementById('stBody').getBoundingClientRect().bottom <= document.getElementById('stPictures').getBoundingClientRect().top));
     await noOverflow(page, device);
+    // Text that repeats the pictures is left out, everything else stays, and one press brings the original back.
+    const text = () => page.locator('#stBody').innerText(), tables = () => page.locator('#stBody table').count(), original = page.locator('#stOriginal');
+    const whole = async name => { const t = await text(); for (const w of ['사진 이름 하나', '【사진 이름】', '사진 칸 하나', '남는 칸 둘', '표 아래 사진 이름', '마지막 줄']) assert.ok(t.includes(w), name + ': ' + w); assert.equal(await tables(), 2, name); };
+    let t = await text(); for (const w of ['□ 기준', '본문 한 줄', '② 지킬 내용', '남는 표 글', '남는 칸 둘', '마지막 줄']) assert.ok(t.includes(w), w); assert.ok(!/사진/.test(t), t); assert.equal(await tables(), 1);
+    assert.equal(await original.innerText(), '원문 글 모두 보기'); await original.click(); await whole('original');
+    assert.equal(await original.innerText(), '그림과 겹치는 글 숨기기'); await original.click(); assert.equal(await text(), t);
     // 크게 보기: button, keyboard, backdrop.
     await page.locator('.st-picture').first().click(); await page.locator('#stZoom .st-tag').first().waitFor(); assert.match(await page.locator('#stZoomBody .st-caption').innerText(), /이름표와 지시선/);
     await page.locator('#stZoomClose').click(); assert.equal(await page.locator('#stZoom').isVisible(), false); await page.waitForFunction(() => !document.getElementById('stZoomBody').childElementCount);
     await page.locator('.st-picture').nth(1).press('Enter'); assert.ok(await page.locator('#stZoom').isVisible()); await page.keyboard.press('Escape'); assert.equal(await page.locator('#stZoom').isVisible(), false);
     // Pictures unreadable: the text stays and the reader is told. None registered: nothing is shown.
-    await page.locator('#stNext').click(); await page.getByText('그림을 불러오지 못했습니다').waitFor(); assert.match(await page.locator('#stBody').innerText(), /본문 한 줄/); assert.equal(await page.locator('#stPictureJump').isVisible(), false);
-    await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor(); assert.equal(await page.locator('#stPictures').isVisible(), false);
+    await page.locator('#stNext').click(); await page.getByText('그림을 불러오지 못했습니다').waitFor(); await whole('no pictures'); assert.equal(await original.isVisible(), false); assert.equal(await page.locator('#stPictureJump').isVisible(), false);
+    await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor(); assert.equal(await page.locator('#stPictures').isVisible(), false); await whole('none registered'); assert.equal(await original.isVisible(), false);
+    // A revised text, or edits that cannot be read: nothing is left out.
+    for (const d of ['시험-04', '시험-05']) { await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: d}).waitFor(); await page.locator('.st-picture').waitFor(); await whole(d); assert.equal(await original.isVisible(), false); }
+    await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-04'}).waitFor(); await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor();
     // Leaving and losing access both take the pictures off the page.
     await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-02'}).waitFor(); await page.locator('#stPrev').click(); await page.locator('.st-picture').first().click();
     await page.evaluate(() => document.dispatchEvent(new Event('she:session-reset'))); assert.equal(await page.locator('.st-pic').count(), 0); assert.ok(await page.locator('#access').isVisible());
@@ -73,7 +89,7 @@ try {
     const real = JSON.parse(fs.readFileSync(process.env.SP_PACK)), group = {};
     for (const p of real) if (!process.env.SP_DOCS || process.env.SP_DOCS.split(',').includes(p.document_no)) (group[p.document_no] ||= []).push(p);
     await Promise.all(devices.map(async ([device, viewport]) => {
-      const {context, page, errors} = await open(viewport, stub.replace(JSON.stringify(pictures), () => JSON.stringify(group)));
+      const {context, page, errors} = await open(viewport, stub.replace(JSON.stringify(pictures), () => JSON.stringify(group)).replace(JSON.stringify(records), () => process.env.SP_RECORDS ? fs.readFileSync(process.env.SP_RECORDS, 'utf8') : '{}'));
       for (const d of Object.keys(group)) {
         await page.getByText(d + ' 기준').click(); await page.locator('.st-picture').first().waitFor();
         assert.equal(await page.locator('.st-picture').count(), group[d].length, d);
@@ -86,5 +102,5 @@ try {
       assert.deepEqual(errors, []); await context.close();
     }));
   }
-  console.log('SITE_STANDARDS_PICTURES_BROWSER PASS labels, enlarge, unreadable, none, leave');
+  console.log('SITE_STANDARDS_PICTURES_BROWSER PASS labels, repeated text, enlarge, unreadable, none, leave');
 } finally { await browser.close(); server.close(); }

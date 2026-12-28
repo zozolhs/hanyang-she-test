@@ -147,12 +147,24 @@
     wrap.append(table);
     return wrap;
   }
-  function renderRecord(record) {
+  /** Text that only named the original photos. It is left out while the redrawn pictures say the same. */
+  function pictureEdits(record) {
+    const e = record?.picture_edits,
+      ok = o => !!o && typeof o === "object" && !Array.isArray(o) && Object.values(o).every(v => typeof v === "string");
+    // Line numbers belong to one exact text: after a revision the whole text is shown again.
+    return e && ok(e.lines) && e.length === String(record.body || "").length ? { lines: e.lines, tables: ok(e.tables) ? e.tables : {} } : null;
+  }
+  function renderRecord(record, edits = null) {
     const target = $("stBody");
     tableObserver?.disconnect();
     target.replaceChildren();
     const body = String(record?.body || ""),
-      lines = body.split("\n");
+      lines = body.split("\n"),
+      text = (from, to) => {
+        const out = [];
+        for (let i = from; i < to; i++) if (!edits || edits.lines[i] !== "") out.push(edits?.lines[i] ?? lines[i]);
+        return out.join("\n");
+      };
     const addText = text => {
       if (!text.trim()) return;
       const block = el("div", undefined, "st-text-block");
@@ -172,6 +184,7 @@
     const tables = (Array.isArray(record?.extracted_tables) ? record.extracted_tables : []).filter(
       t =>
         validTable(t) &&
+        !(edits && t.start in edits.lines) &&
         Number.isInteger(t.start) &&
         Number.isInteger(t.end) &&
         t.start >= 0 &&
@@ -184,13 +197,14 @@
     let cursor = 0;
     for (const t of tables) {
       if (t.start < cursor) continue;
-      addText(lines.slice(cursor, t.start).join("\n"));
-      addText(String(t.before || ""));
+      const note = edits?.tables[t.start];
+      addText(text(cursor, t.start));
+      addText(note === undefined ? String(t.before || "") : "");
       target.append(buildTable(t));
-      addText(String(t.after || ""));
+      addText(note === undefined ? String(t.after || "") : note);
       cursor = t.end;
     }
-    addText(lines.slice(cursor).join("\n"));
+    addText(text(cursor, lines.length));
   }
   const SVG = "http://www.w3.org/2000/svg",
     TAGS = ["pt", "ok", "no", "r", "y", "g", "ring", "hit"];
@@ -253,12 +267,23 @@
     }
     return box;
   }
+  /** 정리한 글 ↔ 원문 글. Without pictures the original text is always whole. */
+  function renderText(record, tidy) {
+    const edits = document.querySelector(".st-pictures") ? pictureEdits(record) : null,
+      button = $("stOriginal");
+    renderRecord(record, tidy ? edits : null);
+    observeTables();
+    button.hidden = !edits;
+    button.textContent = tidy ? "원문 글 모두 보기" : "그림과 겹치는 글 숨기기";
+    button.onclick = () => renderText(record, !tidy);
+  }
   function renderPictures(pictures) {
     const target = $("stPictures"),
       jump = $("stPictureJump"),
       list = Array.isArray(pictures) ? pictures.filter(validPicture) : [];
     target.replaceChildren();
     jump.hidden = !list.length;
+    $("stOriginal").hidden = true;
     jump.textContent = "그림 " + list.length + "개 보기";
     // null: the text arrived but the pictures did not.
     target.hidden = !list.length && pictures !== null;
@@ -468,13 +493,13 @@
     $("stRev").textContent = r.revision;
     $("stDate").textContent = r.revision_date;
     $("stPage").textContent = "기준 " + String(r.printed_page).padStart(2, "0") + " / PDF " + r.pdf_page + "페이지";
-    renderRecord(r);
     renderPictures(result.pictures === null ? null : result.pictures || []);
+    renderText(r, true);
     $("stSource").textContent = "출처: " + r.source_name + " · " + r.revision;
     $("stBody").scrollTop = 0;
     $("stBody").scrollLeft = 0;
     screen("stDetail");
-    observeTables();
+    measureTables();
     $("stDetail").scrollIntoView({ block: "start" });
   }
   $("stSearchForm").addEventListener("submit", e => {
