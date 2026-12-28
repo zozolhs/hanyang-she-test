@@ -907,9 +907,13 @@
     if (form)
       for (const t of ["No.", "점검 내용", "점검수", "양호", "불량", "불량팀", "불합리 내용 및 조치 결과"])
         grid.append(el("div", t, "theme-th"));
+    // A row left empty on a counted sheet is 해당없음: a diagonal line per cell, gone once something is typed there.
+    const na = EHSThemePptx.naRows(s.items);
     form?.items.forEach((it, i) => {
       const v = s.items[i],
         first = !!it.no,
+        row = [],
+        typed = () => row.forEach(c => (c.classList.remove("theme-na"), c.removeAttribute("title"))),
         cell = (node, cls) => {
           node.classList.add("theme-td", ...cls.split(" "));
           if (first) node.classList.add("theme-first");
@@ -937,10 +941,11 @@
           const x = n.value.replace(/\D/g, "");
           if (x !== n.value) n.value = x;
           v[k] = x === "" ? null : Number(x);
+          typed();
           touch();
         });
         c.append(n);
-        cell(c, "theme-num");
+        row.push(cell(c, "theme-num"));
       }
       for (const [k, label, cls] of [
         ["w", "불량팀", "theme-note theme-crew"],
@@ -960,13 +965,19 @@
         };
         n.addEventListener("input", () => {
           v[k] = n.value;
+          typed();
           touch();
           grow();
         });
         if (v[k]) requestAnimationFrame(grow);
         c.append(n);
-        cell(c, cls);
+        row.push(cell(c, cls));
       }
+      if (na[i])
+        for (const c of row) {
+          c.classList.add("theme-na");
+          c.title = "해당없음";
+        }
     });
     if (form) paper.append(grid);
     const pics = el("div", undefined, "theme-photos");

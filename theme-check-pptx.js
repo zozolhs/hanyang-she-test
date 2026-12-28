@@ -199,6 +199,30 @@
     if (end) end.before(run);
     else p.append(run);
   }
+  /** 해당없음 per item: nothing in the row, on a sheet whose other items do have counts. A sheet without counts has none. */
+  const naRows = items => {
+    const has = v => v !== null && v !== undefined && v !== "",
+      counted = items.some(v => has(v.t));
+    return items.map(v => counted && ![v.t, v.g, v.b, v.n, v.w].some(has));
+  };
+  /** One diagonal line through the cell, a real cell border so it can be changed in PowerPoint. */
+  function strike(cell) {
+    const d = cell.ownerDocument;
+    let pr = kids(cell, "tcPr")[0];
+    if (!pr) cell.append((pr = el(d, "tcPr")));
+    for (const x of kids(pr, "lnBlToTr")) x.remove();
+    const line = el(
+        d,
+        "lnBlToTr",
+        { w: 9525, cap: "flat", cmpd: "sng", algn: "ctr" },
+        el(d, "solidFill", {}, el(d, "srgbClr", { val: "7F7F7F" })),
+        el(d, "prstDash", { val: "solid" })
+      ),
+      // Schema order: the side borders and lnTlToBr come first.
+      before = [...pr.children].filter(x => ["lnL", "lnR", "lnT", "lnB", "lnTlToBr"].includes(x.localName)).pop();
+    if (before) before.after(line);
+    else pr.prepend(line);
+  }
   const units = s => [...s].reduce((n, c) => n + (/[\u0000-\u00ff]/.test(c) ? 0.56 : 1), 0);
   // Long notes make their row taller; the photo row gives up the same height so the sheet stays on one page.
   function noteLayout(notes, width, heights, spare) {
@@ -279,12 +303,14 @@
     );
     const count = photo - head - 1,
       heights = rows.map(r => Number(r.getAttribute("h"))),
+      na = naRows(sheet.items),
       notes = [];
     if (sheet.items.length !== count) throw Error("점검표와 양식의 항목 수가 다릅니다.");
     for (let i = 0; i < count; i++) {
       const v = sheet.items[i],
         r = cells[head + 1 + i];
       for (const k of ["t", "g", "b"]) put(r[cols[k]], v[k], 900, "ctr");
+      if (na[i]) for (const k of ["t", "g", "b", "n"]) strike(r[cols[k]]);
       notes.push(clean((v.w ? "[" + v.w + "] " : "") + v.n));
     }
     const body = photo + 1,
@@ -998,5 +1024,5 @@
       mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     });
   }
-  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period });
+  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period, naRows });
 })();

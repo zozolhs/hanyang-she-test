@@ -29,6 +29,7 @@
 .theme-no{justify-content:center;border-top-color:transparent}.theme-text{font-weight:700;padding:5px 8px;overflow-wrap:anywhere}.theme-text.theme-sub{font-weight:400;padding-left:24px}
 .theme-td input,.theme-td textarea{border:0;border-radius:0;width:100%;height:100%;min-height:33px;padding:6px;background:#fffef5;resize:none;overflow:hidden;line-height:1.45}.theme-num input{text-align:center;font-variant-numeric:tabular-nums}
 .theme-paper input[readonly],.theme-paper textarea[readonly]{background:#fff}
+.theme-na{background:linear-gradient(to bottom right,#0000 calc(50% - .7px),#8a94a3 calc(50% - .7px) calc(50% + .7px),#0000 calc(50% + .7px))}.theme-paper .theme-na :is(input,textarea):not(:focus){background:none}
 .theme-paper :is(input,textarea,select):focus{outline:2px solid #1d6ce0;outline-offset:-2px;background:#fff}
 .theme-photos{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #8a8a8a}.theme-photo+.theme-photo{border-left:1px solid #d4d4d4}
 .theme-photo h3{margin:0;background:#f2f2f2;text-align:center;font-size:14px;padding:7px;border-bottom:1px solid #d4d4d4}
