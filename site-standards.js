@@ -267,23 +267,12 @@
     }
     return box;
   }
-  /** 정리한 글 ↔ 원문 글. Without pictures the original text is always whole. */
-  function renderText(record, tidy) {
-    const edits = document.querySelector(".st-pictures") ? pictureEdits(record) : null,
-      button = $("stOriginal");
-    renderRecord(record, tidy ? edits : null);
-    observeTables();
-    button.hidden = !edits;
-    button.textContent = tidy ? "원문 글 모두 보기" : "그림과 겹치는 글 숨기기";
-    button.onclick = () => renderText(record, !tidy);
-  }
   function renderPictures(pictures) {
     const target = $("stPictures"),
       jump = $("stPictureJump"),
       list = Array.isArray(pictures) ? pictures.filter(validPicture) : [];
     target.replaceChildren();
     jump.hidden = !list.length;
-    $("stOriginal").hidden = true;
     jump.textContent = "그림 " + list.length + "개 보기";
     // null: the text arrived but the pictures did not.
     target.hidden = !list.length && pictures !== null;
@@ -494,12 +483,13 @@
     $("stDate").textContent = r.revision_date;
     $("stPage").textContent = "기준 " + String(r.printed_page).padStart(2, "0") + " / PDF " + r.pdf_page + "페이지";
     renderPictures(result.pictures === null ? null : result.pictures || []);
-    renderText(r, true);
+    // Text is left out only while the pictures that say the same are on the page.
+    renderRecord(r, document.querySelector(".st-pictures") ? pictureEdits(r) : null);
     $("stSource").textContent = "출처: " + r.source_name + " · " + r.revision;
     $("stBody").scrollTop = 0;
     $("stBody").scrollLeft = 0;
     screen("stDetail");
-    measureTables();
+    observeTables();
     $("stDetail").scrollIntoView({ block: "start" });
   }
   $("stSearchForm").addEventListener("submit", e => {
