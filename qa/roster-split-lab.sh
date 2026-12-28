@@ -39,7 +39,7 @@ apply() { for f in supabase/migrations/2026122[78]_*.sql; do $P -1 -d $LAB -f $f
 s0=$(schema); d0=$(content)
 apply; s1=$(schema)
 [ "$(content)" = "$d0" ] || { echo "migration changed stored data"; exit 1; }
-for f in supabase/rollback/20261228_site_standard_pictures_rollback.sql supabase/rollback/20261228_roster_search_index_rollback.sql supabase/rollback/20261227_roster_list_rollback.sql supabase/rollback/20261227_roster_capacity_rollback.sql; do $P -1 -d $LAB -f $f >/dev/null; done
+for f in supabase/rollback/20261228_site_standard_picture_edits_rollback.sql supabase/rollback/20261228_site_standard_pictures_rollback.sql supabase/rollback/20261228_roster_search_index_rollback.sql supabase/rollback/20261227_roster_list_rollback.sql supabase/rollback/20261227_roster_capacity_rollback.sql; do $P -1 -d $LAB -f $f >/dev/null; done
 [ "$(schema)" = "$s0" ] && [ "$(content)" = "$d0" ] || { echo "rollback is not exact"; exit 1; }
 apply; apply; [ "$(schema)" = "$s1" ] && [ "$(content)" = "$d0" ] || { echo "applying again differs"; exit 1; }
 echo "rollback and re-apply: exact"

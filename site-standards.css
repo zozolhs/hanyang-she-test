@@ -136,7 +136,7 @@
 
 
 /* Redrawn reference pictures. Labels scale with the picture (cqw), so they never cover more of it on a phone. */
-#stPictureJump{margin:0 0 8px}#stPictures{margin:18px 0 6px;scroll-margin-top:70px}
+.st-picture-tools{display:flex;gap:8px;margin:0 0 8px}#stPictures{margin:18px 0 6px;scroll-margin-top:70px}
 .st-pictures{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:10px}
 .st-picture{display:flex;flex-direction:column;padding:0;border:1px solid #d7e0ea;border-radius:12px;overflow:hidden;background:#fff;font:inherit;text-align:center;cursor:zoom-in}
 .st-picture:focus-visible{outline:3px solid #1557b0;outline-offset:2px}
@@ -151,4 +151,4 @@
 .st-mark-no{stroke:#c8231a;stroke-width:7;opacity:.85}.st-mark-back{stroke:#fff;stroke-width:6}.st-mark-ring{stroke:#c8231a;stroke-width:3;stroke-dasharray:9 6}.st-mark-hit{stroke:#c8231a;stroke-width:3}
 .st-zoom{width:min(96vw,118vh,1200px);max-width:none;max-height:96vh;box-sizing:border-box;padding:10px;border:0;border-radius:12px;background:#fff}
 .st-zoom::backdrop{background:#0b1730b3}.st-zoom>button{display:block;margin:0 0 8px auto;min-height:40px}.st-zoom .st-pic{border:1px solid #d7e0ea}
-@media(max-width:900px){#stPictureJump{width:100%;min-height:44px}.st-zoom{width:98vw;padding:6px}}
+@media(max-width:900px){.st-picture-tools button{flex:1;min-width:0;min-height:44px}.st-zoom{width:98vw;padding:6px}}
