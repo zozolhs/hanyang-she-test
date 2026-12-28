@@ -192,6 +192,102 @@
     }
     addText(lines.slice(cursor).join("\n"));
   }
+  const SVG = "http://www.w3.org/2000/svg",
+    TAGS = ["pt", "ok", "no", "r", "y", "g", "ring", "hit"];
+  const svg = (tag, attrs, parent) => {
+    const e = document.createElementNS(SVG, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent?.append(e);
+    return e;
+  };
+  function validPicture(p) {
+    const num = v => Number.isFinite(v);
+    return (
+      !!p &&
+      typeof p.caption === "string" &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(p.image) &&
+      Array.isArray(p.tags) &&
+      p.tags.every(t => t && typeof t.t === "string" && TAGS.includes(t.c) && [t.x, t.y, t.dx || 0, t.dy || 0, t.r || 0].every(num))
+    );
+  }
+  /** Labels, leader lines and marks are drawn by the page: they stay sharp and readable at any size. */
+  function drawPicture(p) {
+    const box = el("div", undefined, "st-pic"),
+      image = new Image(),
+      art = svg("svg", { viewBox: "0 0 400 300", "aria-hidden": "true" });
+    image.alt = p.caption;
+    image.src = p.image;
+    box.append(image, art);
+    for (const t of p.tags) {
+      const x = t.x * 4,
+        y = t.y * 3,
+        r = (t.r || 9) * 4,
+        dx = t.dx || 0,
+        dy = t.dy || 0;
+      if (!t.t && t.c === "no") {
+        const d = r * 0.707;
+        svg("path", { class: "st-mark-no", d: `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0M${x - d} ${y - d}L${x + d} ${y + d}` }, art);
+        continue;
+      }
+      if (t.c === "ring" || t.c === "hit") {
+        const points = Array.from({ length: 20 }, (_, i) => {
+          const a = (i * Math.PI) / 10,
+            q = (i % 2 ? 0.66 : 1) * r;
+          return (x + q * Math.cos(a)).toFixed(1) + " " + (y + q * Math.sin(a)).toFixed(1);
+        });
+        const d = t.c === "hit" ? "M" + points.join("L") + "Z" : `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+        svg("path", { class: "st-mark-back", d }, art);
+        svg("path", { class: "st-mark-" + t.c, d }, art);
+        continue;
+      }
+      if (dx || dy) {
+        const d = `M${x} ${y}L${(t.x + dx) * 4} ${(t.y + dy) * 3}`;
+        svg("path", { class: "st-lead-back", d }, art);
+        svg("path", { class: "st-lead st-c-" + t.c, d }, art);
+        svg("circle", { class: "st-dot st-c-" + t.c, cx: x, cy: y, r: 3.6 }, art);
+      }
+      const label = el("span", t.t, "st-tag st-c-" + t.c);
+      label.style.left = t.x + dx + "%";
+      label.style.top = t.y + dy + "%";
+      box.append(label);
+    }
+    return box;
+  }
+  function renderPictures(pictures) {
+    const target = $("stPictures"),
+      jump = $("stPictureJump"),
+      list = Array.isArray(pictures) ? pictures.filter(validPicture) : [];
+    target.replaceChildren();
+    jump.hidden = !list.length;
+    jump.textContent = "그림 " + list.length + "개 보기";
+    // null: the text arrived but the pictures did not.
+    target.hidden = !list.length && pictures !== null;
+    if (target.hidden) return;
+    target.append(el("h3", "그림으로 보기", "st-subhead"));
+    if (!list.length) {
+      target.append(el("p", "그림을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.", "note"));
+      return;
+    }
+    target.append(el("p", "이해를 돕기 위해 새로 그린 참고 그림입니다. 치수와 기준은 본문을 따르세요. 누르면 크게 볼 수 있습니다.", "note"));
+    const grid = el("div", undefined, "st-pictures");
+    for (const p of list) {
+      const card = el("button", undefined, "st-picture");
+      card.type = "button";
+      card.append(drawPicture(p), el("span", p.caption, "st-caption"));
+      card.onclick = () => zoomPicture(p);
+      grid.append(card);
+    }
+    target.append(grid);
+  }
+  function zoomPicture(p) {
+    $("stZoomBody").replaceChildren(drawPicture(p), el("p", p.caption, "st-caption"));
+    $("stZoom").showModal();
+  }
+  function clearPictures() {
+    $("stZoom").close();
+    $("stZoomBody").replaceChildren();
+    renderPictures([]);
+  }
   function msg(text, error = false) {
     const n = $("stMessage");
     n.textContent = text;
@@ -229,6 +325,7 @@
     $("stRows").replaceChildren();
     $("stCategories").replaceChildren();
     $("stBody").textContent = "";
+    clearPictures();
     for (const k of ["stTitle", "stDoc", "stRev", "stDate", "stPage", "stSource", "stResultCount"]) $(k).textContent = "";
     for (const k of ["stCount", "stGroups", "stRevision"]) $(k).textContent = "–";
     $("stSearch").value = "";
@@ -372,6 +469,7 @@
     $("stDate").textContent = r.revision_date;
     $("stPage").textContent = "기준 " + String(r.printed_page).padStart(2, "0") + " / PDF " + r.pdf_page + "페이지";
     renderRecord(r);
+    renderPictures(result.pictures === null ? null : result.pictures || []);
     $("stSource").textContent = "출처: " + r.source_name + " · " + r.revision;
     $("stBody").scrollTop = 0;
     $("stBody").scrollLeft = 0;
@@ -398,10 +496,17 @@
     current = null;
     tableObserver?.disconnect();
     $("stBody").textContent = "";
+    clearPictures();
     screen("stList");
     msg("");
     window.scrollTo(0, y);
   }
+  $("stPictureJump").onclick = () => $("stPictures").scrollIntoView({ block: "start" });
+  $("stZoomClose").onclick = () => $("stZoom").close();
+  $("stZoom").onclick = e => {
+    if (e.target === $("stZoom")) $("stZoom").close();
+  };
+  $("stZoom").addEventListener("close", () => $("stZoomBody").replaceChildren());
   $("stBack").onclick = backToList;
   $("stMobileBack").onclick = backToList;
   $("stCategorySelect").addEventListener(

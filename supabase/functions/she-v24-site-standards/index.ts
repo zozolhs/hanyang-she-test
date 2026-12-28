@@ -26,8 +26,12 @@ async function action(a:Account,x:Record<string,unknown>){
  if(x.action==="detail"){
   const id=str(x.document_no,30);
   if(!/^[가-힣]+-\d{2}$/.test(id))fail(400,"문서번호 오류");
-  const {data,error}=await db.from(P).select("document_no,category,title,revision,revision_date,printed_page,pdf_page,body,source_name,extracted_tables").eq("document_no",id).maybeSingle();
-  if(error)fail(503,"기준 조회 실패");if(!data)fail(404,"기준을 찾을 수 없습니다.");await observeRead(a.id,"site_standards",1);return {record:data};
+  const [{data,error},pictures]=await Promise.all([db.from(P).select("document_no,category,title,revision,revision_date,printed_page,pdf_page,body,source_name,extracted_tables").eq("document_no",id).maybeSingle(),
+   db.from("she_v24_site_standard_pictures").select("caption,tags,image").eq("document_no",id).order("seq")]);
+  if(error)fail(503,"기준 조회 실패");if(!data)fail(404,"기준을 찾을 수 없습니다.");await observeRead(a.id,"site_standards",1);
+  // The text is the standard itself, so it is still returned when only the pictures fail (null).
+  if(pictures.error)console.error("site standard pictures unavailable");
+  return {record:data,pictures:pictures.error?null:pictures.data||[]};
  }
  fail(400,"지원하지 않는 요청입니다.");
 }
