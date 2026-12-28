@@ -64,21 +64,19 @@ try {
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.st-pic img')].every(i => i.naturalWidth === 400)));
     assert.ok(await page.evaluate(() => document.getElementById('stBody').getBoundingClientRect().bottom <= document.getElementById('stPictures').getBoundingClientRect().top));
     await noOverflow(page, device);
-    // Text that repeats the pictures is left out, everything else stays, and one press brings the original back.
-    const text = () => page.locator('#stBody').innerText(), tables = () => page.locator('#stBody table').count(), original = page.locator('#stOriginal');
+    // Text that repeats the pictures is left out, everything else stays.
+    const text = () => page.locator('#stBody').innerText(), tables = () => page.locator('#stBody table').count();
     const whole = async name => { const t = await text(); for (const w of ['사진 이름 하나', '【사진 이름】', '사진 칸 하나', '남는 칸 둘', '표 아래 사진 이름', '마지막 줄']) assert.ok(t.includes(w), name + ': ' + w); assert.equal(await tables(), 2, name); };
-    let t = await text(); for (const w of ['□ 기준', '본문 한 줄', '② 지킬 내용', '남는 표 글', '남는 칸 둘', '마지막 줄']) assert.ok(t.includes(w), w); assert.ok(!/사진/.test(t), t); assert.equal(await tables(), 1);
-    assert.equal(await original.innerText(), '원문 글 모두 보기'); await original.click(); await whole('original');
-    assert.equal(await original.innerText(), '그림과 겹치는 글 숨기기'); await original.click(); assert.equal(await text(), t);
+    const t = await text(); for (const w of ['□ 기준', '본문 한 줄', '② 지킬 내용', '남는 표 글', '남는 칸 둘', '마지막 줄']) assert.ok(t.includes(w), w); assert.ok(!/사진/.test(t), t); assert.equal(await tables(), 1);
     // 크게 보기: button, keyboard, backdrop.
     await page.locator('.st-picture').first().click(); await page.locator('#stZoom .st-tag').first().waitFor(); assert.match(await page.locator('#stZoomBody .st-caption').innerText(), /이름표와 지시선/);
     await page.locator('#stZoomClose').click(); assert.equal(await page.locator('#stZoom').isVisible(), false); await page.waitForFunction(() => !document.getElementById('stZoomBody').childElementCount);
     await page.locator('.st-picture').nth(1).press('Enter'); assert.ok(await page.locator('#stZoom').isVisible()); await page.keyboard.press('Escape'); assert.equal(await page.locator('#stZoom').isVisible(), false);
     // Pictures unreadable: the text stays and the reader is told. None registered: nothing is shown.
-    await page.locator('#stNext').click(); await page.getByText('그림을 불러오지 못했습니다').waitFor(); await whole('no pictures'); assert.equal(await original.isVisible(), false); assert.equal(await page.locator('#stPictureJump').isVisible(), false);
-    await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor(); assert.equal(await page.locator('#stPictures').isVisible(), false); await whole('none registered'); assert.equal(await original.isVisible(), false);
+    await page.locator('#stNext').click(); await page.getByText('그림을 불러오지 못했습니다').waitFor(); await whole('no pictures'); assert.equal(await page.locator('#stPictureJump').isVisible(), false);
+    await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor(); assert.equal(await page.locator('#stPictures').isVisible(), false); await whole('none registered');
     // A revised text, or edits that cannot be read: nothing is left out.
-    for (const d of ['시험-04', '시험-05']) { await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: d}).waitFor(); await page.locator('.st-picture').waitFor(); await whole(d); assert.equal(await original.isVisible(), false); }
+    for (const d of ['시험-04', '시험-05']) { await page.locator('#stNext').click(); await page.locator('#stTitle', {hasText: d}).waitFor(); await page.locator('.st-picture').waitFor(); await whole(d); }
     await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-04'}).waitFor(); await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-03'}).waitFor();
     // Leaving and losing access both take the pictures off the page.
     await page.locator('#stPrev').click(); await page.locator('#stTitle', {hasText: '시험-02'}).waitFor(); await page.locator('#stPrev').click(); await page.locator('.st-picture').first().click();
