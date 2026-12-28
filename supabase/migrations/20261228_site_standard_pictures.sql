@@ -5,7 +5,7 @@
 --   to approved accounts together with the text of one standard.
 -- * tags: labels, leader lines and marks drawn by the page over the picture (positions in %).
 -- Rollback: supabase/rollback/20261228_site_standard_pictures_rollback.sql
-create table public.she_v24_site_standard_pictures(
+create table if not exists public.she_v24_site_standard_pictures(
  document_no text not null references public.she_v24_site_standards(document_no) on update cascade on delete cascade,
  seq smallint not null check(seq between 1 and 40),
  caption text not null check(char_length(btrim(caption)) between 1 and 100),
