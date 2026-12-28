@@ -6,7 +6,8 @@
     DAY = { mon: "월", tue: "화", wed: "수", thu: "목", fri: "금" },
     ORDER = Object.keys(DAY),
     KIND = { before: "점검 사진", after: "조치 사진" },
-    MAX = { before: 8, after: 6 };
+    MAX = { before: 8, after: 6 },
+    TARGET = 54 * 1024;
   const el = (tag, text, cls) => {
     const n = document.createElement(tag);
     if (text !== undefined) n.textContent = String(text);
@@ -1020,9 +1021,22 @@
       mine = s.photos.filter(p => p.kind === kind);
     box.append(el("h3", KIND[kind]));
     box.dataset.kind = kind;
+    // Uncropped photos fill the box row by row: one height per row, each as wide as its shape needs.
+    const width = matchMedia("(max-width: 700px)").matches ? 330 : 760,
+      ratio = r => r.reduce((n, p) => n + p.width / p.height, 0);
+    let shots = mine.length ? [mine] : [];
+    for (let n = 2; n <= 4 && shots.some(r => r.length > 1 && width / ratio(r) < 170); n++) shots = EHSThemePptx.photoRows(mine, n);
+    const lines = new Map();
+    for (const r of shots) {
+      const line = el("div", undefined, "theme-shot-row");
+      line.style.maxWidth = Math.round(ratio(r) * 400) + "px";
+      for (const p of r) lines.set(p.id, line);
+      list.append(line);
+    }
     for (const p of mine) {
       const fig = el("figure"),
         img = el("img");
+      fig.style.flexGrow = p.width / p.height;
       img.alt = KIND[kind];
       img.width = p.width;
       img.height = p.height;
@@ -1038,7 +1052,7 @@
               });
           })
         );
-      list.append(fig);
+      lines.get(p.id).append(fig);
       void show(p, img);
     }
     if (writable && mine.length < MAX[kind]) {
@@ -1107,6 +1121,8 @@
         [720, 0.4],
         [640, 0.36]
       ]) {
+        // Far too large so far: the steps close to the last one cannot be enough.
+        if (best && best.blob.size > 2.2 * TARGET && side > 900 - (best.blob.size > 4 * TARGET ? 180 : 0)) continue;
         const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
         canvas.width = Math.max(1, Math.round(bitmap.width * k));
         canvas.height = Math.max(1, Math.round(bitmap.height * k));
@@ -1117,7 +1133,7 @@
         const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", quality));
         if (!blob) throw Error("사진을 압축하지 못했습니다.");
         best = { blob, width: canvas.width, height: canvas.height };
-        if (blob.size <= 54 * 1024) break;
+        if (blob.size <= TARGET) break;
         // A phone photo is shrunk from its full size once; the smaller tries start from that copy.
         if (from === bitmap) {
           from = document.createElement("canvas");
