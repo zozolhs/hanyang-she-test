@@ -221,41 +221,43 @@
   const dot = d => String(d).replace(/-/g, ".");
   const period = (a, b) => (a === b ? dot(a) : dot(a) + " ~ " + dot(a.slice(0, 4) === b.slice(0, 4) ? b.slice(5) : b));
   const ratioOf = p => p.width / p.height;
-  /** Photos in order, cut into rows of about the same width. */
-  function photoRows(list, count) {
-    const total = list.reduce((n, p) => n + ratioOf(p), 0),
-      out = Array.from({ length: count }, () => []);
-    let sum = 0;
-    for (const p of list) {
-      out[Math.min(count - 1, Math.floor(((sum + ratioOf(p) / 2) / total) * count))].push(p);
-      sum += ratioOf(p);
-    }
-    return out.filter(r => r.length);
-  }
-  /** Uncropped photos side by side at one height per row, with the number of rows that covers most of the box. */
+  /**
+   * Same-size cells that cover the box; each photo fills its cell and the overhang is hidden (cut = share per side).
+   * The number of columns is the one that hides least and leaves no cell empty. One photo alone is shown whole.
+   */
   function photoPlan(list, width, height, gap) {
+    const n = list.length,
+      mean = Math.exp(list.reduce((t, p) => t + Math.log(ratioOf(p)), 0) / n);
     let best = null;
-    for (let count = 1; count <= Math.min(4, list.length); count++) {
-      const rows = photoRows(list, count),
-        room = (height - gap * (rows.length + 1)) / rows.length,
-        spots = [];
-      let area = 0,
-        y = gap;
-      for (const row of rows) {
-        const ratios = row.reduce((n, p) => n + ratioOf(p), 0),
-          h = Math.min(room, (width - gap * (row.length + 1)) / ratios);
-        let x = (width - ratios * h - gap * (row.length - 1)) / 2;
-        for (const p of row) {
-          spots.push({ x, y, w: h * ratioOf(p), h });
-          x += h * ratioOf(p) + gap;
-        }
-        area += ratios * h * h;
-        y += h + gap;
-      }
-      for (const s of spots) s.y += (height - y) / 2;
-      if (!best || area > best.area) best = { area, spots };
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols),
+        full = (width - gap * (cols + 1)) / cols,
+        h = (height - gap * (rows + 1)) / rows,
+        // Never hide more than about half of a usual photo: then the cells get narrower instead.
+        w = Math.min(full, h * mean * 2),
+        seen = list.reduce((t, p) => t + Math.min(w / h / ratioOf(p), (ratioOf(p) * h) / w), 0) / n,
+        score = seen * (w / full) * (n / (rows * cols)) ** 2;
+      if (!best || score > best.score) best = { cols, w, h, score };
     }
-    return best.spots;
+    let { cols, w, h } = best;
+    if (n === 1) {
+      h = Math.min(height - gap * 2, (width - gap * 2) / mean);
+      w = h * mean;
+    }
+    return list.map((p, i) => {
+      const row = Math.floor(i / cols),
+        inRow = Math.min(cols, n - row * cols),
+        rows = Math.ceil(n / cols),
+        k = ratioOf(p) / (w / h);
+      return {
+        x: (width - inRow * w - (inRow - 1) * gap) / 2 + (i % cols) * (w + gap),
+        y: (height - rows * h - (rows - 1) * gap) / 2 + row * (h + gap),
+        w,
+        h,
+        cutX: Math.max(0, (1 - 1 / k) / 2),
+        cutY: Math.max(0, (1 - k) / 2)
+      };
+    });
   }
   function fill(doc, sheet, pictures) {
     const { tbl, rows, cells, head, photo, cols, field } = locate(doc);
@@ -312,7 +314,9 @@
       const i = cells[photo].findIndex(c => squash(text(c)) === label),
         spots = photoPlan(list, wOf(photo, i), heights[body], pad);
       list.forEach((pic, n) => {
-        const w = Math.round(spots[n].w),
+        const cx = Math.round(spots[n].cutX * 100000),
+          cy = Math.round(spots[n].cutY * 100000),
+          w = Math.round(spots[n].w),
           h = Math.round(spots[n].h),
           x = Math.round(x0 + xOf(photo, i) + spots[n].x),
           y = Math.round(y0 + spots[n].y);
@@ -335,6 +339,14 @@
           (n + 1) +
           '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' +
           pic.rel +
+          '"/><a:srcRect l="' +
+          cx +
+          '" t="' +
+          cy +
+          '" r="' +
+          cx +
+          '" b="' +
+          cy +
           '"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="' +
           x +
           '" y="' +
@@ -986,5 +998,5 @@
       mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     });
   }
-  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period, photoRows });
+  window.EHSThemePptx = Object.freeze({ DAYS, readForm, build, period });
 })();
