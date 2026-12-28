@@ -31,6 +31,10 @@
       if (w.dataset.overflow !== val) w.dataset.overflow = val;
     }
   }
+  /** Side by side, the shorter of text and pictures stays in view while the longer one scrolls. */
+  function keepInView() {
+    for (const id of ["stBody", "stPictures"]) $(id).style.top = Math.min(16, window.innerHeight - $(id).offsetHeight - 16) + "px";
+  }
   function observeTables() {
     tableObserver?.disconnect();
     for (const w of $("stBody").querySelectorAll(".st-table-wrap")) {
@@ -38,8 +42,9 @@
       if (w.firstElementChild) tableObserver?.observe(w.firstElementChild);
     }
     measureTables();
+    keepInView();
   }
-  window.addEventListener("resize", measureTables, { passive: true });
+  window.addEventListener("resize", () => (measureTables(), keepInView()), { passive: true });
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = String(text);
@@ -110,6 +115,37 @@
     }
     return true;
   }
+  /** A label or a value, not a sentence or a list. */
+  const shortCell = v => /^[-①-⑳]$/.test(v) || (!/^[①-⑳*※·\-]/m.test(v) && v.split("\n").every(x => x.trim().length <= 22));
+  /** "순 서" is one word, and a sentence cut by the width of the printed column is one sentence. */
+  const cellText = v =>
+    v
+      .replace(/^(\S) (\S)$/, "$1$2")
+      .split("\n")
+      .reduce((out, ln, i, all) => out + (i ? (all[i - 1].trim().length >= 20 && !/[.?!:]$/.test(all[i - 1].trim()) && !/^\s*[①-⑳*※·\-(【\[]/.test(ln) ? " " : "\n") : "") + ln, "");
+  /** Columns as wide as their text needs, so that no column is left empty while another is squeezed. */
+  function columnWidths(t) {
+    const size = s => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 128 ? 0.6 : 1), 0),
+      need = Array(t.cols).fill(2);
+    for (const [, c, , span, value, inner] of [...t.cells].sort((a, b) => a[3] - b[3])) {
+      const text = inner ? tableText(inner) : cellText(value),
+        width = Math.max(...text.split(/\s+/).map(w => Math.min(size(w), 9)), Math.min(Math.max(...text.split("\n").map(size)), 14), Math.sqrt(size(text)) * 2.6, inner ? inner.cols * 5 : 0) + 2.2;
+      if (span === 1) need[c] = Math.max(need[c], width);
+      else {
+        // The text over several columns only widens them when they are too narrow for it together.
+        const have = need.slice(c, c + span).reduce((a, b) => a + b, 0);
+        for (let i = c; i < c + span; i++) need[i] *= Math.max(1, Math.min(width, 9) / have);
+      }
+    }
+    const all = need.reduce((a, b) => a + b, 0),
+      group = el("colgroup");
+    for (const n of need) {
+      const col = el("col");
+      col.style.width = ((n / all) * 100).toFixed(2) + "%";
+      group.append(col);
+    }
+    return group;
+  }
   function buildTable(t, nested = false) {
     const wrap = el("div", undefined, "st-table-wrap" + (nested ? " st-nested" : ""));
     wrap.tabIndex = 0;
@@ -126,65 +162,152 @@
         (t.cols >= 7 ? " st-extra-wide" : "") +
         (isProcedureTable(t, cellsByRow) ? " st-procedure-table" : "")
     );
-    const tbody = el("tbody");
+    // A heading row split in two ("생명줄" over "주 통로 / 작업 구간").
+    const heads = t.rows > 1 && cellsByRow[0].some(c => c[3] > 1) ? Math.min(Math.max(...cellsByRow[0].map(c => c[2])), t.rows - 1) : 1,
+      tbody = el("tbody");
     for (let i = 0; i < t.rows; i++) {
       const tr = el("tr"),
         cells = cellsByRow[i].sort((a, b) => a[1] - b[1]);
       for (const [r, c, rs, cs, value, inner] of cells) {
-        const td = el(i === 0 && t.rows > 1 ? "th" : "td");
+        const td = el(i < heads && t.rows > 1 ? "th" : "td");
         td.rowSpan = rs;
         td.colSpan = cs;
         td.dataset.col = String(c);
+        if (c + cs === t.cols) td.classList.add("st-end");
         if (inner) td.classList.add("st-has-nested");
-        if (i === 0 && t.rows > 1) td.scope = cs > 1 ? "colgroup" : "col";
-        if (value) td.append(el("div", value, "st-cell-text"));
+        else if (shortCell(value)) td.classList.add("st-mid");
+        if (i < heads && t.rows > 1) td.scope = cs > 1 ? "colgroup" : "col";
+        if (value) td.append(el("div", cellText(value), "st-cell-text"));
         if (inner) td.append(buildTable(inner, true));
         tr.append(td);
       }
       tbody.append(tr);
     }
+    // A plain grid of short values keeps equal columns.
+    if (t.cols < 3 || t.cells.some(c => c[5] || !shortCell(c[4]) || /\S{6,}/.test(c[4]))) table.append(columnWidths(t));
     table.append(tbody);
     wrap.append(table);
     return wrap;
   }
-  /** Text that only named the original photos. It is left out while the redrawn pictures say the same. */
+  /** Display help kept beside the text: "lines"/"tables" leave out what the pictures already say, "blocks" redraw scattered text. */
   function pictureEdits(record) {
     const e = record?.picture_edits,
-      ok = o => !!o && typeof o === "object" && !Array.isArray(o) && Object.values(o).every(v => typeof v === "string");
+      ok = o => !!o && typeof o === "object" && !Array.isArray(o) && Object.values(o).every(v => typeof v === "string"),
+      part = p => typeof p === "string" || validFlow(p) || validTable(p);
     // Line numbers belong to one exact text: after a revision the whole text is shown again.
-    return e && ok(e.lines) && e.length === String(record.body || "").length ? { lines: e.lines, tables: ok(e.tables) ? e.tables : {} } : null;
+    if (!e || e.length !== String(record.body || "").length) return null;
+    return {
+      lines: ok(e.lines) ? e.lines : {},
+      tables: ok(e.lines) && ok(e.tables) ? e.tables : {},
+      blocks: (Array.isArray(e.blocks) ? e.blocks : []).filter(
+        b => b && Number.isInteger(b.start) && Number.isInteger(b.end) && b.start >= 0 && b.end > b.start && Array.isArray(b.parts) && b.parts.every(part)
+      )
+    };
   }
-  function renderRecord(record, edits = null) {
+  /** One step: [who, what, note, highlighted]. */
+  function validFlow(p) {
+    return !!p && Array.isArray(p.flow) && p.flow.length > 0 && p.flow.every(s => Array.isArray(s) && [s[0], s[1], s[2]].every(v => typeof v === "string"));
+  }
+  function buildFlow(steps) {
+    const list = el("ol", undefined, "st-flow st-flow-" + (steps.length === 7 ? 4 : steps.length > 5 ? Math.min(Math.ceil(steps.length / 2), 5) : steps.length));
+    steps.forEach(([who, what, note, strong], i) => {
+      const step = el("li", undefined, "st-step" + (strong ? " st-step-key" : ""));
+      step.append(el("span", String(i + 1), "st-step-no"));
+      if (who) step.append(el("span", who, "st-step-who"));
+      step.append(el("strong", what));
+      if (note) step.append(el("span", note, "st-step-note"));
+      list.append(step);
+    });
+    return list;
+  }
+  /** Turns the extracted lines into boxes: "□" opens one, "①" is a numbered row, "*" belongs to the row above it. */
+  function textWriter(target) {
+    let box = null,
+      item = null,
+      last = null;
+    const body = () => {
+      if (!box) {
+        const card = el("section", undefined, "st-card");
+        box = el("div", undefined, "st-card-body");
+        card.append(box);
+        target.append(card);
+      }
+      return box;
+    };
+    const wide = s => / {3,}/.test(s);
+    function heading(s) {
+      const [title, ...notes] = s.replace(/^□\s*/, "").split(/\s+(?=\*\s)/),
+        card = el("section", undefined, "st-card"),
+        head = el("div", undefined, "st-card-head");
+      head.append(el("h3", title.replace(/\s+/g, " "), "st-subhead"));
+      for (const n of notes) head.append(el("p", n.replace(/\s+/g, " "), "st-head-note"));
+      box = el("div", undefined, "st-card-body");
+      card.append(head, box);
+      target.append(card);
+      item = last = null;
+    }
+    function note(s) {
+      last = el("p", s, "st-note");
+      (item || body()).append(last);
+    }
+    function line(raw) {
+      const s = raw.trim();
+      if (!s) {
+        if (last) last.dataset.closed = "1";
+        return;
+      }
+      if (/^□/.test(s)) return heading(s);
+      const number = /^([①-⑳ⓛ])\s*(.*)$/.exec(s);
+      if (number) {
+        const [text, ...notes] = number[2].replace(/\s+/g, " ").split(/\s(?=\*\s)/);
+        item = el("div", undefined, "st-item");
+        item.append(el("span", number[1] === "ⓛ" ? "1" : String(number[1].charCodeAt(0) - 0x245f), "st-no"));
+        last = el("p", text, "st-text-line");
+        item.append(last);
+        body().append(item);
+        notes.forEach(note);
+        return;
+      }
+      if (/^[*※]/.test(s)) return note(s.replace(/\s+/g, " "));
+      if (/^【[^】]*】$/.test(s)) {
+        item = last = null;
+        body().append(el("h4", s.slice(1, -1).trim(), "st-sub"));
+        return;
+      }
+      // A line cut by the width of the printed page continues the one above it.
+      if (last && !last.dataset.closed && !wide(s) && !/^[-·【\[ㆍ•→]/.test(s)) {
+        const [text, ...notes] = s.split(/\s+(?=\*\s)/);
+        last.textContent += " " + text;
+        notes.forEach(note);
+        return;
+      }
+      last = el("p", /^-/.test(s) ? s.replace(/\s+/g, " ") : s, "st-text-line" + (wide(s) && !/^-/.test(s) ? " st-raw" : ""));
+      if (wide(s)) last.dataset.closed = "1";
+      (/^[-·]/.test(s) && item ? item : body()).append(last);
+    }
+    return {
+      text(t) {
+        for (const ln of t.split("\n")) line(ln);
+      },
+      node(n) {
+        body().append(n);
+        item = last = null;
+      }
+    };
+  }
+  function renderRecord(record, edits = null, tidy = false) {
     const target = $("stBody");
     tableObserver?.disconnect();
     target.replaceChildren();
-    const body = String(record?.body || ""),
-      lines = body.split("\n"),
-      text = (from, to) => {
-        const out = [];
-        for (let i = from; i < to; i++) if (!edits || edits.lines[i] !== "") out.push(edits?.lines[i] ?? lines[i]);
-        return out.join("\n");
-      };
-    const addText = text => {
-      if (!text.trim()) return;
-      const block = el("div", undefined, "st-text-block");
-      let blanks = 0;
-      for (const ln of text.split("\n")) {
-        const s = ln.trim();
-        if (!s) {
-          if (blanks++ === 0) block.append(el("div", undefined, "st-text-space"));
-          continue;
-        }
-        blanks = 0;
-        const item = el(/^□/.test(s) ? "h3" : "div", s, /^□/.test(s) ? "st-subhead" : "st-text-line");
-        block.append(item);
-      }
-      target.append(block);
-    };
+    const hidden = tidy && edits ? edits.lines : {},
+      notes = tidy && edits ? edits.tables : {},
+      lines = String(record?.body || "").split("\n"),
+      out = textWriter(target),
+      put = p => (typeof p === "string" ? out.text(p) : out.node(p.flow ? buildFlow(p.flow) : buildTable(p)));
     const tables = (Array.isArray(record?.extracted_tables) ? record.extracted_tables : []).filter(
       t =>
         validTable(t) &&
-        !(edits && t.start in edits.lines) &&
+        !(t.start in hidden) &&
         Number.isInteger(t.start) &&
         Number.isInteger(t.end) &&
         t.start >= 0 &&
@@ -193,18 +316,25 @@
         normalizedChars(lines.slice(t.start, t.end).join("\n")) ===
           normalizedChars(String(t.before || "") + tableText(t) + String(t.after || ""))
     );
-    tables.sort((a, b) => a.start - b.start || a.end - b.end);
-    let cursor = 0;
-    for (const t of tables) {
-      if (t.start < cursor) continue;
-      const note = edits?.tables[t.start];
-      addText(text(cursor, t.start));
-      addText(note === undefined ? String(t.before || "") : "");
-      target.append(buildTable(t));
-      addText(note === undefined ? String(t.after || "") : note);
-      cursor = t.end;
+    for (let i = 0; i < lines.length; ) {
+      const block = edits?.blocks.find(b => b.start === i),
+        t = block ? null : tables.find(t => t.start === i);
+      if (block) {
+        block.parts.forEach(put);
+        i = block.end;
+      } else if (t) {
+        const note = notes[i];
+        if (note === undefined) out.text(String(t.before || ""));
+        out.node(buildTable(t));
+        out.text(note === undefined ? String(t.after || "") : note);
+        i = t.end;
+      } else {
+        if (hidden[i] !== "") out.text(hidden[i] ?? lines[i]);
+        i++;
+      }
     }
-    addText(text(cursor, lines.length));
+    // Headings whose whole content moved to the pictures.
+    for (const card of target.querySelectorAll(".st-card")) if (!card.lastElementChild.childElementCount) card.classList.add("st-card-bare");
   }
   const SVG = "http://www.w3.org/2000/svg",
     TAGS = ["pt", "ok", "no", "r", "y", "g", "ring", "hit"];
@@ -277,21 +407,28 @@
     // null: the text arrived but the pictures did not.
     target.hidden = !list.length && pictures !== null;
     if (target.hidden) return;
-    target.append(el("h3", "그림으로 보기", "st-subhead"));
+    const card = el("div", undefined, "st-card"),
+      head = el("div", undefined, "st-card-head"),
+      body = el("div", undefined, "st-card-body");
+    head.append(el("h3", "그림으로 보기", "st-subhead"));
+    card.append(head, body);
+    target.append(card);
     if (!list.length) {
-      target.append(el("p", "그림을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.", "note"));
+      body.append(el("p", "그림을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.", "note"));
       return;
     }
-    target.append(el("p", "이해를 돕기 위해 새로 그린 참고 그림입니다. 치수와 기준은 본문을 따르세요. 누르면 크게 볼 수 있습니다.", "note"));
+    head.append(el("p", "참고 그림입니다. 치수와 기준은 본문을 따르세요. 누르면 크게 볼 수 있습니다.", "st-head-note"));
     const grid = el("div", undefined, "st-pictures");
-    for (const p of list) {
-      const card = el("button", undefined, "st-picture");
-      card.type = "button";
-      card.append(drawPicture(p), el("span", p.caption, "st-caption"));
-      card.onclick = () => zoomPicture(p);
-      grid.append(card);
-    }
-    target.append(grid);
+    list.forEach((p, i) => {
+      const picture = el("button", undefined, "st-picture"),
+        caption = el("span", undefined, "st-caption");
+      caption.append(el("span", String(i + 1), "st-fig"), el("span", p.caption));
+      picture.type = "button";
+      picture.append(drawPicture(p), caption);
+      picture.onclick = () => zoomPicture(p);
+      grid.append(picture);
+    });
+    body.append(grid);
   }
   function zoomPicture(p) {
     $("stZoomBody").replaceChildren(drawPicture(p), el("p", p.caption, "st-caption"));
@@ -484,7 +621,7 @@
     $("stPage").textContent = "기준 " + String(r.printed_page).padStart(2, "0") + " / PDF " + r.pdf_page + "페이지";
     renderPictures(result.pictures === null ? null : result.pictures || []);
     // Text is left out only while the pictures that say the same are on the page.
-    renderRecord(r, document.querySelector(".st-pictures") ? pictureEdits(r) : null);
+    renderRecord(r, pictureEdits(r), !!document.querySelector(".st-pictures"));
     $("stSource").textContent = "출처: " + r.source_name + " · " + r.revision;
     $("stBody").scrollTop = 0;
     $("stBody").scrollLeft = 0;
