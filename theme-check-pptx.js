@@ -220,6 +220,19 @@
   }
   const dot = d => String(d).replace(/-/g, ".");
   const period = (a, b) => (a === b ? dot(a) : dot(a) + " ~ " + dot(a.slice(0, 4) === b.slice(0, 4) ? b.slice(5) : b));
+  /** Up to three photos stand in one row; more use the rows that leave the photos largest. */
+  function photoGrid(list, width, height, pad) {
+    const size = rows => {
+      const cols = Math.ceil(list.length / rows);
+      return list.reduce((sum, p) => {
+        const k = Math.min((width / cols - pad * 2) / p.width, (height / rows - pad * 2) / p.height);
+        return sum + (k > 0 ? k * k * p.width * p.height : 0);
+      }, 0);
+    };
+    let rows = 1;
+    if (list.length > 3) for (let r = 2; r <= 4; r++) if (size(r) > size(rows)) rows = r;
+    return { rows, cols: Math.ceil(list.length / rows) };
+  }
   function fill(doc, sheet, pictures) {
     const { tbl, rows, cells, head, photo, cols, field } = locate(doc);
     put(field("점검기간"), period(sheet.check_from, sheet.check_to), 900, "ctr");
@@ -273,13 +286,19 @@
       const list = pictures.filter(p => p.kind === kind);
       if (!list.length) continue;
       const i = cells[photo].findIndex(c => squash(text(c)) === label),
-        slot = wOf(photo, i) / list.length;
+        grid = photoGrid(list, wOf(photo, i), heights[body], pad),
+        slot = wOf(photo, i) / grid.cols,
+        tall = heights[body] / grid.rows;
       list.forEach((pic, n) => {
-        const scale = Math.min((slot - pad * 2) / pic.width, (heights[body] - pad * 2) / pic.height),
+        const scale = Math.min((slot - pad * 2) / pic.width, (tall - pad * 2) / pic.height),
           w = Math.round(pic.width * scale),
           h = Math.round(pic.height * scale);
-        const x = Math.round(x0 + xOf(photo, i) + slot * n + (slot - w) / 2),
-          y = Math.round(y0 + (heights[body] - h) / 2);
+        // The last row may be shorter; it is centred.
+        const row = Math.floor(n / grid.cols),
+          inRow = Math.min(grid.cols, list.length - row * grid.cols),
+          left = (wOf(photo, i) - slot * inRow) / 2 + slot * (n % grid.cols);
+        const x = Math.round(x0 + xOf(photo, i) + left + (slot - w) / 2),
+          y = Math.round(y0 + tall * row + (tall - h) / 2);
         const xml =
           '<p:pic xmlns:p="' +
           P +
