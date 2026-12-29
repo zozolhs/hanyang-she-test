@@ -52,6 +52,8 @@ assert.match(read('roster.html'), /id="rosterNewcomer" data-href="newcomer-revie
 assert.match(read('roster-dashboard-core.js'), /const allowed=canEditRoster\(\);\n  \$\('rosterNewcomer'\)\.hidden=!allowed;/);
 const sql = read('supabase/migrations/20261229_newcomer_requests.sql').replace(/--.*$/gm, ''), back = read('supabase/rollback/20261229_newcomer_requests_rollback.sql');
 assert.doesNotMatch(sql, /create or replace|drop |alter table public\.(?!she_v24_newcomer_)/i);
+// 운영 API 연결(safeupdate)은 조건 없는 UPDATE와 DELETE를 거부한다. 시험 DB에는 없으므로 글로 확인한다.
+for (const st of sql.split(';')) if (/\b(delete\s+from|update\s+\S+\s+(\w+\s+)?set)\b/i.test(st)) assert.match(st, /\bwhere\b/i, 'safeupdate would refuse: ' + st);
 for (const m of sql.matchAll(/create (?:table|function) (public\.\w+)/g)) assert.ok(back.includes(m[1]), m[1] + ' 되돌리기');
 // 업체 화면은 EHS 로그인과 분석 모듈을 쓰지 않고, 기기에는 업체 로그인 값만 남긴다.
 const page = read('newcomer-apply.html') + read('newcomer-apply.js');

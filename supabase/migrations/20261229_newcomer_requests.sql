@@ -215,7 +215,7 @@ begin
   where x.id=(p_data->>'id')::uuid returning jsonb_build_object('code',200,'company',x.company) into v;
   return coalesce(v,jsonb_build_object('code',409,'error','없는 업체 계정입니다. 새로고침해 주세요.'));
  elsif p_action in('accept_on','accept_off') then
-  update public.she_v24_newcomer_settings set accepting=(p_action='accept_on');
+  update public.she_v24_newcomer_settings set accepting=(p_action='accept_on') where one;
   return jsonb_build_object('code',200);
  elsif p_action not in('approve','reject') then return jsonb_build_object('code',400);end if;
 

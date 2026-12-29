@@ -12,7 +12,7 @@ mix cached copies.
 | `pdf-3.11.174.min.js`, `pdf.worker-3.11.174.min.js` | pdfjs-dist 3.11.174 | npm `pdfjs-dist@3.11.174` → `build/` | Apache-2.0 |
 | `pdf-lib-cantoo-2.11.1.min.js` | @cantoo/pdf-lib 2.11.1 (maintained pdf-lib fork; opens PDFs that restrict editing, which pdf-lib 1.17.1 cannot) | npm `@cantoo/pdf-lib@2.11.1` → `dist/pdf-lib.min.js` | MIT |
 | `avif-enc-2.1.1.js`, `avif-enc-2.1.1.wasm` | @jsquash/avif 2.1.1 (libavif, libaom) | npm `@jsquash/avif@2.1.1` → `codec/enc/avif_enc.js`, `avif_enc.wasm` (single-thread build; loaded only by `safety-image-worker.mjs`) | Apache-2.0; libavif and libaom BSD-2-Clause |
-| `qrcode-generator-1.4.4.js` | qrcode-generator 1.4.4 | npm `qrcode-generator@1.4.4` → `qrcode.js` (loaded only when the 신규자 신청 주소 panel opens) | MIT |
+| `qrcode-generator-1.4.4.js` | qrcode-generator 1.4.4 | npm `qrcode-generator@1.4.4` → `qrcode.js` (loaded only when a QR is shown) | MIT |
 | `pptxgen-4.0.0.bundle.js` | pptxgenjs 4.0.0 | npm `pptxgenjs@4.0.0` → `dist/pptxgen.bundle.js` | MIT |
 
 SHA-256 (check with `sha256sum vendor/*.js vendor/*.wasm`):
