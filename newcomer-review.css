@@ -6,7 +6,7 @@
 .new-tabs button[aria-selected=true]{border-color:#16286e;color:#16286e}
 #linkPanel{margin:0 0 14px}#linkPanel h2{margin:0 0 8px;font-size:17px;color:#101f58}#linkPanel p{margin:0 0 10px;max-width:720px}
 .new-link{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}.new-link img{width:164px;height:164px;border:1px solid #dce7f6;border-radius:8px}
-.new-link input{width:100%;min-height:40px;padding:8px 10px;margin:0 0 10px}
+.new-link a{display:inline-flex;align-items:center;min-height:42px}.new-link input{width:100%;min-height:40px;padding:8px 10px;margin:0 0 10px}
 #linkPanel h3{margin:20px 0 8px;font-size:15px;color:#101f58}#linkPanel .tablewrap{max-height:none;margin:0 0 10px}#linkPanel td .new-actions{flex-wrap:nowrap}#linkPanel td:last-child button{min-height:36px;padding:5px 10px}
 .new-secret{border:1px solid #e3b341;border-radius:10px;background:#fff8e6;padding:14px;margin:14px 0}#linkPanel .new-secret h3{margin-top:0}.new-secret ul{list-style:none;margin:0 0 10px;padding:0}.new-secret li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 0;border-top:1px solid #f0dca6}.new-secret li b{min-width:150px}.new-secret code{font:700 17px/1.4 Consolas,'Courier New',monospace;letter-spacing:.04em}
 .new-missing{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;margin:0 0 10px}.new-missing label{display:flex;align-items:center;gap:8px;min-height:40px}

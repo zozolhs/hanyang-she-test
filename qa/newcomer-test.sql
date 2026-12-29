@@ -11,11 +11,9 @@ begin
  one:='{"name":"가상하나","birth":"900101","gender":"남","blood":"A(+) 형","educationType":"수료","company":"시험업체","job":"배관공","educationBatch":"1차","educationStartDate":"2027-01-04","samsungStartDate":"","phone":"01000000001","phoneModel":"삼성","rehire":"X","experienceUnder1":"O","helmet":"흰색","vest":"L","shoes":"265","qualificationStatus":"","notes":""}';
  two:=one||'{"name":"가상 둘","birth":"010203"}';
 
- -- 권한: 연명부 권한이 없으면 볼 수 없고, 열람 관리자는 바꿀 수 없다.
+ -- 권한: 연명부 수정 권한이 없으면 볼 수도 바꿀 수도 없다.
  if public.she_newcomer_api(nobody,s,'list','{"kind":"join"}')->>'code'<>'403' then raise exception 'no roster permission must not read';end if;
- r:=public.she_newcomer_api(viewer,s,'list','{"kind":"join"}');
- if r->>'code'<>'200' or (r->>'writable')::boolean then raise exception 'viewer: %',r;end if;
- foreach item in array array['"approve"','"reject"','"vendors"','"vendor_create"','"vendor_reset"','"vendor_close"','"vendor_reopen"','"accept_on"','"accept_off"']::jsonb[] loop
+ foreach item in array array['"list"','"approve"','"reject"','"vendors"','"vendor_create"','"vendor_reset"','"vendor_close"','"vendor_reopen"','"accept_on"','"accept_off"']::jsonb[] loop
   if public.she_newcomer_api(viewer,s,item#>>'{}',pw||jsonb_build_object('kind','join','company','가','id',q,'ids',jsonb_build_array(q)))->>'code'<>'403' then raise exception 'viewer may not %',item;end if;end loop;
 
  -- 업체 계정: 같은 업체는 한 번만, 비밀번호가 맞은 뒤에만 로그인, 로그인은 한 곳만.

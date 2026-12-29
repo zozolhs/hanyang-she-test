@@ -44,9 +44,12 @@ assert.deepEqual(Object.keys(check({name: '가'}, 'leave').errors), ['birth', 'l
 assert.throws(() => readSheets([{rows: [leaveHeads, ['1', '', '가상하나', '900101', '', '2026-12-23']]}]), /퇴사 요청서예요.*‘퇴사 요청’ 탭/);
 assert.throws(() => readSheets([{rows: [heads, person]}], 'leave'), /신규자 신청 양식이에요.*‘신규자 신청’ 탭/);
 
-// 떼어 낼 수 있는 구조: 기존 화면은 이 기능을 부르지 않고, DB 변경은 새로 만들기만 한다.
+// 떼어 낼 수 있는 구조: 기존 화면에는 연명부의 버튼 하나만 있고(수정 권한이 있을 때만 보임), DB 변경은 새로 만들기만 한다.
 const users = fs.readdirSync('.').filter(f => /\.(html|m?js|css)$/.test(f) && !f.startsWith('newcomer-') && read(f).includes('newcomer-'));
-assert.deepEqual(users, [], '기존 화면은 신규자 신청 파일을 쓰지 않는다');
+assert.deepEqual(users, ['roster.html'], '기존 화면은 신규자 신청 파일을 쓰지 않는다');
+assert.equal(read('roster.html').split('newcomer-').length, 2);
+assert.match(read('roster.html'), /id="rosterNewcomer" data-href="newcomer-review\.html" hidden/);
+assert.match(read('roster-dashboard-core.js'), /const allowed=canEditRoster\(\);\n  \$\('rosterNewcomer'\)\.hidden=!allowed;/);
 const sql = read('supabase/migrations/20261229_newcomer_requests.sql').replace(/--.*$/gm, ''), back = read('supabase/rollback/20261229_newcomer_requests_rollback.sql');
 assert.doesNotMatch(sql, /create or replace|drop |alter table public\.(?!she_v24_newcomer_)/i);
 for (const m of sql.matchAll(/create (?:table|function) (public\.\w+)/g)) assert.ok(back.includes(m[1]), m[1] + ' 되돌리기');

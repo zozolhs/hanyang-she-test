@@ -3,7 +3,7 @@
   "use strict";
   const FN = "she-v24-newcomer", $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  let profile = null, epoch = 0, busy = false, loaded = false, writable = false, verification = null, kind = "join";
+  let profile = null, epoch = 0, busy = false, loaded = false, verification = null, kind = "join";
   const empty = () => ({ pending: [], done: [], waiting: {} });
   let data = empty();
   const picked = new Set();
@@ -28,7 +28,7 @@
 
   function msg(text, error) { $("message").textContent = text || ""; $("message").hidden = !text; $("message").classList.toggle("error", !!error); }
   function lock(text) {
-    epoch++; profile = null; busy = loaded = writable = false; data = empty(); picked.clear(); vendors = null; secrets = [];
+    epoch++; profile = null; busy = loaded = false; data = empty(); picked.clear(); vendors = null; secrets = [];
     for (const id of ["pending", "done", "linkBody"]) $(id).replaceChildren();
     if ($("ask").open) $("ask").close("");
     $("linkPanel").hidden = $("app").hidden = true; $("gateText").textContent = text; $("gate").hidden = false; msg("");
@@ -60,14 +60,12 @@
     $("pending").replaceChildren(...[...groups.values()].map(rows => {
       const b = rows[0], head = el("header", {}, el("h3", { textContent: `${b.company} ${rows.length}명` }),
         el("span", { textContent: `담당 ${b.manager} ${phone(b.phone)}` }), el("span", { textContent: when(b.created_at) + " 접수" }), el("span", { textContent: "접수번호 " + b.batch.slice(0, 8).toUpperCase() }));
-      if (writable) {
-        const all = el("input", { type: "checkbox" });
-        all.dataset.batch = b.batch;
-        all.onchange = () => { for (const p of rows) if (all.checked) picked.add(p.id); else picked.delete(p.id); controls(); };
-        head.append(el("label", {}, all, "모두 선택"));
-      }
+      const all = el("input", { type: "checkbox" });
+      all.dataset.batch = b.batch;
+      all.onchange = () => { for (const p of rows) if (all.checked) picked.add(p.id); else picked.delete(p.id); controls(); };
+      head.append(el("label", {}, all, "모두 선택"));
       return el("article", { className: "new-batch" }, head, table(rows, {
-        pick: writable,
+        pick: true,
         state: p => [el("span", { className: ("new-tag " + state(p)[1]).trim(), textContent: state(p)[0] })] }));
     }));
     $("pendingEmpty").hidden = data.pending.length > 0;
@@ -163,7 +161,7 @@
   }
   function controls() {
     const chosen = data.pending.filter(p => picked.has(p.id)), stop = chosen.filter(p => !free(p)).length;
-    $("approve").hidden = $("reject").hidden = $("pickNew").hidden = !writable || !data.pending.length;
+    $("approve").hidden = $("reject").hidden = $("pickNew").hidden = !data.pending.length;
     $("approve").textContent = (chosen.length ? chosen.length + "명 " : "") + (kind === "join" ? "연명부에 등록" : "퇴사 승인");
     $("reject").textContent = chosen.length ? `${chosen.length}명 반려` : "반려";
     $("approve").disabled = busy || !chosen.length || stop > 0;
@@ -171,7 +169,6 @@
     $("reject").disabled = busy || !chosen.length;
     $("pickNew").disabled = $("refresh").disabled = busy;
     for (const b of $("kinds").children) { b.disabled = busy; b.setAttribute("aria-pressed", String(b.dataset.kind === kind)); b.textContent = (b.dataset.kind === "join" ? "신규자 신청 " : "퇴사 요청 ") + (data.waiting[b.dataset.kind] || 0); }
-    $("linkOpen").hidden = !writable;
     for (const b of document.querySelectorAll("#pending input[data-id]")) b.checked = picked.has(b.dataset.id);
     for (const b of document.querySelectorAll("#pending input[data-batch]")) { const rows = data.pending.filter(p => p.batch === b.dataset.batch), n = rows.filter(p => picked.has(p.id)).length; b.checked = n === rows.length; b.indeterminate = n > 0 && n < rows.length; }
     if (stop) msg(`선택한 사람 중 ${stop}명은 빨간 표시 때문에 처리할 수 없습니다. 선택에서 빼거나 반려해 주세요.`, true);
@@ -180,7 +177,7 @@
   async function load() {
     const n = epoch, r = await api("list", { kind });
     if (n !== epoch) return;
-    data = r; writable = r.writable === true && window.SHESEC.canWrite(profile, "roster") === true; loaded = true;
+    data = r; loaded = true;
     const ids = new Set(data.pending.map(p => p.id));
     for (const id of picked) if (!ids.has(id)) picked.delete(id);
     drawPending(); drawDone(); if (!$("linkPanel").hidden) await loadVendors();
@@ -226,7 +223,7 @@
       try {
         const r = await window.SHESEC.guard("roster", true);
         if (n !== epoch) return;
-        if (!r.ok) return lock("승인된 연명부 권한이 필요합니다.");
+        if (!r.ok || window.SHESEC.canWrite(r.profile, "roster") !== true) return lock("연명부 수정 권한이 있는 담당자만 볼 수 있습니다.");
         const same = profile && profile.id === r.profile.id && JSON.stringify([profile.role, profile.permissions]) === JSON.stringify([r.profile.role, r.profile.permissions]);
         profile = r.profile;
         window.SHEWorkspace?.apply(profile);

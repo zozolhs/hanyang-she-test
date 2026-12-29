@@ -80,7 +80,7 @@ async function staffCall(req:Request,x:Raw){
  if((action==="approve"||action==="reject")&&(!Array.isArray(x.ids)||x.ids.length<1||x.ids.length>200||!x.ids.every(i=>typeof i==="string"&&UUID.test(i))))
   throw new ApiError(400,"한 번에 1명부터 200명까지 처리할 수 있습니다.");
  const {data:r,error}=await db.rpc("she_newcomer_api",{p_actor:a.id,p_session:await hashToken((req.headers.get("Authorization")||"").slice(7)),p_action:action,p_data:data});
- const out=result(r,error,{403:action==="list"?"연명부 권한이 없습니다.":"연명부 수정 권한이 없습니다."});
+ const out=result(r,error,{403:"연명부 수정 권한이 없습니다."});
  if(action==="list")await observeRead(a.id,"newcomer",(out.pending as unknown[]).length+(out.done as unknown[]).length);
  else if(action!=="vendors")console.info("SHE_V24_AUDIT",JSON.stringify({event:"newcomer_"+action,kind:x.kind,account_id:a.id,count:out.count}));
  if(action==="approve")await notifyRoster();

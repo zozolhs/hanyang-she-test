@@ -203,10 +203,30 @@ try {
   await staff.click('text=신청 그만 받기'); await staff.click('#askYes'); await staff.getByText('신청을 닫았습니다').waitFor(); await signIn(p, '시험업체', fresh); await p.getByText('지금은 신청을 받지 않습니다').waitFor();
   await staff.click('text=신청 다시 받기'); await staff.getByText('신청을 다시 받습니다').waitFor(); await signIn(p, '시험업체', fresh); await p.locator('#mine').waitFor();
 
-  // 열람만 하는 관리자는 단추가 없다. 휴대폰에서도 넘치지 않는다.
+  const pocket = await open('newcomer-review.html', 'editor', true); await pocket.click('#linkOpen'); await pocket.locator('.new-link img:not([hidden])').waitFor(); await pocket.click('#tabDone'); await access(pocket, '담당자 휴대폰'); await shot(pocket, '담당자_휴대폰');
+
+  // 연명부 열람 권한만 있으면 들어올 수 없고, 서버도 신청을 주지 않는다.
   const viewer = await open('newcomer-review.html', 'viewer', true);
-  await viewer.getByText('기다리는 신청이').waitFor(); assert.ok(await viewer.locator('#linkOpen').isHidden() && await viewer.locator('#approve').isHidden());
-  await viewer.click('#tabDone'); await access(viewer, '담당자 휴대폰');
+  await viewer.getByText('연명부 수정 권한이 있는 담당자만 볼 수 있습니다').waitFor(); assert.ok(await viewer.locator('#app').isHidden());
+  for (const action of ['list', 'vendors']) assert.equal((await edge({action, kind: 'join'}, 'viewer')).status, 403);
+
+  // 연명부 화면: 수정 권한이 있을 때만 "신규자 신청" 버튼이 보이고, 누르면 담당자 화면으로 간다.
+  for (const [name, role, permissions, seen, phoneSize] of [['수정', 'admin', {roster: true, roster_write: true}, true, false], ['휴대폰', 'admin', {roster: true, roster_write: true}, true, true], ['열람', 'viewer_admin', {roster: true}, false, false]]) {
+    const c = await browser.newContext(phoneSize ? {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true} : {viewport: {width: 1440, height: 900}}), r = await c.newPage(); r.on('dialog', d => void d.accept());
+    await r.addInitScript(() => sessionStorage.setItem('she_v24_opaque_session_test', 'a'.repeat(43)));
+    const items = [{uid: 'qa-1', workerNo: '100001', name: '가상근로자', birth: '900101', company: '가상업체'}];
+    await r.route(u => !u.href.startsWith(base), q => {
+      if (!q.request().url().includes('.supabase.co/functions/')) return q.abort();
+      const headers = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type'};
+      if (q.request().method() === 'OPTIONS') return q.fulfill({status: 204, headers});
+      const {action} = q.request().postDataJSON() || {};
+      return q.fulfill({headers, json: action === 'store_get' ? {row: {id: 'main_v1_roster_master', updated_at: '2026-12-09T00:00:00.000Z', documents: [{__schema: 'hanyang_roster_v1', itemCount: 1}], users: [], items}, roster_delta_v2: true} : action === 'health_flags' ? {flags: []} : action === 'list' ? {pending: [], done: [], waiting: {}} : {account: {id: 'qa', login_id: 'qa', name: '가상 담당자', status: 'approved', role, permissions}}});
+    });
+    await r.goto(base + 'roster.html'); await r.getByText(/서버 동기화 완료/).first().waitFor();
+    assert.equal(await r.locator('#rosterNewcomer').isVisible(), seen, name); await shot(r, '연명부_' + name);
+    if (seen) { await r.click('#rosterNewcomer'); await r.waitForURL('**/newcomer-review.html'); }
+    await c.close();
+  }
   assert.deepEqual(errors, []);
   console.log('PASS newcomer and leave request flow: vendor accounts, one device, excel, phone, tabs, server checks, approve, reject, close');
 } finally { await browser.close(); server.close(); }

@@ -41,9 +41,9 @@ globalThis.newcomerMemory = (roster = []) => {
       return { state, row: r, company: r.company, job: r.job, workerNo: r.workerNo, resignDate: r.resignDate || "", rehireDate: back };
     };
     const show = p => { const b = batch(p); return { ...p, company: b.company, manager: b.manager, phone: b.phone, created_at: b.created_at }; };
-    if (p_action === "list") return { code: 200, writable, waiting: { join: all.filter(p => batch(p).kind === "join").length, leave: all.filter(p => batch(p).kind === "leave").length },
-      pending: waiting.map(p => ({ ...show(p), match: { ...match(p), row: undefined } })), done: s.people.filter(p => p.status !== "pending" && batch(p).kind === kind).map(show).reverse() };
     if (!writable) return { code: 403 };
+    if (p_action === "list") return { code: 200, waiting: { join: all.filter(p => batch(p).kind === "join").length, leave: all.filter(p => batch(p).kind === "leave").length },
+      pending: waiting.map(p => ({ ...show(p), match: { ...match(p), row: undefined } })), done: s.people.filter(p => p.status !== "pending" && batch(p).kind === kind).map(show).reverse() };
     if (p_action === "vendors") {
       const missing = new Map();
       for (const r of s.roster) if (!r.resignDate && firm(r.company) && !s.vendors.some(v => v.firm === firm(r.company))) { const m = missing.get(firm(r.company)) || { company: r.company, people: 0 }; m.people++; missing.set(firm(r.company), m); }

@@ -165,14 +165,13 @@ begin
  return jsonb_build_object('code',200,'people',n);
 end $$;
 
--- 담당자 화면. 보기는 연명부 권한, 등록·반려·업체 계정 관리는 연명부 수정 권한.
+-- 담당자 화면. 보기를 포함해 모두 연명부 수정 권한이 있어야 한다. 열람 권한만으로는 신청도 볼 수 없다.
 create function public.she_newcomer_api(p_actor uuid,p_session text,p_action text,p_data jsonb default '{}'::jsonb) returns jsonb
 language plpgsql security invoker set search_path='' as $$
-declare a public.she_v24_accounts%rowtype; can_w boolean; v jsonb; w jsonb; ids uuid[]; ops jsonb; res jsonb; n integer; blank jsonb; v_kind text:=p_data->>'kind'; v_day text:=to_char(now() at time zone 'Asia/Seoul','YYYY-MM-DD');
+declare a public.she_v24_accounts%rowtype; v jsonb; w jsonb; ids uuid[]; ops jsonb; res jsonb; n integer; blank jsonb; v_kind text:=p_data->>'kind'; v_day text:=to_char(now() at time zone 'Asia/Seoul','YYYY-MM-DD');
 begin
  select * into a from public.she_v24_accounts where id=p_actor for share;
- if not found or a.status<>'approved' or not(a.role='super_admin' or (a.role in('admin','viewer_admin') and coalesce(a.permissions->'roster'='true'::jsonb,false))) then return jsonb_build_object('code',403);end if;
- can_w:=a.role='super_admin' or (a.role='admin' and coalesce(a.permissions->'roster_write'='true'::jsonb,false));
+ if not found or a.status<>'approved' or not(a.role='super_admin' or (a.role='admin' and coalesce(a.permissions->'roster'='true'::jsonb and a.permissions->'roster_write'='true'::jsonb,false))) then return jsonb_build_object('code',403);end if;
 
  if p_action in('list','approve','reject') and coalesce(v_kind,'') not in('join','leave') then return jsonb_build_object('code',400);end if;
  if p_action='list' then
@@ -190,9 +189,8 @@ begin
     'status',p.status,'reason',p.reason,'decided_at',p.decided_at,'decided_by',coalesce(d.display_name,'')) x
    from public.she_v24_newcomer_people p join public.she_v24_newcomer_batches b on b.id=p.batch_id left join public.she_v24_accounts d on d.id=p.decided_by
    where p.status<>'pending' and b.kind=v_kind order by p.decided_at desc,p.no limit 500) q;
-  return jsonb_build_object('code',200,'writable',can_w,'pending',v,'done',w,'waiting',(select jsonb_build_object('join',count(*) filter(where b.kind='join'),'leave',count(*) filter(where b.kind='leave')) from public.she_v24_newcomer_people p join public.she_v24_newcomer_batches b on b.id=p.batch_id where p.status='pending'));
+  return jsonb_build_object('code',200,'pending',v,'done',w,'waiting',(select jsonb_build_object('join',count(*) filter(where b.kind='join'),'leave',count(*) filter(where b.kind='leave')) from public.she_v24_newcomer_people p join public.she_v24_newcomer_batches b on b.id=p.batch_id where p.status='pending'));
  end if;
- if not can_w then return jsonb_build_object('code',403);end if;
 
  if p_action='vendors' then
   -- 연명부에 재직자가 있는데 계정이 없는 업체도 함께 준다.
