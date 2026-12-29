@@ -29,7 +29,7 @@ const got = readSheets([{rows: [['', '안내']]}, {rows: [['신규자 교육 신
 assert.equal(got.examples, 1); assert.equal(got.people.length, 1); assert.deepEqual(got.missing, []);
 assert.deepEqual(check(got.people[0]).errors, {});
 assert.deepEqual([got.people[0].shoes, got.people[0].vest, got.people[0].notes, got.people[0].experienceUnder1], ['240', 'M', '메모', 'X']);
-assert.throws(() => readSheets([{rows: [heads, example]}]), /예시 줄만/);
+assert.throws(() => readSheets([{rows: [heads, example]}]), /잘 읽었지만 홍길동 예시 줄만/);
 assert.throws(() => readSheets([{rows: [['품명', '수량']]}]), /찾지 못했어요/);
 assert.deepEqual(shownSheets({SheetNames: ['명단', '숨김', '더숨김'], Workbook: {Sheets: [{Hidden: 0}, {Hidden: 1}, {Hidden: 2}]}}), ['명단'], '숨긴 시트는 읽지 않는다');
 assert.deepEqual(shownSheets({SheetNames: ['명단']}), ['명단']);

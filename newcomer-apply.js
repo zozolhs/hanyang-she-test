@@ -126,7 +126,7 @@
   async function readFile(file) {
     if (!file || busy) return;
     busy = true; fail("");
-    const note = m => { $("read").textContent = m; $("read").hidden = !m; };
+    const note = (m, bad) => { $("read").textContent = m; $("read").hidden = !m; $("read").classList.toggle("error", !!bad); };
     note("엑셀을 읽는 중입니다.");
     try {
       if (file.size > 10485760) throw new Error("10MB보다 큰 파일은 읽을 수 없어요. 명단만 있는 파일로 올려 주세요.");
@@ -138,7 +138,7 @@
       if (!text($("company").value)) $("company").value = text(found.find(p => p.company)?.company).slice(0, 60);
       add(found, true);
       note([`${file.name}에서 ${found.length}명을 읽었어요.`, examples && "양식의 홍길동 예시 줄은 뺐어요.", missing.length && `파일에 없는 칸: ${missing.join(", ")}`].filter(Boolean).join(" "));
-    } catch (e) { note(""); fail(e.message); }
+    } catch (e) { note(e.message, true); }
     finally { busy = false; $("file").value = ""; }
   }
   async function submit() {

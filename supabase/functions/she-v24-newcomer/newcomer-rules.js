@@ -146,7 +146,7 @@
       }
     }
     if (!found) throw new Error("이름과 생년월일 제목이 있는 표를 찾지 못했어요. 신규자 교육 신청 양식인지 확인해 주세요.");
-    if (!people.length) throw new Error(examples ? "예시 줄만 있고 신청할 사람이 없어요. 명단을 적은 뒤 다시 올려 주세요." : "표는 찾았지만 적힌 사람이 없어요.");
+    if (!people.length) throw new Error(examples ? "양식은 잘 읽었지만 홍길동 예시 줄만 있어요. 엑셀에 신청할 사람을 적고 저장한 뒤 다시 올려 주세요." : "양식은 잘 읽었지만 적힌 사람이 없어요. 엑셀에 신청할 사람을 적고 저장한 뒤 다시 올려 주세요.");
     return { people, examples, missing: [...missing] };
   }
   globalThis.EHSNewcomer = Object.freeze({ FIELDS, MAX_PEOPLE, text, check, checkAll, personKey, shownSheets, sheetRows, readSheets });
