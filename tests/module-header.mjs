@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const pages = ['risk', 'safety_menu', 'health_menu', 'health_check', 'health_followup', 'performance', 'performance-detail', 'theme-check', 'statistics', 'ehs-preview', 'community',
+const pages = ['risk', 'safety_menu', 'health_menu', 'health_check', 'health_followup', 'performance', 'performance-detail', 'theme-check', 'newcomer-review', 'statistics', 'ehs-preview', 'community',
   'kosha-resources', 'law', 'national-law', 'nonconformity', 'recurrence', 'safety-library', 'site-standards', 'weather'];
 for (const name of pages) {
   const html = read(name + '.html');

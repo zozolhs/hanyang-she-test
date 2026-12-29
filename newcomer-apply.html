@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="preconnect" href="https://ahmqthuympannqsrszvv.supabase.co" crossorigin>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="./favicon.ico?v=20261226-icon1" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/app-icon/ehs-32.png?v=20261226-icon1">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon/ehs-apple-180.png?v=20261226-icon1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ahmqthuympannqsrszvv.supabase.co; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>신규자 교육 신청</title><link rel="stylesheet" href="./newcomer-apply.css?v=20261229-new1">
+</head>
+<body><main>
+<header><h1>신규자 교육 신청</h1><p id="lead">업체 정보와 신청 명단을 적어 주세요</p></header>
+<p id="notice" class="card" role="status">신청 화면을 여는 중입니다.</p>
+<form id="form" novalidate hidden>
+<section class="card" aria-labelledby="h1"><h2 id="h1">업체 정보</h2>
+<div class="three">
+<label><span>업체명 <b>*</b></span><input id="company" maxlength="60" autocomplete="organization" required></label>
+<label><span>신청 담당자 <b>*</b></span><input id="manager" maxlength="40" autocomplete="name" required></label>
+<label><span>담당자 연락처 <b>*</b></span><input id="managerPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" required></label>
+</div></section>
+<section class="card" aria-labelledby="h2"><h2 id="h2">신청 명단</h2>
+<div id="drop"><p>쓰시던 신규자 교육 신청 엑셀을 그대로 올리면 명단이 채워져요.<br><small>엑셀 파일은 이 기기에서만 읽고, 확인한 명단만 보내요.</small></p>
+<div class="row"><button id="pick" type="button" class="main">엑셀 올리기</button><button id="add" type="button">한 명씩 적기</button></div>
+<input id="file" type="file" accept=".xlsx,.xls" aria-label="신청 엑셀 파일" hidden></div>
+<p id="read" class="note" role="status" hidden></p>
+<div id="tools" hidden>
+<p id="count" role="status"></p>
+<label class="check"><input id="onlyBad" type="checkbox">고칠 사람만 보기</label>
+<div class="fill"><label for="fillKey">한꺼번에 채우기</label><select id="fillKey"></select><span id="fillBox"></span><button id="fill" type="button">모두 넣기</button></div>
+</div>
+<div id="scroll" hidden><table><thead><tr id="heads"></tr></thead><tbody id="people"></tbody></table></div>
+<button id="more" type="button" hidden>사람 추가</button>
+</section>
+<section class="card" aria-labelledby="h3"><h2 id="h3">개인정보 안내</h2>
+<p class="privacy">신규자 교육과 출입 등록을 위해 위 명단의 이름, 생년월일, 연락처 등을 모읍니다. 등록된 정보는 근로자 연명부에서 관리하고, 신청 기록은 처리한 날부터 90일 뒤 지웁니다. 동의하지 않을 수 있으며, 이 경우 교육 신청을 받을 수 없습니다.</p>
+<label class="check"><input id="agree" type="checkbox">명단에 있는 사람에게 이 내용을 알리고 동의를 받았습니다.</label></section>
+<p id="error" class="error" role="alert" hidden></p>
+<button id="send" type="submit" class="main big">신청하기</button>
+</form>
+<section id="done" class="card" hidden tabindex="-1"><h2>신청을 보냈어요</h2><p id="doneText"></p><p class="note">담당자가 확인한 뒤 등록합니다. 고칠 것이 있으면 다시 보내지 말고 담당자에게 알려 주세요.</p><button id="again" type="button">다른 명단 신청하기</button></section>
+</main>
+<script src="./ehs-deferred-libs.js?v=20261218-struct1" defer></script>
+<script src="./newcomer-rules.js?v=20261229-new1" defer></script>
+<script src="./newcomer-apply.js?v=20261229-new1" defer></script>
+</body></html>
