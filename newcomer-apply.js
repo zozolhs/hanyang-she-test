@@ -10,7 +10,7 @@
   try { session = localStorage.getItem(SAVED) || ""; } catch { /* 저장을 막은 브라우저에서는 창을 닫을 때까지만 */ }
   function keep(value) { session = value; try { if (value) localStorage.setItem(SAVED, value); else localStorage.removeItem(SAVED); } catch { /* 위와 같음 */ } }
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const WIDE = { qualificationStatus: "w-l", notes: "w-l", company: "w-m", job: "w-m", phone: "w-m", educationStartDate: "w-m", samsungStartDate: "w-m", leaveDate: "w-m", workerNo: "w-m", gender: "w-s", educationBatch: "w-s", rehire: "w-s", helmet: "w-s", vest: "w-s", shoes: "w-s" };
+  const WIDE = { qualificationStatus: "w-l", notes: "w-l", company: "w-m", job: "w-m", phone: "w-m", educationStartDate: "w-m", samsungStartDate: "w-m", leaveDate: "w-m", workerNo: "w-m", gender: "w-s", educationBatch: "w-s", rehire: "w-s" };
   const WORDS = {
     join: { lead: "신청 담당자와 명단을 적어 주세요", list: "신청 명단", drop: "쓰시던 신규자 신청 엑셀을 그대로 올리면 명단이 채워져요.", send: "신청하기", none: "신청할 사람을 엑셀로 올리거나 한 명씩 적어 주세요.",
       privacy: "신규자 교육과 출입 등록을 위해 위 명단의 이름, 생년월일, 연락처 등을 모읍니다. 등록된 정보는 근로자 연명부에서 관리하고, 신청 기록은 처리한 날부터 90일 뒤 지웁니다. 동의하지 않을 수 있으며, 이 경우 교육 신청을 받을 수 없습니다.",

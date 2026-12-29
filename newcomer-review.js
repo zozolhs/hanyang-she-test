@@ -20,9 +20,9 @@
   const when = v => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(v));
   const phone = v => String(v || "").replace(/^(0\d{2})(\d{3,4})(\d{4})$/, "$1-$2-$3");
   const COLUMNS = { join: [["이름", p => p.data.name], ["생년월일", p => p.data.birth], ["성별", p => p.data.gender], ["혈액형", p => p.data.blood], ["업체명", p => p.data.company], ["직종", p => p.data.job],
-    ["교육", p => p.data.educationType + " " + p.data.educationBatch + "\n" + p.data.educationStartDate], ["홍채등록일", p => p.data.samsungStartDate],
+    ["교육", p => [p.data.educationType, p.data.educationBatch].filter(Boolean).join(" ") + "\n" + p.data.educationStartDate], ["홍채등록일", p => p.data.samsungStartDate],
     ["연락처", p => [phone(p.data.phone), p.data.phoneModel].filter(Boolean).join("\n")], ["재입사", p => p.data.rehire], ["경력 1년미만", p => p.data.experienceUnder1],
-    ["안전용품", p => [["안전모", p.data.helmet], ["조끼", p.data.vest], ["안전화", p.data.shoes]].filter(x => x[1]).map(x => x.join(" ")).join("\n")], ["자격인증", p => p.data.qualificationStatus], ["비고", p => p.data.notes]],
+    ["자격인증", p => p.data.qualificationStatus], ["비고", p => p.data.notes]],
     leave: [["이름", p => p.data.name], ["생년월일", p => p.data.birth], ["퇴사일", p => p.data.leaveDate], ["근로번호", p => p.data.workerNo], ["핸드폰번호", p => phone(p.data.phone)],
       ["연명부 내용", p => { const m = p.match; return !m ? "" : m.state === "none" ? "찾지 못함" : [[m.company, m.job].filter(Boolean).join(" · "), m.workerNo && "근로번호 " + m.workerNo, m.resignDate && "퇴사 " + m.resignDate, m.rehireDate && "재입사 " + m.rehireDate].filter(Boolean).join("\n"); }]] };
 
@@ -205,7 +205,7 @@
     const chosen = data.pending.filter(p => picked.has(p.id)), warn = chosen.filter(p => state(p)[1] === "warn").length;
     const names = chosen.slice(0, 5).map(p => p.data.name + (kind === "leave" ? " " + p.data.leaveDate : "")).join(", ") + (ids.length > 5 ? ` 외 ${ids.length - 5}명` : "");
     const answer = await ask(!ok ? `${ids.length}명을 반려할까요?` : kind === "join" ? `${ids.length}명을 연명부에 등록할까요?` : `${ids.length}명을 퇴사 처리할까요?`,
-      names + (!ok ? "" : kind === "join" ? "\n안전용품과 재입사여부는 연명부에 칸이 없어 이 화면의 처리한 신청에만 남습니다." + (warn ? ` 노란 표시가 있는 ${warn}명은 적은 업체명이 신청한 업체와 다릅니다.` : "")
+      names + (!ok ? "" : kind === "join" ? "\n재입사여부는 연명부에 칸이 없어 이 화면의 처리한 신청에만 남습니다." + (warn ? ` 노란 표시가 있는 ${warn}명은 적은 업체명이 신청한 업체와 다릅니다.` : "")
         : "\n연명부에 퇴사일자와 이력이 들어갑니다." + (warn ? ` 노란 표시가 있는 ${warn}명은 같은 사람이 맞는지 확인해 주세요.` : "")), !ok ? "반려" : kind === "join" ? "등록" : "퇴사 승인", !ok);
     if (!answer) return;
     await work(async () => {

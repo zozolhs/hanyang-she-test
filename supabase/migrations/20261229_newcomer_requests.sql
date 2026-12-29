@@ -242,8 +242,8 @@ begin
   return jsonb_build_object('code',409,'error','같은 사람이 두 번 선택되었습니다. 한 건만 등록하고 나머지는 반려해 주세요.');end if;
  select jsonb_object_agg(k,'') into blank from unnest(array['workerNo','name','birth','gender','blood','educationType','process','company','job','educationBatch','educationStartDate','samsungStartDate','phone','phoneModel',
   'eduCommon','eduCommonSupervisor','eduCommonOther','edu13ho','edu38ho','eduMsds','edu4ho','edu35ho','edu2ho','eduCrane','eduClosed','eduRegular','rehireDate','resignDate','experienceUnder1','qualificationStatus','notes','employeeId']) k;
- -- uid가 nc-로 시작하는 사람은 이 화면으로 들어온 사람이다. 재입사여부와 안전용품은 연명부에 칸이 없어 신청 기록에만 남는다.
- select jsonb_agg(jsonb_build_object('kind','add','uid','nc-'||p.id,'item',blank||(p.data-array['rehire','helmet','vest','shoes'])||jsonb_build_object('uid','nc-'||p.id)) order by b.created_at,p.batch_id,p.no)
+ -- uid가 nc-로 시작하는 사람은 이 화면으로 들어온 사람이다. 재입사여부는 연명부에 칸이 없어 신청 기록에만 남는다.
+ select jsonb_agg(jsonb_build_object('kind','add','uid','nc-'||p.id,'item',blank||(p.data-'rehire')||jsonb_build_object('uid','nc-'||p.id)) order by b.created_at,p.batch_id,p.no)
  into ops from public.she_v24_newcomer_people p join public.she_v24_newcomer_batches b on b.id=p.batch_id where p.id=any(ids);
  else
   -- 연명부 화면에서 퇴사일자를 직접 적을 때와 같은 이력을 남긴다 (rosterManualEmploymentPlan). 나머지 칸은 그대로 둔다.

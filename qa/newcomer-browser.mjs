@@ -120,7 +120,7 @@ try {
   down = true; await p.click('#send'); await p.getByText('인터넷 연결이 고르지 않아요').waitFor(); assert.equal(await p.locator('#people tr').count(), 4, '적은 내용은 남는다'); down = false;
   await p.click('#send'); await p.getByText('(주)시험업체 4명 · 접수번호').waitFor(); assert.equal(store.people.length, 4);
 
-  // 업체: 휴대폰에서 한 명씩 적는다.
+  // 업체: 휴대폰에서 한 명씩 적는다. 교육구분은 비워도 신청된다.
   // 같은 계정으로 다른 기기에서 들어오면 먼저 묻고, 계속하면 앞 기기는 적던 명단을 둔 채 로그아웃된다.
   await p.click('#again'); await p.click('#add'); await p.getByLabel('이름', {exact: true}).fill('적던사람'); await p.keyboard.press('Tab');
   const phone = await open('newcomer-apply.html', null, true);
@@ -133,7 +133,7 @@ try {
   for (const [i, name] of ['가상넷', '가상다섯'].entries()) {
     const r = phone.locator('#people tr').nth(i);
     for (const [k, v] of Object.entries({'이름': name, '생년월일': '92030' + (i + 1), '직종': '도장공', '연락처': '0100000001' + i})) await r.getByLabel(k, {exact: true}).fill(v);
-    await r.getByLabel('성별').selectOption('남'); await r.getByLabel('건설업경력 1년미만').selectOption('X'); await r.getByLabel('재입사여부').selectOption('X'); await r.getByLabel('교육구분').selectOption('입문'); await r.getByLabel('교육시작일').fill('2027-01-04');
+    await r.getByLabel('성별').selectOption('남'); await r.getByLabel('건설업경력 1년미만').selectOption('X'); await r.getByLabel('재입사여부').selectOption('X'); await r.getByLabel('교육시작일').fill('2027-01-04');
   }
   await phone.selectOption('#fillKey', 'educationBatch'); await phone.fill('#fillValue', '3'); await phone.click('#fill');
   assert.equal(await phone.textContent('#count'), '모두 2명 · 모두 확인됨');

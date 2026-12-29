@@ -8,7 +8,7 @@
     { key: "birth", label: "생년월일", need: true, max: 30, hint: "예: 960711" },
     { key: "gender", label: "성별", need: true, options: ["남", "여"] },
     { key: "blood", label: "혈액형", options: ["A", "B", "O", "AB"].flatMap(t => [t + "(+) 형", t + "(-) 형"]) },
-    { key: "educationType", label: "교육구분", need: true, options: ["입문", "보수", "수료"] },
+    { key: "educationType", label: "교육구분", options: ["입문", "보수", "수료"] },
     { key: "company", label: "업체명", need: true, max: 60 },
     { key: "job", label: "직종", need: true, max: 60, suggest: ["보통인부", "배관공", "덕트공", "용접공", "도장공", "밀폐작업감시자",
       "공사관리자(협력사)", "관리자(협력사)", "품질관리자(협력사)", "설계담당(협력사)", "공무담당(협력사)", "안전관리자(협력사)", "보건관리자(협력사)"] },
@@ -19,9 +19,6 @@
     { key: "phoneModel", label: "기종", max: 30, suggest: ["삼성", "아이폰", "LG"] },
     { key: "rehire", label: "재입사여부", need: true, options: OX },
     { key: "experienceUnder1", label: "건설업경력 1년미만", need: true, options: OX },
-    { key: "helmet", label: "안전모", max: 20 },
-    { key: "vest", label: "조끼", max: 20 },
-    { key: "shoes", label: "안전화 사이즈", max: 20 },
     { key: "qualificationStatus", label: "자격인증(교육예정포함)", max: 200 },
     { key: "notes", label: "비고", max: 300 }
   ];
@@ -35,7 +32,7 @@
   const JOIN_HEADS = {
     name: ["이름", "성명"], birth: ["생년월일"], gender: ["성별"], blood: ["혈액형"], educationType: ["교육구분"], company: ["업체명", "업체", "소속업체"], job: ["직종"],
     educationBatch: ["차수"], educationStartDate: ["교육시작일"], samsungStartDate: ["홍채등록일", "흥채등록일"], phone: ["연락처", "휴대폰", "전화번호"],
-    phoneModel: ["기종", "휴대폰기종", "핸드폰기종"], rehire: ["재입사여부", "재입사"], experienceUnder1: ["건설업경력"], helmet: ["안전모"], vest: ["조끼"], shoes: ["안전화"],
+    phoneModel: ["기종", "휴대폰기종", "핸드폰기종"], rehire: ["재입사여부", "재입사"], experienceUnder1: ["건설업경력"],
     qualificationStatus: ["자격인증", "자격현황"], notes: ["비고"]
   };
   const LEAVE_HEADS = { name: ["이름", "성명"], birth: ["생년월일"], leaveDate: ["퇴사일", "퇴사일자", "퇴사예정일", "퇴직일", "퇴직일자"], workerNo: ["근로번호", "근로자번호"], phone: ["핸드폰번호", "핸드폰", "휴대폰번호", "휴대폰", "휴대전화", "연락처", "전화번호"] };

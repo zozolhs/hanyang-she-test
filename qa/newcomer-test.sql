@@ -8,7 +8,7 @@ begin
   (editor,'nc-editor','담당','00112233445566778899aabbccddeeff',repeat('0',64),310000,'admin','approved','{"roster":true,"roster_write":true}'),
   (nobody,'nc-nobody','교육','00112233445566778899aabbccddeeff',repeat('0',64),310000,'admin','approved','{"education":true,"education_write":true}');
  select count(*),md5(string_agg(uid||item_md5,',' order by uid)) into before,before_md5 from public.she_v24_roster_workers;
- one:='{"name":"가상하나","birth":"900101","gender":"남","blood":"A(+) 형","educationType":"수료","company":"시험업체","job":"배관공","educationBatch":"1차","educationStartDate":"2027-01-04","samsungStartDate":"","phone":"01000000001","phoneModel":"삼성","rehire":"X","experienceUnder1":"O","helmet":"흰색","vest":"L","shoes":"265","qualificationStatus":"","notes":""}';
+ one:='{"name":"가상하나","birth":"900101","gender":"남","blood":"A(+) 형","educationType":"수료","company":"시험업체","job":"배관공","educationBatch":"1차","educationStartDate":"2027-01-04","samsungStartDate":"","phone":"01000000001","phoneModel":"삼성","rehire":"X","experienceUnder1":"O","qualificationStatus":"","notes":""}';
  two:=one||'{"name":"가상 둘","birth":"010203"}';
 
  -- 권한: 연명부 수정 권한이 없으면 볼 수도 바꿀 수도 없다.
@@ -75,7 +75,7 @@ begin
  if r<>'{"code":200,"count":2}'::jsonb then raise exception 'approve: %',r;end if;
  if (select count(*) from public.she_v24_roster_workers)<>before+2 or (select md5(string_agg(uid||item_md5,',' order by uid)) from public.she_v24_roster_workers where uid not like 'nc-%')<>before_md5 then raise exception 'existing workers changed';end if;
  select w.item into item from public.she_v24_roster_workers w where uid='nc-'||ids[1];
- if item->>'name'<>'가상하나' or item->>'educationBatch'<>'1차' or item->>'phone'<>'01000000001' or item ? 'helmet' or item ? 'rehire' or (select count(*) from jsonb_object_keys(item))<>33 then raise exception 'roster item: %',item;end if;
+ if item->>'name'<>'가상하나' or item->>'educationBatch'<>'1차' or item->>'phone'<>'01000000001' or item ? 'rehire' or (select count(*) from jsonb_object_keys(item))<>33 then raise exception 'roster item: %',item;end if;
  if (select bad from public.she_v24_roster_list where uid='nc-'||ids[1]) is not null then raise exception 'row is not savable in the roster screen';end if;
  if (select array_agg(uid order by ord desc) from (select uid,ord from public.she_v24_roster_list order by ord desc limit 2) z)<>array['nc-'||ids[2],'nc-'||ids[1]] then raise exception 'order';end if;
  if public.she_newcomer_api(editor,s,'approve',jsonb_build_object('kind','join','ids',to_jsonb(ids)))->>'code'<>'409' then raise exception 'approve twice';end if;

@@ -13,7 +13,7 @@ assert.deepEqual([check(ok).value.educationBatch, check(ok).value.educationStart
 for (const [k, v, want] of [
   ['birth', '90.01.01', '900101'], ['birth', '1990-01-01', '900101'], ['birth', '19900101', '900101'], ['birth', '50711', '050711'], ['birth', '000229', '000229'],
   ['birth', '900101-1234567', '900101'], ['birth', '9001011234567', '900101'], ['birth', '901301', null], ['birth', '99', null],
-  ['rehire', 'O , X', null], ['rehire', '', null], ['gender', '여자', '여'], ['gender', '납', null], ['blood', 'O(+) 형', 'O(+) 형'], ['blood', 'rh+ ab형', 'AB(+) 형'], ['blood', 'A + 형', 'A(+) 형'], ['blood', 'C', null], ['blood', '', ''],
+  ['rehire', 'O , X', null], ['rehire', '', null], ['educationType', '', ''], ['educationType', '다른값', null], ['gender', '여자', '여'], ['gender', '납', null], ['blood', 'O(+) 형', 'O(+) 형'], ['blood', 'rh+ ab형', 'AB(+) 형'], ['blood', 'A + 형', 'A(+) 형'], ['blood', 'C', null], ['blood', '', ''],
   ['job', '공사관리자 (협력사)', '공사관리자(협력사)'], ['educationBatch', '12', '12차'], ['educationBatch', '첫차', null],
   ['educationStartDate', '2027.1.4', '2027-01-04'], ['educationStartDate', '2027년 1월 4일', '2027-01-04'], ['educationStartDate', '2027-02-30', null],
   ['phone', '1000000001', '01000000001'], ['phone', '02-123-4567', null], ['name', '가'.repeat(41), null],
@@ -28,12 +28,12 @@ const person = ['가상둘', '010203', '여', '', '입문', '시험업체', '보
 const got = readSheets([{rows: [['', '안내']]}, {rows: [['신규자 신청 명단'], heads, example, person, [], ['', '입문', '보수', '수료'], ['', '설명', '설명', '설명']]}]);
 assert.equal(got.examples, 1); assert.equal(got.people.length, 1); assert.deepEqual(got.missing, []);
 assert.deepEqual(check(got.people[0]).errors, {});
-assert.deepEqual([got.people[0].shoes, got.people[0].vest, got.people[0].notes, got.people[0].experienceUnder1], ['240', 'M', '메모', 'X']);
+assert.deepEqual([got.people[0].shoes, got.people[0].vest, got.people[0].notes, got.people[0].experienceUnder1], [undefined, undefined, '메모', 'X'], '예전 양식의 안전용품 칸은 읽지 않는다');
 assert.throws(() => readSheets([{rows: [heads, example]}]), /잘 읽었지만 홍길동 예시 줄만/);
 assert.throws(() => readSheets([{rows: [['품명', '수량']]}]), /찾지 못했어요/);
 assert.deepEqual(shownSheets({SheetNames: ['명단', '숨김', '더숨김'], Workbook: {Sheets: [{Hidden: 0}, {Hidden: 1}, {Hidden: 2}]}}), ['명단'], '숨긴 시트는 읽지 않는다');
 assert.deepEqual(shownSheets({SheetNames: ['명단']}), ['명단']);
-assert.equal(KINDS.join.fields.length, 19);
+assert.equal(KINDS.join.fields.length, 16);
 
 // 퇴사 요청서: 큰 제목 줄, NO. 칸, 숫자·날짜 칸
 const leaveHeads = ['NO.', '근로번호', '이름', '생년월일', '핸드폰번호', '퇴사일'];
