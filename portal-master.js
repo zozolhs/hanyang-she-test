@@ -65,6 +65,7 @@ function reconcileHeader(){
  updateAdminMaintenanceUI();
  if($('sheLogoutBtn'))$('sheLogoutBtn').style.display=state.authorized?'inline-flex':'none';
  if($('sheV24PasswordChange'))$('sheV24PasswordChange').style.display=state.authorized?'inline-flex':'none';
+ if($('sheOtpSettings'))$('sheOtpSettings').style.display=state.authorized&&window.SHESEC.otp?.available?'inline-flex':'none';
 if($('sheRiskRefreshBtn'))$('sheRiskRefreshBtn').style.display=state.authorized&&state.view==='search'&&canSafetyView()?'inline-flex':'none';
  for(const mod of [...CFG.modules,...previewModules,'community','admin']){
   const c=document.querySelector(`[data-she-module="${mod}"]`);
@@ -319,7 +320,10 @@ function setupSecureAdmin(templates){
  const guardButton=document.createElement('button');
  guardButton.type='button';guardButton.textContent='보안 차단 관리';guardButton.id='sheSecurityGuardButton';
  guardButton.style.cssText=refreshMembers.style.cssText;
- signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton);
+ const otpButton=document.createElement('button');
+ otpButton.type='button';otpButton.textContent='OTP 관리';otpButton.id='sheOtpAdminButton';
+ otpButton.style.cssText=refreshMembers.style.cssText;
+ signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton,otpButton);
  div.querySelector('.she-admin-table-wrap').before(signupBar);
  const maintenanceBox=document.createElement('section');
  maintenanceBox.id='sheAdminMaintenancePanel';
@@ -334,6 +338,7 @@ function setupSecureAdmin(templates){
  $('sheAdminOfflineOnly').onchange=paintAdminAccess;
  setupSecurityMonitor(div,maintenanceBox,securityButton);
  setupSecurityGuard(div,maintenanceBox,guardButton);
+ setupOtpAdmin(div,maintenanceBox,otpButton);
  $('sheSettingsApproval').addEventListener('click',()=>void switchSettings('approval'));
  $('sheSettingsPermission').addEventListener('click',()=>void switchSettings('permission'));
  $('sheSettingsServer').addEventListener('click',()=>void switchSettings('server'));
@@ -434,7 +439,7 @@ function setupSecurityMonitor(admin,anchor,trigger){
  for(const label of ['발생시각','계정','대상','이벤트','상세']){const th=make('th',label);th.style.cssText='text-align:left;padding:8px;background:#eaf0fa;position:sticky;top:0';head.append(th);}
  const body=table.createTBody();wrap.append(table);panel.append(heading,notice,status,wrap);anchor.after(panel);
  let rows=[],serial=0;
- const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근',duplicate_login_replaced:'중복 로그인 기존 세션 종료',devtools_auto_block:'개발자 도구 자동 차단',security_block_review:'보안 차단 검토',security_policy_change:'보안 정책 변경',ip_block_change:'IP 차단 변경'};
+ const labels={permission_change:'권한 변경',permission_change_burst:'권한 변경 집중',sensitive_read_burst:'민감정보 반복 조회',permission_denied_burst:'권한 없는 반복 접근',duplicate_login_replaced:'중복 로그인 기존 세션 종료',devtools_auto_block:'개발자 도구 자동 차단',security_block_review:'보안 차단 검토',security_policy_change:'보안 정책 변경',ip_block_change:'IP 차단 변경',otp_enrolled:'OTP 등록',otp_removed:'OTP 해제 · 초기화',otp_backup_used:'OTP 비상 코드 사용',otp_policy_change:'OTP 설정 변경'};
  const role={worker:'일반',viewer_admin:'조회관리자',admin:'관리자',super_admin:'최고관리자'};
  const stateLabel={pending:'승인대기',approved:'승인완료',blocked:'차단',rejected:'거절'};
  const scopes={roster:'연명부',health:'보건',education_roster:'교육 연명부',health_candidates:'보건 대상자',health_list:'보건 목록',health_history:'보건 이력',health_flags:'보건 상태'};
@@ -451,6 +456,10 @@ function setupSecurityMonitor(admin,anchor,trigger){
   if(e.event_type==='security_block_review')return d.decision==='restore'?'승인완료로 복구':'차단 유지';
   if(e.event_type==='security_policy_change')return '개발자 도구 감지: '+(d.after?.devtools_guard?(d.after?.devtools_action==='block'?'차단':'기록만'):'꺼짐')+' · IP/국가 제한: '+(d.after?.ip_guard?'켜짐':'꺼짐')+' · 허용 국가: '+((d.after?.allowed_countries||[]).join(',')||'제한 없음');
   if(e.event_type==='ip_block_change')return (d.op==='add'?'추가 ':'해제 ')+String(d.cidr||'')+(d.minutes?' ('+d.minutes+'분)':'');
+  if(e.event_type==='otp_enrolled')return d.replaced?'새 휴대폰으로 다시 등록':'처음 등록';
+  if(e.event_type==='otp_removed')return d.by==='admin'?'최고관리자가 초기화 · 세션 '+String(d.sessions_revoked||0)+'개 종료':'본인이 끔';
+  if(e.event_type==='otp_backup_used')return '남은 비상 코드 '+String(d.left??0)+'개';
+  if(e.event_type==='otp_policy_change')return (d.after?.enabled?'사용':'사용 안 함')+' · 필수 대상: '+({editors:'최고관리자·연명부 수정 권한자',all:'모든 계정',optional:'없음'}[d.after?.scope]||'—')+' · 기기 기억: '+(d.after?.trust_days?d.after.trust_days+'일':'안 함');
   if(e.event_type==='sensitive_read_burst')return (scopes[d.scope]||String(d.scope||''))+' · '+String(d.requests||0)+'회 / '+String(d.rows||0)+'건';
   return '추가 확인 필요';
  }
@@ -584,6 +593,21 @@ function setupSecurityGuard(admin,anchor,trigger){
  reload.addEventListener('click',load);close.addEventListener('click',clear);
  document.addEventListener('she:session-reset',clear);
  admin.addEventListener('she:admin-close',clear);
+}
+// 구글 OTP 관리: 화면은 ehs-otp.js가 그리고, 여기서는 열고 닫기만 한다.
+function setupOtpAdmin(admin,anchor,trigger){
+ const panel=document.createElement('section');panel.id='sheOtpAdmin';panel.hidden=true;anchor.after(panel);
+ let view=null;
+ const clear=()=>{if(view)view.clear();else panel.hidden=true;};
+ trigger.addEventListener('click',async()=>{
+  if(!canControlUsers())return;
+  if(!panel.hidden){clear();return;}
+  trigger.disabled=true;
+  try{view=view||await window.SHESEC.otp.admin(panel);if(canControlUsers()&&!admin.hidden){panel.hidden=false;await view.load();}}
+  catch(err){alert(err.message||'OTP 관리 화면을 열지 못했습니다.');}
+  finally{trigger.disabled=false;}
+ });
+ document.addEventListener('she:session-reset',clear);admin.addEventListener('she:admin-close',clear);
 }
 async function openSecureAdmin(){
  if(!canControlUsers())return;
@@ -805,6 +829,8 @@ function attachEvents(){
  document.querySelectorAll('[data-she-module]').forEach(el=>el.addEventListener('click',()=>openModule(el.dataset.sheModule)));
  $('sheLogoutBtn')?.addEventListener('click',logout);
  $('sheV24PasswordChange')?.addEventListener('click',openPasswordChange);
+ $('sheOtpSettings')?.addEventListener('click',()=>void window.SHESEC.otp.settings().catch(e=>alert(e.message||'OTP 설정을 열지 못했습니다.')));
+ document.addEventListener('she:otp-policy',reconcileHeader);
  $('sheRefreshAccess')?.addEventListener('click',()=>checkAccess(true));
  document.addEventListener('she:session-reset',()=>{closeSecureAdmin();approvalAccounts=[];$('sheSecureUsers')?.replaceChildren();$('sheSettingsPending')?.replaceChildren();$('sheSettingsApprovalEditor')?.replaceChildren();document.querySelector('.she-settings-dialog')?.dispatchEvent(new Event('cancel',{cancelable:true}));});
  document.addEventListener('she:permission-hint',()=>{if(state.authorized)void checkAccess(true);});

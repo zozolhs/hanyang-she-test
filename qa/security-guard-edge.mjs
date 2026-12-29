@@ -53,10 +53,11 @@ globalThis.Deno = {env: {get: k => env[k]}, serve: h => { handler = h; }};
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secguard-'));
 function load(file, out) {
-  let src = fs.readFileSync(file, 'utf8').replace(/import \{ createClient \} from "npm:@supabase\/supabase-js@2";/, 'const { createClient } = globalThis.__mock;');
+  let src = fs.readFileSync(file, 'utf8').replace(/import \{ createClient \} from "npm:@supabase\/supabase-js@2";/, 'const { createClient } = globalThis.__mock;').replace('"./otp.ts"', '"./otp.mjs"');
   const js = ts.transpileModule(src, {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext}}).outputText;
   const p = path.join(dir, out); fs.writeFileSync(p, js); return import(p);
 }
+await load('supabase/functions/she-v24-auth/otp.ts', 'otp.mjs');
 await load('supabase/functions/she-v24-auth/index.ts', 'auth.mjs');
 const gateway = await load('supabase/functions/_shared/gateway.ts', 'gateway.mjs');
 assert.ok(handler, 'auth handler registered');

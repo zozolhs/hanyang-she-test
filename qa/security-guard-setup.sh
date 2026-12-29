@@ -27,4 +27,6 @@ insert into she_v24_sessions(id,account_id,refresh_hash,expires_at,last_activity
 on conflict do nothing;
 SQL
 $P -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261221_security_guard.sql
+# The login handler reads the OTP policy (off by default) before it issues a session.
+$P -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261230_otp_login.sql
 echo "security guard test database ready"

@@ -648,22 +648,46 @@ async function guard(mod="safety_view",force=true){
   }catch(error){return {ok:false,profile:null,
     reason:error.status===503&&/점검/.test(error.message)?"maintenance":"login",error};}
 }
+// Google OTP screens load only when the server asks for that step or its settings are opened.
+let otpPending=null;
+function otpScreens(){
+  if(window.EHSOtp)return Promise.resolve(window.EHSOtp);
+  return otpPending||=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");s.src="./ehs-otp.js?v=20261230-otp1";
+    const fail=()=>{s.remove();reject(failure("OTP 화면을 불러오지 못했습니다. 네트워크를 확인하고 다시 시도하세요.",503));};
+    s.onload=()=>window.EHSOtp?resolve(window.EHSOtp):fail();s.onerror=fail;document.head.append(s);
+  }).finally(()=>{otpPending=null;});
+}
+// "Do not ask again on this device": a random value the server knows only by its hash. It replaces the
+// OTP number only; the password is still required.
+const OTP_DEVICE="she_v24_otp_device:",OTP_ON="she_v24_otp_on";
+function noteOtp(on){try{if(on)sessionStorage.setItem(OTP_ON,"1");else sessionStorage.removeItem(OTP_ON);}catch{}}
 async function login(login_id,password){
   reset();
   const loginEpoch=sessionEpoch;
-  let result=await request("auth","login",{login_id,password,presence_v1:true});
+  const device=readLocal(OTP_DEVICE+login_id);
+  let otp=device?{otp_device:device}:{};
+  let result=await request("auth","login",{login_id,password,presence_v1:true,...otp});
+  if(result.otp){
+    const passed=await (await otpScreens()).login(result,extra=>request("auth","login",{login_id,password,presence_v1:true,...extra}));
+    result=passed.result;otp=passed.remember?{otp_remember:true}:{};
+  }
   // The server discloses a conflict only after checking the password.
   // Confirm against that exact session; if a third device won the race, ask again.
   for(let attempt=0;result.duplicate_session===true&&attempt<2;attempt++){
     if(typeof result.session_id!=="string"||!result.session_id)throw failure("중복 접속 확인에 실패했습니다.",409);
     if(!window.confirm("다른 기기에서 동일한 계정을 사용 중입니다.\n\n기존 접속을 종료하고 현재 기기에서 로그인하시겠습니까?\n\n기존 기기의 미저장 작업은 저장되지 않을 수 있습니다."))throw failure("로그인을 취소했습니다. 기존 기기의 접속은 유지됩니다.",409);
-    result=await request("auth","login",{login_id,password,presence_v1:true,replace_session_id:result.session_id});
+    result=await request("auth","login",{login_id,password,presence_v1:true,...otp,...(result.otp_pass?{otp_pass:result.otp_pass}:{}),replace_session_id:result.session_id});
+    // The remembered period ran out between the two requests.
+    if(result.otp)throw failure("OTP 확인 시간이 지났습니다. 다시 로그인해 주세요.",409);
   }
   if(loginEpoch!==sessionEpoch||token)throw failure("로그인 상태가 변경되었습니다. 다시 시도하세요.",409);
   if(result.duplicate_session===true)throw failure("다른 로그인과 충돌했습니다. 다시 로그인해 주세요.",409);
   if(!result.token||result.account?.status!=="approved")
     throw failure("로그인 세션을 발급받지 못했습니다.",403);
   setToken(result.token);
+  if(result.otp_device)writeLocal(OTP_DEVICE+login_id,result.otp_device);
+  noteOtp(result.otp_enabled===true);
   void riskCacheClear();
   profile=normalize(result.account);
   saveBootProfile(profile);
@@ -702,6 +726,12 @@ const securityAdmin=Object.freeze({
   setPolicy:(policy)=>superAuth("set_security_policy",policy),
   addIpBlock:(cidr,reason,minutes)=>superAuth("ip_block_add",{cidr,reason,minutes:minutes??null}),
   removeIpBlock:(id)=>superAuth("ip_block_remove",{id})
+});
+const otp=Object.freeze({
+  // Known from the last login of this tab; the settings screen asks the server again.
+  get available(){return readTab(OTP_ON)==="1";},
+  settings:async()=>(await otpScreens()).settings((action,data)=>request("auth",action,data)),
+  admin:async(host)=>(await otpScreens()).admin(host,superAuth,{onPolicy:on=>{noteOtp(on);document.dispatchEvent(new Event("she:otp-policy"));}})
 });
 async function connectedUsers(){
   if(profile?.role!=="super_admin"||!token)throw failure("최고관리자 권한이 필요합니다.",403);
@@ -1671,7 +1701,7 @@ window.SHESEC=Object.freeze({
   performance:(action,data)=>["candidates","worker_history","accident_list","accident_detail","penalty_list","penalty_detail"].includes(action)?request("performance",action,data):protectWrite(()=>request("performance",action,data)),
   nonconformity:(action,data)=>["list","detail"].includes(action)?request("nonconformity",action,data):protectWrite(()=>request("nonconformity",action,data)),
   community:(action,data)=>["list","detail"].includes(action)&&data?.count_view!==true?request("community",action,data):protectWrite(()=>request("community",action,data).finally(dropHomeNotice)),
-  edge:edgeCall,client,rosterSplit,educationSplit,healthFollowup,securityAdmin,educationScoped:Object.freeze({
+  edge:edgeCall,client,rosterSplit,educationSplit,healthFollowup,securityAdmin,otp,educationScoped:Object.freeze({
     read:(scope,version)=>extensionRequest("education_scoped_read",{scope,...(version?{if_updated_at:version}:{})}),
     roster:scopedEducationRoster,
     save:(scope,expected_updated_at,values)=>protectWrite(()=>extensionRequest("education_scoped_save",{scope,expected_updated_at,values}))
