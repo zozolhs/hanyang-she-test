@@ -1,4 +1,4 @@
-/* 신규자 교육 신청 (업체용, 로그인 없음). 일일테마점검 설문과 같은 모양. */
+/* 신규자 신청과 퇴사 요청 (업체용, 로그인 없음). 일일테마점검 설문과 같은 모양. */
 :root{color-scheme:light;--navy:#16286e;--line:#b9c9dc;--red:#b3261e}
 *{box-sizing:border-box}html body [hidden]:not(#_){display:none}
 body{margin:0;background:#edf3fa;color:#16233d;font:16px/1.5 Pretendard,'Malgun Gothic',system-ui,sans-serif}
@@ -14,11 +14,13 @@ button{min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radi
 button.main{background:var(--navy);border-color:var(--navy);color:#fff}button.big{width:100%;min-height:54px;font-size:18px}
 button:disabled{opacity:.6;cursor:default}
 :is(input,select,button):focus-visible{outline:3px solid #7fb0f0;outline-offset:1px}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:6px;border:1px solid #d3deeb;border-radius:14px;background:#fff}
+.kinds button{border-color:transparent;min-height:50px;font-size:17px}.kinds button[aria-pressed=true]{background:var(--navy);color:#fff}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 #drop{border:2px dashed #a9bfd9;border-radius:12px;background:#f7faff;padding:18px;text-align:center}#drop.over{background:#e3eefc;border-color:var(--navy)}
 #drop p{margin:0 0 12px}small,.note,.privacy{color:#4a5f7c;font-size:14px}.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .note{margin:10px 0 0}.error{color:var(--red);font-weight:700;margin:0 0 12px}.note.error{color:var(--red);font-size:16px}.privacy{margin:0 0 10px}
-.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}.check input{width:24px;height:24px;flex:none;accent-color:var(--navy);margin:0}
+.check>span{display:inline;margin:0}.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}.check input{width:24px;height:24px;flex:none;accent-color:var(--navy);margin:0}
 #tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin:14px 0 10px}#count{margin:0;font-weight:700}#count em{font-style:normal;color:var(--red)}
 .fill{display:flex;align-items:center;gap:8px;margin-left:auto}.fill label{font-weight:700;white-space:nowrap}.fill select,.fill input{width:auto;min-width:150px}.fill button{white-space:nowrap}
 #scroll{overflow-x:auto;border:1px solid #d3deeb;border-radius:10px}

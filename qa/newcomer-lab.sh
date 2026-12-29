@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 신규자 교육 신청의 DB 시험. qa/roster-split-lab.sh가 만든 시험 DB(가상 근로자)에 얹어
+# 신규자 신청과 퇴사 요청의 DB 시험. qa/roster-split-lab.sh가 만든 시험 DB(가상 근로자)에 얹어
 #   1. 권한, 신청, 등록 규칙 (service_role로)
 #   2. 되돌리기: 구조가 처음과 똑같고, 기존 근로자는 그대로인지
 # 를 확인한다. 연결은 PGHOST/PGPORT/PGUSER/PGPASSWORD.
@@ -11,7 +11,7 @@ $P -d postgres -c "drop database if exists $LAB with (force)" -c "create databas
 # 앞 시험이 최대 인원을 일부러 낮춰 두므로 운영 값으로 되돌린다.
 $P -d $LAB -c "create or replace function she_v24_internal.roster_max_workers() returns integer language sql immutable set search_path='' as 'select 50000'"
 schema() { pg_dump -s -d $LAB | grep -vE '^(--|\\|SET |$)' | md5sum; }
-workers() { $P -At -d $LAB -c "select md5(string_agg(uid||item_md5,',' order by uid)) from she_v24_roster_workers where uid not like 'nc-%'"; }
+workers() { $P -At -d $LAB -c "select md5(string_agg(uid||item_md5,',' order by uid)) from she_v24_roster_workers where uid not like 'nc-%' and uid not like 'lv-%'"; }
 s0=$(schema); w0=$(workers)
 $P -1 -d $LAB -f supabase/migrations/20261229_newcomer_requests.sql
 for role in anon authenticated; do

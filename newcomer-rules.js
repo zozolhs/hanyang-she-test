@@ -1,9 +1,9 @@
-/* 신규자 교육 신청: 신청 엑셀 읽기와 값 확인 규칙. 신청 화면, 담당자 화면, 서버 함수가 같은 파일을 쓴다.
+/* 신규자 신청과 퇴사 요청: 신청 엑셀 읽기와 값 확인 규칙. 신청 화면, 담당자 화면, 서버 함수가 같은 파일을 쓴다.
    고치면 supabase/functions/she-v24-newcomer/newcomer-rules.js 로 그대로 복사한다 (tests/newcomer.mjs가 확인). */
 (() => {
   "use strict";
   const OX = ["O", "X"];
-  const FIELDS = [
+  const JOIN = [
     { key: "name", label: "이름", need: true, max: 40 },
     { key: "birth", label: "생년월일", need: true, max: 30, hint: "예: 960711" },
     { key: "gender", label: "성별", need: true, options: ["남", "여"] },
@@ -25,11 +25,24 @@
     { key: "qualificationStatus", label: "자격인증(교육예정포함)", max: 200 },
     { key: "notes", label: "비고", max: 300 }
   ];
-  const HEADS = {
+  const pickField = (key, change) => ({ ...JOIN.find(f => f.key === key), ...change });
+  const LEAVE = [
+    pickField("name"), pickField("birth"),
+    { key: "leaveDate", label: "퇴사일", need: true, date: true },
+    { key: "workerNo", label: "근로번호", max: 30, hint: "알면 적어 주세요" },
+    pickField("phone", { label: "핸드폰번호", need: false })
+  ];
+  const JOIN_HEADS = {
     name: ["이름", "성명"], birth: ["생년월일"], gender: ["성별"], blood: ["혈액형"], educationType: ["교육구분"], company: ["업체명", "업체", "소속업체"], job: ["직종"],
     educationBatch: ["차수"], educationStartDate: ["교육시작일"], samsungStartDate: ["홍채등록일", "흥채등록일"], phone: ["연락처", "휴대폰", "전화번호"],
     phoneModel: ["기종", "휴대폰기종", "핸드폰기종"], rehire: ["재입사여부", "재입사"], experienceUnder1: ["건설업경력"], helmet: ["안전모"], vest: ["조끼"], shoes: ["안전화"],
     qualificationStatus: ["자격인증", "자격현황"], notes: ["비고"]
+  };
+  const LEAVE_HEADS = { name: ["이름", "성명"], birth: ["생년월일"], leaveDate: ["퇴사일", "퇴사일자", "퇴사예정일", "퇴직일", "퇴직일자"], workerNo: ["근로번호", "근로자번호"], phone: ["핸드폰번호", "핸드폰", "휴대폰번호", "휴대폰", "휴대전화", "연락처", "전화번호"] };
+  // least: 이만큼의 제목이 있어야 그 양식으로 본다. key: 꼭 있어야 하는 제목.
+  const KINDS = {
+    join: { fields: JOIN, heads: JOIN_HEADS, key: "birth", least: 5, form: "신규자 신청 양식", tab: "신규자 신청", other: "leave" },
+    leave: { fields: LEAVE, heads: LEAVE_HEADS, key: "leaveDate", least: 3, form: "퇴사 요청서", tab: "퇴사 요청", other: "join" }
   };
   const MAX_PEOPLE = 200;
   const text = v => String(v ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -61,18 +74,20 @@
     educationBatch: v => { const m = /^([1-9]\d{0,3})\s?(?:차\s?수?)?$/.exec(v); return m ? m[1] + "차" : null; },
     educationStartDate: toDate,
     samsungStartDate: toDate,
+    leaveDate: toDate,
+    workerNo: v => v.replace(/\s/g, ""),
     phone: v => { let n = v.replace(/[\s.()-]/g, "").replace(/^\+?82/, "0"); if (/^1[016789]\d{7,8}$/.test(n)) n = "0" + n; return /^01[016789]\d{7,8}$/.test(n) ? n : null; },
     rehire: v => oneOf(v, { O: ["O", "○", "예", "Y"], X: ["X", "×", "아니오", "N"] }),
     experienceUnder1: v => oneOf(v, { O: ["O", "○", "예", "Y"], X: ["X", "×", "아니오", "N"] })
   };
   const WRONG = {
     birth: "생년월일 6자리를 적어 주세요. 예: 960711", educationBatch: "차수를 숫자로 적어 주세요. 예: 1차",
-    educationStartDate: "날짜를 다시 골라 주세요", samsungStartDate: "날짜를 다시 골라 주세요", phone: "휴대폰 번호를 확인해 주세요"
+    educationStartDate: "날짜를 다시 골라 주세요", samsungStartDate: "날짜를 다시 골라 주세요", leaveDate: "날짜를 다시 골라 주세요", phone: "휴대폰 번호를 확인해 주세요"
   };
   /** 한 사람의 값을 정리한다. value는 고친 값, errors는 {칸: 안내}. */
-  function check(raw) {
+  function check(raw, kind = "join") {
     const value = {}, errors = {};
-    for (const f of FIELDS) {
+    for (const f of KINDS[kind].fields) {
       const v = text(raw?.[f.key]);
       value[f.key] = "";
       if (!v) { if (f.need) errors[f.key] = f.options ? "골라 주세요" : "적어 주세요"; continue; }
@@ -85,10 +100,10 @@
   }
   const personKey = v => v.name && v.birth ? v.name.replace(/\s/g, "").toLowerCase() + "|" + v.birth : "";
   /** 여러 사람을 한꺼번에 확인한다. 같은 이름과 생년월일이 두 번 나오면 뒤에 나온 사람에 표시한다. */
-  function checkAll(list) {
+  function checkAll(list, kind = "join") {
     const seen = new Map();
     return list.map((raw, i) => {
-      const r = check(raw), k = personKey(r.value);
+      const r = check(raw, kind), k = personKey(r.value);
       if (k && seen.has(k)) r.errors.name = `${seen.get(k) + 1}번과 같은 사람이에요`;
       else if (k) seen.set(k, i);
       return r;
@@ -114,40 +129,43 @@
     }
     return out;
   }
-  function headerOf(rows) {
+  function headerOf(rows, kind) {
+    const { heads, key: must, least } = KINDS[kind];
     for (let y = 0; y < Math.min(rows.length, 40); y++) {
       const at = {};
       rows[y].forEach((cell, x) => {
         const h = bare(cell);
         if (!h) return;
-        const key = Object.keys(HEADS).find(k => HEADS[k].includes(h)) || Object.keys(HEADS).find(k => HEADS[k].some(a => a.length > 2 && h.startsWith(a)));
+        const key = Object.keys(heads).find(k => heads[k].includes(h)) || Object.keys(heads).find(k => heads[k].some(a => a.length > 2 && h.startsWith(a)));
         if (key && at[key] === undefined) at[key] = x;
       });
-      if (at.name !== undefined && at.birth !== undefined && Object.keys(at).length >= 5) return { y, at };
+      if (at.name !== undefined && at[must] !== undefined && Object.keys(at).length >= least) return { y, at };
     }
     return null;
   }
   /** 시트들에서 사람을 찾는다. 양식의 예시 줄(홍길동)과 아래쪽 안내 표는 뺀다. */
-  function readSheets(sheets) {
+  function readSheets(sheets, kind = "join") {
+    const { fields, heads, form, other } = KINDS[kind];
     const people = [], missing = new Set();
     let found = false, examples = 0;
     for (const { rows } of sheets) {
-      const head = headerOf(rows);
+      const head = headerOf(rows, kind);
       if (!head) continue;
       found = true;
-      for (const f of FIELDS) if (head.at[f.key] === undefined) missing.add(f.label);
+      for (const f of fields) if (head.at[f.key] === undefined) missing.add(f.label);
       for (const row of rows.slice(head.y + 1)) {
-        const p = Object.fromEntries(FIELDS.map(f => [f.key, head.at[f.key] === undefined ? "" : row[head.at[f.key]] || ""]));
+        const p = Object.fromEntries(fields.map(f => [f.key, head.at[f.key] === undefined ? "" : row[head.at[f.key]] || ""]));
         if (["입문", "보수", "수료"].every(w => row.includes(w))) break;
         if (!p.name && !p.phone && !p.birth) continue;
-        if (HEADS.name.includes(bare(p.name))) continue;
+        if (heads.name.includes(bare(p.name))) continue;
         if (p.name === "홍길동" && toBirth(p.birth) === "960711") { examples++; continue; }
         people.push(p);
       }
     }
-    if (!found) throw new Error("이름과 생년월일 제목이 있는 표를 찾지 못했어요. 신규자 교육 신청 양식인지 확인해 주세요.");
+    if (!found && sheets.some(s => headerOf(s.rows, other))) throw new Error(`이 파일은 ${KINDS[other].form}${other === "join" ? "이에요" : "예요"}. 위의 ‘${KINDS[other].tab}’ 탭을 누른 뒤 올려 주세요.`);
+    if (!found) throw new Error(`이름과 ${kind === "join" ? "생년월일" : "퇴사일"} 제목이 있는 표를 찾지 못했어요. ${form}인지 확인해 주세요.`);
     if (!people.length) throw new Error(examples ? "양식은 잘 읽었지만 홍길동 예시 줄만 있어요. 엑셀에 신청할 사람을 적고 저장한 뒤 다시 올려 주세요." : "양식은 잘 읽었지만 적힌 사람이 없어요. 엑셀에 신청할 사람을 적고 저장한 뒤 다시 올려 주세요.");
     return { people, examples, missing: [...missing] };
   }
-  globalThis.EHSNewcomer = Object.freeze({ FIELDS, MAX_PEOPLE, text, check, checkAll, personKey, shownSheets, sheetRows, readSheets });
+  globalThis.EHSNewcomer = Object.freeze({ KINDS, MAX_PEOPLE, text, check, checkAll, personKey, shownSheets, sheetRows, readSheets });
 })();

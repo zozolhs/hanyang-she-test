@@ -1,10 +1,10 @@
-# 신규자 교육 신청 끄기와 지우기
+# 신규자 신청 · 퇴사 요청 끄기와 지우기
 
 이 기능은 새 파일, 새 표, 새 서버 함수로만 되어 있다. 연명부 화면과 코드는 이 기능을 부르지 않으므로 지워도 달라지지 않는다. `tests/newcomer.mjs`가 이 구조를, `qa/newcomer-lab.sh`가 DB를 지운 뒤 처음과 똑같은지를 확인한다.
 
 ## 바로 멈추기
 
-담당자 화면(`newcomer-review.html`) > **신청 주소 · QR** > **신청 그만 받기**. 업체에 보낸 주소가 바로 닫힌다. 들어온 신청과 연명부는 그대로다.
+담당자 화면(`newcomer-review.html`) > **신청 주소 · QR** > **신청 그만 받기**. 신규자 신청과 퇴사 요청이 함께 닫힌다. 들어온 신청과 연명부는 그대로다.
 
 ## 완전히 지우기
 
@@ -13,7 +13,7 @@
 3. 서버 함수: Supabase에서 `she-v24-newcomer`를 삭제한다.
 4. DB: `supabase/rollback/20261229_newcomer_requests_rollback.sql`을 실행한다.
 
-이미 연명부에 등록된 사람은 남는다. 이 화면으로 등록된 사람만 찾으려면 uid가 `nc-`로 시작하는 사람을 보면 된다.
+이미 연명부에 등록된 사람과 승인한 퇴사일자는 남는다. 이 화면으로 등록된 사람만 찾으려면 uid가 `nc-`로 시작하는 사람을 보면 된다.
 
 ```sql
 select item->>'company' 업체, count(*) from public.she_v24_roster_workers where uid like 'nc-%' group by 1;

@@ -1,4 +1,4 @@
-// 신규자 교육 신청 전체 흐름: 실제 화면 2개 + 실제 서버 함수 소스 + 시험용 저장소(qa/newcomer-memory.js).
+// 신규자 신청과 퇴사 요청 전체 흐름: 실제 화면 2개 + 실제 서버 함수 소스 + 시험용 저장소(qa/newcomer-memory.js).
 // NEWCOMER_OUT=<폴더>를 주면 화면 그림을 남긴다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ const {chromium} = need('playwright-core'), ts = need('typescript'), ExcelJS = n
 const axe = fs.readFileSync(need.resolve('axe-core/axe.min.js'), 'utf8'), OUT = process.env.NEWCOMER_OUT;
 new vm.Script(fs.readFileSync('qa/newcomer-memory.js', 'utf8')).runInThisContext();
 new vm.Script(fs.readFileSync('newcomer-rules.js', 'utf8')).runInThisContext();
-const store = globalThis.newcomerMemory([{name: '이미있음', birth: '850505'}]);
+const store = globalThis.newcomerMemory([{name: '이미있음', birth: '850505', company: '(주)시험업체', job: '덕트공', workerNo: '26000001'}]);
 const accounts = {editor: {id: 'e', role: 'admin', status: 'approved', permissions: {roster: true, roster_write: true}}, viewer: {id: 'v', role: 'viewer_admin', status: 'approved', permissions: {roster: true}}};
 class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
 let handler, base, down = false; const calls = [];
@@ -84,7 +84,7 @@ try {
   await p.getByText('지금은 신청을 받지 않는 주소입니다').waitFor(); assert.ok(await p.locator('#form').isHidden());
 
   const staff = await open('newcomer-review.html', 'editor');
-  await staff.getByText('등록을 기다리는 신청이 없습니다.').waitFor();
+  await staff.getByText('기다리는 신청이 없습니다.').waitFor();
   await staff.click('#linkOpen'); await staff.click('text=신청 주소 만들기');
   await staff.locator('.new-link img').waitFor();
   const address = await staff.inputValue('[aria-label="신청 주소"]'); assert.match(address, /newcomer-apply\.html#k=[\w-]{22}$/);
@@ -129,16 +129,16 @@ try {
   await phone.check('#agree'); await phone.click('#send'); await phone.getByText('시험업체 2명 · 접수번호').waitFor();
 
   // 서버는 화면을 거치지 않은 잘못된 신청도 막고, 명단에 있는지 알려 주지 않는다.
-  const key = address.split('#k=')[1], good = {...store.people[0].data}, send = people => edge({action: 'submit', key, request_id: crypto.randomUUID(), company: '가', manager: '나', phone: '01000000000', agreed: true, people});
+  const key = address.split('#k=')[1], good = {...store.people[0].data}, send = people => edge({action: 'submit', kind: 'join', key, request_id: crypto.randomUUID(), company: '가', manager: '나', phone: '01000000000', agreed: true, people});
   assert.equal((await send([{...good, birth: '991399'}])).status, 400); assert.equal((await send([])).status, 400); assert.equal((await send(Array(201).fill(good))).status, 400);
-  assert.equal((await edge({action: 'list'})).status, 401); assert.equal((await edge({action: 'approve', ids: [crypto.randomUUID()]}, 'viewer')).status, 403);
+  assert.equal((await edge({action: 'list'})).status, 401); assert.equal((await edge({action: 'approve', kind: 'join', ids: [crypto.randomUUID()]}, 'viewer')).status, 403);
   await send([{...good, name: '<img src=x onerror=alert(1)>', extra: 'x'}]);
   assert.ok(!('extra' in store.people.at(-1).data), '모르는 칸은 버린다');
 
   // 담당자: 새 사람만 골라 등록하고 나머지는 반려한다.
   await staff.click('#refresh'); await staff.getByText('등록 대기 7명').waitFor();
   assert.equal(await staff.locator('.new-tag.stop').count(), 1); assert.equal(await staff.locator('#pending img').count(), 0, '적은 글자는 글자로만 보인다');
-  await staff.click('#linkOpen'); await staff.locator('[data-batch]').first().check(); assert.ok(await staff.isDisabled('#approve')); await staff.getByText('1명은 명단에 있거나').waitFor();
+  await staff.click('#linkOpen'); await staff.locator('[data-batch]').first().check(); assert.ok(await staff.isDisabled('#approve')); await staff.getByText('1명은 빨간 표시').waitFor();
   await staff.click('#pickNew'); assert.equal(await staff.textContent('#approve'), '6명 연명부에 등록');
   await access(staff, '담당자 대기'); await shot(staff, '담당자_대기');
   await staff.click('#approve'); await staff.click('#ask button:has-text("취소")'); assert.equal(store.roster.length, 1);
@@ -146,12 +146,38 @@ try {
   assert.ok(calls.some(c => c[0] === 'she_v24_sync_targets'), '열려 있는 연명부 화면에 알린다');
   await staff.locator('[data-id]').check(); await staff.click('#reject'); await staff.fill('#askReason', '명단에 이미 있음'); await staff.click('#askYes'); await staff.getByText('1명을 반려했습니다').waitFor();
   await staff.click('#tabDone'); assert.equal(await staff.locator('#done tbody tr').count(), 7); await shot(staff, '담당자_처리');
+
+  // 퇴사 요청: 탭을 바꿔도 적던 신규자 명단이 남고, 다른 양식은 어느 탭인지 알려 준다.
+  p = await open(address.slice(base.length)); await p.locator('#form').waitFor();
+  await p.click('#add'); await p.getByLabel('이름', {exact: true}).fill('가상여섯'); await p.keyboard.press('Tab');
+  const book = new ExcelJS.Workbook(), sheet = book.addWorksheet('퇴사');
+  sheet.addRow(['퇴사 요청서']); sheet.mergeCells('A1:F1'); sheet.addRow(['NO.', '근로번호', '이름', '생년월일', '핸드폰번호', '퇴사일']);
+  sheet.addRow([1, 26000001, '이미있음', '850505', '010-0000-0004', new Date(Date.UTC(2026, 11, 1))]); sheet.addRow([2, '', '없는사람', 900101, '', '2026-12-02']); sheet.addRow([3, '', '가상하나', '900101', '', '2099-01-01']); sheet.addRow([4]);
+  const leaving = {name: '퇴사 요청서.xlsx', mimeType: file.mimeType, buffer: Buffer.from(await book.xlsx.writeBuffer())};
+  await p.setInputFiles('#file', leaving); await p.getByText('이 파일은 퇴사 요청서예요').waitFor();
+  await p.click('[data-kind=leave]'); assert.equal(await p.textContent('h1'), '퇴사 요청'); assert.equal(await p.locator('#people tr').count(), 0); assert.ok(await p.locator('#read').isHidden());
+  await p.setInputFiles('#file', file); await p.getByText('이 파일은 신규자 신청 양식이에요').waitFor();
+  await p.setInputFiles('#file', leaving); await p.getByText('3명을 읽었어요').waitFor(); assert.equal(await p.textContent('#count'), '모두 3명 · 모두 확인됨');
+  assert.deepEqual(await p.$$eval('#people tr', trs => trs.map(t => [...t.querySelectorAll('input')].map(i => i.value).join('|'))), ['이미있음|850505|2026-12-01|26000001|01000000004', '없는사람|900101|2026-12-02||', '가상하나|900101|2099-01-01||']);
+  await access(p, '퇴사 요청'); await shot(p, '업체_퇴사');
+  await p.click('[data-kind=join]'); assert.equal(await p.inputValue('#people [aria-label="이름"]'), '가상여섯'); await p.click('[data-kind=leave]'); assert.equal(await p.locator('#people tr').count(), 3);
+  await p.fill('#company', '시험업체'); await p.fill('#manager', '담당자'); await p.fill('#managerPhone', '01000000000'); await p.check('#agree'); await p.click('#send'); await p.getByText('퇴사 요청을 보냈어요').waitFor();
+  assert.equal((await edge({action: 'submit', key, request_id: crypto.randomUUID(), company: '가', manager: '나', phone: '01000000000', agreed: true, people: [good]})).status, 400, '종류가 없으면 거절');
+
+  // 담당자: 명단과 맞는 사람만 퇴사 승인된다.
+  await staff.click('#tabPending'); await staff.click('[data-kind=leave]'); await staff.getByText('승인 대기 3명').waitFor();
+  assert.deepEqual(await staff.locator('#pending .new-tag').allTextContents(), ['명단과 일치', '명단에 없음', '퇴사일 전']);
+  await access(staff, '담당자 퇴사'); await staff.click('#pickNew'); assert.equal(await staff.textContent('#approve'), '1명 퇴사 승인'); await shot(staff, '담당자_퇴사');
+  await staff.click('#approve'); await staff.click('#askYes'); await staff.getByText('1명을 퇴사 처리했습니다').waitFor(); assert.equal(store.roster[0].resignDate, '2026-12-01');
+  await staff.click('#tabDone'); assert.equal(await staff.locator('#done tbody tr').count(), 1); assert.equal(await staff.textContent('#done .new-tag'), '퇴사 처리');
+  await staff.click('[data-kind=join]'); await staff.locator('#done tbody tr').nth(6).waitFor();
+
   await staff.click('#linkOpen'); await staff.click('text=신청 그만 받기'); await staff.click('#askYes'); await staff.getByText('신청을 닫았습니다').waitFor(); assert.equal(store.link, null);
 
   // 열람만 하는 관리자는 단추가 없다. 휴대폰에서도 넘치지 않는다.
   const viewer = await open('newcomer-review.html', 'viewer', true);
-  await viewer.getByText('등록을 기다리는').waitFor(); assert.ok(await viewer.locator('#linkOpen').isHidden() && await viewer.locator('#approve').isHidden());
+  await viewer.getByText('기다리는 신청이').waitFor(); assert.ok(await viewer.locator('#linkOpen').isHidden() && await viewer.locator('#approve').isHidden());
   await viewer.click('#tabDone'); await access(viewer, '담당자 휴대폰');
   assert.deepEqual(errors, []);
-  console.log('PASS newcomer request flow: excel, phone, server checks, approve, reject, close');
+  console.log('PASS newcomer and leave request flow: excel, phone, tabs, server checks, approve, reject, close');
 } finally { await browser.close(); server.close(); }

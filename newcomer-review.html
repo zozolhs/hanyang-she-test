@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/app-icon/ehs-192.png?v=20261226-icon1">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon/ehs-apple-180.png?v=20261226-icon1"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://ahmqthuympannqsrszvv.supabase.co wss://ahmqthuympannqsrszvv.supabase.co https://us.i.posthog.com; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<title>한양EHS | 신규자 교육 신청 확인</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261228-score1"><link rel="stylesheet" href="./performance.css?v=20261228-score1"><link rel="stylesheet" href="./newcomer-review.css?v=20261229-new2"><link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261229-new1">
+<title>한양EHS | 신규자 신청</title><link rel="stylesheet" href="./ehs-workspace.css?v=20261228-score1"><link rel="stylesheet" href="./performance.css?v=20261228-score1"><link rel="stylesheet" href="./newcomer-review.css?v=20261229-new3"><link rel="stylesheet" href="./mobile-roster-privacy.css?v=20261229-new1">
 <script defer src="./she-v24-index.js?v=20261228-score1"></script>
 <script defer src="./she-watermark.js?v=20261221-wm1"></script><link rel="stylesheet" href="./ehs-mobile-c.css?v=20261228-score1" media="screen and (max-width: 767px)">
 </head>
@@ -29,22 +29,23 @@
   </nav>
   <div class="sidebar-footer"><span>HANYANG EHS</span><small>ROSTER MANAGEMENT</small></div>
   </details>
-</aside><div class="perf-main"><nav class="perf-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><a href="roster.html">근로자 연명부</a><span aria-hidden="true">›</span><span aria-current="page">신규자 교육 신청</span></nav><div class="perf-page-head">
-<h1 class="perf-title">신규자 교육 신청</h1><p class="perf-sub">업체가 보낸 신청을 확인하고 연명부에 등록합니다</p>
+</aside><div class="perf-main"><nav class="perf-breadcrumb" aria-label="현재 위치"><a href="index.html">홈</a><span aria-hidden="true">›</span><a href="roster.html">근로자 연명부</a><span aria-hidden="true">›</span><span aria-current="page">신규자 신청</span></nav><div class="perf-page-head">
+<h1 class="perf-title">신규자 신청</h1><p class="perf-sub">업체가 보낸 신규자 신청과 퇴사 요청을 확인하고 연명부에 반영합니다</p>
 </div>
 <div class="new-tools"><button id="refresh" type="button">새로고침</button><button id="linkOpen" type="button" aria-expanded="false" aria-controls="linkPanel" hidden>신청 주소 · QR</button></div>
 <div id="message" class="msg" role="status" hidden></div>
 <section id="linkPanel" class="panel" aria-labelledby="linkTitle" hidden><h2 id="linkTitle">업체에 보낼 신청 주소</h2><div id="linkBody"></div></section>
-<div class="new-tabs" role="tablist" aria-label="신청 구분"><button type="button" role="tab" id="tabPending" aria-controls="viewPending" aria-selected="true">등록 대기</button><button type="button" role="tab" id="tabDone" aria-controls="viewDone" aria-selected="false">처리한 신청</button></div>
-<section id="viewPending" class="panel" role="tabpanel" aria-labelledby="tabPending"><div class="heading"><h2 id="pendingTitle">등록 대기</h2><div class="new-actions"><button id="pickNew" type="button" hidden>등록할 수 있는 사람 모두 선택</button><button id="reject" type="button" class="perf-danger" hidden disabled>반려</button><button id="approve" type="button" class="primary" hidden disabled>연명부에 등록</button></div></div>
-<p id="pendingEmpty" class="empty" hidden>등록을 기다리는 신청이 없습니다.</p><div id="pending"></div></section>
+<div id="kinds" class="new-kinds" role="group" aria-label="신청 종류"><button type="button" data-kind="join" aria-pressed="true">신규자 신청</button><button type="button" data-kind="leave" aria-pressed="false">퇴사 요청</button></div>
+<div class="new-tabs" role="tablist" aria-label="처리 상태"><button type="button" role="tab" id="tabPending" aria-controls="viewPending" aria-selected="true">대기</button><button type="button" role="tab" id="tabDone" aria-controls="viewDone" aria-selected="false">처리한 신청</button></div>
+<section id="viewPending" class="panel" role="tabpanel" aria-labelledby="tabPending"><div class="heading"><h2 id="pendingTitle">대기</h2><div class="new-actions"><button id="pickNew" type="button" hidden>문제없는 사람 모두 선택</button><button id="reject" type="button" class="perf-danger" hidden disabled>반려</button><button id="approve" type="button" class="primary" hidden disabled>연명부에 등록</button></div></div>
+<p id="pendingEmpty" class="empty" hidden>기다리는 신청이 없습니다.</p><div id="pending"></div></section>
 <section id="viewDone" class="panel" role="tabpanel" aria-labelledby="tabDone" hidden><div class="heading"><h2>처리한 신청</h2><span class="hint">처리한 날부터 90일 뒤 지워집니다</span></div>
 <p id="doneEmpty" class="empty" hidden>처리한 신청이 없습니다.</p><div id="done"></div></section>
 </div></main>
-<dialog id="ask" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><label id="askReasonBox">반려 사유<input id="askReason" maxlength="200" list="askReasons"></label><datalist id="askReasons"><option value="명단에 이미 있음"></option><option value="같은 사람이 두 번 신청됨"></option><option value="신청 내용을 다시 확인해야 함"></option></datalist><div class="new-actions"><button value="" type="submit">취소</button><button id="askYes" value="yes" type="submit" class="primary"></button></div></form></dialog>
+<dialog id="ask" aria-labelledby="askTitle"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><label id="askReasonBox">반려 사유<input id="askReason" maxlength="200" list="askReasons"></label><datalist id="askReasons"><option value="명단에 이미 있음"></option><option value="같은 사람이 두 번 신청됨"></option><option value="명단에서 찾을 수 없음"></option><option value="이미 퇴사 처리됨"></option><option value="신청 내용을 다시 확인해야 함"></option></datalist><div class="new-actions"><button value="" type="submit">취소</button><button id="askYes" value="yes" type="submit" class="primary"></button></div></form></dialog>
 <script src="./ehs-workspace.js?v=20261218-audit1" defer></script>
 <script src="./mobile-roster-privacy.js?v=20261203-1" defer></script>
-<script src="./newcomer-rules.js?v=20261229-new2" defer></script>
-<script src="./newcomer-review.js?v=20261229-new2" defer></script>
+<script src="./newcomer-rules.js?v=20261229-new3" defer></script>
+<script src="./newcomer-review.js?v=20261229-new3" defer></script>
 <script src="./mobile-back.js?v=20261121" defer></script>
 </body></html>
