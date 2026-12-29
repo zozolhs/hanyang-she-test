@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const read = f => fs.readFileSync(f, 'utf8');
 assert.equal(read('supabase/functions/she-v24-newcomer/newcomer-rules.js'), read('newcomer-rules.js'), 'newcomer-rules.js를 서버 함수 폴더에 그대로 복사하세요');
 new vm.Script(read('newcomer-rules.js')).runInThisContext();
-const {check, checkAll, readSheets, FIELDS} = globalThis.EHSNewcomer;
+const {check, checkAll, shownSheets, readSheets, FIELDS} = globalThis.EHSNewcomer;
 const ok = {name: '가상하나', birth: '900101', gender: '남', educationType: '수료', company: '시험업체', job: '배관공', educationBatch: '1차수', educationStartDate: '20270104', phone: '010-0000-0001', rehire: 'x', experienceUnder1: '○'};
 const one = (k, v) => { const r = check({...ok, [k]: v}); return r.errors[k] ? null : r.value[k]; };
 assert.deepEqual(check(ok).errors, {});
@@ -31,6 +31,8 @@ assert.deepEqual(check(got.people[0]).errors, {});
 assert.deepEqual([got.people[0].shoes, got.people[0].vest, got.people[0].notes, got.people[0].experienceUnder1], ['240', 'M', '메모', 'X']);
 assert.throws(() => readSheets([{rows: [heads, example]}]), /예시 줄만/);
 assert.throws(() => readSheets([{rows: [['품명', '수량']]}]), /찾지 못했어요/);
+assert.deepEqual(shownSheets({SheetNames: ['명단', '숨김', '더숨김'], Workbook: {Sheets: [{Hidden: 0}, {Hidden: 1}, {Hidden: 2}]}}), ['명단'], '숨긴 시트는 읽지 않는다');
+assert.deepEqual(shownSheets({SheetNames: ['명단']}), ['명단']);
 assert.equal(FIELDS.length, 19);
 
 // 떼어 낼 수 있는 구조: 기존 화면은 이 기능을 부르지 않고, DB 변경은 새로 만들기만 한다.

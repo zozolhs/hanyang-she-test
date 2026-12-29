@@ -94,6 +94,8 @@
       return r;
     });
   }
+  /** 숨긴 시트는 읽지 않는다. 업체가 모르는 자료가 들어 있을 수 있다. */
+  const shownSheets = book => book.SheetNames.filter((n, i) => !book.Workbook?.Sheets?.[i]?.Hidden);
   /** 엑셀 시트를 글자 표로 바꾼다. 날짜 칸은 YYYY-MM-DD, 앞자리 0은 보이는 그대로 둔다. */
   function sheetRows(XLSX, sheet) {
     if (!sheet?.["!ref"]) return [];
@@ -147,5 +149,5 @@
     if (!people.length) throw new Error(examples ? "예시 줄만 있고 신청할 사람이 없어요. 명단을 적은 뒤 다시 올려 주세요." : "표는 찾았지만 적힌 사람이 없어요.");
     return { people, examples, missing: [...missing] };
   }
-  globalThis.EHSNewcomer = Object.freeze({ FIELDS, MAX_PEOPLE, text, check, checkAll, personKey, sheetRows, readSheets });
+  globalThis.EHSNewcomer = Object.freeze({ FIELDS, MAX_PEOPLE, text, check, checkAll, personKey, shownSheets, sheetRows, readSheets });
 })();

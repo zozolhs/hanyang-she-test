@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const API = "https://ahmqthuympannqsrszvv.supabase.co/functions/v1/she-v24-newcomer";
-  const { FIELDS, MAX_PEOPLE, text, check, checkAll, sheetRows, readSheets } = globalThis.EHSNewcomer;
+  const { FIELDS, MAX_PEOPLE, text, check, checkAll, shownSheets, sheetRows, readSheets } = globalThis.EHSNewcomer;
   const $ = id => document.getElementById(id);
   const key = new URLSearchParams(location.hash.slice(1)).get("k") || "";
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -134,7 +134,7 @@
       let book;
       try { book = XLSX.read(await file.arrayBuffer(), { cellNF: true, cellText: true, sheetRows: 2000 }); }
       catch (e) { throw new Error(/password|encrypt/i.test(e?.message) ? "암호가 걸린 파일이에요. 암호를 풀고 다시 올려 주세요." : "엑셀 파일을 열 수 없어요. 파일을 확인해 주세요."); }
-      const { people: found, examples, missing } = readSheets(book.SheetNames.map(n => ({ rows: sheetRows(XLSX, book.Sheets[n]) })));
+      const { people: found, examples, missing } = readSheets(shownSheets(book).map(n => ({ rows: sheetRows(XLSX, book.Sheets[n]) })));
       if (!text($("company").value)) $("company").value = text(found.find(p => p.company)?.company).slice(0, 60);
       add(found, true);
       note([`${file.name}에서 ${found.length}명을 읽었어요.`, examples && "양식의 홍길동 예시 줄은 뺐어요.", missing.length && `파일에 없는 칸: ${missing.join(", ")}`].filter(Boolean).join(" "));
