@@ -20,7 +20,7 @@
 
 | 화면 | 파일 | 주 코드 | 서버 함수 |
 |---|---|---|---|
-| 로그인, 메인, 설정 | `index.html` | `she-v24-index.js`, `portal-master.js` | `she-v24-auth`, `she-v24-statistics` |
+| 로그인, 메인, 설정 | `index.html` | `she-v24-index.js`, `portal-master.js`, `drive-backup.js` | `she-v24-auth`, `she-v24-statistics`, `she-v24-backup` |
 | 위험성평가 | `risk.html` | `risk-core.js` 외 `risk-*.js` | `she-v24-store`, `she-v24-data` |
 | 부적합, 재발방지 | `nonconformity.html`, `recurrence.html` | 같은 이름 `.js` | `she-v24-nonconformity-v2`, `she-v24-recurrence-v2` |
 | 보건 | `health_menu.html`, `health_check.html`, `health_followup.html` | `health_*-secure.js`, `health-check-core.js` | `she-v24-extension-v2` |
