@@ -323,7 +323,10 @@ function setupSecureAdmin(templates){
  const otpButton=document.createElement('button');
  otpButton.type='button';otpButton.textContent='OTP 관리';otpButton.id='sheOtpAdminButton';
  otpButton.style.cssText=refreshMembers.style.cssText;
- signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton,otpButton);
+ const backupButton=document.createElement('button');
+ backupButton.type='button';backupButton.textContent='구글 드라이브 백업';backupButton.id='sheDriveBackupButton';
+ backupButton.style.cssText=refreshMembers.style.cssText;
+ signupBar.append(signupStatus,refreshMembers,signupToggle,securityButton,guardButton,otpButton,backupButton);
  div.querySelector('.she-admin-table-wrap').before(signupBar);
  const maintenanceBox=document.createElement('section');
  maintenanceBox.id='sheAdminMaintenancePanel';
@@ -339,6 +342,7 @@ function setupSecureAdmin(templates){
  setupSecurityMonitor(div,maintenanceBox,securityButton);
  setupSecurityGuard(div,maintenanceBox,guardButton);
  setupOtpAdmin(div,maintenanceBox,otpButton);
+ setupDriveBackup(div,maintenanceBox,backupButton);
  $('sheSettingsApproval').addEventListener('click',()=>void switchSettings('approval'));
  $('sheSettingsPermission').addEventListener('click',()=>void switchSettings('permission'));
  $('sheSettingsServer').addEventListener('click',()=>void switchSettings('server'));
@@ -608,6 +612,24 @@ function setupOtpAdmin(admin,anchor,trigger){
   finally{trigger.disabled=false;}
  });
  document.addEventListener('she:session-reset',clear);admin.addEventListener('she:admin-close',clear);
+ }
+// 백업 화면은 누를 때만 받아 온다(drive-backup.js).
+function setupDriveBackup(admin,anchor,trigger){
+ const add=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(Error('백업 화면을 불러오지 못했습니다. 다시 시도하세요.'));};document.head.append(s);});
+ let panel=null,busy=false;
+ trigger.addEventListener('click',async()=>{
+  if(!canControlUsers()||busy)return;
+  if(panel){panel.toggle();return;}
+  busy=true;
+  try{
+   if(!window.EHSDriveBackup)await add('./drive-backup-core.js?v=20261229-backup1');
+   if(!window.EHSDriveBackupPanel)await add('./drive-backup.js?v=20261229-backup1');
+   if(!canControlUsers())return;
+   panel=window.EHSDriveBackupPanel(anchor,canControlUsers);panel.toggle();
+  }catch(e){alert(e.message);}finally{busy=false;}
+ });
+ document.addEventListener('she:session-reset',()=>panel?.close());
+ admin.addEventListener('she:admin-close',()=>panel?.close());
 }
 async function openSecureAdmin(){
  if(!canControlUsers())return;
