@@ -54,5 +54,8 @@ verify_jwt = false
 [functions.she-v24-safety-library]
 verify_jwt = false
 
+[functions.she-v24-newcomer]
+verify_jwt = false
+
 [functions.she-v24-backup]
 verify_jwt = false

@@ -234,6 +234,7 @@ function canEditRoster() {
 }
 function applyRosterWritePermissions() {
   const allowed=canEditRoster();
+  $('rosterNewcomer').hidden=!allowed;
   document.querySelectorAll('#tableBody input[data-field],#tableBody input[data-edu-part]').forEach(input=>{input.readOnly=!allowed;});
   document.querySelectorAll('[data-on-click="addNewRow"],[data-on-click="deleteSelectedRows"],[data-on-click="saveRoster"],[data-click-opens="excelUpload"],[data-click-opens="overwriteExcelUpload"]').forEach(button=>{
     button.disabled=!allowed;

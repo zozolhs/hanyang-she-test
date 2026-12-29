@@ -102,7 +102,10 @@ try {
   ok('ONE-PAGE page watermark from the same-session profile only');
   // 8. every page that signs in carries the script
   const pages = (await fs.readdir('.')).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const s = await fs.readFile(f, 'utf8'); if (/http-equiv="refresh"/.test(s)) continue; assert.match(s, /<script defer src="\.\/she-watermark\.js\?v=[\w.-]+"><\/script>/, f); }
-  ok('all ' + pages.length + ' pages (minus redirects) load the watermark script');
+  for (const f of pages) { const s = await fs.readFile(f, 'utf8'); if (/http-equiv="refresh"/.test(s)) continue;
+    // 업체용 신청 화면은 로그인이 없어 표시할 이름도 없다. 로그인 코드가 들어오면 예외가 사라진다.
+    if (f === 'newcomer-apply.html') { assert.doesNotMatch(s + await fs.readFile('newcomer-apply.js', 'utf8'), /she-v24-index|she_v24_opaque_session/, f); continue; }
+    assert.match(s, /<script defer src="\.\/she-watermark\.js\?v=[\w.-]+"><\/script>/, f); }
+  ok('all ' + pages.length + ' pages (minus redirects and the newcomer form, which has no EHS login) load the watermark script');
   console.log(passed + ' passed');
 } finally { await browser.close(); server.close(); }

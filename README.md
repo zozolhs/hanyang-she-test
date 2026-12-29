@@ -25,6 +25,7 @@
 | 부적합, 재발방지 | `nonconformity.html`, `recurrence.html` | 같은 이름 `.js` | `she-v24-nonconformity-v2`, `she-v24-recurrence-v2` |
 | 보건 | `health_menu.html`, `health_check.html`, `health_followup.html` | `health_*-secure.js`, `health-check-core.js` | `she-v24-extension-v2` |
 | 근로자 연명부 | `roster.html` | `roster-dashboard-core.js`, `roster-paged.js`, `roster-smart-view.js` | `she-v24-store`, `she-v24-extension-v2` |
+| 신규자 신청 · 퇴사 요청 (업체용, 업체 계정으로 로그인 / 담당자용) | `newcomer-apply.html`, `newcomer-review.html` | 같은 이름 `.js`, `newcomer-rules.js` | `she-v24-newcomer` ([끄기와 지우기](docs/operations/NEWCOMER_REMOVE.md)) |
 | 교육 | `dashboard.html` | `education-dashboard-core.js`, `education-paged.js` | `she-v24-extension-v2` |
 | 실적, 일일테마점검 | `performance.html`, `performance-detail.html`, `theme-check.html` | `performance.js`, `theme-check.js` | `she-v24-performance`, `she-v24-theme` |
 | 통계 | `statistics.html` | `statistics.js` | `she-v24-statistics` |

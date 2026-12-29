@@ -1,0 +1,37 @@
+name: Newcomer requests (isolated PostgreSQL)
+on:
+  push:
+    paths: ['supabase/migrations/20261229_newcomer_*.sql','supabase/rollback/20261229_newcomer_*.sql','qa/newcomer-*','.github/workflows/newcomer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --prefix "$RUNNER_TEMP/pg" --no-save --ignore-scripts --no-audit --no-fund pg@8
+      - name: Test database, rules, rollback
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: test-only-password
+        run: |
+          PG_FROM="$RUNNER_TEMP/pg/" LIST_ROUNDS=5 EDU_ROUNDS=5 STEPS=5 ./qa/roster-split-lab.sh
+          ./qa/newcomer-lab.sh
