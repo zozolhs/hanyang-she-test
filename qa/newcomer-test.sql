@@ -98,7 +98,7 @@ begin
 
  -- 자기 업체가 보낸 신청의 이름, 결과, 사유만 보인다.
  r:=public.she_newcomer_public(k2,'mine',src,null,null);
- if jsonb_array_length(r->'batches')<>2 or r::text ~ '900101|0100000|담당|열람' or (select string_agg(p->>'name'||':'||(p->>'status')||':'||(p->>'reason'),',' order by p->>'name') from jsonb_array_elements(r->'batches') b,jsonb_array_elements(b->'people') p)
+ if jsonb_array_length(r->'batches')<>2 or r::text ~ '900101|0100000|담당|열람' or (select string_agg(p->>'name'||':'||(p->>'status')||':'||(p->>'reason'),',' order by (p->>'name') collate "C",p->>'status') from jsonb_array_elements(r->'batches') b,jsonb_array_elements(b->'people') p)
   <>'가상 둘:approved:,가상 셋:rejected:중복,가상셋:approved:,가상하나:approved:,가상하나:rejected:중복' then raise exception 'mine: %',r;end if;
  if public.she_newcomer_public(k,'mine',src,null,null)<>'{"code":200,"batches":[]}'::jsonb then raise exception 'other vendor sees nothing';end if;
  -- 적은 업체명이 계정과 다르면 표시한다.
