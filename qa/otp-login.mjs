@@ -157,6 +157,9 @@ const kinds = (await q(`select distinct event_type t from public.she_v24_securit
 assert.deepEqual(kinds, ['otp_backup_used', 'otp_enrolled', 'otp_policy_change', 'otp_removed']); n++;
 r = await q(`select count(*)::int c from pg_proc p, unnest(array['anon','authenticated']) r where proname like 'she\\_v24\\_otp\\_%' and has_function_privilege(r,p.oid,'execute')`); ok('browser roles cannot run the functions', r.rows[0].c === 0);
 r = await q(`select count(*)::int c from unnest(array['she_v24_otp','she_v24_otp_policy','she_v24_otp_backup','she_v24_otp_devices']) t, unnest(array['anon','authenticated']) r where has_table_privilege(r,'public.'||t,'select')`); ok('browser roles cannot read the tables', r.rows[0].c === 0);
+// 운영 API 연결(safeupdate)은 조건 없는 UPDATE와 DELETE를 거부한다. 시험 DB에는 없으므로 함수 글로 확인한다.
+r = (await q(`select proname, prosrc from pg_proc where proname like 'she\\_v24\\_otp\\_%'`)).rows.flatMap(x => x.prosrc.split(';').filter(t => /\b(delete\s+from|update\s+public\.\S+.*?\sset)\b/is.test(t) && !/\bwhere\b/i.test(t)).map(() => x.proname));
+ok('every update and delete has a condition', r.length === 0, r);
 console.log('OTP_EDGE ' + n + ' PASS');
 
 // --- the real pages ---

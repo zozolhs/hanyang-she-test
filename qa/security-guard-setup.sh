@@ -29,4 +29,5 @@ SQL
 $P -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261221_security_guard.sql
 # The login handler reads the OTP policy (off by default) before it issues a session.
 $P -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261230_otp_login.sql
+$P -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261230_otp_policy_safe_update.sql
 echo "security guard test database ready"
