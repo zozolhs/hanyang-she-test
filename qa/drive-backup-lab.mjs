@@ -44,6 +44,9 @@ const schema = d => execFileSync('sh', ['-c', `pg_dump -s -d ${d} | grep -vE '^(
   const before = schema(SRC); psql(SRC, null, ['-1', '-f', 'supabase/migrations/20261229_drive_backup.sql']); assert.notEqual(schema(SRC), before);
   psql(SRC, null, ['-1', '-f', 'supabase/rollback/20261229_drive_backup_rollback.sql']); assert.equal(schema(SRC), before, 'rollback is exact');
   psql(SRC, null, ['-1', '-f', 'supabase/migrations/20261229_drive_backup.sql']);
+  psql(SRC, null, ['-1', '-f', 'supabase/migrations/20261229_drive_backup_safe_delete.sql']);
+  // 운영 API 연결(safeupdate)은 조건 없는 DELETE와 UPDATE를 거부한다. 시험 DB에는 없으므로 함수 글로 확인한다.
+  for (const st of psql(SRC, "select string_agg(prosrc,';') from pg_proc where proname like 'she_backup%'").split(';')) if (/\b(delete\s+from|update\s+\S+\s+set)\b/i.test(st)) assert.match(st, /\bwhere\b/i, 'safeupdate would refuse: ' + st);
 }
 execFileSync('createdb', ['-T', SRC, NEW]); // 구조가 같은 새 DB. 아래에서 내용을 모두 지운다.
 
