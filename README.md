@@ -50,5 +50,6 @@ node scripts/run-tests.mjs roster   # 이름에 roster가 든 시험만
 
 ## 화면 기준
 
+- 사내 사이트라 검색에 나오지 않게 모든 HTML에 `<meta name="robots" content="noindex,nofollow,noarchive">`를 넣는다 (`tests/search-noindex.mjs`). `robots.txt`로 막으면 검색엔진이 이 표시를 읽지 못하니 쓰지 않는다.
 - 머리글 56px, 왼쪽 메뉴 244px, 제목 26px, 남색 `#16286e`, 화면 문구에 이모지 없음 (`tests/module-header.mjs`, `tests/code-hygiene.mjs`).
 - 글자 대비와 화면 읽기 표식은 WCAG 2.1 AA, 휴대폰에서 누르는 곳은 40px 이상 (`qa/access-browser.mjs`).
