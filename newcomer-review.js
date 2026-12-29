@@ -7,9 +7,11 @@
   const empty = () => ({ pending: [], done: [], waiting: {} });
   let data = empty();
   const picked = new Set();
+  // 업체 계정. secrets는 방금 만든 비밀번호로, 이 화면을 벗어나면 다시 볼 수 없다.
+  let vendors = null, secrets = [];
   // [표시, 종류]. stop은 반영할 수 없고, warn은 확인한 뒤 반영할 수 있다. 서버의 state와 같은 이름을 쓴다.
   const STATES = {
-    join: { ok: ["새 사람", ""], here: ["명단에 있음", "stop"], twice: ["중복 신청", "stop"] },
+    join: { ok: ["새 사람", ""], here: ["명단에 있음", "stop"], twice: ["중복 신청", "stop"], company: ["업체 다름", "warn"] },
     leave: { ok: ["명단과 일치", ""], number: ["근로번호 다름", "warn"], company: ["업체 다름", "warn"], none: ["명단에 없음", "stop"], name: ["이름·생년월일 다름", "stop"], many: ["같은 사람 여러 줄", "stop"],
       resigned: ["이미 퇴사", "stop"], early: ["퇴사일 전", "stop"], before: ["재입사일보다 빠름", "stop"], twice: ["중복 요청", "stop"] }
   };
@@ -26,7 +28,7 @@
 
   function msg(text, error) { $("message").textContent = text || ""; $("message").hidden = !text; $("message").classList.toggle("error", !!error); }
   function lock(text) {
-    epoch++; profile = null; busy = loaded = writable = false; data = empty(); picked.clear();
+    epoch++; profile = null; busy = loaded = writable = false; data = empty(); picked.clear(); vendors = null; secrets = [];
     for (const id of ["pending", "done", "linkBody"]) $(id).replaceChildren();
     if ($("ask").open) $("ask").close("");
     $("linkPanel").hidden = $("app").hidden = true; $("gateText").textContent = text; $("gate").hidden = false; msg("");
@@ -92,23 +94,72 @@
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) c.fillRect((x + edge) * size, (y + edge) * size, size, size);
     return canvas.toDataURL("image/png");
   }
+  const address = () => new URL("newcomer-apply.html", location.href.split(/[?#]/)[0]).href;
+  const letter = x => `[한양이엔지 신규자 신청 · 퇴사 요청]\n주소: ${address()}\n업체명: ${x.company}\n비밀번호: ${x.password}`;
+  async function copy(text, done, field) {
+    try { await navigator.clipboard.writeText(text); msg(done); }
+    catch { field?.focus(); msg(field ? "주소를 길게 누르거나 Ctrl+C로 복사해 주세요." : "복사하지 못했습니다. 화면의 글자를 직접 골라 복사해 주세요.", !field); }
+  }
+  async function loadVendors() {
+    const n = epoch, r = await api("vendors");
+    if (n !== epoch) return;
+    vendors = r; drawLink();
+  }
+  /** 비밀번호 계산이 무거워 한 업체씩 만든다. 하나가 안 되어도 나머지는 계속한다. */
+  async function create(names) {
+    const failed = [], n = epoch;
+    for (const [i, company] of names.entries()) {
+      if (n !== epoch) return;
+      msg(`업체 계정을 만드는 중입니다. ${i + 1}/${names.length}`);
+      try { const r = await api("vendor_create", { company }); secrets.unshift({ company: r.company, password: r.password }); }
+      catch (e) { failed.push(`${company}: ${e.message}`); }
+    }
+    await loadVendors();
+    msg((names.length - failed.length ? `${names.length - failed.length}개 업체 계정을 만들었습니다. 비밀번호는 지금만 보이니 복사해 업체에 보내 주세요. ` : "") + failed.join(" "), failed.length > 0);
+  }
   function drawLink() {
     const box = $("linkBody"), run = (text, className, fn) => { const b = el("button", { type: "button", textContent: text, className }); b.onclick = fn; return b; };
-    if (!data.link) {
-      box.replaceChildren(el("p", { textContent: "지금은 신청을 받지 않습니다. 주소를 만들면 그 주소를 받은 업체가 로그인 없이 신청할 수 있습니다." }),
-        run("신청 주소 만들기", "primary", () => void work(async () => { await api("link_create"); await load(); msg("신청 주소를 만들었습니다."); })));
-      return;
-    }
-    const address = new URL("newcomer-apply.html#k=" + data.link.key, location.href.split(/[?#]/)[0]).href;
-    const input = el("input", { readOnly: true, value: address }), img = el("img", { alt: "신청 주소 QR", hidden: true });
+    if (!vendors) { box.replaceChildren(el("p", { textContent: "불러오는 중입니다." })); return; }
+    const parts = [];
+    if (secrets.length) parts.push(el("div", { className: "new-secret" }, el("h3", { textContent: "새 비밀번호" }), el("p", { textContent: "지금만 보입니다. 이 화면을 닫거나 새로고침하면 다시 볼 수 없으니 복사해 업체에 보내 주세요." }),
+      el("ul", {}, ...secrets.map(x => { const b = run("안내문 복사", "", () => void copy(letter(x), `${x.company}에 보낼 안내문을 복사했습니다.`)); b.setAttribute("aria-label", x.company + " 안내문 복사"); return el("li", {}, el("b", { textContent: x.company }), el("code", { textContent: x.password }), b); })),
+      el("div", { className: "new-actions" }, ...(secrets.length > 1 ? [run("모두 복사", "primary", () => void copy(secrets.map(x => x.company + "\t" + x.password).join("\n"), "모두 복사했습니다. 엑셀에 붙여 넣으면 업체명과 비밀번호가 나뉘어 들어갑니다."))] : []), run("보냈으니 지우기", "", () => { secrets = []; drawLink(); }))));
+
+    const input = el("input", { readOnly: true, value: address() }), img = el("img", { alt: "신청 주소 QR", hidden: true });
     input.setAttribute("aria-label", "신청 주소"); input.onfocus = () => input.select();
     const save = el("a", { textContent: "QR 그림 내려받기", download: "신규자신청_퇴사요청_QR.png", hidden: true });
-    box.replaceChildren(el("div", { className: "new-link" }, img, el("div", {}, el("p", { textContent: "이 주소나 QR을 업체에 보내세요. 신규자 신청과 퇴사 요청을 모두 이 주소로 받습니다. 신청을 넣을 수만 있고, 연명부나 다른 업체의 신청은 볼 수 없습니다." }), input,
-      el("div", { className: "new-actions" }, run("주소 복사", "primary", async () => { try { await navigator.clipboard.writeText(address); msg("주소를 복사했습니다."); } catch { input.focus();
-          msg("주소를 길게 누르거나 Ctrl+C로 복사해 주세요."); } }), save,
-        run("새 주소로 바꾸기", "", () => void confirmThen("새 주소로 바꿀까요?", "지금 주소와 QR은 바로 쓸 수 없게 됩니다.", "바꾸기", async () => { await api("link_create"); await load(); msg("새 주소로 바꿨습니다. 업체에 다시 보내 주세요."); })),
-        run("신청 그만 받기", "perf-danger", () => void confirmThen("신청을 그만 받을까요?", "주소가 바로 닫힙니다. 이미 들어온 신청은 그대로 남습니다.", "그만 받기", async () => { await api("link_revoke"); await load(); msg("신청을 닫았습니다."); }))))));
-    qrImage(address).then(src => { img.src = save.href = src; img.hidden = save.hidden = false; }, e => msg(e.message, true));
+    parts.push(el("div", { className: "new-link" }, img, el("div", {}, el("p", { textContent: vendors.accepting ? "주소는 모든 업체가 같습니다. 업체는 자기 업체명과 비밀번호로 들어와 신청을 보내고, 자기 업체가 보낸 신청의 결과만 봅니다. 연명부와 다른 EHS 화면은 열 수 없습니다." : "지금은 신청을 받지 않습니다. 업체는 로그인할 수 없습니다." }), input,
+      el("div", { className: "new-actions" }, run("주소 복사", "", () => void copy(address(), "주소를 복사했습니다.", input)), save,
+        vendors.accepting ? run("신청 그만 받기", "perf-danger", () => void confirmThen("모든 업체의 신청을 그만 받을까요?", "업체가 로그인하거나 신청할 수 없게 됩니다. 업체 계정과 이미 들어온 신청은 그대로 남고, 언제든 다시 받을 수 있습니다.", "그만 받기", async () => { await api("accept_off"); await loadVendors(); msg("신청을 닫았습니다."); }))
+          : run("신청 다시 받기", "primary", () => void work(async () => { await api("accept_on"); await loadVendors(); msg("신청을 다시 받습니다."); }))))));
+
+    if (vendors.missing.length) {
+      const boxes = vendors.missing.map(m => { const c = el("input", { type: "checkbox", value: m.company }); c.onchange = count; return [c, el("label", {}, c, `${m.company} (${m.people}명)`)]; });
+      const go = run("", "primary", () => { const names = boxes.filter(b => b[0].checked).map(b => b[0].value); if (names.length) void work(() => create(names)); });
+      const all = run("모두 선택", "", () => { const on = boxes.some(b => !b[0].checked); for (const b of boxes) b[0].checked = on; count(); });
+      function count() { const n = boxes.filter(b => b[0].checked).length; go.textContent = n ? `${n}개 업체 계정 만들기` : "선택한 업체 계정 만들기"; go.disabled = !n; }
+      count();
+      parts.push(el("h3", { textContent: "연명부에 있는데 계정이 없는 업체" }), el("div", { className: "new-missing" }, ...boxes.map(b => b[1])), el("div", { className: "new-actions" }, all, go));
+    }
+    const name = el("input", { maxLength: 60, placeholder: "업체명" }); name.setAttribute("aria-label", "새 업체명");
+    const add = () => { const v = name.value.trim(); if (v) void work(() => create([v])); else name.focus(); };
+    name.onkeydown = e => { if (e.key === "Enter") add(); };
+    parts.push(el("h3", { textContent: "다른 업체 추가" }), el("div", { className: "new-add" }, name, run("계정 만들기", "", add)));
+
+    if (vendors.vendors.length) {
+      const act = (v, text, className, fn) => { const b = run(text, className, fn); b.setAttribute("aria-label", `${v.company} ${text}`); return b; };
+      const change = (v, action, done) => async () => { const r = await api(action, { id: v.id }); if (r.password) secrets = [{ company: r.company, password: r.password }, ...secrets.filter(x => x.company !== r.company)]; else if (action === "vendor_close") secrets = secrets.filter(x => x.company !== r.company); await loadVendors(); msg(done); };
+      const body = el("tbody", {}, ...vendors.vendors.map(v => {
+        const cells = [["업체명", v.company], ["상태", el("span", { className: "new-tag" + (v.active ? "" : " off"), textContent: v.active ? "사용 중" : "중지" })], ["마지막 로그인", v.last_login_at ? when(v.last_login_at) + (v.signed_in ? "\n로그인되어 있음" : "") : "아직 없음"],
+          ["관리", el("div", { className: "new-actions" }, ...(v.active ? [act(v, "비밀번호 새로 만들기", "", () => void confirmThen(`${v.company} 비밀번호를 새로 만들까요?`, "지금 비밀번호는 바로 쓸 수 없게 되고, 로그인한 기기는 로그아웃됩니다.", "새로 만들기", change(v, "vendor_reset", "새 비밀번호를 만들었습니다. 지금만 보이니 복사해 업체에 보내 주세요."))),
+            act(v, "사용 중지", "perf-danger", () => void confirmThen(`${v.company} 계정을 중지할까요?`, "이 업체만 로그인할 수 없게 됩니다. 이미 들어온 신청은 그대로 남습니다.", "중지", change(v, "vendor_close", "계정을 중지했습니다.")))]
+            : [act(v, "다시 사용", "", () => void work(change(v, "vendor_reopen", "계정을 다시 쓸 수 있습니다. 비밀번호는 전과 같습니다.")))]))]];
+        return el("tr", {}, ...cells.map(([label, x]) => { const td = el("td", {}, x); td.dataset.label = label; return td; }));
+      }));
+      parts.push(el("h3", { textContent: `업체 계정 ${vendors.vendors.length}개` }), el("div", { className: "new-batch" }, el("div", { className: "tablewrap" }, el("table", {}, el("thead", {}, el("tr", {}, ...["업체명", "상태", "마지막 로그인", "관리"].map(t => el("th", { scope: "col", textContent: t })))), body))));
+    }
+    box.replaceChildren(...parts);
+    qrImage(address()).then(src => { img.src = save.href = src; img.hidden = save.hidden = false; }, e => msg(e.message, true));
   }
   function controls() {
     const chosen = data.pending.filter(p => picked.has(p.id)), stop = chosen.filter(p => !free(p)).length;
@@ -132,7 +183,7 @@
     data = r; writable = r.writable === true && window.SHESEC.canWrite(profile, "roster") === true; loaded = true;
     const ids = new Set(data.pending.map(p => p.id));
     for (const id of picked) if (!ids.has(id)) picked.delete(id);
-    drawPending(); drawDone(); if (!$("linkPanel").hidden) drawLink();
+    drawPending(); drawDone(); if (!$("linkPanel").hidden) await loadVendors();
     controls();
   }
   async function work(fn) {
@@ -157,7 +208,7 @@
     const chosen = data.pending.filter(p => picked.has(p.id)), warn = chosen.filter(p => state(p)[1] === "warn").length;
     const names = chosen.slice(0, 5).map(p => p.data.name + (kind === "leave" ? " " + p.data.leaveDate : "")).join(", ") + (ids.length > 5 ? ` 외 ${ids.length - 5}명` : "");
     const answer = await ask(!ok ? `${ids.length}명을 반려할까요?` : kind === "join" ? `${ids.length}명을 연명부에 등록할까요?` : `${ids.length}명을 퇴사 처리할까요?`,
-      names + (!ok ? "" : kind === "join" ? "\n안전용품과 재입사여부는 연명부에 칸이 없어 이 화면의 처리한 신청에만 남습니다."
+      names + (!ok ? "" : kind === "join" ? "\n안전용품과 재입사여부는 연명부에 칸이 없어 이 화면의 처리한 신청에만 남습니다." + (warn ? ` 노란 표시가 있는 ${warn}명은 적은 업체명이 신청한 업체와 다릅니다.` : "")
         : "\n연명부에 퇴사일자와 이력이 들어갑니다." + (warn ? ` 노란 표시가 있는 ${warn}명은 같은 사람이 맞는지 확인해 주세요.` : "")), !ok ? "반려" : kind === "join" ? "등록" : "퇴사 승인", !ok);
     if (!answer) return;
     await work(async () => {
@@ -189,9 +240,9 @@
   $("refresh").onclick = () => void work(load);
   for (const b of $("kinds").children) b.onclick = () => {
     if (busy || b.dataset.kind === kind) return;
-    kind = b.dataset.kind; picked.clear(); data = { ...empty(), waiting: data.waiting, link: data.link }; drawPending(); drawDone(); void work(load);
+    kind = b.dataset.kind; picked.clear(); data = { ...empty(), waiting: data.waiting }; drawPending(); drawDone(); void work(load);
   };
-  $("linkOpen").onclick = () => { const open = $("linkPanel").hidden; $("linkPanel").hidden = !open; $("linkOpen").setAttribute("aria-expanded", String(open)); if (open) drawLink(); };
+  $("linkOpen").onclick = () => { const open = $("linkPanel").hidden; $("linkPanel").hidden = !open; $("linkOpen").setAttribute("aria-expanded", String(open)); if (open) { drawLink(); void work(loadVendors); } else secrets = []; };
   $("pickNew").onclick = () => { picked.clear(); for (const p of data.pending.filter(p => !state(p)[1]).slice(0, 200)) picked.add(p.id); controls(); };
   $("approve").onclick = () => void decide("approve");
   $("reject").onclick = () => void decide("reject");

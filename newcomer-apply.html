@@ -6,18 +6,27 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/app-icon/ehs-32.png?v=20261226-icon1">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon/ehs-apple-180.png?v=20261226-icon1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://ahmqthuympannqsrszvv.supabase.co; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<title>신규자 신청 · 퇴사 요청</title><link rel="stylesheet" href="./newcomer-apply.css?v=20261229-new3">
+<title>신규자 신청 · 퇴사 요청</title><link rel="stylesheet" href="./newcomer-apply.css?v=20261229-new4">
 </head>
 <body><main>
 <header><h1 id="title">신규자 신청</h1><p id="lead">업체 정보와 신청 명단을 적어 주세요</p></header>
 <p id="notice" class="card" role="status">신청 화면을 여는 중입니다.</p>
-<div id="kinds" class="kinds" role="group" aria-label="신청 종류" hidden><button type="button" data-kind="join" aria-pressed="true">신규자 신청</button><button type="button" data-kind="leave" aria-pressed="false">퇴사 요청</button></div>
+<form id="login" class="card" novalidate hidden><h2>업체 로그인</h2>
+<p id="loginNote" class="note" role="status" hidden></p>
+<label><span>업체명</span><input id="loginCompany" maxlength="60" autocomplete="username" autocapitalize="none" required></label>
+<label><span>비밀번호</span><input id="loginPassword" type="password" maxlength="60" autocomplete="current-password" autocapitalize="none" required></label>
+<label class="check"><input id="loginShow" type="checkbox">비밀번호 보기</label>
+<p id="loginError" class="error" role="alert" hidden></p>
+<div id="loginTwice" class="twice" hidden><p>다른 기기에서 이 업체 계정을 쓰고 있어요. 계속하면 그 기기는 로그아웃돼요.</p><button id="loginReplace" type="button" class="main">계속하고 로그인</button></div>
+<button id="loginSend" type="submit" class="main big">로그인</button>
+<p class="note">업체명과 비밀번호는 한양이엔지 담당자가 알려 드려요. 이 기기에서는 30일 동안 다시 로그인하지 않아도 돼요.</p></form>
+<div id="who" class="card me" hidden><strong id="whoName"></strong><span id="whoNote" role="status"></span><button id="logout" type="button">로그아웃</button></div>
+<div id="kinds" class="kinds" role="group" aria-label="화면 고르기" hidden><button type="button" data-kind="join" aria-pressed="true">신규자 신청</button><button type="button" data-kind="leave" aria-pressed="false">퇴사 요청</button><button type="button" data-kind="mine" aria-pressed="false">신청 결과</button></div>
 <form id="form" novalidate hidden>
-<section class="card" aria-labelledby="h1"><h2 id="h1">업체 정보</h2>
-<div class="three">
-<label><span>업체명 <b>*</b></span><input id="company" maxlength="60" autocomplete="organization" required></label>
-<label><span>신청 담당자 <b>*</b></span><input id="manager" maxlength="40" autocomplete="name" required></label>
-<label><span>담당자 연락처 <b>*</b></span><input id="managerPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" required></label>
+<section class="card" aria-labelledby="h1"><h2 id="h1">신청 담당자</h2>
+<div class="two">
+<label><span>이름 <b>*</b></span><input id="manager" maxlength="40" autocomplete="name" required></label>
+<label><span>연락처 <b>*</b></span><input id="managerPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" required></label>
 </div></section>
 <section class="card" aria-labelledby="h2"><h2 id="h2"></h2>
 <div id="drop"><p><span id="dropText"></span><br><small>엑셀 파일은 이 기기에서만 읽고, 확인한 명단만 보내요.</small></p>
@@ -38,9 +47,10 @@
 <p id="error" class="error" role="alert" hidden></p>
 <button id="send" type="submit" class="main big">신청하기</button>
 </form>
-<section id="done" class="card" hidden tabindex="-1"><h2 id="doneTitle"></h2><p id="doneText"></p><p class="note"><span id="doneNote"></span> 고칠 것이 있으면 다시 보내지 말고 담당자에게 알려 주세요.</p><button id="again" type="button">다른 명단 보내기</button></section>
+<section id="done" class="card" hidden tabindex="-1"><h2 id="doneTitle"></h2><p id="doneText"></p><p class="note"><span id="doneNote"></span> 고칠 것이 있으면 다시 보내지 말고 담당자에게 알려 주세요.</p><div class="row"><button id="again" type="button">다른 명단 보내기</button><button id="toMine" type="button">신청 결과 보기</button></div></section>
+<section id="mine" class="card" aria-labelledby="mineTitle" hidden><div class="heads"><h2 id="mineTitle">우리 업체가 보낸 신청</h2><button id="mineAgain" type="button">새로고침</button></div><p id="mineNote" class="note" role="status"></p><div id="mineList"></div></section>
 </main>
 <script src="./ehs-deferred-libs.js?v=20261218-struct1" defer></script>
-<script src="./newcomer-rules.js?v=20261229-new3" defer></script>
-<script src="./newcomer-apply.js?v=20261229-new3" defer></script>
+<script src="./newcomer-rules.js?v=20261229-new4" defer></script>
+<script src="./newcomer-apply.js?v=20261229-new4" defer></script>
 </body></html>

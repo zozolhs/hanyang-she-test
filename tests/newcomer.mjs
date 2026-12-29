@@ -50,8 +50,9 @@ assert.deepEqual(users, [], '기존 화면은 신규자 신청 파일을 쓰지 
 const sql = read('supabase/migrations/20261229_newcomer_requests.sql').replace(/--.*$/gm, ''), back = read('supabase/rollback/20261229_newcomer_requests_rollback.sql');
 assert.doesNotMatch(sql, /create or replace|drop |alter table public\.(?!she_v24_newcomer_)/i);
 for (const m of sql.matchAll(/create (?:table|function) (public\.\w+)/g)) assert.ok(back.includes(m[1]), m[1] + ' 되돌리기');
-// 로그인 없는 화면에는 로그인 모듈, 분석, 연명부 정보가 없다.
+// 업체 화면은 EHS 로그인과 분석 모듈을 쓰지 않고, 기기에는 업체 로그인 값만 남긴다.
 const page = read('newcomer-apply.html') + read('newcomer-apply.js');
-assert.doesNotMatch(page, /she-v24-index|posthog|localStorage|sessionStorage|innerHTML/);
+assert.doesNotMatch(page, /she-v24-index|posthog|she_v24|sessionStorage|innerHTML/);
+assert.deepEqual([...new Set(page.match(/localStorage\.\w+\([^,)]*/g))], ['localStorage.getItem(SAVED', 'localStorage.setItem(SAVED', 'localStorage.removeItem(SAVED']);
 assert.match(page, /noindex/);
 console.log('PASS newcomer rules, form reading, isolation');

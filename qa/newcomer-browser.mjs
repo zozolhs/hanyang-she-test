@@ -12,7 +12,7 @@ const {chromium} = need('playwright-core'), ts = need('typescript'), ExcelJS = n
 const axe = fs.readFileSync(need.resolve('axe-core/axe.min.js'), 'utf8'), OUT = process.env.NEWCOMER_OUT;
 new vm.Script(fs.readFileSync('qa/newcomer-memory.js', 'utf8')).runInThisContext();
 new vm.Script(fs.readFileSync('newcomer-rules.js', 'utf8')).runInThisContext();
-const store = globalThis.newcomerMemory([{name: '이미있음', birth: '850505', company: '(주)시험업체', job: '덕트공', workerNo: '26000001'}]);
+const store = globalThis.newcomerMemory([{name: '이미있음', birth: '850505', company: '(주)시험업체', job: '덕트공', workerNo: '26000001'}, {name: '남의사람', birth: '800101', company: '다른업체', job: '용접공', workerNo: '26000002'}]);
 const accounts = {editor: {id: 'e', role: 'admin', status: 'approved', permissions: {roster: true, roster_write: true}}, viewer: {id: 'v', role: 'viewer_admin', status: 'approved', permissions: {roster: true}}};
 class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
 let handler, base, down = false; const calls = [];
@@ -79,24 +79,30 @@ const file = await workbook([
   ['이미있음', '850505', '남', '', '수료', '시험업체', '덕트공', '1차수', '20270104', '', '01000000004', '', 'O', 'X'],
 ]);
 try {
-  // 주소를 만들기 전에는 신청할 수 없다.
-  let p = await open('newcomer-apply.html#k=' + 'a'.repeat(22));
-  await p.getByText('지금은 신청을 받지 않는 주소입니다').waitFor(); assert.ok(await p.locator('#form').isHidden());
-
+  // 담당자: 연명부에 있는 업체의 계정을 한꺼번에 만든다. 비밀번호는 이때만 보인다.
   const staff = await open('newcomer-review.html', 'editor');
   await staff.getByText('기다리는 신청이 없습니다.').waitFor();
-  await staff.click('#linkOpen'); await staff.click('text=신청 주소 만들기');
-  await staff.locator('.new-link img').waitFor();
-  const address = await staff.inputValue('[aria-label="신청 주소"]'); assert.match(address, /newcomer-apply\.html#k=[\w-]{22}$/);
-  await access(staff, '담당자 주소'); await shot(staff, '담당자_주소');
+  await staff.click('#linkOpen'); await staff.locator('.new-link img:not([hidden])').waitFor(); await staff.click('text=모두 선택'); await staff.click('text=2개 업체 계정 만들기');
+  await staff.getByText('2개 업체 계정을 만들었습니다').waitFor();
+  const address = await staff.inputValue('[aria-label="신청 주소"]'); assert.equal(address, base + 'newcomer-apply.html', '주소는 모든 업체가 같다');
+  const secrets = Object.fromEntries(await staff.$$eval('.new-secret li', x => x.map(li => [li.querySelector('b').textContent, li.querySelector('code').textContent])));
+  assert.deepEqual(Object.keys(secrets).sort(), ['(주)시험업체', '다른업체']); for (const v of Object.values(secrets)) assert.match(v, /^[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}$/);
+  assert.ok(store.vendors.every(v => v.pwd.hash.length === 64 && !JSON.stringify(v).includes(secrets[v.company])), '비밀번호는 저장하지 않는다');
+  await access(staff, '담당자 업체 계정'); await shot(staff, '담당자_업체계정');
+  await staff.click('text=보냈으니 지우기'); assert.equal(await staff.locator('.new-secret').count(), 0);
+  const signIn = async (page, company, password) => { await page.locator('#login').waitFor(); await page.fill('#loginCompany', company); await page.fill('#loginPassword', password); await page.click('#loginSend'); };
 
-  // 업체: 엑셀을 올리고 틀린 칸만 고친다.
-  p = await open(address.slice(base.length));
-  await p.locator('#form').waitFor(); await access(p, '신청 빈 화면');
+  // 업체: 틀리면 이유를 가르지 않고 거절한다. 띄어쓰기, (주), 대소문자는 달라도 된다.
+  let p = await open('newcomer-apply.html');
+  await p.locator('#login').waitFor(); assert.ok(await p.locator('#form').isHidden() && await p.locator('#kinds').isHidden()); await access(p, '업체 로그인'); await shot(p, '업체_로그인');
+  await signIn(p, '시험업체', 'aaaaa-aaaaa'); await p.getByText('업체명이나 비밀번호가 맞지 않습니다').waitFor(); const wrong = await p.textContent('#loginError');
+  await signIn(p, '없는업체', secrets['다른업체']); await p.locator('#loginSend:enabled').waitFor(); await p.getByText('업체명이나 비밀번호가 맞지 않습니다').waitFor(); assert.equal(await p.textContent('#loginError'), wrong);
+  await signIn(p, ' 시험 업체', secrets['(주)시험업체'].replace('-', ' ').toUpperCase());
+  await p.locator('#form').waitFor(); assert.equal(await p.textContent('#whoName'), '(주)시험업체'); await access(p, '신청 빈 화면');
+  await p.reload(); await p.locator('#form').waitFor(); assert.ok(await p.locator('#login').isHidden(), '이 기기에서는 로그인이 남는다');
   await p.setInputFiles('#file', file);
   await p.getByText('4명을 읽었어요').waitFor();
   assert.match(await p.textContent('#read'), /홍길동 예시 줄은 뺐어요/);
-  assert.equal(await p.inputValue('#company'), '시험업체');
   assert.equal(await p.textContent('#count'), '모두 4명 · 고칠 사람 2명');
   const values = await p.$$eval('#people tr', trs => trs.map(t => [1, 8, 9, 13].map(i => t.cells[i + 1].querySelector('input,select').value)));
   assert.deepEqual(values.map(v => v[0]), ['900101', '010203', '841115', '850505'], '생년월일');
@@ -112,11 +118,17 @@ try {
   await p.click('#send'); assert.match(await p.textContent('#error'), /개인정보 안내/);
   await p.check('#agree');
   down = true; await p.click('#send'); await p.getByText('인터넷 연결이 고르지 않아요').waitFor(); assert.equal(await p.locator('#people tr').count(), 4, '적은 내용은 남는다'); down = false;
-  await p.click('#send'); await p.getByText('시험업체 4명 · 접수번호').waitFor(); assert.equal(store.people.length, 4);
+  await p.click('#send'); await p.getByText('(주)시험업체 4명 · 접수번호').waitFor(); assert.equal(store.people.length, 4);
 
   // 업체: 휴대폰에서 한 명씩 적는다.
-  const phone = await open(address.slice(base.length), null, true);
-  await phone.locator('#form').waitFor(); await phone.fill('#company', '시험업체'); await phone.fill('#manager', '담당자'); await phone.fill('#managerPhone', '01000000000');
+  // 같은 계정으로 다른 기기에서 들어오면 먼저 묻고, 계속하면 앞 기기는 적던 명단을 둔 채 로그아웃된다.
+  await p.click('#again'); await p.click('#add'); await p.getByLabel('이름', {exact: true}).fill('적던사람'); await p.keyboard.press('Tab');
+  const phone = await open('newcomer-apply.html', null, true);
+  await signIn(phone, '시험업체', secrets['(주)시험업체']); await phone.getByText('다른 기기에서 이 업체 계정을 쓰고 있어요').waitFor(); await access(phone, '중복 로그인'); await shot(phone, '업체_중복로그인');
+  await phone.click('#loginReplace'); await phone.locator('#form').waitFor();
+  await p.click('[data-kind=mine]'); await p.getByText('로그인이 끝났어요').waitFor(); assert.ok(await p.locator('#form').isHidden());
+  assert.equal(await p.getByLabel('이름', {exact: true}).inputValue(), '적던사람', '적던 명단은 남는다');
+  await phone.fill('#manager', '담당자'); await phone.fill('#managerPhone', '01000000000');
   await phone.click('#add'); await phone.click('#more');
   for (const [i, name] of ['가상넷', '가상다섯'].entries()) {
     const r = phone.locator('#people tr').nth(i);
@@ -126,29 +138,38 @@ try {
   await phone.selectOption('#fillKey', 'educationBatch'); await phone.fill('#fillValue', '3'); await phone.click('#fill');
   assert.equal(await phone.textContent('#count'), '모두 2명 · 모두 확인됨');
   await access(phone, '신청 휴대폰'); await shot(phone, '업체_휴대폰');
-  await phone.check('#agree'); await phone.click('#send'); await phone.getByText('시험업체 2명 · 접수번호').waitFor();
+  await phone.check('#agree'); await phone.click('#send'); await phone.getByText('(주)시험업체 2명 · 접수번호').waitFor();
 
   // 서버는 화면을 거치지 않은 잘못된 신청도 막고, 명단에 있는지 알려 주지 않는다.
-  const key = address.split('#k=')[1], good = {...store.people[0].data}, send = people => edge({action: 'submit', kind: 'join', key, request_id: crypto.randomUUID(), company: '가', manager: '나', phone: '01000000000', agreed: true, people});
+  const session = await phone.evaluate(() => localStorage.getItem('ehs_newcomer_vendor')), good = {...store.people[0].data}, send = people => edge({action: 'submit', kind: 'join', session, request_id: crypto.randomUUID(), company: '속인업체', manager: '나', phone: '01000000000', agreed: true, people});
   assert.equal((await send([{...good, birth: '991399'}])).status, 400); assert.equal((await send([])).status, 400); assert.equal((await send(Array(201).fill(good))).status, 400);
   assert.equal((await edge({action: 'list'})).status, 401); assert.equal((await edge({action: 'approve', kind: 'join', ids: [crypto.randomUUID()]}, 'viewer')).status, 403);
+  for (const action of ['list', 'vendors', 'vendor_create']) assert.equal((await edge({action, kind: 'join', company: '가'}, session)).status, 401, '업체 로그인으로 담당자 기능을 쓸 수 없다');
+  for (const v of [undefined, 'a'.repeat(43)]) for (const action of ['open', 'mine', 'submit']) assert.equal((await edge({action, session: v, kind: 'join', request_id: crypto.randomUUID(), manager: '나', phone: '01000000000', agreed: true, people: [good]})).status, 401);
   await send([{...good, name: '<img src=x onerror=alert(1)>', extra: 'x'}]);
-  assert.ok(!('extra' in store.people.at(-1).data), '모르는 칸은 버린다');
+  assert.ok(!('extra' in store.people.at(-1).data), '모르는 칸은 버린다'); assert.equal(store.batches.at(-1).company, '(주)시험업체', '업체명은 계정에서 온다');
 
   // 담당자: 새 사람만 골라 등록하고 나머지는 반려한다.
   await staff.click('#refresh'); await staff.getByText('등록 대기 7명').waitFor();
   assert.equal(await staff.locator('.new-tag.stop').count(), 1); assert.equal(await staff.locator('#pending img').count(), 0, '적은 글자는 글자로만 보인다');
-  await staff.click('#linkOpen'); await staff.locator('[data-batch]').first().check(); assert.ok(await staff.isDisabled('#approve')); await staff.getByText('1명은 빨간 표시').waitFor();
+  await staff.click('#linkOpen'); await staff.locator('#linkPanel').waitFor({state: 'hidden'}); await staff.locator('[data-batch]').first().check(); assert.ok(await staff.isDisabled('#approve')); await staff.getByText('1명은 빨간 표시').waitFor();
   await staff.click('#pickNew'); assert.equal(await staff.textContent('#approve'), '6명 연명부에 등록');
   await access(staff, '담당자 대기'); await shot(staff, '담당자_대기');
-  await staff.click('#approve'); await staff.click('#ask button:has-text("취소")'); assert.equal(store.roster.length, 1);
-  await staff.click('#approve'); await staff.click('#askYes'); await staff.getByText('6명을 연명부에 등록했습니다').waitFor(); assert.equal(store.roster.length, 7);
+  await staff.click('#approve'); await staff.click('#ask button:has-text("취소")'); assert.equal(store.roster.length, 2);
+  await staff.click('#approve'); await staff.click('#askYes'); await staff.getByText('6명을 연명부에 등록했습니다').waitFor(); assert.equal(store.roster.length, 8);
   assert.ok(calls.some(c => c[0] === 'she_v24_sync_targets'), '열려 있는 연명부 화면에 알린다');
   await staff.locator('[data-id]').check(); await staff.click('#reject'); await staff.fill('#askReason', '명단에 이미 있음'); await staff.click('#askYes'); await staff.getByText('1명을 반려했습니다').waitFor();
   await staff.click('#tabDone'); assert.equal(await staff.locator('#done tbody tr').count(), 7); await shot(staff, '담당자_처리');
 
+  // 업체: 자기 업체 신청의 이름, 결과, 사유만 본다. 다른 업체에는 보이지 않는다.
+  await phone.click('#toMine'); await phone.getByText('반려 1명').waitFor(); assert.equal(await phone.locator('.sent').count(), 3); assert.match(await phone.textContent('#mineList'), /이미있음반려사유: 명단에 이미 있음/); assert.doesNotMatch(await phone.textContent('#mineList'), /850505|01000000004|담당자/);
+  await access(phone, '신청 결과'); await shot(phone, '업체_결과');
+  const other = await open('newcomer-apply.html'); await signIn(other, '다른업체', secrets['다른업체']); await other.locator('#form').waitFor(); await other.click('[data-kind=mine]'); await other.getByText('아직 보낸 신청이 없어요').waitFor();
+  await other.click('[data-kind=join]'); await other.click('#add'); await other.getByLabel('이름', {exact: true}).fill('남는사람'); await other.click('#logout'); await other.getByText('한 번 더 누르면 로그아웃').waitFor(); await other.click('#logout'); await other.locator('#login').waitFor();
+  assert.deepEqual([await other.locator('#people tr').count(), await other.evaluate(() => localStorage.length)], [0, 0], '로그아웃하면 명단과 로그인이 지워진다');
+
   // 퇴사 요청: 탭을 바꿔도 적던 신규자 명단이 남고, 다른 양식은 어느 탭인지 알려 준다.
-  p = await open(address.slice(base.length)); await p.locator('#form').waitFor();
+  p = await open('newcomer-apply.html'); await signIn(p, '시험업체', secrets['(주)시험업체']); await p.click('#loginReplace'); await p.locator('#form').waitFor();
   await p.click('#add'); await p.getByLabel('이름', {exact: true}).fill('가상여섯'); await p.keyboard.press('Tab');
   const book = new ExcelJS.Workbook(), sheet = book.addWorksheet('퇴사');
   sheet.addRow(['퇴사 요청서']); sheet.mergeCells('A1:F1'); sheet.addRow(['NO.', '근로번호', '이름', '생년월일', '핸드폰번호', '퇴사일']);
@@ -161,8 +182,8 @@ try {
   assert.deepEqual(await p.$$eval('#people tr', trs => trs.map(t => [...t.querySelectorAll('input')].map(i => i.value).join('|'))), ['이미있음|850505|2026-12-01|26000001|01000000004', '없는사람|900101|2026-12-02||', '가상하나|900101|2099-01-01||']);
   await access(p, '퇴사 요청'); await shot(p, '업체_퇴사');
   await p.click('[data-kind=join]'); assert.equal(await p.inputValue('#people [aria-label="이름"]'), '가상여섯'); await p.click('[data-kind=leave]'); assert.equal(await p.locator('#people tr').count(), 3);
-  await p.fill('#company', '시험업체'); await p.fill('#manager', '담당자'); await p.fill('#managerPhone', '01000000000'); await p.check('#agree'); await p.click('#send'); await p.getByText('퇴사 요청을 보냈어요').waitFor();
-  assert.equal((await edge({action: 'submit', key, request_id: crypto.randomUUID(), company: '가', manager: '나', phone: '01000000000', agreed: true, people: [good]})).status, 400, '종류가 없으면 거절');
+  await p.fill('#manager', '담당자'); await p.fill('#managerPhone', '01000000000'); await p.check('#agree'); await p.click('#send'); await p.getByText('퇴사 요청을 보냈어요').waitFor();
+  assert.equal((await edge({action: 'submit', session: await p.evaluate(() => localStorage.getItem('ehs_newcomer_vendor')), request_id: crypto.randomUUID(), manager: '나', phone: '01000000000', agreed: true, people: [good]})).status, 400, '종류가 없으면 거절');
 
   // 담당자: 명단과 맞는 사람만 퇴사 승인된다.
   await staff.click('#tabPending'); await staff.click('[data-kind=leave]'); await staff.getByText('승인 대기 3명').waitFor();
@@ -172,12 +193,20 @@ try {
   await staff.click('#tabDone'); assert.equal(await staff.locator('#done tbody tr').count(), 1); assert.equal(await staff.textContent('#done .new-tag'), '퇴사 처리');
   await staff.click('[data-kind=join]'); await staff.locator('#done tbody tr').nth(6).waitFor();
 
-  await staff.click('#linkOpen'); await staff.click('text=신청 그만 받기'); await staff.click('#askYes'); await staff.getByText('신청을 닫았습니다').waitFor(); assert.equal(store.link, null);
+  // 담당자: 비밀번호를 새로 만들거나 중지하면 그 업체만 로그아웃된다. 전체를 닫으면 아무도 들어올 수 없다.
+  await staff.click('#linkOpen'); await staff.getByLabel('(주)시험업체 비밀번호 새로 만들기').click(); await staff.click('#askYes'); await staff.getByText('새 비밀번호를 만들었습니다').waitFor();
+  const fresh = await staff.textContent('.new-secret code'); assert.notEqual(fresh, secrets['(주)시험업체']);
+  await p.click('[data-kind=mine]'); await signIn(p, '시험업체', secrets['(주)시험업체']); await p.getByText('비밀번호가 맞지 않습니다').waitFor(); await signIn(p, '시험업체', fresh); await p.locator('#mine').waitFor();
+  await staff.getByLabel('(주)시험업체 사용 중지').click(); await staff.click('#askYes'); await staff.getByText('계정을 중지했습니다').waitFor();
+  await p.click('#mineAgain'); await signIn(p, '시험업체', fresh); await p.getByText('사용이 중지된 계정입니다').waitFor(); await staff.getByLabel('(주)시험업체 다시 사용').click(); await staff.getByText('다시 쓸 수 있습니다').waitFor();
+  await staff.fill('[aria-label="새 업체명"]', '㈜다른 업체'); await staff.click('.new-add button'); await staff.getByText('이미 계정이 있는 업체입니다').waitFor();
+  await staff.click('text=신청 그만 받기'); await staff.click('#askYes'); await staff.getByText('신청을 닫았습니다').waitFor(); await signIn(p, '시험업체', fresh); await p.getByText('지금은 신청을 받지 않습니다').waitFor();
+  await staff.click('text=신청 다시 받기'); await staff.getByText('신청을 다시 받습니다').waitFor(); await signIn(p, '시험업체', fresh); await p.locator('#mine').waitFor();
 
   // 열람만 하는 관리자는 단추가 없다. 휴대폰에서도 넘치지 않는다.
   const viewer = await open('newcomer-review.html', 'viewer', true);
   await viewer.getByText('기다리는 신청이').waitFor(); assert.ok(await viewer.locator('#linkOpen').isHidden() && await viewer.locator('#approve').isHidden());
   await viewer.click('#tabDone'); await access(viewer, '담당자 휴대폰');
   assert.deepEqual(errors, []);
-  console.log('PASS newcomer and leave request flow: excel, phone, tabs, server checks, approve, reject, close');
+  console.log('PASS newcomer and leave request flow: vendor accounts, one device, excel, phone, tabs, server checks, approve, reject, close');
 } finally { await browser.close(); server.close(); }

@@ -16,6 +16,7 @@ s0=$(schema); w0=$(workers)
 $P -1 -d $LAB -f supabase/migrations/20261229_newcomer_requests.sql
 for role in anon authenticated; do
   if $P -d $LAB -c "set role $role; select * from public.she_v24_newcomer_people" 2>/dev/null; then echo "$role can read requests"; exit 1; fi
+  if $P -d $LAB -c "set role $role; select * from public.she_v24_newcomer_vendors" 2>/dev/null; then echo "$role can read vendors"; exit 1; fi
   if $P -d $LAB -c "set role $role; select public.she_newcomer_public('a','open','b',null,null)" 2>/dev/null; then echo "$role can call the function"; exit 1; fi
 done
 out=$( (echo 'set role service_role;'; cat qa/newcomer-test.sql) | $P -d $LAB 2>&1 ) || { echo "$out"; exit 1; }
