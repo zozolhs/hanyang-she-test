@@ -61,3 +61,14 @@ assert.doesNotMatch(page, /she-v24-index|posthog|she_v24|sessionStorage|innerHTM
 assert.deepEqual([...new Set(page.match(/localStorage\.\w+\([^,)]*/g))], ['localStorage.getItem(SAVED', 'localStorage.setItem(SAVED', 'localStorage.removeItem(SAVED']);
 assert.match(page, /noindex/);
 console.log('PASS newcomer rules, form reading, isolation');
+
+// 업체용 주소에는 신청 화면만 올라가고 EHS 주소가 남지 않는다.
+{
+  const {execFileSync} = await import('node:child_process'), os = await import('node:os'), path = await import('node:path');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-site-'));
+  execFileSync(process.execPath, ['scripts/vendor-site.mjs', out]);
+  const files = fs.readdirSync(out, {recursive: true}).map(String).filter(f => fs.statSync(path.join(out, f)).isFile()).sort();
+  assert.deepEqual(files, ['404.html', '_headers', 'assets/app-icon/ehs-32.png', 'assets/app-icon/ehs-apple-180.png', 'ehs-deferred-libs.js', 'favicon.ico', 'index.html', 'newcomer-apply.css', 'newcomer-apply.js', 'newcomer-rules.js', 'robots.txt', 'vendor/xlsx-0.20.3.full.min.js']);
+  assert.match(fs.readFileSync(path.join(out, '_headers'), 'utf8'), /frame-ancestors 'none'\n/);
+  fs.rmSync(out, {recursive: true});
+}
