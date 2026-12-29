@@ -3,6 +3,7 @@
 // This API DOES NOT grant a Supabase Auth JWT or direct PostgREST/RLS access.
 // Application data must later be served through separately authorized server endpoints.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { backupHash, matchStep, newBackupCodes, newSecret, normalBackup, openSecret, otpauthUri, sealSecret } from "./otp.ts";
 
 const TABLE = "she_v24_accounts";
 const SESSIONS = "she_v24_sessions";
@@ -244,6 +245,150 @@ async function notifyPermissionChanged(accountId:string){
     await Promise.all(data.slice(0,10).map(t=>sendSessionSignal(t.topic,"permission_changed",{kind:"permission_changed"})));
   }catch{/* retain successful account mutation */}
 }
+// --- Second login step: Google OTP -------------------------------------------------------
+// Off until the super administrator turns it on (she_v24_otp_policy). Runs only after the password,
+// approval, maintenance and network checks, and always before a session exists. Any database or key
+// problem while the policy is on refuses the login; it never falls back to the password alone.
+const OTP_KEY = Deno.env.get("SHE_V24_OTP_KEY") || "";
+type OtpState = { enabled: boolean; scope: string; trust_days: number; required: boolean; enrolled: boolean; enrolled_at: string | null;
+  secret: string | null; pending: string | null; backup_left: number; devices: number };
+const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const OTP_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+async function otpRpc(name: string, args: Record<string, unknown>) {
+  const { data, error } = await db.rpc("she_v24_otp_" + name, args);
+  if (error) throw new ApiError(503, "OTP 확인 기능에 연결할 수 없습니다. 잠시 후 다시 시도하세요.");
+  return data;
+}
+async function otpState(account: string): Promise<OtpState> {
+  const data = await otpRpc("state", { p_account: account });
+  if (!data) throw new ApiError(503, "OTP 설정을 확인할 수 없습니다.");
+  return data as OtpState;
+}
+function otpDigits(value: unknown): string {
+  const code = typeof value === "string" ? value.replace(/\s/g, "") : "";
+  if (!/^\d{6}$/.test(code)) throw new ApiError(400, "OTP 앱에 보이는 숫자 6자리를 입력하세요.");
+  return code;
+}
+// Uses up one OTP number or one backup code of an enrolled account, or throws.
+async function otpUse(account: string, state: OtpState, body: Record<string, unknown>) {
+  let result: unknown;
+  if (body.otp_backup !== undefined) {
+    const code = typeof body.otp_backup === "string" ? normalBackup(body.otp_backup) : "";
+    if (!/^[A-Z0-9]{10}$/.test(code)) throw new ApiError(400, "비상 코드 10자리를 입력하세요. 예: ABCDE-23456");
+    result = await otpRpc("use", { p_account: account, p_step: null, p_backup: await backupHash(OTP_KEY, account, code) });
+  } else {
+    const code = otpDigits(body.otp_code);
+    result = await otpRpc("use", { p_account: account, p_step: await matchStep(await openSecret(OTP_KEY, account, String(state.secret)), code), p_backup: null });
+  }
+  if (result === "ok") return;
+  if (result === "locked") throw new ApiError(423, "번호를 여러 번 틀려 로그인이 제한됐습니다. 최대 약 15분 후 다시 시도하세요.");
+  if (result === "replay") throw new ApiError(401, "이미 사용한 번호입니다. 앱에 다음 번호가 나오면 입력하세요.");
+  throw new ApiError(401, body.otp_backup !== undefined ? "비상 코드가 맞지 않거나 이미 사용한 코드입니다." : "OTP 번호가 맞지 않습니다. 앱에 지금 보이는 번호를 입력하세요.");
+}
+async function otpBegin(account: string, loginId: string) {
+  const secret = newSecret();
+  await otpRpc("begin", { p_account: account, p_secret: await sealSecret(OTP_KEY, account, secret) });
+  return { secret, uri: otpauthUri(secret, loginId) };
+}
+async function otpConfirm(account: string, state: OtpState, body: Record<string, unknown>): Promise<string[]> {
+  const code = otpDigits(body.otp_code);
+  if (!state.pending) throw new ApiError(409, "등록 시간이 지났습니다. 처음부터 다시 진행하세요.");
+  const step = await matchStep(await openSecret(OTP_KEY, account, state.pending), code);
+  if (step === null) throw new ApiError(401, "번호가 맞지 않습니다. 방금 등록한 ‘한양EHS’ 항목의 번호인지, 휴대폰 시간이 자동 설정인지 확인하세요.");
+  const codes = newBackupCodes();
+  const done = await otpRpc("confirm", { p_account: account, p_pending: state.pending, p_step: step, p_codes: await Promise.all(codes.map(c => backupHash(OTP_KEY, account, c))) });
+  if (done !== true) throw new ApiError(409, "등록 정보가 바뀌었습니다. 처음부터 다시 진행하세요.");
+  return codes;
+}
+// reply: ask the browser for the next step (no session yet). pass: carries a passed OTP check through
+// the duplicate-login question, because the same number cannot be used twice.
+async function otpLoginStep(account: { id: string; login_id: string }, body: Record<string, unknown>):
+  Promise<{ reply?: Record<string, unknown>; pass?: string; on: boolean }> {
+  const state = await otpState(account.id);
+  if (!state.enabled || (!state.enrolled && !state.required)) return { on: state.enabled };
+  const newPass = async () => { const pass = newToken(); await otpRpc("pass_set", { p_account: account.id, p_hash: await digest(pass) }); return pass; };
+  if (state.enrolled) {
+    if (typeof body.otp_pass === "string" && OTP_TOKEN.test(body.otp_pass) &&
+        await otpRpc("pass_ok", { p_account: account.id, p_hash: await digest(body.otp_pass) }) === true) return { on: true, pass: body.otp_pass };
+    if (typeof body.otp_device === "string" && OTP_TOKEN.test(body.otp_device) &&
+        await otpRpc("device_ok", { p_account: account.id, p_hash: await digest(body.otp_device) }) === true) return { on: true };
+    if (body.otp_code === undefined && body.otp_backup === undefined) return { on: true, reply: { otp: "code", trust_days: state.trust_days } };
+    await otpUse(account.id, state, body);
+    return { on: true, pass: await newPass() };
+  }
+  if (body.otp_code === undefined) return { on: true, reply: { otp: "setup", ...await otpBegin(account.id, account.login_id), trust_days: state.trust_days } };
+  const codes = await otpConfirm(account.id, state, body);
+  return { on: true, reply: { otp: "codes", backup_codes: codes, otp_pass: await newPass(), trust_days: state.trust_days } };
+}
+// Signed-in OTP settings. A stolen session alone cannot change them: every change asks for the password
+// (own settings) and, once registered, a current OTP number as well.
+async function otpPassword(accountId: string, body: Record<string, unknown>) {
+  const { data: permitted, error } = await db.rpc("she_v24_allow_password_change", { p_account_id: accountId });
+  if (error) throw new ApiError(503, "비밀번호 확인 보호 기능을 사용할 수 없습니다.");
+  if (permitted !== true) throw new ApiError(429, "요청이 많습니다. 잠시 후 다시 시도하세요.");
+  const password = requiredString(body.password, "비밀번호", 256);
+  const { data: row, error: readError } = await db.from(TABLE).select("pwd_salt,pwd_hash,pwd_iterations").eq("id", accountId).maybeSingle();
+  if (readError || !row) throw new ApiError(503, "계정을 확인할 수 없습니다.");
+  if (!equalHex(await pbkdf2(password, row.pwd_salt, row.pwd_iterations), row.pwd_hash)) throw new ApiError(403, "비밀번호가 일치하지 않습니다.");
+}
+// 401 means "session ended" to a signed-in page, so a wrong number is answered with 403 here.
+async function otpProof(accountId: string, state: OtpState, body: Record<string, unknown>) {
+  try { await otpUse(accountId, state, body); }
+  catch (e) { throw e instanceof ApiError && e.status === 401 ? new ApiError(403, e.message) : e; }
+}
+async function otpSettings(req: Request, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { account } = await requireAccount(req);
+  const state = await otpState(account.id);
+  if (body.action === "otp_status") return { enabled: state.enabled, required: state.required, enrolled: state.enrolled,
+    enrolled_at: state.enrolled_at, backup_left: state.backup_left, devices: state.devices, trust_days: state.trust_days };
+  if (body.action === "otp_forget_devices") return { removed: await otpRpc("forget_devices", { p_account: account.id }) };
+  if (!state.enabled) throw new ApiError(409, "OTP를 아직 사용하지 않습니다.");
+  if (body.action === "otp_confirm") {
+    try { return { backup_codes: await otpConfirm(account.id, state, body) }; }
+    catch (e) { throw e instanceof ApiError && e.status === 401 ? new ApiError(403, e.message) : e; }
+  }
+  if (body.action === "otp_disable" && state.required) throw new ApiError(403, "OTP를 반드시 써야 하는 계정이라 끌 수 없습니다.");
+  await otpPassword(account.id, body);
+  if (state.enrolled) await otpProof(account.id, state, body);
+  if (body.action === "otp_begin") return { ...await otpBegin(account.id, String(account.login_id)) };
+  if (!state.enrolled) throw new ApiError(409, "등록된 OTP가 없습니다.");
+  if (body.action === "otp_disable") {
+    const done = await otpRpc("remove", { p_actor: account.id, p_target: account.id });
+    if (done?.code !== 200) throw new ApiError(409, "등록된 OTP가 없습니다.");
+    return { removed: true };
+  }
+  const codes = newBackupCodes();
+  if (await otpRpc("set_codes", { p_account: account.id, p_codes: await Promise.all(codes.map(c => backupHash(OTP_KEY, account.id, c))) }) !== true)
+    throw new ApiError(409, "등록된 OTP가 없습니다.");
+  return { backup_codes: codes };
+}
+async function otpAdmin(req: Request, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { account } = await requireAccount(req, true);
+  const overview = async () => ({ ...await otpRpc("overview", {}), key_ready: OTP_KEY.length >= 32 });
+  if (body.action === "otp_overview") return await overview();
+  const state = await otpState(account.id);
+  if (body.action === "otp_set_policy") {
+    if (typeof body.enabled !== "boolean" || !["optional", "editors", "all"].includes(String(body.scope)) || ![0, 7, 30].includes(Number(body.trust_days)))
+      throw new ApiError(400, "OTP 정책 형식 오류");
+    if (body.enabled && OTP_KEY.length < 32) throw new ApiError(503, "서버에 OTP 암호화 키가 없어 켤 수 없습니다.");
+    if (state.enrolled) await otpProof(account.id, state, body);
+    const done = await otpRpc("set_policy", { p_actor: account.id, p_enabled: body.enabled, p_scope: body.scope, p_trust_days: body.trust_days });
+    if (done?.code !== 200) throw new ApiError(done?.code === 403 ? 403 : 400, "OTP 정책을 저장할 수 없습니다.");
+    return await overview();
+  }
+  const target = requiredString(body.account_id, "계정", 64);
+  if (!/^[a-f0-9-]{36}$/i.test(target) || target === account.id) throw new ApiError(400, "초기화할 계정을 확인하세요. 본인 OTP는 ‘내 OTP’에서 바꿉니다.");
+  if (state.enrolled) await otpProof(account.id, state, body);
+  let topics: string[] = [];
+  try {
+    const { data } = await db.rpc("she_v24_sync_targets", { p_areas: [], p_account: target });
+    if (Array.isArray(data)) topics = data.slice(0, 10).map((t: { topic: string }) => t.topic);
+  } catch { /* the ended session is still refused on its next request */ }
+  const done = await otpRpc("remove", { p_actor: account.id, p_target: target });
+  if (done?.code !== 200) throw new ApiError(done?.code === 403 ? 403 : 404, "등록된 OTP가 없는 계정입니다. 새로고침하세요.");
+  await Promise.all(topics.map(t => sendSessionSignal(t, "session_revoked", { kind: "session_revoked" })));
+  return await overview();
+}
 async function login(req: Request, body: Record<string, unknown>) {
   const { loginId, password } = credentials(body);
   // Atomic server-side throttling is applied BEFORE expensive PBKDF2 work.
@@ -297,19 +442,26 @@ async function login(req: Request, body: Record<string, unknown>) {
   const expected = body.replace_session_id;
   if (expected !== undefined && expected !== null && (typeof expected !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(expected)))
     throw new ApiError(400, "중복 접속 확인 정보가 올바르지 않습니다.");
-  const raw = crypto.getRandomValues(new Uint8Array(32));
-  const token = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const otp = await otpLoginStep(account, body);
+  if (otp.reply) return otp.reply;
+  const token = newToken();
   const {data: issued,error: sessionError}=await db.rpc("she_v24_issue_single_session",{
     p_account_id:account.id,p_verified_password_hash:account.pwd_hash,
     p_refresh_hash:await digest(token),p_expected_session:expected||null
   });
   if(sessionError)throw new ApiError(503,"로그인 세션 생성 실패");
-  if(issued?.status==="duplicate")return {duplicate_session:true,session_id:issued.session_id,message:"다른 기기에서 동일 계정을 사용 중입니다."};
+  if(issued?.status==="duplicate")return {duplicate_session:true,session_id:issued.session_id,...(otp.pass?{otp_pass:otp.pass}:{}),message:"다른 기기에서 동일 계정을 사용 중입니다."};
   if(issued?.status==="forbidden")throw new ApiError(401,"아이디·비밀번호 또는 계정 상태를 확인하세요.");
   if(issued?.status==="maintenance")throw new ApiError(503,"시스템 점검 중입니다.");
   if(issued?.status!=="issued")throw new ApiError(503,"로그인 세션 생성 실패");
   if(issued.replaced_topic)await sendSessionSignal(issued.replaced_topic,"session_revoked",{kind:"session_revoked"});
-  return {token,expires_at:issued.expires_at,session_id:issued.session_id,last_activity_at:issued.last_activity_at,account:{...issued.account,maintenance:await maintenance()}};
+  // The login has succeeded; a failure to remember the device only means the number is asked again.
+  let device: string | null = null;
+  if (otp.pass) try {
+    if (body.otp_remember === true) { const t = newToken(); if (await otpRpc("device_add", { p_account: account.id, p_hash: await digest(t) }) === true) device = t; }
+    await otpRpc("pass_set", { p_account: account.id, p_hash: null });
+  } catch { /* see above */ }
+  return {token,...(device?{otp_device:device}:{}),otp_enabled:otp.on,expires_at:issued.expires_at,session_id:issued.session_id,last_activity_at:issued.last_activity_at,account:{...issued.account,maintenance:await maintenance()}};
 }
 // Existing super-administrator passwords stay valid until voluntarily changed.
 // No existing account is reset or locked during rollout.
@@ -515,6 +667,7 @@ async function changePassword(req: Request, body: Record<string, unknown>) {
   const { error: revokeError } = await db.from(SESSIONS)
     .update({ revoked_at: new Date().toISOString() }).eq("account_id", account.id).is("revoked_at", null);
   if (revokeError) throw new ApiError(503, "기존 세션 해제 실패. 관리자에게 문의하세요.");
+  await otpRpc("forget_devices", { p_account: account.id });
   return { message: "비밀번호가 변경되었습니다. 다시 로그인하세요." };
 }
 Deno.serve(async (req: Request) => {
@@ -736,6 +889,9 @@ Deno.serve(async (req: Request) => {
       case "registration_status": result = await registrationStatus(req); break;
       case "set_registration": result = await setRegistration(req, body); break;
       case "change_password": result = await changePassword(req, body); break;
+      case "otp_status": case "otp_begin": case "otp_confirm": case "otp_codes": case "otp_disable": case "otp_forget_devices":
+        result = await otpSettings(req, body); break;
+      case "otp_overview": case "otp_set_policy": case "otp_reset": result = await otpAdmin(req, body); break;
       case "mobile_export_attempt": result = await mobileExportAttempt(req, body); break;
       default: throw new ApiError(400, "지원하지 않는 요청입니다.");
     }

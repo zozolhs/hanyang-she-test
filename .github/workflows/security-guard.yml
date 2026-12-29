@@ -1,7 +1,7 @@
 name: Security guard (devtools auto-block, IP/country) isolated PostgreSQL regression
 on:
   push:
-    paths: ['supabase/migrations/20261221_security_guard.sql','supabase/functions/she-v24-auth/**','supabase/functions/_shared/**','qa/security-guard*','.github/workflows/security-guard.yml']
+    paths: ['supabase/migrations/20261221_security_guard.sql','supabase/migrations/20261230_otp_*.sql','ehs-otp.*','she-v24-index.js','portal-master.js','qa/otp-login.mjs','supabase/functions/she-v24-auth/**','supabase/functions/_shared/**','qa/security-guard*','.github/workflows/security-guard.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,5 +40,6 @@ jobs:
           PGPASSWORD: test-only-password
           PGDATABASE: sgqa
         run: |
-          npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.3 pg@8
+          npm install --prefix "$RUNNER_TEMP/ehsqa" --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.3 pg@8 playwright-core@1.56.1 jsqr@1.4.0
           node qa/security-guard-edge.mjs
+          node qa/otp-login.mjs
